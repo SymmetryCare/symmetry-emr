@@ -31,12 +31,14 @@ class EmrCalVisit {
   final String patientName;
   final String photoUrl;
   final String type;
+  final String discipline;
+  final Color disciplineColor;
   final String diagnosis;
   final DateTime start;
   final DateTime end;
   final EmrVisitStatus status;
 
-  EmrCalVisit._(this.raw, this.visitId, this.patientName, this.photoUrl, this.type, this.diagnosis, this.start, this.end,
+  EmrCalVisit._(this.raw, this.visitId, this.patientName, this.photoUrl, this.type, this.discipline, this.disciplineColor, this.diagnosis, this.start, this.end,
       this.status);
 
   /// Null when the visit has no readable start.
@@ -51,6 +53,8 @@ class EmrCalVisit {
       v.patientName ?? '',
       v.patientImgUrl ?? '',
       v.visitTypeName ?? '',
+      (v.discipline ?? '').trim(),
+      emrDisciplineColor(v.disciplineColor),
       v.primaryDiagnosis ?? '',
       start,
       end,
@@ -391,7 +395,10 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
                       _open(v);
                     },
                     leading: EmrAvatar(url: v.photoUrl, name: v.patientName, radius: 20, color: v.color),
-                    title: Text(v.patientName, style: _t(14, FontWeight.w600)),
+                    title: Row(children: [
+                      if (v.discipline.isNotEmpty) ...[_Badge(v.discipline, v.disciplineColor), const SizedBox(width: 6)],
+                      Expanded(child: Text(v.patientName, style: _t(14, FontWeight.w600))),
+                    ]),
                     subtitle: Text('${_range(v)}${v.type.isNotEmpty ? ' · ${v.type}' : ''}',
                         style: _t(12, FontWeight.w400, EmrC.ink2)),
                     trailing: EmrChip(look.label, look.color),
@@ -506,18 +513,24 @@ class _SlotCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
+                  if (v.discipline.isNotEmpty && !roomy) ...[_Badge(v.discipline, v.disciplineColor), const SizedBox(width: 4)],
                   Expanded(
                     child: Text(v.patientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12.5, FontWeight.w700)),
                   ),
+                  if (width > 170) ...[
+                    const SizedBox(width: 4),
+                    Text(emrCompactRange(v.start, v.end), maxLines: 1, style: _t(10.5, FontWeight.w500, EmrC.ink3)),
+                  ],
+                  const SizedBox(width: 5),
                   _Dot(8, v.color),
                 ]),
-                if (roomy || height >= 36)
+                if ((roomy || height >= 36) && width <= 170)
                   Text(_range(v), maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11, FontWeight.w500, EmrC.ink3)),
                 if (roomy) ...[
                   const SizedBox(height: 3),
                   Row(children: [
-                    if (v.type.isNotEmpty) _Badge(v.type, v.tagColor),
-                    if (v.type.isNotEmpty) const SizedBox(width: 4),
+                    if (v.discipline.isNotEmpty) _Badge(v.discipline, v.disciplineColor),
+                    if (v.discipline.isNotEmpty) const SizedBox(width: 4),
                     Expanded(
                       child: Text(v.diagnosis,
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11, FontWeight.w500, EmrC.ink2)),
@@ -619,10 +632,15 @@ class _ManyVisitsState extends State<_ManyVisits> {
         child: Row(children: [
           Container(width: 3, color: v.color),
           const SizedBox(width: 5),
-          if (v.type.isNotEmpty && widget.width > 110) ...[_Badge(v.type, v.tagColor), const SizedBox(width: 4)],
+          if (v.discipline.isNotEmpty && widget.width > 110) ...[_Badge(v.discipline, v.disciplineColor), const SizedBox(width: 4)],
           Expanded(
             child: Text(v.patientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11.5, FontWeight.w600)),
           ),
+          if (widget.width > 170) ...[
+            const SizedBox(width: 4),
+            Text(emrCompactRange(v.start, v.end), maxLines: 1, style: _t(10.5, FontWeight.w500, EmrC.ink3)),
+          ],
+          const SizedBox(width: 5),
           _Dot(7, v.color),
           const SizedBox(width: 6),
         ]),
@@ -630,7 +648,7 @@ class _ManyVisitsState extends State<_ManyVisits> {
     );
     if (!hovered) return row;
     return Tooltip(
-      message: '${v.patientName} · ${_range(v)}',
+      message: '${v.patientName} · ${_range(v)}${v.type.isNotEmpty ? ' · ${v.type}' : ''}',
       waitDuration: const Duration(milliseconds: 400),
       child: row,
     );
@@ -704,6 +722,7 @@ String _signatureOf(EmrCalVisit v) => _signatures[v] ??= [
       v.status.index,
       v.patientName,
       v.type,
+      v.discipline,
       v.photoUrl.isEmpty ? '' : 'p',
     ].join('|');
 

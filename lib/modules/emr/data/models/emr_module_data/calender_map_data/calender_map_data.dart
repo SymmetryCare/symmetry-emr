@@ -16,6 +16,8 @@ class ClinicianCalendarVisitData {
   final bool? isRescheduled;
   final bool? onWay;
   final List<HolidayData>? holidayList;
+  final String? discipline; // employee type abbreviation: RN, LVN, PT ...
+  final String? disciplineColor; // its colour, "#6c5ce7"
 
   ClinicianCalendarVisitData({
     this.visitId,
@@ -34,7 +36,9 @@ class ClinicianCalendarVisitData {
     this.isVisitMissed,
     this.isRescheduled,
     this.onWay,
-    this.holidayList
+    this.holidayList,
+    this.discipline,
+    this.disciplineColor,
   });
 }
 

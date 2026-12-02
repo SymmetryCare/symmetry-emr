@@ -1242,7 +1242,9 @@ class _MapViewState extends State<MapView> {
                                                                   ),
                                                                   const SizedBox(height: 3),
                                                                   Row(children: [
-                                                                    if (type.isNotEmpty) EmrChip(type, accent),
+                                                                    if ((v.discipline ?? '').isNotEmpty) EmrChip(v.discipline!, emrDisciplineColor(v.disciplineColor), filled: true),
+ if ((v.discipline ?? '').isNotEmpty) const SizedBox(width: 5),
+ if (type.isNotEmpty) EmrChip(type, accent),
                                                                     if (type.isNotEmpty) const SizedBox(width: 5),
                                                                     EmrChip(
                                                                         emrStatusLook(emrVisitStatus(

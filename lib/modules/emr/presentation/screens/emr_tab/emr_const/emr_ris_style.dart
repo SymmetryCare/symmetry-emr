@@ -127,6 +127,24 @@ class EmrCardHeader extends StatelessWidget {
       );
 }
 
+/// The discipline tag colour: the employee type's own colour (as RIS uses),
+/// a neutral grey when it has none.
+Color emrDisciplineColor(String? hex) {
+  final h = (hex ?? '').replaceAll('#', '').trim();
+  final v = int.tryParse(h.length == 6 ? 'ff$h' : h, radix: 16);
+  return v == null || h.isEmpty ? const Color(0xff8a94a3) : Color(v);
+}
+
+/// "7:00-7:15 AM" (or "11:30 AM-12:15 PM" across noon): a compact time range.
+String emrCompactRange(DateTime a, DateTime b) {
+  String t(DateTime d, {bool ampm = true}) {
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '$h:${d.minute.toString().padLeft(2, '0')}${ampm ? ' ${d.hour < 12 ? 'AM' : 'PM'}' : ''}';
+  }
+  final same = (a.hour < 12) == (b.hour < 12);
+  return same ? '${t(a, ampm: false)}–${t(b)}' : '${t(a)}–${t(b)}';
+}
+
 /// A small coloured pill ("Admitted", "Missed"...).
 class EmrChip extends StatelessWidget {
   const EmrChip(this.text, this.color, {super.key, this.filled = false});

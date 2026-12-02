@@ -8,6 +8,8 @@ ClinicianCalendarVisitData _visit(int id, String from, String to, {bool done = f
       visitId: id,
       patientName: 'Patient $id',
       visitTypeName: 'SOC',
+      discipline: 'RN',
+      disciplineColor: '#6c5ce7',
       visiteDateTimeFrom: from,
       visitDateTimeTo: to,
       isVisitCompleted: done,
@@ -43,6 +45,7 @@ void main() {
 
     expect(find.textContaining('6 visits · 7:00 AM'), findsOneWidget);
     expect(find.text('7 visits this week'), findsOneWidget);
+    expect(find.text('RN'), findsWidgets);
     expect(opened, isNull);
   });
 }

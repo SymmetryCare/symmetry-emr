@@ -969,6 +969,8 @@ class _MonthListCardState extends State<_MonthListCard> {
                     Text(v.distance!, maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(11.5, FontWeight.w400, EmrC.ink3)),
                   const SizedBox(height: 4),
                   Row(children: [
+                    if ((v.discipline ?? '').isNotEmpty) EmrChip(v.discipline!, emrDisciplineColor(v.disciplineColor), filled: true),
+                    if ((v.discipline ?? '').isNotEmpty) const SizedBox(width: 5),
                     if (type.isNotEmpty) EmrChip(type, apptAccent(type)),
                     if (type.isNotEmpty) const SizedBox(width: 5),
                     EmrChip(look.label, look.color),
