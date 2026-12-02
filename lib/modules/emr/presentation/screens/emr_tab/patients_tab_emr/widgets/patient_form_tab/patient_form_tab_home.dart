@@ -54,10 +54,10 @@ class _PatientFormsPageState extends State<PatientFormsPage> {
 
       if (_selectedEpisode != null) {
         await _loadForms(
-          chartID: 0,
-          episodeID: 0,
+          chartID: _selectedEpisode!.chartId,
+          episodeID: _selectedEpisode!.episodeId,
           showLoader: false,
-          patientId: 0,
+          patientId: widget.patientID,
         );
       }
     }

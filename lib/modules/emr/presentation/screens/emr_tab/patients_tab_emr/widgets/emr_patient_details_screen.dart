@@ -150,7 +150,7 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
           episodeId: patient.episodeId,
         );
         case 3:  return PhysicianOrdersScreen(
-          patientId: 221,
+          patientId: patient.patientId,
           chartId:   patient.chartId,
           episodeId: patient.episodeId,
         );
