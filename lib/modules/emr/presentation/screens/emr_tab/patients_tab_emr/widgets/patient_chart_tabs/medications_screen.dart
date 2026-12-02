@@ -1,37 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_popup.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/discontinued_medication_popup.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/drug_interaction_popup.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/edit_allergies_popup.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/medication_tablet_popup.dart';
-import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
+import 'package:intl/intl.dart';
 import 'package:symmetry_emr/app/resources/common_resources/emr_theme_const.dart';
-import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_chart_records.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_records_common.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/profile_bar/widget/pagination_widget.dart';
 
-enum MedicationTag { none, new_, starting, changing, pin, highRisk }
-
-class MedicationItem {
-  final String name;
-  final String dose;
-  final String frequency;
-  final String route;
-  final String specialInstructions;
-  final MedicationTag tag;
-  final bool isHighRisk;
-
-  const MedicationItem({
-    required this.name,
-    required this.dose,
-    required this.frequency,
-    required this.route,
-    required this.specialInstructions,
-    this.tag = MedicationTag.none,
-    this.isHighRisk = false,
-  });
-}
-
+/// The patient's medications: Active / Discontinued tabs with counts.
 class MedicationsScreen extends StatefulWidget {
   final int patientId;
   final int chartId;
@@ -49,391 +28,197 @@ class MedicationsScreen extends StatefulWidget {
 }
 
 class _MedicationsScreenState extends State<MedicationsScreen> {
-  static const List<MedicationItem> _medications = [
-    MedicationItem(
-      name: ' ',
-      dose: ' ',
-      frequency: ' ',
-      route: ' ',
-      specialInstructions: ' ',
-      tag: MedicationTag.new_,
-    ),
-    MedicationItem(
-      name: ' ',
-      dose: ' ',
-      frequency: ' ',
-      route: ' ',
-      specialInstructions: ' ',
-      tag: MedicationTag.new_,
-    ),
-    MedicationItem(
-      name: ' ',
-      dose: ' ',
-      frequency: ' ',
-      route: ' ',
-      specialInstructions: ' ',
-      tag: MedicationTag.starting,
-    ),
-    MedicationItem(
-      name: ' ',
-      dose: ' ',
-      frequency: ' ',
-      route: ' ',
-      specialInstructions: ' ',
-      tag: MedicationTag.starting,
-      isHighRisk: true,
-    ),
-    MedicationItem(
-      name: ' ',
-      dose: ' ',
-      frequency: ' ',
-      route: ' ',
-      specialInstructions: ' ',
-      tag: MedicationTag.changing,
-      isHighRisk: true,
-    ),
-    MedicationItem(
-      name: ' ',
-      dose: ' ',
-      frequency: ' ',
-      route: ' ',
-      specialInstructions: ' ',
-      tag: MedicationTag.pin,
-      isHighRisk: true,
-    ),
-    MedicationItem(
-      name: ' ',
-      dose: ' ',
-      frequency: ' ',
-      route: ' ',
-      specialInstructions: ' ',
-    ),
-  ];
+  static const _pageSizes = [10, 20, 50, 100];
+
+  List<MedicationRecord>? _items;
+  bool _loading = true;
+  bool _showActive = true;
+  int _page = 1;
+  int _perPage = 10;
+
+  String get _key => 'chart:meds:${widget.patientId}:${widget.chartId}:${widget.episodeId}';
+
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 100),
-        child: Text("Dependency on Forms Builder under development and is not available in the current build!",
-          style: AllNoDataAvailable.customTextStyle(context),),
-      ),
-    );
+  void initState() {
+    super.initState();
+    final cached = EmrDataCache.peek<List<MedicationRecord>>(_key);
+    if (cached != null) {
+      _items = cached;
+      _loading = false;
+    }
+    if (cached == null || EmrDataCache.needsRefresh(_key)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    }
   }
-}
 
-// ── Action Button ─────────────────────────────────────────────────────────────
-class _ActionButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-  const _ActionButton({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: FontSize.s12,
-          fontWeight: FontWeight.w600,
-          color: ColorManager.blueprime,
-          decoration: TextDecoration.underline,
-          decorationColor: ColorManager.blueprime,
-        ),
-      ),
+  Future<void> _load({bool retry = false}) async {
+    if (retry) setState(() => _loading = true);
+    final list = await getPatientMedications(
+      context: context,
+      patientId: widget.patientId,
+      chartId: widget.chartId,
+      episodeId: widget.episodeId,
     );
+    if (!mounted) return;
+    if (list != null) EmrDataCache.put(_key, list);
+    setState(() {
+      if (list != null) _items = list;
+      _loading = false;
+    });
   }
-}
 
-// ── Medications Table ─────────────────────────────────────────────────────────
-class _MedicationsTable extends StatelessWidget {
-  final List<MedicationItem> medications;
-  const _MedicationsTable({required this.medications});
-
-  static Widget _vLine() => Container(width: 1, color: const Color(0xFFE0E0E0));
-
-  static Widget _cell({required Widget child, int flex = 1}) => Expanded(
-    flex: flex,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppPadding.p8, vertical: AppPadding.p10),
-      child: child,
-    ),
-  );
+  int get _activeCount => (_items ?? const <MedicationRecord>[]).where((m) => m.isActive).length;
+  int get _discontinuedCount => (_items ?? const <MedicationRecord>[]).where((m) => !m.isActive).length;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFE0E0E0), width: 1),
-        borderRadius: BorderRadius.circular(AppSize.s4),
-      ),
+    final all = _items;
+    return Padding(
+      padding: const EdgeInsets.all(AppPadding.p20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Table header
-          Container(
-            decoration: const BoxDecoration(
-              color: Color(0xFFF5F5F5),
-              border: Border(
-                  bottom: BorderSide(color: Color(0xFFE0E0E0), width: 1)),
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(AppSize.s4),
-                topRight: Radius.circular(AppSize.s4),
-              ),
-            ),
-            child: IntrinsicHeight(
-              child: Row(
-                children: [
-                  const SizedBox(width: AppSize.s30),
-                  _cell(flex: 3, child: Text('Medication', style: _headerStyle())),
-                  _vLine(),
-                  _cell(flex: 2, child: Text('Dose', style: _headerStyle())),
-                  _vLine(),
-                  _cell(flex: 2, child: Text('Frequency', style: _headerStyle())),
-                  _vLine(),
-                  _cell(flex: 2, child: Text('Route', style: _headerStyle())),
-                  _vLine(),
-                  _cell(flex: 3, child: Text('Special Instructions', style: _headerStyle())),
-                  _vLine(),
-                  const SizedBox(width: AppSize.s32),
-                ],
-              ),
-            ),
-          ),
-
-          // Table rows
-          ...medications.map((med) => _MedicationRow(item: med)),
+          Text('Medications', style: PatientsFormsHeadData.customTextStyle(context)),
+          const SizedBox(height: 4),
+          Text(all == null ? '--' : 'Total Records: ${all.length}', style: PatientsFormsSubData.customTextStyle(context)),
+          const SizedBox(height: AppSizeConst.A20),
+          if (_loading && all == null)
+            const EmrTableShimmer(rows: 6, columns: 6, header: true)
+          else if (all == null)
+            ChartErrorState(what: 'medications', onRetry: () => _load(retry: true))
+          else if (all.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: EmrEmptyState('No medications yet', icon: Icons.medication_outlined),
+            )
+          else
+            _content(all),
         ],
       ),
     );
   }
 
-  TextStyle _headerStyle() => TextStyle(
-    fontSize: FontSize.s11,
-    fontWeight: FontWeight.w700,
-    color: ColorManager.darkgrey,
-  );
-}
-
-// ── Medication Row ────────────────────────────────────────────────────────────
-class _MedicationRow extends StatelessWidget {
-  final MedicationItem item;
-  const _MedicationRow({required this.item});
-
-  static Widget _vLine() => Container(width: 1, color: const Color(0xFFE0E0E0));
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        border:
-        Border(bottom: BorderSide(color: Color(0xFFE0E0E0), width: 1)),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Side tag bar
-            Padding(
-              padding: const EdgeInsets.only(
-                  left: AppPadding.p5,
-                  top: AppPadding.p6,
-                  bottom: AppPadding.p6),
-              child: _TagBar(tag: item.tag),
-            ),
-            const SizedBox(width: AppSize.s8),
-
-            // Medication name + High Risk badge
-            Expanded(
-              flex: 3,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppPadding.p8, vertical: AppPadding.p8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (item.isHighRisk) ...[
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [_HighRiskBadge()],
-                      ),
-                      const SizedBox(height: AppSize.s4),
-                    ],
-                    InkWell(
-                      onTap: () {
-                        showDialog(
-                          context: context,
-                          builder: (_) => const MedicationTabletPopup(),
-                        );
-                      },
-                      child: Text(
-                        item.name,
-                        style: TextStyle(
-                          fontSize: FontSize.s12,
-                          color: ColorManager.blueprime,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            _vLine(),
-
-            // Dose
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppPadding.p8, vertical: AppPadding.p8),
-                child: Text(item.dose,
-                    style: TextStyle(
-                        fontSize: FontSize.s12, color: ColorManager.grey)),
-              ),
-            ),
-
-            _vLine(),
-
-            // Frequency
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppPadding.p8, vertical: AppPadding.p8),
-                child: Text(item.frequency,
-                    style: TextStyle(
-                        fontSize: FontSize.s12, color: ColorManager.grey)),
-              ),
-            ),
-
-            _vLine(),
-
-            // Route
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppPadding.p8, vertical: AppPadding.p8),
-                child: Text(item.route,
-                    style: TextStyle(
-                        fontSize: FontSize.s12, color: ColorManager.grey)),
-              ),
-            ),
-
-            _vLine(),
-
-            // Special Instructions
-            Expanded(
-              flex: 3,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppPadding.p8, vertical: AppPadding.p8),
-                child: Text(
-                  item.specialInstructions,
-                  style: TextStyle(
-                      fontSize: FontSize.s11, color: ColorManager.grey),
-                ),
-              ),
-            ),
-
-            _vLine(),
-
-            // Info icon
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppPadding.p8, vertical: AppPadding.p8),
-              child: Icon(Icons.info_outline,
-                  size: AppSize.s16, color: ColorManager.blueprime),
-            ),
-          ],
+  Widget _content(List<MedicationRecord> all) {
+    final rows = all.where((m) => m.isActive == _showActive).toList();
+    final totalPages = (rows.length / _perPage).ceil().clamp(1, 1 << 30);
+    final page = _page > totalPages ? totalPages : _page;
+    final shown = rows.skip((page - 1) * _perPage).take(_perPage).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        ChartCountPill(
+          label: 'Active',
+          count: _activeCount,
+          selected: _showActive,
+          onTap: () => setState(() {
+            _showActive = true;
+            _page = 1;
+          }),
         ),
+        ChartCountPill(
+          label: 'Discontinued',
+          count: _discontinuedCount,
+          selected: !_showActive,
+          onTap: () => setState(() {
+            _showActive = false;
+            _page = 1;
+          }),
+        ),
+      ]),
+      const SizedBox(height: 14),
+      EmrTableBar(
+        child: Row(children: [
+          Expanded(flex: 4, child: Text('Medication', style: EmrTableBar.titleStyle)),
+          Expanded(flex: 2, child: Text('Dose', style: EmrTableBar.titleStyle)),
+          Expanded(flex: 1, child: Text('Route', style: EmrTableBar.titleStyle)),
+          Expanded(flex: 3, child: Text('Frequency', style: EmrTableBar.titleStyle)),
+          Expanded(flex: 2, child: Text('Started', style: EmrTableBar.titleStyle)),
+          Expanded(flex: 2, child: Text(_showActive ? 'Prescriber' : 'Stopped', style: EmrTableBar.titleStyle)),
+          Expanded(flex: 2, child: Text(_showActive ? 'Status' : 'Prescriber', style: EmrTableBar.titleStyle)),
+        ]),
       ),
-    );
-  }
-}
-
-// ── Tag Bar (colored left side) ───────────────────────────────────────────────
-class _TagBar extends StatelessWidget {
-  final MedicationTag tag;
-  const _TagBar({required this.tag});
-
-  Color get _color {
-    switch (tag) {
-      case MedicationTag.new_:
-        return ColorManager.green;
-      case MedicationTag.starting:
-        return Colors.orange;
-      case MedicationTag.changing:
-        return Colors.blue;
-      case MedicationTag.pin:
-        return Colors.purple;
-      default:
-        return Colors.transparent;
-    }
-  }
-
-  String get _label {
-    switch (tag) {
-      case MedicationTag.new_:
-        return 'New';
-      case MedicationTag.starting:
-        return 'Starting';
-      case MedicationTag.changing:
-        return 'Changing';
-      case MedicationTag.pin:
-        return 'Pin';
-      default:
-        return '';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (tag == MedicationTag.none) return const SizedBox(width: AppSize.s6);
-    return Container(
-      width: AppSize.s15,
-      height: AppSize.s50,
-      decoration: BoxDecoration(
-        color: _color,
-        borderRadius: BorderRadius.circular(AppSize.s2),
-      ),
-      alignment: Alignment.center,
-      child: RotatedBox(
-        quarterTurns: 3,
-        child: Text(
-          _label,
-          style: const TextStyle(
-            fontSize: FontSize.s9,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
+      if (shown.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: EmrEmptyState(
+            _showActive ? 'No active medications' : 'No discontinued medications',
+            icon: Icons.medication_outlined,
           ),
-        ),
+        )
+      else
+        for (final m in shown) MedicationRow(item: m),
+      const SizedBox(height: 10),
+      PaginationControlsWidget(
+        alwaysShow: true,
+        currentPage: page,
+        items: rows,
+        totalItems: rows.length,
+        itemsPerPage: _perPage,
+        pageSizeOptions: _pageSizes,
+        onItemsPerPageChanged: (n) => setState(() {
+          _perPage = n;
+          _page = 1;
+        }),
+        onPreviousPagePressed: () => setState(() => _page = page > 1 ? page - 1 : 1),
+        onPageNumberPressed: (p) => setState(() => _page = p),
+        onNextPagePressed: () => setState(() => _page = page < totalPages ? page + 1 : page),
       ),
-    );
+    ]);
   }
 }
 
-// ── High Risk Badge ───────────────────────────────────────────────────────────
-class _HighRiskBadge extends StatelessWidget {
+String _day(DateTime? t) => t == null ? '-' : DateFormat('MMM d, y').format(t);
+
+class MedicationRow extends StatelessWidget {
+  const MedicationRow({super.key, required this.item});
+  final MedicationRecord item;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding:
-      const EdgeInsets.symmetric(horizontal: AppPadding.p6, vertical: 2),
-      decoration: BoxDecoration(
-        color: ColorManager.red,
-        borderRadius: BorderRadius.circular(AppSize.s4),
-      ),
-      child: const Text(
-        'High Risk',
-        style: TextStyle(
-          fontSize: FontSize.s9,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
-        ),
+    final grey = !item.isActive;
+    Color c(Color active) => grey ? EmrC.ink3 : active;
+    final sub = [
+      if (item.indication != null) item.indication!,
+      if (item.notes != null) item.notes!,
+    ].join(' - ');
+    return Opacity(
+      opacity: grey ? .7 : 1,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: emrRowCardDecoration().copyWith(color: grey ? EmrC.soft : Colors.white),
+        child: Row(children: [
+          Expanded(
+            flex: 4,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                item.name,
+                style: emrT(13, FontWeight.w600, c(EmrC.ink)).copyWith(
+                  decoration: grey ? TextDecoration.lineThrough : TextDecoration.none,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (sub.isNotEmpty) Text(sub, style: emrT(11, FontWeight.w400, EmrC.ink3), maxLines: 2, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          Expanded(flex: 2, child: Text(dash(item.dose), style: emrT(13, FontWeight.w500, c(EmrC.ink)))),
+          Expanded(flex: 1, child: Text(dash(item.route), style: emrT(13, FontWeight.w400, c(EmrC.ink2)))),
+          Expanded(flex: 3, child: Text(dash(item.frequency), style: emrT(13, FontWeight.w400, c(EmrC.ink2)))),
+          Expanded(flex: 2, child: Text(_day(item.startDate), style: emrT(12, FontWeight.w400, c(EmrC.ink2)))),
+          Expanded(
+            flex: 2,
+            child: Text(
+              grey ? _day(item.endDate) : dash(item.prescriber),
+              style: emrT(12, FontWeight.w400, c(EmrC.ink2)),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: grey
+                ? Text(dash(item.prescriber), style: emrT(12, FontWeight.w400, c(EmrC.ink2)), overflow: TextOverflow.ellipsis)
+                : const Align(alignment: Alignment.centerLeft, child: EmrChip('Active', EmrC.completed)),
+          ),
+        ]),
       ),
     );
   }

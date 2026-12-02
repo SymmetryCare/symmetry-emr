@@ -36,3 +36,6 @@ class PatientReferralRepository {
     return '$patientReferral/$patientId$header';
   }
 }
+class PatientMedicationRepo {
+  static String medications = '/patient-medications';
+}

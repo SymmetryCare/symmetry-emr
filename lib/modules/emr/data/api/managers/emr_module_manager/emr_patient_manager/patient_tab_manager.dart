@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_form_emr_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_chart_records.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_tab_data.dart';
 import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
@@ -236,4 +237,60 @@ Future<ApiData> patchTreatmentPause({
       message: AppString.somethingWentWrong,
     );
   }
+}
+/// Lab results of the chart (all of them: the screen filters and pages them
+/// itself). Null when the request fails, so the screen can show an error.
+Future<LabResultsPage?> getLabResults({
+  required BuildContext context,
+  required int patientId,
+  required int chartId,
+  required int episodeId,
+}) async {
+  try {
+    final response = await Api(context).getWithQueryParam(
+      path: PatientPhysicianRepo.patientFormEMR,
+      queryParameters: {
+        'patientId': patientId,
+        'chartId': chartId,
+        'episodeId': episodeId,
+        'formCategory': 'lab_results',
+        'page': 1,
+        'limit': 500,
+      },
+    );
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = response.data;
+      if (data is Map) return LabResultsPage.fromJson(Map<String, dynamic>.from(data));
+    }
+  } catch (e) {
+    debugPrint('getLabResults error >> $e');
+  }
+  return null;
+}
+
+/// Medications of the patient; chart and episode narrow them when given.
+/// Null when the request fails.
+Future<List<MedicationRecord>?> getPatientMedications({
+  required BuildContext context,
+  required int patientId,
+  int? chartId,
+  int? episodeId,
+}) async {
+  try {
+    final response = await Api(context).getWithQueryParam(
+      path: PatientMedicationRepo.medications,
+      queryParameters: {
+        'patientId': patientId,
+        if (chartId != null && chartId > 0) 'chartId': chartId,
+        if (episodeId != null && episodeId > 0) 'episodeId': episodeId,
+      },
+    );
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = response.data;
+      if (data is Map) return parseMedications(Map<String, dynamic>.from(data));
+    }
+  } catch (e) {
+    debugPrint('getPatientMedications error >> $e');
+  }
+  return null;
 }
