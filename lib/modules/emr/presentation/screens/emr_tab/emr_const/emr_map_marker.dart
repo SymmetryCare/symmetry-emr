@@ -85,11 +85,25 @@ class EmrMapMarkers {
   }
 
   static Future<BitmapDescriptor> _draw(Uint8List? photo, String name, int number, Color ring, bool highlighted) async {
-    final double size = highlighted ? 68 : 56;
-    const double pad = 7; // room for the number badge outside the circle
-    final double d = size - pad; // circle box
-    final center = Offset(pad / 2 + d / 2, size - pad / 2 - d / 2);
-    final r = d / 2;
+    // The photo circle is d wide; the number sits in a solid status-coloured
+    // pill (about 40% of d high) on its lower-right edge, so the face stays
+    // clear and the number reads at normal zoom.
+    final double d = highlighted ? 64 : 52;
+    final double r = d / 2;
+    const double margin = 4;
+    final label = TextPainter(
+      text: TextSpan(
+        text: '$number',
+        style: TextStyle(color: Colors.white, fontSize: d * 0.30, fontWeight: FontWeight.w800, height: 1.0),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final double pillH = d * 0.42;
+    final double pillW = (label.width + pillH * 0.7).clamp(pillH, 200.0);
+    final center = Offset(margin + r, margin + r);
+    final pillCenter = Offset(center.dx + r * 0.80, center.dy + r * 0.80);
+    final double w = (pillCenter.dx + pillW / 2 + margin).ceilToDouble();
+    final double h = (pillCenter.dy + pillH / 2 + margin).ceilToDouble();
     try {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
@@ -97,14 +111,16 @@ class EmrMapMarkers {
       if (highlighted) {
         canvas.drawCircle(
             center,
-            r + 2,
+            r + 1,
             Paint()
               ..color = const Color(0xFFFFC107)
               ..style = PaintingStyle.stroke
               ..strokeWidth = 4);
       }
-      // soft shadow
-      canvas.drawCircle(center.translate(0, 1.5), r - 1, Paint()..color = Colors.black.withValues(alpha: 0.25));
+      // drop shadow
+      canvas.drawCircle(center.translate(0, 2), r - 1, Paint()
+        ..color = Colors.black.withValues(alpha: 0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
 
       final circle = Rect.fromCircle(center: center, radius: r - 2);
       canvas.save();
@@ -121,9 +137,10 @@ class EmrMapMarkers {
       if (image != null) {
         paintImage(canvas: canvas, rect: circle, image: image, fit: BoxFit.cover);
       } else {
+        canvas.drawRect(circle, Paint()..color = Colors.white);
         canvas.drawRect(circle, Paint()..color = ring.withValues(alpha: 0.18));
         final tp = TextPainter(
-          text: TextSpan(text: _initials(name), style: TextStyle(color: ring, fontSize: d * 0.36, fontWeight: FontWeight.w700)),
+          text: TextSpan(text: _initials(name), style: TextStyle(color: ring, fontSize: d * 0.34, fontWeight: FontWeight.w700)),
           textDirection: TextDirection.ltr,
         )..layout();
         tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
@@ -136,29 +153,25 @@ class EmrMapMarkers {
           r - 2,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
+            ..strokeWidth = 4.5
             ..color = ring);
 
-      // visit-number badge, top right
-      final badgeR = highlighted ? 11.0 : 10.0;
-      final badge = Offset(size - badgeR - 1, badgeR + 1);
-      canvas.drawCircle(badge, badgeR, Paint()..color = ring);
-      canvas.drawCircle(
-          badge,
-          badgeR,
+      // number pill: shadow, solid status colour, white outline, white bold number
+      final pill = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: pillCenter, width: pillW, height: pillH), Radius.circular(pillH / 2));
+      canvas.drawRRect(pill.shift(const Offset(0, 1.5)), Paint()
+        ..color = Colors.black.withValues(alpha: 0.4)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+      canvas.drawRRect(pill, Paint()..color = ring);
+      canvas.drawRRect(
+          pill,
           Paint()
             ..color = Colors.white
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2);
-      final label = TextPainter(
-        text: TextSpan(
-            text: '$number',
-            style: TextStyle(color: Colors.white, fontSize: number > 99 ? 8 : (number > 9 ? 10 : 12), fontWeight: FontWeight.w800)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      label.paint(canvas, Offset(badge.dx - label.width / 2, badge.dy - label.height / 2));
+            ..strokeWidth = 2.5);
+      label.paint(canvas, Offset(pillCenter.dx - label.width / 2, pillCenter.dy - label.height / 2));
 
-      final img = await recorder.endRecording().toImage(size.toInt(), size.toInt());
+      final img = await recorder.endRecording().toImage(w.toInt(), h.toInt());
       final png = await img.toByteData(format: ui.ImageByteFormat.png);
       if (png != null) return BitmapDescriptor.bytes(png.buffer.asUint8List());
     } catch (e) {
