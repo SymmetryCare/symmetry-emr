@@ -146,6 +146,13 @@ class _EMRCalendarScreenState extends State<EMRCalendarScreen> with EmrTabShown 
     });
   }
 
+  /// The calendar's refresh button: the months on screen are fetched again.
+  void _refreshVisible() {
+    for (final key in _visibleKeys) {
+      if (!_inFlight.contains(key)) _fetchMonth(_dateOf(key));
+    }
+  }
+
   /// The range on screen is still loading some month for the first time.
   bool get _visibleLoading => _visibleKeys.any((k) => _inFlight.contains(k) && !_months.containsKey(k));
 
@@ -209,6 +216,7 @@ class _EMRCalendarScreenState extends State<EMRCalendarScreen> with EmrTabShown 
                               visits: _visits,
                               nav: _calendarNav,
                               onRangeChanged: _ensureRange,
+                              onRefresh: _refreshVisible,
                             )
                           : MapView(
                               visits: _visits,

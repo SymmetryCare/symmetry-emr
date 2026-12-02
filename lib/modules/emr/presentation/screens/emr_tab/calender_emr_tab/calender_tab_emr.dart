@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_visit_calendar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
@@ -37,19 +38,20 @@ class CalendarView extends StatefulWidget {
   /// visits for it (once; loaded months are kept).
   final void Function(DateTime from, DateTime to)? onRangeChanged;
 
-  const CalendarView({super.key, required this.visits, this.nav, this.onRangeChanged});
+  /// The calendar's refresh button: load the visits on screen again.
+  final VoidCallback? onRefresh;
+
+  const CalendarView({super.key, required this.visits, this.nav, this.onRangeChanged, this.onRefresh});
   @override
   State<CalendarView> createState() => _CalendarViewState();
 }
 
 class _CalendarViewState extends State<CalendarView> {
   final ScrollController _horizontalScrollController = ScrollController();
-  ScrollController? _weekScroll;
   bool _isMonth = false;
+  bool _isDay = false;
   DateTime _currentDate = DateTime.now();
 
-  static const double _hourHeight = 96.0;
-  static const double _headerHeight = 60.0;
   static const int _startHour = 0;
 
   /// "yyyy-MM-dd" -> holiday
@@ -61,17 +63,6 @@ class _CalendarViewState extends State<CalendarView> {
     _isMonth = widget.nav?.isMonth ?? false;
     _currentDate = widget.nav?.date ?? ClinicTime.now();
     _buildHolidayMap();
-    // Open the week just above its first visit (7 AM when there is none), so
-    // the visits are on screen without scrolling, like RIS.
-    int? first;
-    for (final v in widget.visits) {
-      final t = ClinicTime.parse(v.visiteDateTimeFrom);
-      if (t == null) continue;
-      final m = t.hour * 60 + t.minute;
-      if (first == null || m < first) first = m;
-    }
-    final minute = ((first ?? 7 * 60) - 30).clamp(0, 24 * 60 - 60);
-    _weekScroll = ScrollController(initialScrollOffset: minute / 60.0 * _hourHeight);
   }
 
   String? _lastRange;
@@ -112,7 +103,6 @@ class _CalendarViewState extends State<CalendarView> {
 
   @override
   void dispose() {
-    _weekScroll?.dispose();
     _horizontalScrollController.dispose();
     super.dispose();
   }
@@ -248,10 +238,24 @@ class _CalendarViewState extends State<CalendarView> {
   @override
   Widget build(BuildContext context) {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    final hours = List.generate(24, (i) => i + _startHour);
-    final ws = _weekStart;
     final now = ClinicTime.now();
     _notifyRange();
+
+    if (!_isMonth) {
+      // Week and Day are RIS's visit calendar, ported (emr_visit_calendar.dart).
+      return EmrVisitCalendar(
+        visits: widget.visits,
+        view: _isDay ? 'Day' : 'Week',
+        onView: (v) => setState(() {
+          _isMonth = v == 'Month';
+          _isDay = v == 'Day';
+        }),
+        day: _currentDate,
+        onDayChanged: (d) => setState(() => _currentDate = d),
+        onOpenVisit: _openVisitDetails,
+        onRefresh: widget.onRefresh,
+      );
+    }
 
     final List<int?> monthCells = [
       ...List.filled(_monthStartWeekday, null),
@@ -336,9 +340,7 @@ class _CalendarViewState extends State<CalendarView> {
                         children: [
                           Expanded(
                             flex: 6,
-                            child: _isMonth
-                                ? _buildMonthGrid(days, now, monthCells)
-                                : _buildWeekGrid(days, hours, ws, now),
+                            child: _buildMonthGrid(days, now, monthCells),
                           ),
                           if (_isMonth)
                             Expanded(flex: 2, child: _buildMonthList()),
@@ -412,225 +414,6 @@ class _CalendarViewState extends State<CalendarView> {
         }).toList(),
       ),
     );
-  }
-
-  // ── WEEK GRID ────────────────────────────────────────────────────────────
-  Widget _buildWeekGrid(
-      List<String> days, List<int> hours, DateTime ws, DateTime now) {
-    return Column(
-      children: [
-        Expanded(
-          child: ScrollConfiguration(
-            behavior:
-            ScrollConfiguration.of(context).copyWith(scrollbars: false),
-            child: SingleChildScrollView(
-              controller: _weekScroll,
-              child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // hour gutter
-                    SizedBox(
-                      width: 40,
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            const SizedBox(height: _headerHeight),
-                            ...hours.map((h) => SizedBox(
-                              height: _hourHeight,
-                              child: Padding(
-                                padding:
-                                const EdgeInsets.only(right: 6, top: 2),
-                                child: Text(
-                                  _hourLabel(h),
-                                  style: const TextStyle(
-                                      fontSize: 10, color: Colors.grey),
-                                ),
-                              ),
-                            )),
-                          ]),
-                    ),
-                    Expanded(
-                      child: Column(children: [
-                        // ── day headers ──────────────────────────────────
-                        Row(
-                          children: List.generate(7, (i) {
-                            final d = ws.add(Duration(days: i));
-                            final isToday = d.year == now.year &&
-                                d.month == now.month &&
-                                d.day == now.day;
-                            final holiday = _holidayFor(d);
-                            final isHoliday = holiday != null;
-
-                            return Expanded(
-                              child: Tooltip(
-                                message: isHoliday ? holiday.holidayName : '',
-                                child: Container(
-                                  height: _headerHeight,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: isHoliday
-                                        ? HolidayStyle.cellBg
-                                        : Colors.blue.shade50,
-                                    border: isHoliday
-                                        ? Border.all(
-                                        color: HolidayStyle.border,
-                                        width: 1)
-                                        : null,
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      // weekday name — red when it's a holiday
-                                      Text(
-                                        days[i],
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: isHoliday
-                                              ? FontWeight.w700
-                                              : FontWeight.w600,
-                                          color: isHoliday
-                                              ? HolidayStyle.text
-                                              : Colors.grey.shade600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Container(
-                                        width: 24,
-                                        height: 24,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: isToday
-                                              ? ColorManager.blueprime
-                                              : Colors.transparent,
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Text('${d.day}',
-                                            style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: isHoliday
-                                                    ? FontWeight.w700
-                                                    : FontWeight.w600,
-                                                color: isToday
-                                                    ? Colors.white
-                                                    : (isHoliday
-                                                    ? HolidayStyle.text
-                                                    : Colors
-                                                    .grey.shade600))),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          }),
-                        ),
-
-                        // ── hour columns ─────────────────────────────────
-                        SizedBox(
-                          height: _hourHeight * hours.length,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: List.generate(7, (col) {
-                              final colDate = ws.add(Duration(days: col));
-                              final dayVisits = _visitsForDate(colDate);
-                              final isHolidayCol = _holidayFor(colDate) != null;
-
-                              return Expanded(
-                                child: Stack(children: [
-                                  Column(
-                                    children: hours
-                                        .map((_) => Container(
-                                      height: _hourHeight,
-                                      decoration: BoxDecoration(
-                                        color: isHolidayCol
-                                            ? HolidayStyle.cellBg
-                                            : Colors.transparent,
-                                        border: Border.all(
-                                          color: const Color(0xFFE0E0E0),
-                                          width: 0.8,
-                                        ),
-                                      ),
-                                    ))
-                                        .toList(),
-                                  ),
-                                  Positioned.fill(child: _buildDayEvents(dayVisits)),
-                                ]),
-                              );
-                            }),
-                          ),
-                        ),
-                      ]),
-                    ),
-                  ]),
-            ),
-          ),
-        ),
-        // ── Holiday names + dates for the visible week ────────────────────
-        _buildHolidayLegend(_holidaysThisWeek),
-      ],
-    );
-  }
-
-  /// One day's visits as RIS-style cards at their time; visits that overlap
-  /// share the width side by side instead of covering each other.
-  Widget _buildDayEvents(List<ClinicianCalendarVisitData> visits) {
-    final items = <_PlacedVisit>[];
-    for (final v in visits) {
-      final start = ClinicTime.parse(v.visiteDateTimeFrom);
-      if (start == null) continue;
-      var end = ClinicTime.parse(v.visitDateTimeTo) ?? start.add(const Duration(hours: 1));
-      if (!end.isAfter(start)) end = start.add(const Duration(minutes: 30));
-      final top = (start.hour * 60 + start.minute) / 60.0 * _hourHeight;
-      final height = ((end.difference(start).inMinutes) / 60.0 * _hourHeight - 3).clamp(48.0, 100000.0);
-      items.add(_PlacedVisit(v, top, top + height));
-    }
-    items.sort((a, b) => a.top.compareTo(b.top));
-    // Lanes: a visit goes in the first lane free at its start; a cluster is a
-    // run of visits that overlap, and its lanes split the width.
-    var cluster = <_PlacedVisit>[];
-    final laneEnds = <double>[];
-    void close() {
-      for (final p in cluster) {
-        p.lanes = laneEnds.length;
-      }
-      cluster = [];
-      laneEnds.clear();
-    }
-
-    for (final p in items) {
-      if (laneEnds.isNotEmpty && p.top >= laneEnds.reduce((a, b) => a > b ? a : b)) close();
-      var lane = laneEnds.indexWhere((e) => e <= p.top);
-      if (lane < 0) {
-        laneEnds.add(p.bottom);
-        lane = laneEnds.length - 1;
-      } else {
-        laneEnds[lane] = p.bottom;
-      }
-      p.lane = lane;
-      cluster.add(p);
-    }
-    close();
-
-    return LayoutBuilder(builder: (context, box) {
-      return Stack(children: [
-        for (final p in items)
-          Positioned(
-            top: p.top + 1,
-            height: p.bottom - p.top,
-            left: box.maxWidth * p.lane / p.lanes + 2,
-            width: box.maxWidth / p.lanes - 4,
-            child: InkWell(
-              splashColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              hoverColor: Colors.transparent,
-              onTap: () => _openVisitDetails(p.visit.visitId!),
-              child: _WeekApptCard(visit: p.visit, height: p.bottom - p.top),
-            ),
-          ),
-      ]);
-    });
   }
 
   // ── MONTH GRID ───────────────────────────────────────────────────────────
@@ -1124,107 +907,6 @@ class _MonthGridCellState extends State<_MonthGridCell> {
 /// the visit type ("SOC") and — as height allows — the patient name and
 /// remaining details stacked underneath, instead of collapsing into a blank
 /// colored bar with no readable text.
-class _PlacedVisit {
-  final ClinicianCalendarVisitData visit;
-  final double top;
-  final double bottom;
-  int lane = 0;
-  int lanes = 1;
-  _PlacedVisit(this.visit, this.top, this.bottom);
-}
-
-/// A visit in the week grid, RIS style: a white card with a bar and dot in
-/// the status colour, the patient, the time range and the visit type.
-class _WeekApptCard extends StatelessWidget {
-  final ClinicianCalendarVisitData visit;
-  final double height;
-  const _WeekApptCard({required this.visit, required this.height});
-
-  String _fmt(DateTime dt) => ClinicTime.time12(dt);
-
-  @override
-  Widget build(BuildContext context) {
-    final type = visit.visitTypeName ?? '';
-    final look = emrStatusLook(emrVisitStatus(
-        completed: visit.isVisitCompleted == true,
-        missed: visit.isVisitMissed == true,
-        onWay: visit.onWay == true));
-    final start = ClinicTime.parse(visit.visiteDateTimeFrom);
-    final end = ClinicTime.parse(visit.visitDateTimeTo);
-    final timeLabel = (start != null && end != null) ? '${_fmt(start)} – ${_fmt(end)}' : '';
-    final name = visit.patientName ?? '';
-
-    final roomy = height >= 64;
-    return Tooltip(
-      message: [
-        name,
-        if (timeLabel.isNotEmpty) timeLabel,
-        if (type.isNotEmpty) type,
-        look.label,
-      ].join('\n'),
-      waitDuration: const Duration(milliseconds: 300),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: look.color.withValues(alpha: .35)),
-          boxShadow: const [BoxShadow(color: Color(0x14101828), blurRadius: 3, offset: Offset(0, 1))],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(width: 4, color: look.color),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
-              child: ClipRect(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    if (roomy) ...[
-                      EmrAvatar(url: visit.patientImgUrl, name: name, radius: 9, color: look.color),
-                      const SizedBox(width: 5),
-                    ],
-                    Expanded(
-                      child: Text(name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(12.5, FontWeight.w700)),
-                    ),
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(color: look.color, shape: BoxShape.circle),
-                    ),
-                  ]),
-                  if (timeLabel.isNotEmpty)
-                    Text(timeLabel,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(11, FontWeight.w500, EmrC.ink3)),
-                  if (type.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Row(children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(color: apptAccent(type), borderRadius: BorderRadius.circular(4)),
-                        child: Text(type, style: emrT(10, FontWeight.w700, Colors.white)),
-                      ),
-                      if (roomy && (visit.primaryDiagnosis ?? '').isNotEmpty) ...[
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(visit.primaryDiagnosis!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: emrT(11, FontWeight.w500, EmrC.ink2)),
-                        ),
-                      ],
-                    ]),
-                  ],
-                ]),
-              ),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
 // ── Month List Card ──────────────────────────────────────────────────────────
 class _MonthListCard extends StatefulWidget {
   final ClinicianCalendarVisitData visit;

@@ -1,0 +1,854 @@
+import 'package:calendar_view/calendar_view.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:intl/intl.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+
+// A port of RIS's visit calendar (symmetry-ris:
+// sm_calender/widget/ris_visit_calendar.dart) for the EMR Calendar tab: the
+// same calendar_view Week / Day grid, one card per time slot that groups the
+// visits of that slot ("5 visits · 7:00 AM") with a compact row per visit
+// (type tag, patient, status dot), the day header with its visit count, the
+// toolbar with legend, count, Today and view switch, and RIS's deferred
+// building of cards so a day with ~50 visits opens at once.
+//
+// What differs from RIS: the visits come from EMR's clinician calendar (the
+// screen loads and keeps them per month), times are the clinic wall-clock
+// ([ClinicTime]), the type tag is the visit type (the clinician calendar does
+// not send a discipline), a tap opens EMR's visit details page, and there is
+// a Month view (EMR's own grid, shown by the Calendar screen).
+
+TextStyle _t(double size, [FontWeight weight = FontWeight.w400, Color color = EmrC.ink]) => emrT(size, weight, color);
+
+String _time(DateTime d) => DateFormat('h:mm a').format(d);
+
+/// One visit of the clinician calendar, as this calendar draws it.
+class EmrCalVisit {
+  final ClinicianCalendarVisitData raw;
+  final int visitId;
+  final String patientName;
+  final String photoUrl;
+  final String type;
+  final String diagnosis;
+  final DateTime start;
+  final DateTime end;
+  final EmrVisitStatus status;
+
+  EmrCalVisit._(this.raw, this.visitId, this.patientName, this.photoUrl, this.type, this.diagnosis, this.start, this.end,
+      this.status);
+
+  /// Null when the visit has no readable start.
+  static EmrCalVisit? from(ClinicianCalendarVisitData v) {
+    final start = ClinicTime.parse(v.visiteDateTimeFrom);
+    if (start == null) return null;
+    var end = ClinicTime.parse(v.visitDateTimeTo) ?? start.add(const Duration(hours: 1));
+    if (!end.isAfter(start)) end = start.add(const Duration(minutes: 30));
+    return EmrCalVisit._(
+      v,
+      v.visitId ?? 0,
+      v.patientName ?? '',
+      v.patientImgUrl ?? '',
+      v.visitTypeName ?? '',
+      v.primaryDiagnosis ?? '',
+      start,
+      end,
+      emrVisitStatus(completed: v.isVisitCompleted == true, missed: v.isVisitMissed == true, onWay: v.onWay == true),
+    );
+  }
+
+  Color get color => emrStatusLook(status).color;
+
+  /// Colour of the type tag (SOC, RECERT, ...).
+  Color get tagColor {
+    switch (type.toUpperCase()) {
+      case 'SOC':
+        return const Color(0xFF2E7D32);
+      case 'RECERT':
+        return const Color(0xFF1565C0);
+      case 'PRN':
+        return const Color(0xFF6A1B9A);
+      case 'ROC':
+        return const Color(0xFFBF360C);
+      default:
+        return EmrC.brand;
+    }
+  }
+}
+
+String _range(EmrCalVisit v) => '${_time(v.start)} – ${_time(v.end)}';
+
+/// The Calendar tab's Week / Day calendar (RIS style).
+class EmrVisitCalendar extends StatefulWidget {
+  final List<ClinicianCalendarVisitData> visits;
+
+  /// 'Day', 'Week' or 'Month' (Month is drawn by the screen, not here).
+  final String view;
+  final ValueChanged<String> onView;
+
+  /// The day on screen, and a day picked or paged to.
+  final DateTime day;
+  final ValueChanged<DateTime> onDayChanged;
+
+  /// A visit was tapped: open its details.
+  final ValueChanged<int> onOpenVisit;
+
+  /// The refresh button; null while loading.
+  final VoidCallback? onRefresh;
+  final bool loading;
+
+  const EmrVisitCalendar({
+    super.key,
+    required this.visits,
+    required this.view,
+    required this.onView,
+    required this.day,
+    required this.onDayChanged,
+    required this.onOpenVisit,
+    this.onRefresh,
+    this.loading = false,
+  });
+
+  @override
+  State<EmrVisitCalendar> createState() => _EmrVisitCalendarState();
+}
+
+class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
+  final _VisitEvents _events = _VisitEvents();
+  final Map<String, Widget> _tileMemo = {};
+  List<EmrCalVisit> _visits = const [];
+  String _signature = '';
+  GlobalKey<WeekViewState<EmrCalVisit>> _weekKey = GlobalKey();
+  GlobalKey<DayViewState<EmrCalVisit>> _dayKey = GlobalKey();
+  late DateTime _day = widget.day;
+  double? _anchor;
+
+  static const double _perMinute = 1.6;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant EmrVisitCalendar old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.visits, widget.visits)) _load();
+    final d = DateTime(widget.day.year, widget.day.month, widget.day.day);
+    if (d != _day) {
+      _day = d;
+      _jump(d);
+    }
+  }
+
+  void _load() {
+    final list = [
+      for (final v in widget.visits)
+        if (EmrCalVisit.from(v) case final c?) c
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    final sig = list.map(_signatureOf).join(';');
+    if (sig == _signature) return; // the same visits: nothing to redraw
+    _signature = sig;
+    _visits = list;
+    if (_tileMemo.length > 3000) _tileMemo.clear();
+    _events.replaceAll([
+      for (final v in list)
+        CalendarEventData<EmrCalVisit>(
+          title: v.patientName,
+          description: v.type,
+          date: DateTime(v.start.year, v.start.month, v.start.day),
+          startTime: v.start,
+          endTime: v.end,
+          color: v.color,
+          event: v,
+        ),
+    ]);
+    if (_anchor == null && list.isNotEmpty) {
+      // Open just above the first visit; a fresh grid at that offset.
+      _anchor = _scrollOffset;
+      _weekKey = GlobalKey();
+      _dayKey = GlobalKey();
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Just above the first visit (7 AM when there is none), so the visits are
+  /// on screen without scrolling.
+  double get _scrollOffset {
+    int? minute;
+    for (final v in _visits) {
+      final m = v.start.hour * 60 + v.start.minute;
+      if (minute == null || m < minute) minute = m;
+    }
+    return ((minute ?? 7 * 60) - 30).clamp(0, 24 * 60).toDouble() * _perMinute;
+  }
+
+  void _jump(DateTime d) {
+    _weekKey.currentState?.jumpToWeek(d);
+    _dayKey.currentState?.jumpToDate(d);
+  }
+
+  @override
+  void dispose() {
+    _events.dispose();
+    super.dispose();
+  }
+
+  void _paged(DateTime date) {
+    final d = DateTime(date.year, date.month, date.day);
+    if (d == _day) return;
+    _day = d;
+    widget.onDayChanged(d);
+  }
+
+  void _open(EmrCalVisit v) => widget.onOpenVisit(v.visitId);
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final day = widget.view == 'Day';
+      final count = _countInView();
+      return Container(
+        color: Colors.white,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Toolbar(
+            view: widget.view,
+            onView: widget.onView,
+            onToday: () {
+              final n = ClinicTime.today();
+              _day = n;
+              _jump(n);
+              widget.onDayChanged(n);
+            },
+            count: count,
+            day: day,
+            onRefresh: widget.loading ? null : widget.onRefresh,
+            narrow: box.maxWidth < 1000,
+          ),
+          Expanded(
+            child: CalendarControllerProvider<EmrCalVisit>(
+              controller: _events,
+              child: day ? _dayView(box.maxWidth) : _weekView(box.maxWidth),
+            ),
+          ),
+        ]),
+      );
+    });
+  }
+
+  int _countInView() {
+    if (widget.view == 'Day') {
+      return _visits.where((v) => DateUtils.isSameDay(v.start, _day)).length;
+    }
+    final monday = DateTime(_day.year, _day.month, _day.day - (_day.weekday - 1));
+    final end = monday.add(const Duration(days: 7));
+    return _visits.where((v) => !v.start.isBefore(monday) && v.start.isBefore(end)).length;
+  }
+
+  HeaderStyle get _headerStyle => HeaderStyle(
+        decoration: const BoxDecoration(color: Color(0xffeaf4fb)),
+        headerTextStyle: _t(15, FontWeight.w600),
+        // ignore: deprecated_member_use
+        leftIcon: const Icon(Icons.chevron_left, color: EmrC.ink2),
+        // ignore: deprecated_member_use
+        rightIcon: const Icon(Icons.chevron_right, color: EmrC.ink2),
+      );
+
+  Widget _timeLine(DateTime date) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Text(DateFormat('h a').format(date), textAlign: TextAlign.right, style: _t(11, FontWeight.w500, EmrC.ink3)),
+      );
+
+  Widget _weekView(double width) {
+    return WeekView<EmrCalVisit>(
+      key: _weekKey,
+      controller: _events,
+      width: width,
+      initialDay: _day,
+      minDay: DateTime(2000),
+      maxDay: DateTime(2100),
+      heightPerMinute: _perMinute,
+      scrollOffset: _anchor ?? _scrollOffset,
+      timeLineWidth: width < 900 ? 56 : 72,
+      timeLineBuilder: _timeLine,
+      eventArranger: const MergeEventArranger<EmrCalVisit>(),
+      eventTileBuilder: _tile,
+      showLiveTimeLineInAllDays: false,
+      headerStringBuilder: (date, {secondaryDate}) => secondaryDate == null
+          ? DateFormat('MMM d, yyyy').format(date)
+          : '${DateFormat('MMM d').format(date)} – ${DateFormat('MMM d, yyyy').format(secondaryDate)}',
+      headerStyle: _headerStyle,
+      weekTitleHeight: 66,
+      weekDayBuilder: _weekDay,
+      onPageChange: (date, _) => _paged(date),
+    );
+  }
+
+  Widget _dayView(double width) {
+    return DayView<EmrCalVisit>(
+      key: _dayKey,
+      controller: _events,
+      width: width,
+      initialDay: _day,
+      minDay: DateTime(2000),
+      maxDay: DateTime(2100),
+      heightPerMinute: _perMinute,
+      scrollOffset: _anchor ?? _scrollOffset,
+      timeLineWidth: width < 900 ? 56 : 72,
+      timeLineBuilder: _timeLine,
+      eventArranger: const MergeEventArranger<EmrCalVisit>(),
+      eventTileBuilder: _tile,
+      dateStringBuilder: (date, {secondaryDate}) => DateFormat('EEEE, MMM d, yyyy').format(date),
+      headerStyle: _headerStyle,
+      onPageChange: (date, _) => _paged(date),
+    );
+  }
+
+  Widget _weekDay(DateTime date) {
+    final now = ClinicTime.now();
+    final today = DateUtils.isSameDay(date, now);
+    final count = _visits.where((v) => DateUtils.isSameDay(v.start, date)).length;
+    return Tooltip(
+      message: '$count visit${count == 1 ? '' : 's'}',
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(DateFormat('EEE').format(date).toUpperCase(), style: _t(12, FontWeight.w600, EmrC.ink3)),
+          const SizedBox(width: 6),
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: today ? EmrC.brand : Colors.transparent, shape: BoxShape.circle),
+            child: Text('${date.day}', style: _t(14, FontWeight.w700, today ? Colors.white : EmrC.ink)),
+          ),
+          if (count > 0) ...[
+            const SizedBox(width: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(color: const Color(0xffeaf4fb), borderRadius: BorderRadius.circular(999)),
+              child: Text('$count', style: _t(11, FontWeight.w700, EmrC.brand)),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _tile(DateTime date, List<CalendarEventData<EmrCalVisit>> events, Rect boundary, DateTime start, DateTime end) {
+    final visits = [
+      for (final e in events)
+        if (e.event != null) e.event!
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    if (visits.isEmpty) return const SizedBox.shrink();
+    final key = '${boundary.width.round()}x${boundary.height.round()}|${visits.map(_signatureOf).join(';')}';
+    return _tileMemo[key] ??= _SlotCard(
+      visits: visits,
+      height: boundary.height,
+      width: boundary.width,
+      onOpen: _open,
+      onOpenSlot: (list) => _showSlotVisits(context, list),
+    );
+  }
+
+  void _showSlotVisits(BuildContext context, List<EmrCalVisit> visits) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.all(20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 520, maxHeight: MediaQuery.of(ctx).size.height * .8),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                    '${visits.length} visits · ${DateFormat('EEE, MMM d').format(visits.first.start)}, ${_time(visits.first.start)}',
+                    style: _t(16, FontWeight.w600),
+                  ),
+                ),
+                IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: EmrC.ink3)),
+              ]),
+            ),
+            const Divider(height: 1, color: EmrC.line),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                itemCount: visits.length,
+                separatorBuilder: (_, __) => const Divider(height: 1, color: EmrC.line, indent: 20, endIndent: 20),
+                itemBuilder: (_, i) {
+                  final v = visits[i];
+                  final look = emrStatusLook(v.status);
+                  return ListTile(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _open(v);
+                    },
+                    leading: EmrAvatar(url: v.photoUrl, name: v.patientName, radius: 20, color: v.color),
+                    title: Text(v.patientName, style: _t(14, FontWeight.w600)),
+                    subtitle: Text('${_range(v)}${v.type.isNotEmpty ? ' · ${v.type}' : ''}',
+                        style: _t(12, FontWeight.w400, EmrC.ink2)),
+                    trailing: EmrChip(look.label, look.color),
+                  );
+                },
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// ───────────────────────────── toolbar ─────────────────────────────
+
+class _Toolbar extends StatelessWidget {
+  final String view;
+  final ValueChanged<String> onView;
+  final VoidCallback onToday;
+  final int count;
+  final bool day;
+  final VoidCallback? onRefresh;
+  final bool narrow;
+  const _Toolbar({
+    required this.view,
+    required this.onView,
+    required this.onToday,
+    required this.count,
+    required this.day,
+    required this.onRefresh,
+    required this.narrow,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final controls = Row(mainAxisSize: MainAxisSize.min, children: [
+      Text('$count visit${count == 1 ? '' : 's'} ${day ? 'today' : 'this week'}', style: _t(12, FontWeight.w500, EmrC.ink3)),
+      const SizedBox(width: 4),
+      IconButton(
+        tooltip: 'Refresh visits',
+        onPressed: onRefresh,
+        visualDensity: VisualDensity.compact,
+        icon: const Icon(Icons.refresh, size: 18, color: EmrC.ink2),
+      ),
+      const SizedBox(width: 4),
+      EmrTodayButton(onPressed: onToday),
+      const SizedBox(width: 8),
+      EmrSegmented(options: const ['Day', 'Week', 'Month'], value: view, onChanged: onView),
+    ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      child: narrow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [controls, const SizedBox(height: 8), const EmrStatusLegend()])
+          : Row(children: [const Expanded(child: EmrStatusLegend()), controls]),
+    );
+  }
+}
+
+// ───────────────────────────── cards ──────────────────────────────
+
+class _SlotCard extends StatelessWidget {
+  final List<EmrCalVisit> visits;
+  final double height;
+  final double width;
+  final ValueChanged<EmrCalVisit> onOpen;
+  final ValueChanged<List<EmrCalVisit>> onOpenSlot;
+  const _SlotCard(
+      {required this.visits, required this.height, required this.width, required this.onOpen, required this.onOpenSlot});
+
+  @override
+  Widget build(BuildContext context) {
+    final first = visits.first;
+    final single = visits.length == 1;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(2, 1, 2, 1),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: (single ? first.color : EmrC.brand).withValues(alpha: .35)),
+        boxShadow: const [BoxShadow(color: Color(0x14101828), blurRadius: 3, offset: Offset(0, 1))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: single ? _single(context, first) : _ManyVisits(visits: visits, height: height, width: width, onOpen: onOpen, onOpenSlot: onOpenSlot),
+    );
+  }
+
+  Widget _single(BuildContext context, EmrCalVisit v) {
+    return _Deferred(
+      key: ValueKey('${_signatureOf(v)}|${height.round()}'),
+      placeholder: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(width: 4, color: v.color),
+        const Expanded(child: ColoredBox(color: Color(0xfff6f8fb))),
+      ]),
+      builder: () => _singleContent(v),
+    );
+  }
+
+  Widget _singleContent(EmrCalVisit v) {
+    final roomy = height >= 56;
+    return Tooltip(
+      message: '${v.patientName} · ${_range(v)}${v.type.isNotEmpty ? ' · ${v.type}' : ''}',
+      waitDuration: const Duration(milliseconds: 400),
+      child: _Tap(
+        onTap: () => onOpen(v),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(width: 4, color: v.color),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(v.patientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12.5, FontWeight.w700)),
+                  ),
+                  _Dot(8, v.color),
+                ]),
+                if (roomy || height >= 36)
+                  Text(_range(v), maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11, FontWeight.w500, EmrC.ink3)),
+                if (roomy) ...[
+                  const SizedBox(height: 3),
+                  Row(children: [
+                    if (v.type.isNotEmpty) _Badge(v.type, v.tagColor),
+                    if (v.type.isNotEmpty) const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(v.diagnosis,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11, FontWeight.w500, EmrC.ink2)),
+                    ),
+                  ]),
+                ],
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  final double size;
+  final Color color;
+  const _Dot(this.size, this.color);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: DecoratedBox(decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+      );
+}
+
+class _Badge extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _Badge(this.text, this.color);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
+        child: Text(text, style: _t(10, FontWeight.w700, Colors.white)),
+      );
+}
+
+/// The body of a card holding several visits: a header ("12 visits ·
+/// 9:00 AM"), a compact row per visit that fits, then "+N more". One pointer
+/// area for the whole card works out which row is under the pointer (as in
+/// RIS), which is much cheaper than a handler per row.
+class _ManyVisits extends StatefulWidget {
+  final List<EmrCalVisit> visits;
+  final double height;
+  final double width;
+  final ValueChanged<EmrCalVisit> onOpen;
+  final ValueChanged<List<EmrCalVisit>> onOpenSlot;
+  const _ManyVisits(
+      {required this.visits, required this.height, required this.width, required this.onOpen, required this.onOpenSlot});
+
+  static const double header = 22;
+  static const double row = 22;
+  static const int rowsPerGroup = 8;
+
+  @override
+  State<_ManyVisits> createState() => _ManyVisitsState();
+}
+
+class _ManyVisitsState extends State<_ManyVisits> {
+  int? _hovered;
+  Offset? _down;
+
+  List<EmrCalVisit> get _visits => widget.visits;
+
+  int get _shown {
+    final room = ((widget.height - _ManyVisits.header - 4) / _ManyVisits.row).floor().clamp(0, _visits.length);
+    return room >= _visits.length ? _visits.length : (room - 1).clamp(0, _visits.length);
+  }
+
+  int? _rowAt(double dy) {
+    if (dy < _ManyVisits.header) return null;
+    final i = ((dy - _ManyVisits.header) / _ManyVisits.row).floor();
+    return i >= 0 && i < _shown ? i : null;
+  }
+
+  void _hover(Offset p) {
+    final i = _rowAt(p.dy);
+    if (i != _hovered) setState(() => _hovered = i);
+  }
+
+  void _tap(Offset p) {
+    final i = _rowAt(p.dy);
+    if (i != null) {
+      widget.onOpen(_visits[i]);
+    } else {
+      widget.onOpenSlot(_visits);
+    }
+  }
+
+  Widget _row(EmrCalVisit v, bool hovered) {
+    final row = SizedBox(
+      height: _ManyVisits.row,
+      child: ColoredBox(
+        color: hovered ? const Color(0xfff1f7fc) : Colors.transparent,
+        child: Row(children: [
+          Container(width: 3, color: v.color),
+          const SizedBox(width: 5),
+          if (v.type.isNotEmpty && widget.width > 110) ...[_Badge(v.type, v.tagColor), const SizedBox(width: 4)],
+          Expanded(
+            child: Text(v.patientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11.5, FontWeight.w600)),
+          ),
+          _Dot(7, v.color),
+          const SizedBox(width: 6),
+        ]),
+      ),
+    );
+    if (!hovered) return row;
+    return Tooltip(
+      message: '${v.patientName} · ${_range(v)}',
+      waitDuration: const Duration(milliseconds: 400),
+      child: row,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _shown;
+    final more = _visits.length - shown;
+    final hovered = _hovered;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onHover: (e) => _hover(e.localPosition),
+      onExit: (_) {
+        if (_hovered != null) setState(() => _hovered = null);
+      },
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) => _down = e.position,
+        onPointerUp: (e) {
+          final down = _down;
+          _down = null;
+          if (down != null && (e.position - down).distance < 8) _tap(e.localPosition);
+        },
+        onPointerCancel: (_) => _down = null,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            height: _ManyVisits.header,
+            color: const Color(0xffeaf4fb),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(children: [
+              const Icon(Icons.groups_2_outlined, size: 13, color: EmrC.brand),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text('${_visits.length} visits · ${_time(_visits.first.start)}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11, FontWeight.w700, EmrC.brand)),
+              ),
+            ]),
+          ),
+          for (var g = 0; g < shown; g += _ManyVisits.rowsPerGroup)
+            _Deferred(
+              key: ValueKey('${_visits.skip(g).take((shown - g).clamp(0, _ManyVisits.rowsPerGroup)).map(_signatureOf).join(';')}'
+                  '|${widget.width > 110}'),
+              placeholder: SizedBox(
+                height: _ManyVisits.row * (shown - g).clamp(0, _ManyVisits.rowsPerGroup),
+                child: const Padding(
+                  padding: EdgeInsets.fromLTRB(8, 6, 24, 6),
+                  child: ColoredBox(color: Color(0xfff3f6f9)),
+                ),
+              ),
+              builder: () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = g; i < g + (shown - g).clamp(0, _ManyVisits.rowsPerGroup); i++) _row(_visits[i], i == hovered),
+              ]),
+            ),
+          if (more > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
+              child: Text('+$more more', style: _t(11, FontWeight.w700, EmrC.brand)),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+final Expando<String> _signatures = Expando<String>();
+String _signatureOf(EmrCalVisit v) => _signatures[v] ??= [
+      v.visitId,
+      v.start.millisecondsSinceEpoch,
+      v.end.millisecondsSinceEpoch,
+      v.status.index,
+      v.patientName,
+      v.type,
+      v.photoUrl.isEmpty ? '' : 'p',
+    ].join('|');
+
+/// The calendar's events, swapped in one go (see RIS `_VisitEvents`).
+class _VisitEvents extends EventController<EmrCalVisit> {
+  bool _quiet = false;
+
+  void replaceAll(List<CalendarEventData<EmrCalVisit>> events) {
+    _quiet = true;
+    try {
+      removeWhere((_) => true);
+    } finally {
+      _quiet = false;
+    }
+    addAll(events);
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_quiet) super.notifyListeners();
+  }
+}
+
+/// Part of a visit card built a little later than the calendar itself (RIS
+/// `_Deferred` / `_DeferQueue`): a busy day has hundreds of rows, so each
+/// starts as a cheap placeholder and is swapped for the real thing a batch
+/// per frame, on-screen first.
+class _Deferred extends StatefulWidget {
+  final Widget placeholder;
+  final Widget Function() builder;
+  const _Deferred({super.key, required this.placeholder, required this.builder});
+
+  @override
+  State<_Deferred> createState() => _DeferredState();
+}
+
+class _DeferredState extends State<_Deferred> {
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _DeferQueue.add(this);
+  }
+
+  void _reveal() {
+    if (mounted && !_ready) setState(() => _ready = true);
+  }
+
+  Rect? get _bounds {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  @override
+  Widget build(BuildContext context) => _ready ? widget.builder() : widget.placeholder;
+}
+
+class _DeferQueue {
+  static final List<_DeferredState> _waiting = [];
+  static bool _scheduled = false;
+  static int _batch = 40;
+  static final Stopwatch _sinceLast = Stopwatch();
+
+  static void add(_DeferredState item) {
+    _waiting.add(item);
+    _schedule();
+  }
+
+  static void _schedule() {
+    if (_scheduled) return;
+    _scheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      _run();
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  static void _run() {
+    _waiting.removeWhere((d) => !d.mounted || d._ready);
+    if (_waiting.isEmpty) {
+      _sinceLast
+        ..stop()
+        ..reset();
+      return;
+    }
+    if (_sinceLast.isRunning) {
+      final ms = _sinceLast.elapsedMilliseconds;
+      if (ms > 50) {
+        _batch = (_batch ~/ 2).clamp(8, 400);
+      } else if (ms < 25) {
+        _batch = (_batch * 3 ~/ 2).clamp(8, 400);
+      }
+    }
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    final screen = view == null ? null : Offset.zero & (view.physicalSize / view.devicePixelRatio);
+    final onScreen = <_DeferredState>[];
+    final offScreen = <_DeferredState>[];
+    for (final d in _waiting) {
+      final r = d._bounds;
+      (screen != null && r != null && r.overlaps(screen) ? onScreen : offScreen).add(d);
+    }
+    final next = [...onScreen, ...offScreen].take(_batch).toSet();
+    _waiting.removeWhere(next.contains);
+    for (final d in next) {
+      d._reveal();
+    }
+    _sinceLast
+      ..reset()
+      ..start();
+    if (_waiting.isNotEmpty) _schedule();
+  }
+}
+
+/// A tap on a tile answered at once (RIS `_Tap`): calendar_view's own
+/// GestureDetector holds a tap back for the double-tap timeout.
+class _Tap extends StatefulWidget {
+  final VoidCallback onTap;
+  final Widget child;
+  const _Tap({required this.onTap, required this.child});
+
+  @override
+  State<_Tap> createState() => _TapState();
+}
+
+class _TapState extends State<_Tap> {
+  Offset? _down;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) => _down = e.position,
+        onPointerUp: (e) {
+          final down = _down;
+          _down = null;
+          if (down != null && (e.position - down).distance < 8) widget.onTap();
+        },
+        onPointerCancel: (_) => _down = null,
+        child: widget.child,
+      ),
+    );
+  }
+}
