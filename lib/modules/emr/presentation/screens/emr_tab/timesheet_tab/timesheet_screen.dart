@@ -1,3 +1,6 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/add_event_popup.dart';
@@ -126,7 +129,7 @@ class TimesheetScreen extends StatefulWidget {
   State<TimesheetScreen> createState() => _TimesheetScreenState();
 }
 
-class _TimesheetScreenState extends State<TimesheetScreen> {
+class _TimesheetScreenState extends State<TimesheetScreen> with EmrTabShown {
   DateTime _currentMonth = DateTime.now();
   final GlobalKey _datePillKey = GlobalKey();
   final ScrollController _horizontalScrollController = ScrollController();
@@ -154,8 +157,38 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
   }
 
   @override
+  int get tabIndex => 3;
+
+  /// Back on this tab: what is on screen stays, and anything stale reloads
+  /// quietly (no skeleton).
+  @override
+  void onTabShown() {
+    if (EmrDataCache.needsRefresh(_calKey(_currentMonth))) _fetchCalendar(_currentMonth);
+    if (EmrDataCache.needsRefresh(_eventsKey(_currentMonth))) _fetchMonthEvents(_currentMonth);
+    if (EmrDataCache.needsRefresh(_kTodayKey)) _fetchTodaysVisitData();
+    if (EmrDataCache.needsRefresh(_kPeriodsKey)) _fetchPayrollPeriods();
+    final p = _selectedPeriod;
+    if (p != null && EmrDataCache.needsRefresh(_visitsKey(p.startDate, p.endDate))) {
+      _fetchVisitRange(p.startDate ?? '', p.endDate ?? '');
+    }
+  }
+
+  static const String _kTodayKey = 'ts:today';
+  static const String _kPeriodsKey = 'ts:periods';
+  static String _calKey(DateTime m) => 'ts:cal:${m.year}-${m.month}';
+  static String _eventsKey(DateTime m) => 'ts:events:${m.year}-${m.month}';
+  static String _visitsKey(String? from, String? to) => 'ts:visits:${from ?? ''}:${to ?? ''}';
+  bool _isShown(DateTime m) => m.year == _currentMonth.year && m.month == _currentMonth.month;
+
+  @override
   void initState() {
     super.initState();
+    // Show what was loaded last at once; only the very first visit shows
+    // skeletons.
+    final cachedToday = EmrDataCache.peek<TodaysVisitData>(_kTodayKey);
+    if (cachedToday != null) _todaysVisitData = cachedToday;
+    final cachedPeriods = EmrDataCache.peek<List<PayrollPeriodData>>(_kPeriodsKey);
+    if (cachedPeriods != null) _payrollPeriods = cachedPeriods;
     _fetchPayrollPeriods();
     _fetchCalendar(_currentMonth);
     _fetchMonthEvents(_currentMonth); // NEW
@@ -163,7 +196,16 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
   }
 
   Future<void> _fetchCalendar(DateTime month) async {
-    setState(() => _isLoadingCalendar = true);
+    final key = _calKey(month);
+    final cached = EmrDataCache.peek<Map<int, _CalendarCell>>(key);
+    if (cached != null) {
+      setState(() {
+        _calendarData = cached;
+        _isLoadingCalendar = false;
+      });
+    } else {
+      setState(() => _isLoadingCalendar = true);
+    }
 
     final ClinicianMonthlyCalendarData? result =
     await getClinicianMonthlyCalendar(
@@ -177,7 +219,7 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
 
       for (final ClinicianCalendarDayData day in result.days) {
         if (day.date.isEmpty) continue;
-        final parsedDate = DateTime.tryParse(day.date);
+        final parsedDate = ClinicTime.parse(day.date);
         if (parsedDate == null) continue;
 
         final dayNum = parsedDate.day;
@@ -199,17 +241,27 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
         );
       }
 
-      setState(() => _calendarData = mapped);
+      EmrDataCache.put(key, mapped);
+      if (mounted && _isShown(month)) setState(() => _calendarData = mapped);
     }
 
-    setState(() => _isLoadingCalendar = false);
+    if (mounted && _isShown(month)) setState(() => _isLoadingCalendar = false);
   }
 
   // NEW: GET /clinician-event/list is scoped to the logged-in clinician and
   // the date filter is optional, so one call returns every event. Group by
   // day-of-month here and keep only the days that fall in the visible month.
   Future<void> _fetchMonthEvents(DateTime month) async {
-    setState(() => _isLoadingEvents = true);
+    final key = _eventsKey(month);
+    final cached = EmrDataCache.peek<Map<int, List<ClinicianEventItemData>>>(key);
+    if (cached != null) {
+      setState(() {
+        _eventsData = cached;
+        _isLoadingEvents = false;
+      });
+    } else {
+      setState(() => _isLoadingEvents = true);
+    }
 
     final result = await getClinicianEventListByClinician(context: context);
 
@@ -217,7 +269,7 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
 
     if (result != null) {
       for (final event in result.data!) {
-        final parsedDate = DateTime.tryParse(event.date!);
+        final parsedDate = ClinicTime.parse(event.date!);
         if (parsedDate == null) continue;
         if (parsedDate.year != month.year || parsedDate.month != month.month) {
           continue;
@@ -226,7 +278,8 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
       }
     }
 
-    if (!mounted) return;
+    if (result != null) EmrDataCache.put(key, mapped);
+    if (!mounted || !_isShown(month)) return;
     setState(() {
       _eventsData      = mapped;
       _isLoadingEvents = false;
@@ -239,32 +292,56 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
       context:     context,
       clinicianId: employeeId.toString(),
     );
-    if (result != null) setState(() => _todaysVisitData = result);
+    if (result != null) {
+      EmrDataCache.put(_kTodayKey, result);
+      if (mounted) setState(() => _todaysVisitData = result);
+    }
   }
 
   Future<void> _fetchVisitRange(String dateFrom, String dateTo) async {
-    setState(() => _isLoadingVisits = true);
+    final key = _visitsKey(dateFrom, dateTo);
+    final cached = EmrDataCache.peek<List<VisitRangeItemData>>(key);
+    if (cached != null) {
+      setState(() {
+        _visitRangeList = cached;
+        _isLoadingVisits = false;
+      });
+    } else {
+      setState(() => _isLoadingVisits = true);
+    }
     final result = await getVisitRangeList(
       context:  context,
       dateFrom: dateFrom,
       dateTo:   dateTo,
     );
+    if (result != null) EmrDataCache.put(key, result.visits);
+    // The period may have been changed while this was loading.
+    if (!mounted || _selectedPeriod?.startDate != dateFrom || _selectedPeriod?.endDate != dateTo) return;
     setState(() {
-      _visitRangeList  = result?.visits ?? [];
+      _visitRangeList  = result?.visits ?? _visitRangeList;
       _isLoadingVisits = false;
     });
   }
 
   Future<void> _fetchPayrollPeriods() async {
-    setState(() => _isLoadingPeriods = true);
+    if (_payrollPeriods.isEmpty) setState(() => _isLoadingPeriods = true);
     final result = await getPayrollPeriodCurrent(context: context);
     if (result != null && result.periods != null) {
-      setState(() {
-        _payrollPeriods = result.periods!;
-        _selectedPeriod = null;
-      });
+      EmrDataCache.put(_kPeriodsKey, result.periods!);
+      if (mounted) {
+        setState(() {
+          _payrollPeriods = result.periods!;
+          // Keep the picked period (matched by its dates) across a refresh.
+          final picked = _selectedPeriod;
+          _selectedPeriod = picked == null
+              ? null
+              : result.periods!.cast<PayrollPeriodData?>().firstWhere(
+                  (p) => p!.startDate == picked.startDate && p.endDate == picked.endDate,
+                  orElse: () => null);
+        });
+      }
     }
-    setState(() => _isLoadingPeriods = false);
+    if (mounted) setState(() => _isLoadingPeriods = false);
   }
 
   void _prev() {
@@ -362,11 +439,10 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
 
                                     // Left Row 2 : Calendar
                                     Expanded(
-                                      child: _isLoadingCalendar
-                                          ? const Center(
-                                        child: CircularProgressIndicator(strokeWidth: 2),
-                                      )
-                                          : Column(
+                                      child: EmrLoadSwitch(
+                                        loading: _isLoadingCalendar,
+                                        skeleton: const EmrCalendarGridShimmer(),
+                                        builder: (_) => Column(
                                         children: [
                                           _TimesheetWeekdayRow(),
                                           const Divider(height: 1, color: Color(0xFFEEEEEE)),
@@ -389,6 +465,7 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
                                               ),
                                             ),
                                         ],
+                                      ),
                                       ),
                                     ),
                                   ],
@@ -453,11 +530,10 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
                                     ),
                                     // Right Row 2 : Visit ListView
                                     Expanded(
-                                      child: _isLoadingVisits
-                                          ? const Center(
-                                        child: CircularProgressIndicator(strokeWidth: 2),
-                                      )
-                                          : _visitRangeList.isEmpty
+                                      child: EmrLoadSwitch(
+                                        loading: _isLoadingVisits,
+                                        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6),
+                                        builder: (_) => _visitRangeList.isEmpty
                                           ? Center(
                                         child: Text(
                                           'No visits found!',
@@ -469,6 +545,7 @@ class _TimesheetScreenState extends State<TimesheetScreen> {
                                         itemCount: _visitRangeList.length,
                                         itemBuilder: (_, i) =>
                                             _SideVisitTile(item: _visitRangeList[i]),
+                                      ),
                                       ),
                                     ),
                                   ],
@@ -874,8 +951,8 @@ class _MonthEventsLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final allEvents = eventsData.values.expand((e) => e).toList()
       ..sort((a, b) {
-        final da = DateTime.tryParse(a.date ?? '') ?? DateTime(0);
-        final db = DateTime.tryParse(b.date ?? '') ?? DateTime(0);
+        final da = ClinicTime.parse(a.date ?? '') ?? DateTime(0);
+        final db = ClinicTime.parse(b.date ?? '') ?? DateTime(0);
         return da.compareTo(db);
       });
 
@@ -1100,7 +1177,7 @@ class _SideVisitTile extends StatelessWidget {
 
   String _formatTime(String? iso) {
     if (iso == null || iso.isEmpty) return '';
-    final dt = DateTime.tryParse(iso);
+    final dt = ClinicTime.parse(iso);
     if (dt == null) return iso;
     final hour   = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
     final minute = dt.minute.toString().padLeft(2, '0');
@@ -1110,7 +1187,7 @@ class _SideVisitTile extends StatelessWidget {
 
   String _formatDate(String? iso) {
     if (iso == null || iso.isEmpty) return '';
-    final dt = DateTime.tryParse(iso);
+    final dt = ClinicTime.parse(iso);
     if (dt == null) return iso;
     return '${dt.month.toString().padLeft(2, '0')}/'
         '${dt.day.toString().padLeft(2, '0')}/${dt.year}';

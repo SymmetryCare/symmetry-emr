@@ -1,3 +1,6 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -11,6 +14,13 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/emr_announcement_data.dart';
 
+/// The dashboard map as last loaded, kept so coming back shows it at once.
+class _TodayMap {
+  final ClinicianVisitsMapData data;
+  final Set<Marker> markers;
+  _TodayMap(this.data, this.markers);
+}
+
 class DashboardMapColumnComponents extends StatefulWidget {
   const DashboardMapColumnComponents({super.key});
 
@@ -20,7 +30,7 @@ class DashboardMapColumnComponents extends StatefulWidget {
 }
 
 class _DashboardMapColumnComponentsState
-    extends State<DashboardMapColumnComponents> {
+    extends State<DashboardMapColumnComponents> with EmrTabShown {
   GoogleMapController? _todaysMapController;
   List<ClinicianAlertDataDashboard> _alerts = [];
   bool _alertsLoading = true;
@@ -35,11 +45,41 @@ class _DashboardMapColumnComponentsState
   final ScrollController _alertsScrollController = ScrollController();
   Timer? _alertsScrollTimer;
 
+  static const String _alertsKey = 'dash:alerts';
+  static const String _mapKey = 'dash:today-map';
+
+  @override
+  int get tabIndex => 0;
+
+  @override
+  void onTabShown() {
+    // Back on this tab: refresh quietly if the data is getting old.
+    if (EmrDataCache.needsRefresh(_alertsKey)) _loadAlerts();
+    if (EmrDataCache.needsRefresh(_mapKey)) _loadMapData();
+  }
+
   @override
   void initState() {
     super.initState();
-    _loadAlerts();
-    _loadMapData();
+    // Show what was loaded last at once (no skeleton); only the very first
+    // load has nothing to show.
+    final cachedAlerts = EmrDataCache.peek<List<ClinicianAlertDataDashboard>>(_alertsKey);
+    if (cachedAlerts != null) {
+      _alerts = cachedAlerts;
+      _alertsLoading = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startAutoScroll());
+    }
+    final cachedMap = EmrDataCache.peek<_TodayMap>(_mapKey);
+    if (cachedMap != null) {
+      _mapData = cachedMap.data;
+      _markers = cachedMap.markers;
+      _initialPosition = CameraPosition(
+        target: LatLng(cachedMap.data.clinician.latitude, cachedMap.data.clinician.longitude),
+        zoom: 12,
+      );
+    }
+    if (cachedAlerts == null || EmrDataCache.needsRefresh(_alertsKey)) _loadAlerts();
+    if (cachedMap == null || EmrDataCache.needsRefresh(_mapKey)) _loadMapData();
   }
 
   @override
@@ -79,6 +119,7 @@ class _DashboardMapColumnComponentsState
     try {
       final clinicianId = await TokenManager.getEmployeeId();
       final data = await getClinicianAlerts(context, clinicianId);
+      EmrDataCache.put(_alertsKey, data);
       if (mounted) {
         setState(() {
           _alerts = data;
@@ -93,12 +134,7 @@ class _DashboardMapColumnComponentsState
       if (mounted) setState(() => _alertsLoading = false);
     }
   }
-  String get _todayStr {
-    final now = DateTime.now();
-    return '${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
-  }
+  String get _todayStr => ClinicTime.ymd();
   // ── Load map data ───────────────────────────────────────────────────────────
 
   Future<void> _loadMapData() async {
@@ -107,6 +143,8 @@ class _DashboardMapColumnComponentsState
       final data = await getClinicianTodayMapData(context, clinicianId,_todayStr);
       if (data == null || !mounted) return;
       final markers = await _buildMarkers(data);
+      EmrDataCache.put(_mapKey, _TodayMap(data, markers));
+      if (!mounted) return;
       setState(() {
         _mapData = data;
         _markers = markers;
@@ -237,18 +275,11 @@ class _DashboardMapColumnComponentsState
         // ── Announcement body ────────────────────────────────────────────────
         SizedBox(
           height: AppSize.s210,
-          child: _alertsLoading
-              ? Center(
-            child: SizedBox(
-              height: 20,
-              width: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: ColorManager.blueprime,
-              ),
-            ),
-          )
-              : _alerts.isEmpty
+          child: EmrLoadSwitch(
+            loading: _alertsLoading,
+            showBar: false,
+            skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 3),
+            builder: (_) => _alerts.isEmpty
               ? Center(
                 child: Text(
                   'No Announcements found!',
@@ -311,6 +342,7 @@ class _DashboardMapColumnComponentsState
                 },
               ),
             ),
+          ),
           ),
         ),
 

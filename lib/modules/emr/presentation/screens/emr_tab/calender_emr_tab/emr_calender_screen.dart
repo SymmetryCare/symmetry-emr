@@ -1,3 +1,6 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/calender_map_tab_manager/calender_map_manager.dart';
@@ -29,43 +32,122 @@ Color apptAccent(String type) {
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN SCREEN
 // ─────────────────────────────────────────────────────────────────────────────
+/// The date and Week/Month choice of a Calendar sub-view, kept by the screen
+/// so switching Calendar <-> Map does not send you back to today.
+class EmrCalendarNav {
+  DateTime? date;
+  bool isMonth = false;
+}
+
 class EMRCalendarScreen extends StatefulWidget {
   const EMRCalendarScreen({super.key});
   @override
   State<EMRCalendarScreen> createState() => _EMRCalendarScreenState();
 }
 
-class _EMRCalendarScreenState extends State<EMRCalendarScreen> {
+class _EMRCalendarScreenState extends State<EMRCalendarScreen> with EmrTabShown {
   int _tab = 0;
-  List<ClinicianCalendarVisitData> _visits = [];
-  bool _isLoading = true;
+
+  /// Loaded visits by month ("yyyy-MM"). Each month loads once and is kept
+  /// (in [EmrDataCache] too, for the session); a month is refreshed quietly
+  /// when this tab is shown again and it is stale.
+  final Map<String, List<ClinicianCalendarVisitData>> _months = {};
+  final Set<String> _inFlight = {};
+  List<ClinicianCalendarVisitData> _visits = const [];
+
+  /// The month keys the range on screen needs.
+  Set<String> _visibleKeys = {};
+  bool _everLoaded = false;
+
+  final EmrCalendarNav _calendarNav = EmrCalendarNav();
+  final EmrCalendarNav _mapNav = EmrCalendarNav();
+
+  static String _key(DateTime d) => 'cal:month:${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+  @override
+  int get tabIndex => 1;
+
+  @override
+  void onTabShown() {
+    // Quiet refresh of what is on screen, if stale.
+    _ensureKeys(_visibleKeys.map(_dateOf).toList());
+  }
+
+  static DateTime _dateOf(String key) {
+    final p = key.substring('cal:month:'.length).split('-');
+    return DateTime(int.parse(p[0]), int.parse(p[1]), 1);
+  }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadVisits());
+    final today = ClinicTime.today();
+    _calendarNav.date = today;
+    _mapNav.date = today;
+    _ensureRange(today, today);
   }
 
-  Future<void> _loadVisits() async {
-    final now = DateTime.now();
-    final dateFrom =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
-    final dateTo =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${DateUtils.getDaysInMonth(now.year, now.month).toString().padLeft(2, '0')}';
+  /// Loads whatever months [from]..[to] touch that are missing or stale.
+  void _ensureRange(DateTime from, DateTime to) {
+    final months = <DateTime>[];
+    var m = DateTime(from.year, from.month, 1);
+    final last = DateTime(to.year, to.month, 1);
+    while (!m.isAfter(last)) {
+      months.add(m);
+      m = DateTime(m.year, m.month + 1, 1);
+    }
+    _visibleKeys = months.map(_key).toSet();
+    _ensureKeys(months);
+  }
 
-    final result = await getClinicianCalendarVisits(
-      context: context,
-      dateFrom: dateFrom,
-      dateTo: dateTo,
-    );
-
-    if (mounted) {
-      setState(() {
-        _visits = result ?? [];
-        _isLoading = false;
-      });
+  void _ensureKeys(List<DateTime> months) {
+    var changed = false;
+    for (final month in months) {
+      final key = _key(month);
+      final cached = EmrDataCache.peek<List<ClinicianCalendarVisitData>>(key);
+      if (cached != null && !identical(_months[key], cached)) {
+        _months[key] = cached;
+        changed = true;
+      }
+      final needs = cached == null || EmrDataCache.needsRefresh(key);
+      if (needs && !_inFlight.contains(key)) _fetchMonth(month);
+    }
+    if (changed || !mounted) {
+      _rebuildVisits();
+    } else {
+      setState(() {});
     }
   }
+
+  Future<void> _fetchMonth(DateTime month) async {
+    final key = _key(month);
+    _inFlight.add(key);
+    if (mounted) setState(() {});
+    final dateFrom = ClinicTime.ymd(DateTime(month.year, month.month, 1));
+    final dateTo = ClinicTime.ymd(DateTime(month.year, month.month, DateUtils.getDaysInMonth(month.year, month.month)));
+    List<ClinicianCalendarVisitData>? result;
+    try {
+      result = await getClinicianCalendarVisits(context: context, dateFrom: dateFrom, dateTo: dateTo);
+    } catch (_) {
+      result = null;
+    }
+    _inFlight.remove(key);
+    if (result != null) EmrDataCache.put(key, result);
+    if (!mounted) return;
+    _months[key] = result ?? _months[key] ?? const [];
+    _rebuildVisits();
+  }
+
+  void _rebuildVisits() {
+    if (!mounted) return;
+    setState(() {
+      _everLoaded = _everLoaded || _months.isNotEmpty;
+      _visits = [for (final v in _months.values) ...v];
+    });
+  }
+
+  /// The range on screen is still loading some month for the first time.
+  bool get _visibleLoading => _visibleKeys.any((k) => _inFlight.contains(k) && !_months.containsKey(k));
 
   @override
   Widget build(BuildContext context) {
@@ -111,12 +193,39 @@ class _EMRCalendarScreenState extends State<EMRCalendarScreen> {
             ),
 
             // ── Body ────────────────────────────────────────────────────────
+            // The skeleton shows only until the very first load is in; after
+            // that, moving to a month not loaded yet shows a thin progress
+            // line over the grid instead.
             Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _tab == 0
-                  ? CalendarView(visits: _visits)
-                  : MapView(visits: _visits),
+              child: EmrLoadSwitch(
+                loading: !_everLoaded,
+                showBar: false,
+                skeleton: const EmrWeekShimmer(),
+                builder: (_) => Stack(
+                  children: [
+                    Positioned.fill(
+                      child: _tab == 0
+                          ? CalendarView(
+                              visits: _visits,
+                              nav: _calendarNav,
+                              onRangeChanged: _ensureRange,
+                            )
+                          : MapView(
+                              visits: _visits,
+                              loadingVisits: _visibleLoading,
+                              nav: _mapNav,
+                              onRangeChanged: _ensureRange,
+                            ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: EmrLoadingBar(loading: _visibleLoading),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),

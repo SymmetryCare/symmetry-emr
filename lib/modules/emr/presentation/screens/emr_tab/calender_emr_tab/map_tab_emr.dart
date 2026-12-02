@@ -1,3 +1,7 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_calender_screen.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:html' as html;
@@ -22,9 +26,26 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/edit_details_popup.dart';
 
+/// The map for one day as last loaded, kept so coming back shows it at once.
+class _MapSnapshot {
+  final ClinicianVisitsMapData data;
+  final Set<Marker> markers;
+  _MapSnapshot(this.data, this.markers);
+}
+
 class MapView extends StatefulWidget {
   final List<ClinicianCalendarVisitData> visits;
-  const MapView({super.key, required this.visits});
+
+  /// True while the visits of the day on screen are still being loaded.
+  final bool loadingVisits;
+
+  /// Keeps the shown date across Calendar <-> Map.
+  final EmrCalendarNav? nav;
+
+  /// The day now on screen, so the screen can load its visits (once).
+  final void Function(DateTime from, DateTime to)? onRangeChanged;
+
+  const MapView({super.key, required this.visits, this.loadingVisits = false, this.nav, this.onRangeChanged});
 
   @override
   State<MapView> createState() => _MapViewState();
@@ -40,7 +61,7 @@ class _MapViewState extends State<MapView> {
   // isn't wrong by itself, but keeping it normalized avoids any accidental
   // time-of-day leaking into date comparisons elsewhere.
   // This also defines the DEFAULT selected date as "today" on first load.
-  DateTime _currentDate = DateUtils.dateOnly(DateTime.now());
+  DateTime _currentDate = DateUtils.dateOnly(ClinicTime.now());
   final GlobalKey _datePillKey = GlobalKey();
 
   // ── Map ───────────────────────────────────────────────────────────────────
@@ -138,10 +159,7 @@ class _MapViewState extends State<MapView> {
 
   // Formats _currentDate as YYYY-MM-DD for the API call — the backend
   // expects a plain date string, not a DateTime object.
-  String get _selectedDateStr =>
-      '${_currentDate.year.toString().padLeft(4, '0')}-'
-          '${_currentDate.month.toString().padLeft(2, '0')}-'
-          '${_currentDate.day.toString().padLeft(2, '0')}';
+  String get _selectedDateStr => ClinicTime.ymd(_currentDate);
 
   void _prev() {
     setState(() {
@@ -194,7 +212,7 @@ class _MapViewState extends State<MapView> {
       if (v.visiteDateTimeFrom == null || v.visiteDateTimeFrom!.isEmpty)
         return false;
       try {
-        final dt = DateTime.parse(v.visiteDateTimeFrom!).toLocal();
+        final dt = ClinicTime.parse(v.visiteDateTimeFrom!)!;
         return DateUtils.isSameDay(dt, _currentDate);
       } catch (_) {
         return false;
@@ -203,17 +221,55 @@ class _MapViewState extends State<MapView> {
   }
 
   // ── API ───────────────────────────────────────────────────────────────────
+  String? _lastDay;
+
+  void _notifyDay() {
+    widget.nav?.date = _currentDate;
+    final cb = widget.onRangeChanged;
+    if (cb == null) return;
+    final day = DateUtils.dateOnly(_currentDate);
+    final key = '$day';
+    if (key == _lastDay) return;
+    _lastDay = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) cb(day, day);
+    });
+  }
+
+  String get _mapCacheKey => 'cal:map:$_selectedDateStr';
+
   @override
   void initState() {
     super.initState();
+    if (widget.nav?.date != null) _currentDate = DateUtils.dateOnly(widget.nav!.date!);
     // _currentDate defaults to today (see field init above), so this first
-    // call loads today's map data automatically.
+    // call loads today's map data automatically. What was loaded for this day
+    // before is shown at once and refreshed quietly.
     _loadMapData();
   }
 
   Future<void> _loadMapData() async {
     if (!mounted) return;
-    setState(() => _loadingMap = true);
+    final cacheKey = _mapCacheKey;
+    final cached = EmrDataCache.peek<_MapSnapshot>(cacheKey);
+    if (cached != null) {
+      setState(() {
+        _mapData = cached.data;
+        _markers = cached.markers;
+        _polylines = {};
+        _showEmbeddedRoute = false;
+        _embedLoading = false;
+        _routeDestinationVisitId = null;
+        _loadingMap = false;
+      });
+    } else {
+      setState(() {
+        _loadingMap = true;
+        _mapData = null;
+        _markers = {};
+        _polylines = {};
+      });
+    }
     try {
       final clinicianId = await TokenManager.getEmployeeId();
 
@@ -275,6 +331,9 @@ class _MapViewState extends State<MapView> {
       print('=== end DEBUG ===');
 
       final markers = await _buildMarkers(data);
+      EmrDataCache.put(cacheKey, _MapSnapshot(data, markers));
+      // The day may have been changed while this was loading.
+      if (!mounted || cacheKey != _mapCacheKey) return;
 
       setState(() {
         _mapData = data;
@@ -297,7 +356,7 @@ class _MapViewState extends State<MapView> {
     } catch (e) {
       print('MapView _loadMapData error: $e');
     } finally {
-      if (mounted) setState(() => _loadingMap = false);
+      if (mounted && cacheKey == _mapCacheKey) setState(() => _loadingMap = false);
     }
   }
 
@@ -785,7 +844,7 @@ class _MapViewState extends State<MapView> {
   String _fmtTime(String? iso) {
     if (iso == null || iso.isEmpty) return '--';
     try {
-      final dt = DateTime.parse(iso).toLocal();
+      final dt = ClinicTime.parse(iso)!;
       final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
       final m = dt.minute.toString().padLeft(2, '0');
       return '$h:$m ${dt.hour < 12 ? 'AM' : 'PM'}';
@@ -829,6 +888,7 @@ class _MapViewState extends State<MapView> {
   @override
   Widget build(BuildContext context) {
     final dayVisits = _visitsForSelectedDay;
+    _notifyDay();
     if (_showNotes.length != dayVisits.length) {
       _showNotes = List.filled(dayVisits.length, false);
     }
@@ -1055,9 +1115,9 @@ class _MapViewState extends State<MapView> {
                                               color: Colors.white.withOpacity(0.55),
                                               borderRadius: BorderRadius.circular(10),
                                             ),
-                                            child: const Center(
-                                                child: CircularProgressIndicator(
-                                                    strokeWidth: 2)),
+                                            child: const EmrPanelShimmer(
+                                                kind: EmrSkeleton.block,
+                                                padding: EdgeInsets.zero),
                                           ),
                                         ),
                                       if (_hasRoutableVisits)
@@ -1126,7 +1186,9 @@ class _MapViewState extends State<MapView> {
                           Expanded(
                             flex: 2,
                             ///if any spacing issue arise horizontal add here
-                            child: dayVisits.isEmpty
+                            child: dayVisits.isEmpty && widget.loadingVisits
+                                ? const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 5)
+                                : dayVisits.isEmpty
                                 ? Center(
                                 child: Text('No visits today!',
                                     style: AllNoDataAvailable.customTextStyle(context)))

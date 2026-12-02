@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -416,6 +417,7 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
   @override
   void initState() {
     super.initState();
+    EmrActiveTab.notifier.value = 0;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<EMRNavigationController>().reset();
     });
@@ -424,6 +426,7 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
   @override
   void dispose() {
     _closeMenu();
+    EmrDataCache.clear();
     _pageController.dispose();
     _showChat.dispose();
     _showNotification.dispose();
@@ -439,6 +442,7 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
     } else {
       _showChat.value = false;
       _pageController.jumpToPage(index);
+      EmrActiveTab.notifier.value = index;
     }
   }
 

@@ -1,3 +1,5 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:provider/provider.dart';
@@ -24,19 +26,58 @@ class _EMRPatientsController extends ChangeNotifier {
   bool isLoading = true;
   String selectedFilter = 'Sort By';
 
-  int currentPage = 1;
-  final int itemsPerPage = 10;
+  /// Rows-per-page choices of the pagination bar (same as RIS).
+  static const List<int> pageSizeOptions = [10, 20, 50, 100];
 
-  Future<void> loadPatients(BuildContext context) async {
-    isLoading = true;
-    notifyListeners();
+  int currentPage = 1;
+  int itemsPerPage = 10;
+
+  // PAGING: the assigned-patients endpoint returns every patient (no
+  // page / limit), so the page is cut out of [allPatients] on the client
+  // (see the list body and the pagination bar in the screen). When the
+  // backend pages, load one page here instead, keep its total next to it and
+  // pass that total to the pagination bar's `totalItems`; the bar and the
+  // rows-per-page picker need no other change.
+
+  String get _cacheKey => 'pat:assigned:${selectedFilter == 'Sort By' ? 'all' : selectedFilter}';
+
+  /// Shows what was loaded last for the current filter, if anything. True
+  /// when there was something (so no skeleton is needed).
+  bool seedFromCache() {
+    final cached = EmrDataCache.peek<List<AssignedPatientData>>(_cacheKey);
+    if (cached == null) return false;
+    allPatients = cached;
+    isLoading = false;
+    return true;
+  }
+
+  bool get isStale => EmrDataCache.needsRefresh(_cacheKey);
+
+  /// Loads the patients for the current filter. What was loaded for that
+  /// filter before is shown at once and refreshed behind it; the skeleton
+  /// shows only when nothing is known yet, or when [fresh] (the reload
+  /// button) asks for a real reload. [quiet] never shows it.
+  Future<void> loadPatients(BuildContext context, {bool quiet = false, bool fresh = false}) async {
+    final key = _cacheKey;
+    final cached = fresh ? null : EmrDataCache.peek<List<AssignedPatientData>>(key);
+    if (cached != null) {
+      allPatients = cached;
+      isLoading = false;
+      notifyListeners();
+    } else if (!quiet) {
+      isLoading = true;
+      notifyListeners();
+    }
 
     final result = await getAssignedPatients(
       context: context,
       statusFilter: selectedFilter == 'Sort By' ? "all" : selectedFilter,
     );
 
-    allPatients = result ?? [];
+    if (result != null) EmrDataCache.put(key, result);
+    // The filter may have changed while this was loading.
+    if (key != _cacheKey) return;
+    allPatients = result ?? (cached ?? allPatients);
     isLoading = false;
     notifyListeners();
   }
@@ -45,6 +86,12 @@ class _EMRPatientsController extends ChangeNotifier {
     selectedFilter = value;
     currentPage = 1;
     loadPatients(context);
+  }
+
+  void setPageSize(int size) {
+    itemsPerPage = size;
+    currentPage = 1;
+    notifyListeners();
   }
 
   void resetPageForSearch() {
@@ -79,15 +126,27 @@ class EMRPatientsHomeScreen extends StatefulWidget {
   State<EMRPatientsHomeScreen> createState() => _EMRPatientsHomeScreenState();
 }
 
-class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> {
+class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrTabShown {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _horizontalScrollController = ScrollController();
   final _EMRPatientsController _controller = _EMRPatientsController();
 
   @override
+  int get tabIndex => 2;
+
+  @override
+  void onTabShown() {
+    // Back on this tab: the table stays as it was; refresh quietly if stale.
+    if (_controller.isStale) _controller.loadPatients(context, quiet: true);
+  }
+
+  @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _controller.loadPatients(context));
+    final seeded = _controller.seedFromCache();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!seeded || _controller.isStale) _controller.loadPatients(context, quiet: seeded);
+    });
   }
 
   @override
@@ -99,7 +158,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> {
   }
 
   Future<void> _onReloadTap() async {
-    await _controller.loadPatients(context);
+    await _controller.loadPatients(context, fresh: true);
   }
 
   String _initials(String? name) {
@@ -497,8 +556,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> {
                             animation: Listenable.merge([_controller, filterProvider]),
                             builder: (context, _) {
                               if (_controller.isLoading) {
-                                return const Center(
-                                    child: CircularProgressIndicator());
+                                return const EmrTableShimmer(rows: 8, columns: 4, header: false);
                               }
 
                               final patients = _filteredPatients(filterProvider);
@@ -552,9 +610,13 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> {
                               children: [
                                 const SizedBox(height: 10),
                                 PaginationControlsWidget(
+                                  alwaysShow: true,
                                   currentPage: _controller.currentPage,
                                   items: patients,
+                                  totalItems: patients.length,
                                   itemsPerPage: _controller.itemsPerPage,
+                                  pageSizeOptions: _EMRPatientsController.pageSizeOptions,
+                                  onItemsPerPageChanged: _controller.setPageSize,
                                   onPreviousPagePressed: _controller.previousPage,
                                   onPageNumberPressed: _controller.setPage,
                                   onNextPagePressed: () =>

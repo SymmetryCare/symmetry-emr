@@ -1,3 +1,6 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -37,6 +40,8 @@ import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/manage_h
 
 // ── Poll interval (adjust as needed) ─────────────────────────────────────────
 const Duration _kPollInterval = Duration(seconds: 15);
+const String _kVisitsKey = 'dash:todays-visits';
+const String _kCountsKey = 'dash:stat-counts';
 
 class DashboardTodaysVisitMidleColumnWidgets extends StatefulWidget {
   const DashboardTodaysVisitMidleColumnWidgets({super.key});
@@ -48,13 +53,14 @@ class DashboardTodaysVisitMidleColumnWidgets extends StatefulWidget {
 
 class _DashboardTodaysVisitMidleColumnWidgetsState
     extends State<DashboardTodaysVisitMidleColumnWidgets>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, EmrTabShown {
   // ── Filter state ───────────────────────────────────────────────────────────
   String _selectedFilter = 'All';
 
   // ── Visits data state ──────────────────────────────────────────────────────
   List<EmrPatientVisitModel> _allVisits = [];
   bool _isLoading = true;
+  bool _countsLoaded = false; // false until the stat counts are known
   bool _isRefreshing = false; // silent background refresh flag
   String? _errorMessage;
 
@@ -73,10 +79,32 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Initial full load
-    _loadAll(showFullLoader: true);
+    // Back on this tab (or built again): show what was loaded last, with no
+    // skeleton, and refresh quietly. Only the very first load shows one.
+    final cachedVisits = EmrDataCache.peek<List<EmrPatientVisitModel>>(_kVisitsKey);
+    final cachedCounts = EmrDataCache.peek<List<int>>(_kCountsKey);
+    if (cachedVisits != null) {
+      _allVisits = cachedVisits;
+      _isLoading = false;
+    }
+    if (cachedCounts != null) {
+      _newVisitRequestCount = cachedCounts[0];
+      _needCorrectionCount = cachedCounts[1];
+      _countsLoaded = true;
+    }
+    if (cachedVisits == null || EmrDataCache.needsRefresh(_kVisitsKey, maxAge: _kPollInterval)) {
+      _loadAll(showFullLoader: cachedVisits == null);
+    }
     // Start polling
     _startPolling();
+  }
+
+  @override
+  int get tabIndex => 0;
+
+  @override
+  void onTabShown() {
+    if (EmrDataCache.needsRefresh(_kVisitsKey, maxAge: _kPollInterval)) _loadAll();
   }
 
   @override
@@ -102,7 +130,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
   void _startPolling() {
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(_kPollInterval, (_) {
-      if (mounted && !_disposed) _loadAll();
+      // Quiet refresh; not while another tab is on screen.
+      if (mounted && !_disposed && EmrActiveTab.notifier.value == tabIndex) _loadAll();
     });
   }
 
@@ -152,6 +181,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
         context: context,
         searchFilter: 'all',
       );
+      EmrDataCache.put(_kVisitsKey, result.visits);
       _safeSetState(() {
         _allVisits = result.visits;
         _errorMessage = null;
@@ -179,9 +209,12 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
         page: 1,
         limit: 99999,
       );
+      final counts = [visitData?.visits.length ?? 0, taskData.data?.length ?? 0];
+      EmrDataCache.put(_kCountsKey, counts);
       _safeSetState(() {
-        _newVisitRequestCount = visitData?.visits.length ?? 0;
-        _needCorrectionCount = taskData.data?.length ?? 0;
+        _newVisitRequestCount = counts[0];
+        _needCorrectionCount = counts[1];
+        _countsLoaded = true;
       });
     } catch (e) {
       debugPrint('Error loading stat counts: $e');
@@ -402,11 +435,17 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
     );
   }
 
+  /// Skeleton while the first load runs, then the list fades in. A quiet
+  /// refresh (polling, tab switch) never goes back to the skeleton.
   Widget _buildBody() {
-    // Full-screen loader on first load
-    if (_isLoading) {
-      return  Center(child: CircularProgressIndicator(color: ColorManager.blueprime,));
-    }
+    return EmrLoadSwitch(
+      loading: _isLoading,
+      skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 7),
+      builder: (_) => _buildBodyContent(),
+    );
+  }
+
+  Widget _buildBodyContent() {
 
     // Error — show only when list is empty (so stale data stays visible)
     if (_errorMessage != null && _allVisits.isEmpty) {
@@ -496,8 +535,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
     // Time range
     String formattedTime = '';
     try {
-      final from = DateTime.parse(visit.visiteDateTimeFrom).toLocal();
-      final to = DateTime.parse(visit.visitDateTimeTo).toLocal();
+      final from = ClinicTime.parse(visit.visiteDateTimeFrom)!;
+      final to = ClinicTime.parse(visit.visitDateTimeTo)!;
       final fmt = DateFormat('h:mm a');
       formattedTime = '${fmt.format(from)}-${fmt.format(to)}';
     } catch (_) {}
@@ -1074,11 +1113,14 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  count,
-                  style: TextStyle(
-                      fontSize: 26, fontWeight: FontWeight.bold, color: color),
-                ),
+                if (count != '-' && !_countsLoaded)
+                  const EmrShimmer(child: EmrShimmerBox(width: 36, height: 26))
+                else
+                  Text(
+                    count,
+                    style: TextStyle(
+                        fontSize: 26, fontWeight: FontWeight.bold, color: color),
+                  ),
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(

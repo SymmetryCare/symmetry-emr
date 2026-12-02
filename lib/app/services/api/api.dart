@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/constants/app_config.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
+import 'package:symmetry_emr/app/services/api/emr_data_version.dart';
 import 'package:symmetry_emr/presentation/screens/login_module/login/login_screen.dart';
 import 'package:symmetry_emr/app/services/shell/shell_link.dart';
 
@@ -54,6 +55,16 @@ class Api {
           };
           print('REQUEST => ${options.method} ${options.uri}');
           handler.next(options);
+        },
+
+        // A saved change: tabs kept in memory reload quietly when shown again
+        // (EmrDataVersion).
+        onResponse: (response, handler) {
+          final req = response.requestOptions;
+          if (EmrDataVersion.changesData(req.method, req.path, response.statusCode)) {
+            EmrDataVersion.bump();
+          }
+          handler.next(response);
         },
 
         onError: (error, handler) async {

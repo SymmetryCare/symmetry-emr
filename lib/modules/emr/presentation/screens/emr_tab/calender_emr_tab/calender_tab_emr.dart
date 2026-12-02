@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/visit_details_screen.dart';
@@ -27,7 +28,15 @@ const List<String> kFullMonthNames = [
 
 class CalendarView extends StatefulWidget {
   final List<ClinicianCalendarVisitData> visits;
-  const CalendarView({super.key, required this.visits});
+
+  /// Keeps the shown date and Week/Month choice across Calendar <-> Map.
+  final EmrCalendarNav? nav;
+
+  /// The range now on screen (a week or a month), so the screen can load the
+  /// visits for it (once; loaded months are kept).
+  final void Function(DateTime from, DateTime to)? onRangeChanged;
+
+  const CalendarView({super.key, required this.visits, this.nav, this.onRangeChanged});
   @override
   State<CalendarView> createState() => _CalendarViewState();
 }
@@ -47,7 +56,37 @@ class _CalendarViewState extends State<CalendarView> {
   @override
   void initState() {
     super.initState();
+    _isMonth = widget.nav?.isMonth ?? false;
+    _currentDate = widget.nav?.date ?? ClinicTime.now();
     _buildHolidayMap();
+  }
+
+  String? _lastRange;
+
+  /// Tells the screen which visits are needed, whenever the week or month on
+  /// screen changes (prev/next, Week/Month toggle).
+  void _notifyRange() {
+    widget.nav
+      ?..date = _currentDate
+      ..isMonth = _isMonth;
+    final cb = widget.onRangeChanged;
+    if (cb == null) return;
+    final DateTime from;
+    final DateTime to;
+    if (_isMonth) {
+      from = DateTime(_currentDate.year, _currentDate.month, 1);
+      to = DateTime(_currentDate.year, _currentDate.month + 1, 0);
+    } else {
+      final ws = _weekStart;
+      from = DateTime(ws.year, ws.month, ws.day);
+      to = from.add(const Duration(days: 6));
+    }
+    final key = '$from|$to';
+    if (key == _lastRange) return;
+    _lastRange = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) cb(from, to);
+    });
   }
 
   @override
@@ -64,12 +103,16 @@ class _CalendarViewState extends State<CalendarView> {
     super.dispose();
   }
 
-  /// Holidays sit at the response root, so every visit carries the same list.
+  /// Holidays sit at the response root, so every visit of a month carries
+  /// that month's list; the visits shown may span several months.
   void _buildHolidayMap() {
-    final List<HolidayData> list = widget.visits.isNotEmpty
-        ? (widget.visits.first.holidayList ?? const [])
-        : const [];
-    _holidayMap = {for (final h in list) h.date: h};
+    final map = <String, HolidayData>{};
+    for (final v in widget.visits) {
+      for (final h in v.holidayList ?? const <HolidayData>[]) {
+        map[h.date] = h;
+      }
+    }
+    _holidayMap = map;
   }
 
   String _dateKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
@@ -158,7 +201,7 @@ class _CalendarViewState extends State<CalendarView> {
         return false;
       }
       try {
-        final dt = DateTime.parse(v.visiteDateTimeFrom!).toLocal();
+        final dt = ClinicTime.parse(v.visiteDateTimeFrom!)!;
         return dt.year == date.year &&
             dt.month == date.month &&
             dt.day == date.day;
@@ -193,7 +236,8 @@ class _CalendarViewState extends State<CalendarView> {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     final hours = List.generate(24, (i) => i + _startHour);
     final ws = _weekStart;
-    final now = DateTime.now();
+    final now = ClinicTime.now();
+    _notifyRange();
 
     final List<int?> monthCells = [
       ...List.filled(_monthStartWeekday, null),
@@ -588,10 +632,8 @@ class _CalendarViewState extends State<CalendarView> {
                                     DateTime? endDt;
                                     try {
                                       startDt =
-                                          DateTime.parse(v.visiteDateTimeFrom!)
-                                              .toLocal();
-                                      endDt = DateTime.parse(v.visitDateTimeTo!)
-                                          .toLocal();
+                                          ClinicTime.parse(v.visiteDateTimeFrom!)!;
+                                      endDt = ClinicTime.parse(v.visitDateTimeTo!)!;
                                     } catch (_) {}
                                     if (startDt == null) {
                                       return const SizedBox.shrink();
@@ -838,7 +880,7 @@ class _CalendarViewState extends State<CalendarView> {
         return false;
       }
       try {
-        final dt = DateTime.parse(v.visiteDateTimeFrom!).toLocal();
+        final dt = ClinicTime.parse(v.visiteDateTimeFrom!)!;
         return dt.year == _currentDate.year && dt.month == _currentDate.month;
       } catch (_) {
         return false;
@@ -1178,8 +1220,8 @@ class _WeekApptCard extends StatelessWidget {
     DateTime? startDt;
     DateTime? endDt;
     try {
-      startDt = DateTime.parse(visit.visiteDateTimeFrom!).toLocal();
-      endDt = DateTime.parse(visit.visitDateTimeTo!).toLocal();
+      startDt = ClinicTime.parse(visit.visiteDateTimeFrom!)!;
+      endDt = ClinicTime.parse(visit.visitDateTimeTo!)!;
     } catch (_) {}
 
     final timeLabel = (startDt != null && endDt != null)
@@ -1313,8 +1355,8 @@ class _MonthListCardState extends State<_MonthListCard> {
     DateTime? startDt;
     DateTime? endDt;
     try {
-      startDt = DateTime.parse(widget.visit.visiteDateTimeFrom!).toLocal();
-      endDt = DateTime.parse(widget.visit.visitDateTimeTo!).toLocal();
+      startDt = ClinicTime.parse(widget.visit.visiteDateTimeFrom!)!;
+      endDt = ClinicTime.parse(widget.visit.visitDateTimeTo!)!;
     } catch (_) {}
 
     final mo = startDt != null ? startDt.month.toString().padLeft(2, '0') : '--';

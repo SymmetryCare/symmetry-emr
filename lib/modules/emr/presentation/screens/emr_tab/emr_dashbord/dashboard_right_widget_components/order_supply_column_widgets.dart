@@ -1,3 +1,5 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
@@ -20,14 +22,25 @@ class DashboardOrderSupplyColumnComponents extends StatefulWidget {
 }
 
 class _DashboardOrderSupplyColumnComponentsState
-    extends State<DashboardOrderSupplyColumnComponents> {
+    extends State<DashboardOrderSupplyColumnComponents> with EmrTabShown {
 
   final GlobalKey _datePillKey = GlobalKey();
   DateTime _selectedDate = DateTime.now();
   String _selectedPriority = 'All';
 
   List<RemiderListData> _todos = [];
-  bool _isLoading = false;
+  bool _isLoading = true;
+
+  @override
+  int get tabIndex => 0;
+
+  @override
+  void onTabShown() {
+    if (EmrDataCache.needsRefresh(_cacheKey)) _loadReminders(quiet: true);
+  }
+
+  String get _cacheKey =>
+      'dash:todo:${_selectedPriority == 'All' ? 'all' : _selectedPriority}:${DateFormat('yyyy-MM-dd').format(_selectedDate)}';
 
   @override
   void initState() {
@@ -36,8 +49,20 @@ class _DashboardOrderSupplyColumnComponentsState
   }
 
   // ── API Call ────────────────────────────────────────────────────────────────
-  Future<void> _loadReminders() async {
-    setState(() => _isLoading = true);
+  /// Loads the list for the picked priority and date. What was loaded for
+  /// that filter before is shown at once; the skeleton shows only when
+  /// nothing is known yet. [quiet] never shows it (refresh after an edit).
+  Future<void> _loadReminders({bool quiet = false}) async {
+    final key = _cacheKey;
+    final cached = EmrDataCache.peek<List<RemiderListData>>(key);
+    if (cached != null) {
+      setState(() {
+        _todos = cached;
+        _isLoading = false;
+      });
+    } else if (!quiet && !_isLoading) {
+      setState(() => _isLoading = true);
+    }
     try {
       final priority = _selectedPriority == 'All' ? 'all' : _selectedPriority;
       final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
@@ -46,11 +71,14 @@ class _DashboardOrderSupplyColumnComponentsState
         priority: priority,
         date: date,
       );
-      if (mounted) setState(() => _todos = result.data ?? []);
+      final list = result.data ?? <RemiderListData>[];
+      EmrDataCache.put(key, list);
+      // The filter may have changed while this was loading.
+      if (mounted && key == _cacheKey) setState(() => _todos = list);
     } catch (e) {
       debugPrint("Load reminders error: $e");
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted && key == _cacheKey) setState(() => _isLoading = false);
     }
   }
 
@@ -209,29 +237,26 @@ class _DashboardOrderSupplyColumnComponentsState
 
           // ── Todo List ────────────────────────────────────
           Expanded(
-            child: _isLoading
-                ? Center(
-              child: CircularProgressIndicator(
-                color: ColorManager.blueprime,
-                strokeWidth: 2,
-              ),
-            )
-                : _todos.isEmpty
-                ? Center(
-              child: Text(
-                'No reminders found!',
-                style: AllNoDataAvailable.customTextStyle(context)
-              ),
-            )
-                : ListView.builder(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 5, vertical: 6),
-              itemCount: _todos.length,
-              itemBuilder: (_, i) => TodoCard(
-                item: _todos[i],
-                onDeleted: _loadReminders,
-                onEdited: _loadReminders,
-              ),
+            child: EmrLoadSwitch(
+              loading: _isLoading,
+              skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6),
+              builder: (_) => _todos.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No reminders found!',
+                        style: AllNoDataAvailable.customTextStyle(context)
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 6),
+                      itemCount: _todos.length,
+                      itemBuilder: (_, i) => TodoCard(
+                        item: _todos[i],
+                        onDeleted: () => _loadReminders(quiet: true),
+                        onEdited: () => _loadReminders(quiet: true),
+                      ),
+                    ),
             ),
           ),
         ],
