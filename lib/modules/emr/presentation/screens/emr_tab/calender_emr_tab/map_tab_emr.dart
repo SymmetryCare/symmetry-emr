@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_calender_screen.dart';
@@ -1217,39 +1218,17 @@ class _MapViewState extends State<MapView> {
                                       constraints: const BoxConstraints(minHeight: 72),
                                       child: Container(
                                         margin: const EdgeInsets.only(bottom: 6),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(8),
-                                          boxShadow: [
-                                            BoxShadow(
-                                                color: Colors.grey.shade200,
-                                                blurRadius: 3,
-                                                offset: const Offset(0, 1))
-                                          ],
-                                        ),
+                                        decoration: emrRowCardDecoration(),
+                                        clipBehavior: Clip.antiAlias,
                                         child: IntrinsicHeight(
                                           child: Row(
                                             crossAxisAlignment: CrossAxisAlignment.stretch,
                                             children: [
-                                              // Left colored tab
-                                              Container(
-                                                width: 18,
-                                                decoration: BoxDecoration(color: bg),
-                                                alignment: Alignment.center,
-                                                child: RotatedBox(
-                                                  quarterTurns: 3,
-                                                  child: Text(
-                                                    type,
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                        fontSize: 7,
-                                                        fontWeight: FontWeight.w800,
-                                                        color: accent,
-                                                        letterSpacing: 0.8),
-                                                  ),
-                                                ),
-                                              ),
+                                              // Left bar in the visit's status colour
+                                              Container(width: 4, color: emrStatusLook(emrVisitStatus(
+                                                  completed: v.isVisitCompleted == true,
+                                                  missed: v.isVisitMissed == true,
+                                                  onWay: v.onWay == true)).color),
 
                                               Expanded(
                                                 child: Row(
@@ -1285,17 +1264,7 @@ class _MapViewState extends State<MapView> {
                                                             Padding(
                                                               padding: const EdgeInsets.symmetric(
                                                                   horizontal: 4, vertical: 10),
-                                                              child: CircleAvatar(
-                                                                radius: 16,
-                                                                backgroundColor: bg,
-                                                                child: Text(
-                                                                  _initials(name),
-                                                                  style: TextStyle(
-                                                                      fontSize: 11,
-                                                                      color: accent,
-                                                                      fontWeight: FontWeight.bold),
-                                                                ),
-                                                              ),
+                                                              child: EmrAvatar(url: v.patientImgUrl, name: name, radius: 18, color: accent),
                                                             ),
                                                             const SizedBox(width: 8),
                                                             Expanded(
@@ -1308,20 +1277,29 @@ class _MapViewState extends State<MapView> {
                                                                     name,
                                                                     maxLines: 1,
                                                                     overflow: TextOverflow.ellipsis,
-                                                                    style: const TextStyle(
-                                                                        fontSize: 12,
-                                                                        fontWeight: FontWeight.w700,
-                                                                        color: Colors.black87),
+                                                                    style: emrT(13, FontWeight.w700),
                                                                   ),
                                                                   const SizedBox(height: 2),
                                                                   Text(
                                                                     v.primaryDiagnosis ?? '',
                                                                     maxLines: 1,
                                                                     overflow: TextOverflow.ellipsis,
-                                                                    style: TextStyle(
-                                                                        fontSize: 10,
-                                                                        color: Colors.grey.shade500),
+                                                                    style: emrT(11.5, FontWeight.w400, EmrC.ink3),
                                                                   ),
+                                                                  const SizedBox(height: 3),
+                                                                  Row(children: [
+                                                                    if (type.isNotEmpty) EmrChip(type, accent),
+                                                                    if (type.isNotEmpty) const SizedBox(width: 5),
+                                                                    EmrChip(
+                                                                        emrStatusLook(emrVisitStatus(
+                                                                            completed: v.isVisitCompleted == true,
+                                                                            missed: v.isVisitMissed == true,
+                                                                            onWay: v.onWay == true)).label,
+                                                                        emrStatusLook(emrVisitStatus(
+                                                                            completed: v.isVisitCompleted == true,
+                                                                            missed: v.isVisitMissed == true,
+                                                                            onWay: v.onWay == true)).color),
+                                                                  ]),
                                                                 ],
                                                               ),
                                                             ),
@@ -1340,10 +1318,7 @@ class _MapViewState extends State<MapView> {
                                                           textAlign: TextAlign.right,
                                                           softWrap: false,
                                                           overflow: TextOverflow.visible,
-                                                          style: TextStyle(
-                                                              fontSize: 12,
-                                                              color: ColorManager.blueprime,
-                                                              fontWeight: FontWeight.w500),
+                                                          style: emrT(12, FontWeight.w600, EmrC.brand),
                                                         ),
                                                       ),
                                                     ),

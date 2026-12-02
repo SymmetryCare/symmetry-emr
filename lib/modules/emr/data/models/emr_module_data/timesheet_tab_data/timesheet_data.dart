@@ -151,6 +151,7 @@ class VisitRangeItemData {
   final int? visitId;
   final String? visitTypeName;
   final String? patientName;
+  final String? patientImgUrl;
   final String? address;
   final String? timeFrom;
   final String? timeTo;
@@ -166,6 +167,7 @@ class VisitRangeItemData {
     this.visitId,
     this.visitTypeName,
     this.patientName,
+    this.patientImgUrl,
     this.address,
     this.timeFrom,
     this.timeTo,

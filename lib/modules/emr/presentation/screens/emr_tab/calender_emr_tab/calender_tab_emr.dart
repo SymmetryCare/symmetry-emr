@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -43,10 +44,11 @@ class CalendarView extends StatefulWidget {
 
 class _CalendarViewState extends State<CalendarView> {
   final ScrollController _horizontalScrollController = ScrollController();
+  ScrollController? _weekScroll;
   bool _isMonth = false;
   DateTime _currentDate = DateTime.now();
 
-  static const double _hourHeight = 80.0;
+  static const double _hourHeight = 96.0;
   static const double _headerHeight = 60.0;
   static const int _startHour = 0;
 
@@ -59,6 +61,17 @@ class _CalendarViewState extends State<CalendarView> {
     _isMonth = widget.nav?.isMonth ?? false;
     _currentDate = widget.nav?.date ?? ClinicTime.now();
     _buildHolidayMap();
+    // Open the week just above its first visit (7 AM when there is none), so
+    // the visits are on screen without scrolling, like RIS.
+    int? first;
+    for (final v in widget.visits) {
+      final t = ClinicTime.parse(v.visiteDateTimeFrom);
+      if (t == null) continue;
+      final m = t.hour * 60 + t.minute;
+      if (first == null || m < first) first = m;
+    }
+    final minute = ((first ?? 7 * 60) - 30).clamp(0, 24 * 60 - 60);
+    _weekScroll = ScrollController(initialScrollOffset: minute / 60.0 * _hourHeight);
   }
 
   String? _lastRange;
@@ -99,6 +112,7 @@ class _CalendarViewState extends State<CalendarView> {
 
   @override
   void dispose() {
+    _weekScroll?.dispose();
     _horizontalScrollController.dispose();
     super.dispose();
   }
@@ -274,113 +288,26 @@ class _CalendarViewState extends State<CalendarView> {
                           child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Container(
-                                  decoration: BoxDecoration(
-                                      color: Colors.grey.shade100,
-                                      borderRadius: BorderRadius.circular(6)),
-                                  child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        InkWell(
-                                          splashColor: Colors.transparent,
-                                          hoverColor: Colors.transparent,
-                                          focusColor: Colors.transparent,
-                                          onTap: _prev,
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 6, vertical: 6),
-                                            child: Icon(Icons.chevron_left,
-                                                size: 20,
-                                                color: ColorManager.blueprime),
-                                          ),
-                                        ),
-                                        Container(
-                                            width: 1,
-                                            height: 20,
-                                            color: Colors.grey.shade300),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 6),
-                                          child: SizedBox(
-                                            width: 140,
-                                            child: Center(
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    Icons.calendar_month_sharp,
-                                                    size: 15,
-                                                    color: ColorManager.blueprime,
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    _isMonth
-                                                        ? _monthLabel
-                                                        : _weekLabel,
-                                                    style: TextStyle(
-                                                        fontSize: 13,
-                                                        fontWeight: FontWeight.w500,
-                                                        color: ColorManager
-                                                            .blueprime),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        Container(
-                                            width: 1,
-                                            height: 20,
-                                            color: Colors.grey.shade300),
-                                        InkWell(
-                                          splashColor: Colors.transparent,
-                                          hoverColor: Colors.transparent,
-                                          focusColor: Colors.transparent,
-                                          onTap: _next,
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 6, vertical: 6),
-                                            child: Icon(Icons.chevron_right,
-                                                size: 20,
-                                                color: ColorManager.blueprime),
-                                          ),
-                                        ),
-                                      ]),
+                                EmrDateNav(
+                                  label: _isMonth ? _monthLabel : _weekLabel,
+                                  onPrev: _prev,
+                                  onNext: _next,
                                 ),
-                                const Spacer(),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: ['Week', 'Month'].map((label) {
-                                    final active = (label == 'Month') == _isMonth;
-                                    return InkWell(
-                                      splashColor: Colors.transparent,
-                                      hoverColor: Colors.transparent,
-                                      highlightColor: Colors.transparent,
-                                      onTap: () => setState(
-                                              () => _isMonth = label == 'Month'),
-                                      child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 200),
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 14, vertical: 6),
-                                        decoration: BoxDecoration(
-                                          color: active
-                                              ? const Color(0xFFBF360C)
-                                              : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(8),
-                                        ),
-                                        child: Text(label,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: active
-                                                  ? Colors.white
-                                                  : Colors.grey.shade600,
-                                              fontWeight: active
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w600,
-                                            )),
-                                      ),
-                                    );
-                                  }).toList(),
+                                const SizedBox(width: 10),
+                                EmrTodayButton(
+                                    onPressed: () => setState(() => _currentDate = ClinicTime.now())),
+                                const SizedBox(width: 16),
+                                const Flexible(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: EmrStatusLegend(),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                EmrSegmented(
+                                  options: const ['Week', 'Month'],
+                                  value: _isMonth ? 'Month' : 'Week',
+                                  onChanged: (v) => setState(() => _isMonth = v == 'Month'),
                                 ),
                               ]),
                         ),
@@ -497,6 +424,7 @@ class _CalendarViewState extends State<CalendarView> {
             behavior:
             ScrollConfiguration.of(context).copyWith(scrollbars: false),
             child: SingleChildScrollView(
+              controller: _weekScroll,
               child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -627,62 +555,7 @@ class _CalendarViewState extends State<CalendarView> {
                                     ))
                                         .toList(),
                                   ),
-                                  ...dayVisits.map((v) {
-                                    DateTime? startDt;
-                                    DateTime? endDt;
-                                    try {
-                                      startDt =
-                                          ClinicTime.parse(v.visiteDateTimeFrom!)!;
-                                      endDt = ClinicTime.parse(v.visitDateTimeTo!)!;
-                                    } catch (_) {}
-                                    if (startDt == null) {
-                                      return const SizedBox.shrink();
-                                    }
-
-                                    if (startDt.hour < _startHour) {
-                                      return const SizedBox.shrink();
-                                    }
-
-                                    final startHour = startDt.hour;
-                                    final startMinute = startDt.minute;
-
-                                    final durationMins = endDt != null
-                                        ? endDt
-                                        .difference(startDt)
-                                        .inMinutes
-                                        .clamp(15, 9999)
-                                        : 60;
-
-                                    final top =
-                                        ((startHour - _startHour) * _hourHeight) +
-                                            (startMinute / 60.0 * _hourHeight);
-
-                                    // Minimum visible height so very short
-                                    // visits (e.g. 5-10 mins) still render a
-                                    // usable, tappable card that can fit at
-                                    // least the visit type label.
-                                    const double _minCardHeight = 34.0;
-                                    final rawHeight =
-                                        (durationMins / 60.0) * _hourHeight - 2;
-                                    final height = rawHeight < _minCardHeight
-                                        ? _minCardHeight
-                                        : rawHeight;
-
-                                    return Positioned(
-                                      top: top,
-                                      left: 2,
-                                      right: 2,
-                                      child: InkWell(
-                                        splashColor: Colors.transparent,
-                                        highlightColor: Colors.transparent,
-                                        hoverColor: Colors.transparent,
-                                        onTap: () =>
-                                            _openVisitDetails(v.visitId!),
-                                        child: _WeekApptCard(
-                                            visit: v, height: height),
-                                      ),
-                                    );
-                                  }),
+                                  Positioned.fill(child: _buildDayEvents(dayVisits)),
                                 ]),
                               );
                             }),
@@ -698,6 +571,66 @@ class _CalendarViewState extends State<CalendarView> {
         _buildHolidayLegend(_holidaysThisWeek),
       ],
     );
+  }
+
+  /// One day's visits as RIS-style cards at their time; visits that overlap
+  /// share the width side by side instead of covering each other.
+  Widget _buildDayEvents(List<ClinicianCalendarVisitData> visits) {
+    final items = <_PlacedVisit>[];
+    for (final v in visits) {
+      final start = ClinicTime.parse(v.visiteDateTimeFrom);
+      if (start == null) continue;
+      var end = ClinicTime.parse(v.visitDateTimeTo) ?? start.add(const Duration(hours: 1));
+      if (!end.isAfter(start)) end = start.add(const Duration(minutes: 30));
+      final top = (start.hour * 60 + start.minute) / 60.0 * _hourHeight;
+      final height = ((end.difference(start).inMinutes) / 60.0 * _hourHeight - 3).clamp(48.0, 100000.0);
+      items.add(_PlacedVisit(v, top, top + height));
+    }
+    items.sort((a, b) => a.top.compareTo(b.top));
+    // Lanes: a visit goes in the first lane free at its start; a cluster is a
+    // run of visits that overlap, and its lanes split the width.
+    var cluster = <_PlacedVisit>[];
+    final laneEnds = <double>[];
+    void close() {
+      for (final p in cluster) {
+        p.lanes = laneEnds.length;
+      }
+      cluster = [];
+      laneEnds.clear();
+    }
+
+    for (final p in items) {
+      if (laneEnds.isNotEmpty && p.top >= laneEnds.reduce((a, b) => a > b ? a : b)) close();
+      var lane = laneEnds.indexWhere((e) => e <= p.top);
+      if (lane < 0) {
+        laneEnds.add(p.bottom);
+        lane = laneEnds.length - 1;
+      } else {
+        laneEnds[lane] = p.bottom;
+      }
+      p.lane = lane;
+      cluster.add(p);
+    }
+    close();
+
+    return LayoutBuilder(builder: (context, box) {
+      return Stack(children: [
+        for (final p in items)
+          Positioned(
+            top: p.top + 1,
+            height: p.bottom - p.top,
+            left: box.maxWidth * p.lane / p.lanes + 2,
+            width: box.maxWidth / p.lanes - 4,
+            child: InkWell(
+              splashColor: Colors.transparent,
+              highlightColor: Colors.transparent,
+              hoverColor: Colors.transparent,
+              onTap: () => _openVisitDetails(p.visit.visitId!),
+              child: _WeekApptCard(visit: p.visit, height: p.bottom - p.top),
+            ),
+          ),
+      ]);
+    });
   }
 
   // ── MONTH GRID ───────────────────────────────────────────────────────────
@@ -1191,128 +1124,102 @@ class _MonthGridCellState extends State<_MonthGridCell> {
 /// the visit type ("SOC") and — as height allows — the patient name and
 /// remaining details stacked underneath, instead of collapsing into a blank
 /// colored bar with no readable text.
+class _PlacedVisit {
+  final ClinicianCalendarVisitData visit;
+  final double top;
+  final double bottom;
+  int lane = 0;
+  int lanes = 1;
+  _PlacedVisit(this.visit, this.top, this.bottom);
+}
+
+/// A visit in the week grid, RIS style: a white card with a bar and dot in
+/// the status colour, the patient, the time range and the visit type.
 class _WeekApptCard extends StatelessWidget {
   final ClinicianCalendarVisitData visit;
   final double height;
   const _WeekApptCard({required this.visit, required this.height});
 
-  // Tunable break points for how much detail we can safely stack under
-  // the type label without overflowing the card.
-  static const double _showPatientAt = 30;
-  static const double _showDiagnosisAt = 46;
-  static const double _showDistanceAt = 58;
-  static const double _showTimeAt = 68;
-  static const double _showBadgeAt = 34;
-
-  String _fmt(DateTime dt) {
-    final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-    final m = dt.minute.toString().padLeft(2, '0');
-    final ampm = dt.hour < 12 ? 'AM' : 'PM';
-    return '$h:$m$ampm';
-  }
+  String _fmt(DateTime dt) => ClinicTime.time12(dt);
 
   @override
   Widget build(BuildContext context) {
     final type = visit.visitTypeName ?? '';
-    final bg = apptBg(type);
-    final accent = apptAccent(type);
+    final look = emrStatusLook(emrVisitStatus(
+        completed: visit.isVisitCompleted == true,
+        missed: visit.isVisitMissed == true,
+        onWay: visit.onWay == true));
+    final start = ClinicTime.parse(visit.visiteDateTimeFrom);
+    final end = ClinicTime.parse(visit.visitDateTimeTo);
+    final timeLabel = (start != null && end != null) ? '${_fmt(start)} – ${_fmt(end)}' : '';
+    final name = visit.patientName ?? '';
 
-    DateTime? startDt;
-    DateTime? endDt;
-    try {
-      startDt = ClinicTime.parse(visit.visiteDateTimeFrom!)!;
-      endDt = ClinicTime.parse(visit.visitDateTimeTo!)!;
-    } catch (_) {}
-
-    final timeLabel = (startDt != null && endDt != null)
-        ? '${_fmt(startDt)}–${_fmt(endDt)}'
-        : '';
-
-    final tooltipMessage = [
-      if (type.isNotEmpty) type,
-      if ((visit.patientName ?? '').isNotEmpty) visit.patientName!,
-      if (timeLabel.isNotEmpty) timeLabel,
-    ].join('\n');
-
-    final showPatient = height > _showPatientAt;
-    final showDiagnosis = height > _showDiagnosisAt;
-    final showDistance = height > _showDistanceAt;
-    final showTime = height > _showTimeAt && timeLabel.isNotEmpty;
-    final showBadge = height > _showBadgeAt;
-
+    final roomy = height >= 64;
     return Tooltip(
-      message: tooltipMessage,
+      message: [
+        name,
+        if (timeLabel.isNotEmpty) timeLabel,
+        if (type.isNotEmpty) type,
+        look.label,
+      ].join('\n'),
       waitDuration: const Duration(milliseconds: 300),
-      child: ClipRect(
-        child: Container(
-          height: height,
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(4),
-            border: Border(left: BorderSide(color: accent, width: 3)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          alignment: Alignment.topLeft,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Text(
-                      type.isNotEmpty ? type : (visit.patientName ?? ''),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: accent),
-                    ),
-                  ),
-                  if (showBadge)
-                    Container(
-                      height: 12,
-                      width: 12,
-                      margin: const EdgeInsets.only(left: 4),
-                      color: Colors.lightBlue.shade100,
-                      alignment: Alignment.center,
-                      child: const Text(
-                        "A",
-                        style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.blueAccent),
-                      ),
-                    ),
-                ],
-              ),
-              if (showPatient)
-                Text(visit.patientName ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87)),
-              if (showDiagnosis)
-                Text(visit.primaryDiagnosis ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 8, color: Colors.grey.shade600)),
-              if (showDistance)
-                Text(visit.distance ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 8, color: Colors.grey.shade600)),
-              if (showTime)
-                Text(timeLabel,
-                    style: TextStyle(fontSize: 8, color: Colors.grey.shade500)),
-            ],
-          ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: look.color.withValues(alpha: .35)),
+          boxShadow: const [BoxShadow(color: Color(0x14101828), blurRadius: 3, offset: Offset(0, 1))],
         ),
+        clipBehavior: Clip.antiAlias,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(width: 4, color: look.color),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
+              child: ClipRect(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    if (roomy) ...[
+                      EmrAvatar(url: visit.patientImgUrl, name: name, radius: 9, color: look.color),
+                      const SizedBox(width: 5),
+                    ],
+                    Expanded(
+                      child: Text(name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(12.5, FontWeight.w700)),
+                    ),
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(color: look.color, shape: BoxShape.circle),
+                    ),
+                  ]),
+                  if (timeLabel.isNotEmpty)
+                    Text(timeLabel,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(11, FontWeight.w500, EmrC.ink3)),
+                  if (type.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Row(children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(color: apptAccent(type), borderRadius: BorderRadius.circular(4)),
+                        child: Text(type, style: emrT(10, FontWeight.w700, Colors.white)),
+                      ),
+                      if (roomy && (visit.primaryDiagnosis ?? '').isNotEmpty) ...[
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(visit.primaryDiagnosis!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: emrT(11, FontWeight.w500, EmrC.ink2)),
+                        ),
+                      ],
+                    ]),
+                  ],
+                ]),
+              ),
+            ),
+          ),
+        ]),
       ),
     );
   }
@@ -1347,124 +1254,67 @@ class _MonthListCardState extends State<_MonthListCard> {
 
   @override
   Widget build(BuildContext context) {
-    final type = widget.visit.visitTypeName ?? '';
-    final accent = apptAccent(type);
-    final bg = apptBg(type);
-    final name = widget.visit.patientName ?? '';
+    final v = widget.visit;
+    final type = v.visitTypeName ?? '';
+    final name = v.patientName ?? '';
+    final look = emrStatusLook(emrVisitStatus(
+        completed: v.isVisitCompleted == true, missed: v.isVisitMissed == true, onWay: v.onWay == true));
+    final startDt = ClinicTime.parse(v.visiteDateTimeFrom);
+    final endDt = ClinicTime.parse(v.visitDateTimeTo);
+    final date = startDt == null
+        ? '--'
+        : '${startDt.month.toString().padLeft(2, '0')}-${startDt.day.toString().padLeft(2, '0')}-${startDt.year}';
 
-    DateTime? startDt;
-    DateTime? endDt;
-    try {
-      startDt = ClinicTime.parse(widget.visit.visiteDateTimeFrom!)!;
-      endDt = ClinicTime.parse(widget.visit.visitDateTimeTo!)!;
-    } catch (_) {}
-
-    final mo = startDt != null ? startDt.month.toString().padLeft(2, '0') : '--';
-    final d = startDt != null ? startDt.day.toString().padLeft(2, '0') : '--';
-    final y = startDt != null ? startDt.year.toString() : '----';
-
-    return
-      ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 76),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.grey.shade200,
-                  blurRadius: 3,
-                  offset: const Offset(0, 1))
-            ],
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: emrRowCardDecoration(),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(width: 4, color: look.color),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+            child: Center(child: EmrAvatar(url: v.patientImgUrl, name: name, radius: 20, color: look.color)),
           ),
-          child: IntrinsicHeight(
-            child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 18,
-                    decoration: BoxDecoration(color: bg),
-                    alignment: Alignment.center,
-                    child: RotatedBox(
-                      quarterTurns: 3,
-                      child: Text(type,
-                          style: TextStyle(
-                              fontSize: 7,
-                              fontWeight: FontWeight.w800,
-                              color: accent,
-                              letterSpacing: 0.8)),
-                    ),
-                  ),
-                  Expanded(
-                    child:
-                    _buildCardView(
-                        bg, accent, name, mo, d, y, startDt, endDt),
-                  ),
-                ]),
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(13, FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(v.primaryDiagnosis ?? '--',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(11.5, FontWeight.w400, EmrC.ink3)),
+                  if ((v.distance ?? '').isNotEmpty)
+                    Text(v.distance!, maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(11.5, FontWeight.w400, EmrC.ink3)),
+                  const SizedBox(height: 4),
+                  Row(children: [
+                    if (type.isNotEmpty) EmrChip(type, apptAccent(type)),
+                    if (type.isNotEmpty) const SizedBox(width: 5),
+                    EmrChip(look.label, look.color),
+                  ]),
+                ],
+              ),
+            ),
           ),
-        ),
-      );
-  }
-
-  Widget _buildCardView(Color bg, Color accent, String name, String mo,
-      String d, String y, DateTime? startDt, DateTime? endDt) {
-    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      Padding(
-        padding: const EdgeInsets.only(left: 8, right: 12, top: 10, bottom: 10),
-        child: CircleAvatar(
-          radius: 18,
-          backgroundColor: bg,
-          child: Text(_initials(name),
-              style: TextStyle(
-                  fontSize: 12, color: accent, fontWeight: FontWeight.bold)),
-        ),
-      ),
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(name,
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.black87)),
-              const SizedBox(height: 2),
-              Text(widget.visit.primaryDiagnosis ?? '--',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
-              const SizedBox(height: 1),
-              Text(widget.visit.distance ?? '--',
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 10, 10, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(date, style: emrT(12, FontWeight.w600, EmrC.brand)),
+                const SizedBox(height: 6),
+                if (startDt != null && endDt != null)
+                  Text('${_fmt(startDt)} - ${_fmt(endDt)}', style: emrT(11.5, FontWeight.w500, EmrC.ink2)),
+              ],
+            ),
           ),
-        ),
+        ]),
       ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              SvgPicture.asset("images/emr_clinician/Today.svg"),
-              const SizedBox(width: 3),
-              Text('$mo-$d-$y',
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: ColorManager.blueprime,
-                      fontWeight: FontWeight.w500)),
-            ]),
-            const SizedBox(height: 12),
-            if (startDt != null && endDt != null)
-              Text('${_fmt(startDt)}-${_fmt(endDt)}',
-                style: AllNoDataAvailable.customTextStyle(context),),
-          ],
-        ),
-      ),
-    ]);
+    );
   }
 
   Widget _buildNoteView(Color accent) {

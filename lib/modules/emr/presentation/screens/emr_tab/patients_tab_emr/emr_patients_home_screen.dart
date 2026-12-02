@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
@@ -232,10 +233,10 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
   // without mirroring the other.
   Widget _buildTableHeader() {
     return Container(
-      height: AppSize.s33,
+      height: 40,
       decoration: BoxDecoration(
-        color: ColorManager.SMFBlue,
-        borderRadius: BorderRadius.circular(4),
+        color: EmrTableBar.color,
+        borderRadius: BorderRadius.circular(12),
       ),
       // matches data row offset: 20 (outer Expanded Padding) + 10 (inner Padding)
       padding: const EdgeInsets.only(left: 35),
@@ -246,7 +247,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
             child: Padding(
               padding: const EdgeInsets.only(left: 45),
               child:
-              Text("Patient Name", style: EMRListViewHead.customTextStyle(context)),
+              Text("Patient Name", style: EmrTableBar.titleStyle),
             ),
           ),
           Expanded(
@@ -254,7 +255,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
             child: Padding(
               padding: const EdgeInsets.only(right: 12.0), // matches data row's right padding
               child: Text("MRN",
-                  textAlign: TextAlign.center, style: EMRListViewHead.customTextStyle(context)),
+                  textAlign: TextAlign.center, style: EmrTableBar.titleStyle),
             ),
           ),
           const SizedBox(width: 40), // matches SizedBox(width: 40) in data row
@@ -262,23 +263,23 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
             flex: 3, // matches Current Episode Expanded(flex:3) in data row
             child: Text("Current Episode     ",
                 textAlign: TextAlign.center, // matches data row's centered text
-                style: EMRListViewHead.customTextStyle(context)),
+                style: EmrTableBar.titleStyle),
           ),
           Expanded(
             flex: 3, // matches Physician Expanded(flex:3) in data row
             child: Text("Physician",
                 textAlign: TextAlign.center, // matches data row's centered text
-                style: EMRListViewHead.customTextStyle(context)),
+                style: EmrTableBar.titleStyle),
           ),
           Expanded(
             flex: 2, // matches Primary Diagnosis Expanded(flex:2) in data row
             child: Text("Primary Diagnosis",
-                textAlign: TextAlign.center, style: EMRListViewHead.customTextStyle(context)),
+                textAlign: TextAlign.center, style: EmrTableBar.titleStyle),
           ),
           Expanded(
             flex: 2, // matches Insurance Expanded(flex:2) in data row
             child: Text("Insurance",
-                textAlign: TextAlign.center, style: EMRListViewHead.customTextStyle(context)),
+                textAlign: TextAlign.center, style: EmrTableBar.titleStyle),
           ),
           const SizedBox(
               width: 90), // reserves space matching _AuthBadge column (30 width + 30+30 margins)
@@ -337,35 +338,27 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
           );
         },
         child: Container(
-          decoration: BoxDecoration(
-            color: ColorManager.white,
-            border: Border(
-              bottom: BorderSide(color: Colors.grey.shade400, width: 1),
-            ),
-          ),
+          decoration: emrRowCardDecoration(),
           child: Column(
             children: [
               if (status.isNotEmpty)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: AppPadding.p20, vertical: AppPadding.p2),
-                      decoration: BoxDecoration(
-                        color: isAdmitted
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      EmrChip(
+                        status,
+                        isAdmitted
                             ? ColorManager.greenDark
                             : isResumption
                             ? ColorManager.orangeheading
                             : isDischarge
                             ? const Color(0xFFC62828)
-                            : ColorManager.SMYellow,
+                            : const Color(0xFFE0A100),
                       ),
-                      child: Text(status,
-                          style: GeneralSettingTextStyle.customTextStyle(context)
-                              .copyWith(fontSize: FontSize.s10)),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               // ToDo Paused treatment badge and functionality remaining
               Padding(
@@ -376,29 +369,20 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
                       flex: 3,
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundColor: bgColor,
-                            child: Text(initials,
-                                style: TextStyle(
-                                    color: textColor, fontWeight: FontWeight.bold)),
-                          ),
+                          EmrAvatar(url: p.imgUrl, name: p.patientName ?? '', radius: 22, color: textColor),
                           const SizedBox(width: AppSize.s10),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(p.patientName ?? '—',
-                                  style: EMRListViewHead.customTextStyle(context)),
+                              Text(p.patientName ?? '—', style: emrT(14, FontWeight.w700)),
                               const SizedBox(height: AppSize.s5),
                               Text(
                                   "DOB: ${p.dob != null && p.dob!.isNotEmpty ? _fmtDate(p.dob!) : '—'}",
-                                  style: EMRListViewHead.customTextStyle(context)
-                                      .copyWith(fontWeight: FontWeight.w400)),
+                                  style: emrT(12, FontWeight.w400, EmrC.ink3)),
                               const SizedBox(height: AppSize.s5),
                               Text(
                                   "Kaiser ${p.kaiserNo != null && p.kaiserNo!.isNotEmpty ? p.kaiserNo : '--'}",
-                                  style: EMRListViewHead.customTextStyle(context)
-                                      .copyWith(fontWeight: FontWeight.w400)),
+                                  style: emrT(12, FontWeight.w400, EmrC.ink3)),
                             ],
                           ),
                         ],
@@ -410,8 +394,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
                         padding: const EdgeInsets.only(right: 10.0),
                         child: Text(mrnStr,
                             textAlign: TextAlign.center,
-                            style: EMRListViewHead.customTextStyle(context)
-                                .copyWith(fontWeight: FontWeight.w400)),
+                            style: emrT(13, FontWeight.w500, EmrC.ink2)),
                       ),
                     ),
                     const SizedBox(width: 40),
@@ -426,16 +409,14 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
                       flex: 3,
                       child: Text(physicianLabel,
                           textAlign: TextAlign.center,
-                          style: EMRListViewHead.customTextStyle(context)
-                              .copyWith(fontWeight: FontWeight.w400),
+                          style: emrT(13, FontWeight.w500, EmrC.ink2),
                           overflow: TextOverflow.ellipsis),
                     ),
                     Expanded(
                       flex: 2,
                       child: Text(p.primaryDiagnosis ?? '—',
                           textAlign: TextAlign.center,
-                          style: EMRListViewHead.customTextStyle(context)
-                              .copyWith(fontWeight: FontWeight.w400),
+                          style: emrT(13, FontWeight.w500, EmrC.ink2),
                           overflow: TextOverflow.ellipsis),
                     ),
                     Expanded(
@@ -578,10 +559,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
                                   .toList();
 
                               if (patients.isEmpty) {
-                                return Center(
-                                  child: Text('No patients found!',
-                                      style: AllNoDataAvailable.customTextStyle(context)),
-                                );
+                                return const EmrEmptyState('No patients found!', icon: Icons.people_outline);
                               }
 
                               return ScrollConfiguration(

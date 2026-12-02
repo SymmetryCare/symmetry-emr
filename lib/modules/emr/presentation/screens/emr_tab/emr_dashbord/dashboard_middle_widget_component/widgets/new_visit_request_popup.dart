@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -315,18 +316,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
           flex: 3,
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: ColorManager.circleColor,
-                child: Text(
-                  initials,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: ColorManager.mediumgrey,
-                  ),
-                ),
-              ),
+              EmrAvatar(url: v.patientImage, name: v.patientName, radius: 20),
               SizedBox(width: 8,),
               Expanded(
                 child: Column(

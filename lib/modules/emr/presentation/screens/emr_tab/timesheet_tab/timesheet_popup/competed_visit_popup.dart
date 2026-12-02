@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 
@@ -137,23 +138,7 @@ class _CompletedVisitRow extends StatelessWidget {
           const SizedBox(width: 10),
 
           // ── Avatar ────────────────────────────────────────────────────────
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: ColorManager.circleColor,
-            backgroundImage: data.patientImgUrl.isNotEmpty
-                ? NetworkImage(data.patientImgUrl)
-                : null,
-            child: data.patientImgUrl.isEmpty
-                ? Text(
-              initials,
-              style: TextStyle(
-                color: ColorManager.mediumgrey,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            )
-                : null,
-          ),
+          EmrAvatar(url: data.patientImgUrl, name: data.patientName, radius: 18),
           const SizedBox(width: 10),
 
           // ── Visit number + name + visit type ──────────────────────────────

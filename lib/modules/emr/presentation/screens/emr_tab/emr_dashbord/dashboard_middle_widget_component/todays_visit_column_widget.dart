@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
@@ -564,7 +565,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
           absorbing: visit.isVisitMissed == true,
           child: Container(
             margin: const EdgeInsets.only(top: 6),
-            decoration: _cardDecoration(),
+            clipBehavior: Clip.antiAlias,
+            decoration: emrRowCardDecoration(),
             child: Column(
               children: [
                 Row(
@@ -677,25 +679,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               // Avatar
-                              CircleAvatar(
-                                radius: 22,
-                                backgroundColor:
-                                cardColor.withOpacity(0.15),
-                                backgroundImage:
-                                visit.patientImgUrl.isNotEmpty
-                                    ? NetworkImage(visit.patientImgUrl)
-                                    : null,
-                                child: visit.patientImgUrl.isEmpty
-                                    ? Text(
-                                  initials,
-                                  style: TextStyle(
-                                    color: cardColor,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                  ),
-                                )
-                                    : null,
-                              ),
+                              EmrAvatar(url: visit.patientImgUrl, name: visit.patientName, radius: 22, color: cardColor),
                               const SizedBox(width: 12),
                               // Patient info
                               Expanded(
@@ -1087,26 +1071,21 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.all(4),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border(top: BorderSide(color: color, width: 3)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        clipBehavior: Clip.antiAlias,
+        decoration: emrCardDecoration(),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(height: 3, color: color),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               title,
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w500, color: color),
+              style: emrT(12.5, FontWeight.w600, color),
             ),
             const SizedBox(height: 12),
             Row(
@@ -1118,8 +1097,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                 else
                   Text(
                     count,
-                    style: TextStyle(
-                        fontSize: 26, fontWeight: FontWeight.bold, color: color),
+                    style: emrT(26, FontWeight.w700, color),
                   ),
                 Container(
                   padding: const EdgeInsets.all(10),
@@ -1131,6 +1109,9 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                       width: 24, height: 24, color: color),
                 ),
               ],
+            ),
+          ],
+              ),
             ),
           ],
         ),

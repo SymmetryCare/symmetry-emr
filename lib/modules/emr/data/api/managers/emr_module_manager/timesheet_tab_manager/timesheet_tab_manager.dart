@@ -391,6 +391,7 @@ Future<VisitRangeResponseData?> getVisitRangeList({
           visitId: item['visitId'] ?? 0,
           visitTypeName: item['visitTypeName'] ?? '',
           patientName: item['patientName'] ?? '',
+          patientImgUrl: item['patientImgUrl'] ?? '',
           address: item['address'] ?? '',
           timeFrom: item['timeFrom'] ?? '',
           timeTo: item['timeTo'] ?? '',

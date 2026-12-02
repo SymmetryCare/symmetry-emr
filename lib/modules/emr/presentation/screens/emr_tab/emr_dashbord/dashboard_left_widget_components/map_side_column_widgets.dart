@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
@@ -257,9 +258,9 @@ class _DashboardMapColumnComponentsState
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 7),
             width: double.infinity,
-            decoration: BoxDecoration(
-              color: ColorManager.blueprime.withAlpha(80),
-              borderRadius: const BorderRadius.only(
+            decoration: const BoxDecoration(
+              color: EmrC.cardHeader,
+              borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(12),
                 topRight: Radius.circular(12),
               ),
@@ -267,7 +268,7 @@ class _DashboardMapColumnComponentsState
             child: Text(
               'Announcements',
               textAlign: TextAlign.center,
-              style: SearchDropdownConst.customTextStyle(context),
+              style: emrT(13, FontWeight.w600),
             ),
           ),
         ),

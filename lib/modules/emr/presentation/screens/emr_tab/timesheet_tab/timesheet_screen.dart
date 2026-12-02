@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
@@ -1199,18 +1200,8 @@ class _SideVisitTile extends StatelessWidget {
     final date      = _formatDate(item.timeFrom);
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color:        Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: [
-          BoxShadow(
-            color:      Colors.black.withOpacity(0.04),
-            blurRadius: 4,
-            offset:     const Offset(0, 1),
-          ),
-        ],
-      ),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: emrRowCardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1309,16 +1300,7 @@ class _SideVisitTile extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          CircleAvatar(
-                            radius:          15,
-                            backgroundColor: ColorManager.circleColor,
-                            child: Text(_initials,
-                                style: TextStyle(
-                                  color:      ColorManager.mediumgrey,
-                                  fontSize:   10,
-                                  fontWeight: FontWeight.w600,
-                                )),
-                          ),
+                          EmrAvatar(url: item.patientImgUrl, name: item.patientName ?? '', radius: 17),
                           const SizedBox(width: 7),
                           Expanded(
                             child: Column(

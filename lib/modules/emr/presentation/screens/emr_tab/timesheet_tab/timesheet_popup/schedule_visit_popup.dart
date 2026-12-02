@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -123,18 +124,7 @@ class _VisitRow extends StatelessWidget {
           const SizedBox(width: 10),
 
           // ── Avatar ────────────────────────────────────────────────────────
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: ColorManager.circleColor,
-            child: Text(
-              _initials,
-              style: TextStyle(
-                color: ColorManager.mediumgrey,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
+          EmrAvatar(url: item.patientImgUrl, name: item.patientName, radius: 18),
           const SizedBox(width: 10),
 
           // ── Visit number + name + visit type ──────────────────────────────
