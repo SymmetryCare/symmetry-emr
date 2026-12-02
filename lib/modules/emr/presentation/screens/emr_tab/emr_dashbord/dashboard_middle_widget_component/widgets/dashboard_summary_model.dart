@@ -1,0 +1,112 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+
+// ── Data: GET /patient-visits/clinician/dashboard-summary ────────────────────
+
+/// A visit in one of the summary lists (recerts, late / pending documentation).
+class SummaryVisit {
+  final int visitId;
+  final int patientId;
+  final String patientName;
+  final String mrn;
+  final String imgUrl;
+  final String visitType;
+  final DateTime? from;
+  final DateTime? to;
+  final DateTime? dueAt;
+
+  const SummaryVisit({
+    required this.visitId,
+    required this.patientId,
+    required this.patientName,
+    required this.mrn,
+    required this.imgUrl,
+    required this.visitType,
+    required this.from,
+    required this.to,
+    required this.dueAt,
+  });
+
+  factory SummaryVisit.fromJson(Map<String, dynamic> j) => SummaryVisit(
+        visitId: (j['visitId'] as num?)?.toInt() ?? 0,
+        patientId: (j['patientId'] as num?)?.toInt() ?? 0,
+        patientName: '${j['patientName'] ?? ''}',
+        mrn: j['mrn'] == null ? '' : '${j['mrn']}',
+        imgUrl: '${j['patientImgUrl'] ?? ''}',
+        visitType: '${j['visitType'] ?? ''}',
+        from: ClinicTime.parse(j['visitDateTimeFrom'] as String?),
+        to: ClinicTime.parse(j['visitDateTimeTo'] as String?),
+        dueAt: ClinicTime.parse(j['documentationDueAt'] as String?),
+      );
+}
+
+/// A patient in the authorization list.
+class SummaryAuth {
+  final int patientId;
+  final String patientName;
+  final String mrn;
+  final String imgUrl;
+  final String insurance;
+  final String status;
+
+  const SummaryAuth({
+    required this.patientId,
+    required this.patientName,
+    required this.mrn,
+    required this.imgUrl,
+    required this.insurance,
+    required this.status,
+  });
+
+  factory SummaryAuth.fromJson(Map<String, dynamic> j) => SummaryAuth(
+        patientId: (j['patientId'] as num?)?.toInt() ?? 0,
+        patientName: '${j['patientName'] ?? ''}',
+        mrn: j['mrn'] == null ? '' : '${j['mrn']}',
+        imgUrl: '${j['patientImgUrl'] ?? ''}',
+        insurance: '${j['insurance'] ?? ''}',
+        status: '${j['authorizationStatus'] ?? ''}',
+      );
+}
+
+class DashboardSummary {
+  final int recertsCount;
+  final int authorizationCount;
+  final int lateCount;
+  final int pendingCount;
+  final List<SummaryVisit> recerts;
+  final List<SummaryAuth> authorization;
+  final List<SummaryVisit> late;
+  final List<SummaryVisit> pending;
+
+  const DashboardSummary({
+    required this.recertsCount,
+    required this.authorizationCount,
+    required this.lateCount,
+    required this.pendingCount,
+    required this.recerts,
+    required this.authorization,
+    required this.late,
+    required this.pending,
+  });
+
+  factory DashboardSummary.fromJson(Map<String, dynamic> j) {
+    final counts = (j['counts'] as Map?)?.cast<String, dynamic>() ?? const {};
+    List<T> list<T>(String key, T Function(Map<String, dynamic>) f) =>
+        [for (final e in (j[key] as List? ?? const [])) f((e as Map).cast<String, dynamic>())];
+    final recerts = list('recerts', SummaryVisit.fromJson);
+    final auth = list('authorization', SummaryAuth.fromJson);
+    final late = list('lateDocumentation', SummaryVisit.fromJson);
+    final pending = list('pendingDocumentation', SummaryVisit.fromJson);
+    int n(String k, int fallback) => (counts[k] as num?)?.toInt() ?? fallback;
+    return DashboardSummary(
+      recertsCount: n('recerts', recerts.length),
+      authorizationCount: n('authorization', auth.length),
+      lateCount: n('lateDocumentation', late.length),
+      pendingCount: n('pendingDocumentation', pending.length),
+      recerts: recerts,
+      authorization: auth,
+      late: late,
+      pending: pending,
+    );
+  }
+}
+

@@ -1,5 +1,6 @@
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'dart:async';
@@ -62,6 +63,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
   List<EmrPatientVisitModel> _allVisits = [];
   bool _isLoading = true;
   bool _countsLoaded = false; // false until the stat counts are known
+  bool _summaryDone = false;
+  DashboardSummary? _summary; // recerts / authorization / documentation counts
   bool _isRefreshing = false; // silent background refresh flag
   String? _errorMessage;
 
@@ -88,6 +91,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
       _allVisits = cachedVisits;
       _isLoading = false;
     }
+    _summary = EmrDataCache.peek<DashboardSummary>(kDashboardSummaryKey);
     if (cachedCounts != null) {
       _newVisitRequestCount = cachedCounts[0];
       _needCorrectionCount = cachedCounts[1];
@@ -165,6 +169,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
     await Future.wait([
       _loadVisits(),
       _loadStatCounts(),
+      _loadSummary(),
     ]);
 
     _safeSetState(() {
@@ -220,6 +225,22 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
     } catch (e) {
       debugPrint('Error loading stat counts: $e');
     }
+  }
+
+  // ── Recerts / authorization / documentation counts ────────────────────────
+  Future<void> _loadSummary() async {
+    final s = await getDashboardSummary(context);
+    _safeSetState(() {
+      _summaryDone = true;
+      if (s != null) _summary = s;
+    });
+  }
+
+  /// The count shown on a summary card: '-' only if it never loaded.
+  String _summaryCount(int Function(DashboardSummary s) pick) {
+    final s = _summary;
+    if (s != null) return '${pick(s)}';
+    return _summaryDone ? '-' : '...'; // '...' draws a shimmer
   }
 
   // ── Manual refresh (shows spinner) ────────────────────────────────────────
@@ -298,7 +319,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                     Expanded(
                       child: _statCard(
                         'Recerts, Reassessments,\nSupervisory Visits',
-                        '-',
+                        _summaryCount((s) => s.recertsCount),
                         ColorManager.purpleBlack,
                         'images/emr_clinician/text_box.png',
                             () => showDialog(
@@ -310,7 +331,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                     Expanded(
                       child: _statCard(
                         'Authorization\nStatus',
-                        '-',
+                        _summaryCount((s) => s.authorizationCount),
                         ColorManager.skini,
                         'images/emr_clinician/check_all.png',
                             () => showDialog(
@@ -330,7 +351,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                     Expanded(
                       child: _statCard(
                         'Late Documentation',
-                        '-',
+                        _summaryCount((s) => s.lateCount),
                         Colors.red,
                         'images/emr_clinician/clock_alert.png',
                             () => showDialog(
@@ -354,7 +375,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                     Expanded(
                       child: _statCard(
                         'Pending Documentation',
-                        '-',
+                        _summaryCount((s) => s.pendingCount),
                         ColorManager.pink,
                         'images/emr_clinician/clock.png',
                             () =>
@@ -1092,7 +1113,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                if (count != '-' && !_countsLoaded)
+                if (count == '...' || (count != '-' && !_countsLoaded))
                   const EmrShimmer(child: EmrShimmerBox(width: 36, height: 26))
                 else
                   Text(
