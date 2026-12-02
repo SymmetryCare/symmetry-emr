@@ -1,3 +1,6 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_map_marker.dart';
+import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
@@ -7,7 +10,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:html' as html;
 import 'dart:math' as Math;
-import 'dart:ui' as ui;
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/material.dart';
@@ -718,10 +720,12 @@ class _MapViewState extends State<MapView> {
       final bool isHighlighted =
           highlightVisitId != null && visit.visitId == highlightVisitId;
 
-      final icon = await _buildNumberedMarker(
-        visit.visitNumber,
-        _statusColor(visit.visitStatus),
-        isHighlighted: isHighlighted,
+      final icon = await EmrMapMarkers.visitIcon(
+        photoUrl: visit.patientImageUrl,
+        name: visit.patientName,
+        number: visit.visitNumber,
+        ring: _statusColor(visit.visitStatus),
+        highlighted: isHighlighted,
       );
 
       markers.add(
@@ -735,6 +739,12 @@ class _MapViewState extends State<MapView> {
             snippet: visit.address,
           ),
           icon: icon,
+          // The same visit details page the calendar opens.
+          onTap: () {
+            final nav = context.read<EMRNavigationController>();
+            nav.passVisitId(id: visit.visitId);
+            nav.openVisit();
+          },
         ),
       );
     }
@@ -744,69 +754,6 @@ class _MapViewState extends State<MapView> {
   // Draws a numbered circular marker. When `isHighlighted` is true (the
   // nearest-visit destination for "Optimise Routes"), the marker is drawn
   // larger with an outer gold ring so it stands out from the rest.
-  Future<BitmapDescriptor> _buildNumberedMarker(
-      int number,
-      Color color, {
-        bool isHighlighted = false,
-      }) async {
-    final double size = isHighlighted ? 56 : 44;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-
-    if (isHighlighted) {
-      // Outer gold halo ring — marks this as the "Optimise Routes" destination.
-      canvas.drawCircle(
-        Offset(size / 2, size / 2),
-        size / 2 - 1,
-        Paint()
-          ..color = const Color(0xFFFFC107)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4,
-      );
-    }
-
-    // Shadow
-    canvas.drawCircle(
-      Offset(size / 2 + 1, size / 2 + 2),
-      size / 2 - (isHighlighted ? 8 : 2),
-      Paint()..color = Colors.black.withOpacity(0.25),
-    );
-    // Fill
-    canvas.drawCircle(
-      Offset(size / 2, size / 2),
-      size / 2 - (isHighlighted ? 8 : 2),
-      Paint()..color = color,
-    );
-    // White border ring
-    canvas.drawCircle(
-      Offset(size / 2, size / 2),
-      size / 2 - (isHighlighted ? 8 : 2),
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5,
-    );
-    // Number
-    final tp = TextPainter(
-      text: TextSpan(
-        text: '$number',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: isHighlighted ? 20 : 18,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    tp.layout();
-    tp.paint(canvas, Offset((size - tp.width) / 2, (size - tp.height) / 2));
-
-    final img = await recorder
-        .endRecording()
-        .toImage(size.toInt(), size.toInt());
-    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
-  }
 
   @override
   void dispose() {
@@ -1202,7 +1149,6 @@ class _MapViewState extends State<MapView> {
                                   final v = dayVisits[i];
                                   final type = v.visitTypeName ?? '';
                                   final accent = _accentFor(type);
-                                  final bg = _bgFor(type);
                                   final name = v.patientName ?? '';
                                   final showNote = _showNotes[i];
                                   final timeRange =

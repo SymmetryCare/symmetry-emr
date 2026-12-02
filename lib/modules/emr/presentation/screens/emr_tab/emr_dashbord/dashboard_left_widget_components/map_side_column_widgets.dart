@@ -1,14 +1,13 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_map_marker.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:provider/provider.dart';
-import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/emr_announcement_tab_manager.dart';
@@ -163,6 +162,7 @@ class _DashboardMapColumnComponentsState
 
   Future<Set<Marker>> _buildMarkers(ClinicianVisitsMapData data) async {
     final Set<Marker> markers = {};
+    final Map<String, int> seen = {};
 
     markers.add(
       Marker(
@@ -175,75 +175,35 @@ class _DashboardMapColumnComponentsState
     );
 
     for (final visit in data.visits) {
-      final color = _statusColor(visit.visitStatus);
-      final icon = await _buildNumberedMarker(visit.visitNumber, color);
+      final icon = await EmrMapMarkers.visitIcon(
+        photoUrl: visit.patientImageUrl,
+        name: visit.patientName,
+        number: visit.visitNumber,
+        ring: EmrMapMarkers.statusColor(visit.visitStatus),
+      );
+      // Visits at one address are fanned out so they do not hide each other.
+      final spot = '${visit.latitude.toStringAsFixed(5)},${visit.longitude.toStringAsFixed(5)}';
+      final nth = seen[spot] = (seen[spot] ?? -1) + 1;
+      final pos = EmrMapMarkers.fanOut(visit.latitude, visit.longitude, nth);
       markers.add(
         Marker(
           markerId: MarkerId('visit_${visit.visitId}'),
-          position: LatLng(visit.latitude, visit.longitude),
+          position: pos,
           infoWindow: InfoWindow(title: visit.patientName),
           icon: icon,
+          // The same visit details page a visit row opens.
+          onTap: () {
+            final nav = context.read<EMRNavigationController>();
+            nav.passVisitId(id: visit.visitId);
+            nav.openVisit();
+          },
         ),
       );
     }
     return markers;
   }
 
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'VISITED':
-        return Colors.green;
-      case 'IN_PROGRESS':
-        return Colors.orange;
-      case 'NOT_STARTED':
-      default:
-        return Colors.red;
-    }
-  }
 
-  Future<BitmapDescriptor> _buildNumberedMarker(
-      int number, Color color) async {
-    const double size = 44;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final paint = Paint()..color = color;
-    final shadowPaint = Paint()
-      ..color = Colors.black.withOpacity(0.25);
-
-    canvas.drawCircle(
-        const Offset(size / 2 + 1, size / 2 + 2), size / 2 - 2, shadowPaint);
-    canvas.drawCircle(const Offset(size / 2, size / 2), size / 2 - 2, paint);
-    canvas.drawCircle(
-      const Offset(size / 2, size / 2),
-      size / 2 - 2,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-
-    final tp = TextPainter(
-      text: TextSpan(
-        text: '$number',
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    tp.layout();
-    tp.paint(canvas,
-        Offset((size - tp.width) / 2, (size - tp.height) / 2));
-
-    final img = await recorder
-        .endRecording()
-        .toImage(size.toInt(), size.toInt());
-    final bytes =
-    await img.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
-  }
 
   // ── Build ───────────────────────────────────────────────────────────────────
 
