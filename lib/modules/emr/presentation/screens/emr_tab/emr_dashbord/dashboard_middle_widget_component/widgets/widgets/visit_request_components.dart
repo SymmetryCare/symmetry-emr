@@ -13,6 +13,7 @@ import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/new_visit_request_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/text_form_field_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/dropdown_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 class VisitRequestRejectPopup extends StatefulWidget {
   final int visitId;
@@ -29,7 +30,16 @@ class VisitRequestRejectPopup extends StatefulWidget {
 }
 
 class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
-  final TextEditingController _reasonCtrl = TextEditingController();
+  /// Fixed rejection reasons (no backend list exists for these yet).
+  static const List<String> _rejectReasons = [
+    'Caseload Full',
+    'PTO',
+    'Sick',
+    'Unable to Accommodate',
+  ];
+
+  String? _selectedReason;
+  String? _reasonError;
   final TextEditingController _noteCtrl = TextEditingController();
   final TextEditingController _startCtrl = TextEditingController();
   final TextEditingController _endCtrl = TextEditingController();
@@ -37,7 +47,6 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
 
   @override
   void dispose() {
-    _reasonCtrl.dispose();
     _noteCtrl.dispose();
     _startCtrl.dispose();
     _endCtrl.dispose();
@@ -45,13 +54,16 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
   }
 
   Future<void> _submit() async {
-    if (_reasonCtrl.text.trim().isEmpty) return;
+    if (_selectedReason == null) {
+      setState(() => _reasonError = 'Please select a reason');
+      return;
+    }
     setState(() => _isLoading = true);
     try {
       final result = await rejectVisit(
           context,
           widget.visitId,
-          _reasonCtrl.text.trim(),
+          _selectedReason!,
           _noteCtrl.text.trim()
       );
       if (result.success) {
@@ -104,10 +116,40 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
         const SizedBox(height: AppSize.s20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15),
-          child: SMTextFConst(
-            controller: _reasonCtrl,
-            text: "Reasons For Rejection",
-            keyboardType: TextInputType.text,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Reason for Rejection",
+                style: TextStyle(
+                  fontSize: FontSize.s12,
+                  fontWeight: FontWeight.w600,
+                  color: ColorManager.mediumgrey,
+                ),
+              ),
+              const SizedBox(height: 6),
+              EmrDropdownConst(
+                items: _rejectReasons,
+                value: _selectedReason,
+                hintText: 'Select a reason',
+                height: 32,
+                onChanged: (val) {
+                  if (val == null) return;
+                  setState(() {
+                    _selectedReason = val;
+                    _reasonError = null;
+                  });
+                },
+              ),
+              if (_reasonError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    _reasonError!,
+                    style: CommonErrorMsg.customTextStyle(context),
+                  ),
+                ),
+            ],
           ),
         ),
         const SizedBox(height: AppSize.s16),
