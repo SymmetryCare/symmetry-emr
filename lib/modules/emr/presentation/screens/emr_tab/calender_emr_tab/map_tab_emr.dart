@@ -818,6 +818,14 @@ class _MapViewState extends State<MapView> {
   // it's a bare iframe — so IgnorePointer alone does NOT stop it from
   // eating scroll/click events on Chrome. We fix that by also setting the
   // iframe's own CSS pointer-events directly via _activeRouteIframe.
+  /// A patient row opens the visit details page, as in the Week view.
+  void _openVisitDetails(int visitId) {
+    final nav = context.read<EMRNavigationController>();
+    nav.passVisitId(id: visitId);
+    nav.openVisit();
+  }
+
+  /// Edit Details (the old row action), kept reachable from the row's menu icon.
   void _showPatientPopup(BuildContext context, ClinicianCalendarVisitData v) {
     setState(() => _mapInteractionLocked = true);
     _activeRouteIframe?.style.pointerEvents = 'none';
@@ -1203,7 +1211,7 @@ class _MapViewState extends State<MapView> {
                                                         splashColor: Colors.transparent,
                                                         hoverColor: Colors.transparent,
                                                         highlightColor: Colors.transparent,
-                                                        onTap: () => _showPatientPopup(context, v),
+                                                        onTap: () => _openVisitDetails(v.visitId ?? 0),
                                                         child: Row(
                                                           crossAxisAlignment: CrossAxisAlignment.center,
                                                           children: [
@@ -1275,7 +1283,13 @@ class _MapViewState extends State<MapView> {
                                               Padding(
                                                 padding: const EdgeInsets.only(right: 6),
                                                 child: Center(
-                                                  child: Icon(Icons.menu, size: 16, color: Colors.grey.shade400),
+                                                  child: Tooltip(
+                                message: 'Edit details',
+                                child: InkWell(
+                                  onTap: () => _showPatientPopup(context, v),
+                                  child: Icon(Icons.edit_outlined, size: 16, color: Colors.grey.shade500),
+                                ),
+                              ),
                                                 ),
                                               ),
                                             ],

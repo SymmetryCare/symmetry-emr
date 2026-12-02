@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_visit_calendar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
@@ -50,6 +51,29 @@ class _CalendarViewState extends State<CalendarView> {
   final ScrollController _horizontalScrollController = ScrollController();
   bool _isMonth = false;
   bool _isDay = false;
+
+  /// The date picked in the month grid; its visits are the side list.
+  DateTime? _selectedDay;
+
+  static String _dayLabel(DateTime d) => DateFormat('EEE, MMM d, yyyy').format(d);
+
+  /// The date the month view shows: the one picked if it is in the month,
+  /// else today when it is, else the first day with visits, else the 1st.
+  DateTime _effectiveSelected() {
+    final s = _selectedDay;
+    if (s != null && s.year == _currentDate.year && s.month == _currentDate.month) return s;
+    final now = ClinicTime.now();
+    if (now.year == _currentDate.year && now.month == _currentDate.month) {
+      return DateTime(now.year, now.month, now.day);
+    }
+    DateTime? first;
+    for (final v in widget.visits) {
+      final t = ClinicTime.parse(v.visiteDateTimeFrom);
+      if (t == null || t.year != _currentDate.year || t.month != _currentDate.month) continue;
+      if (first == null || t.day < first.day) first = DateTime(t.year, t.month, t.day);
+    }
+    return first ?? DateTime(_currentDate.year, _currentDate.month, 1);
+  }
   DateTime _currentDate = DateTime.now();
 
   static const int _startHour = 0;
@@ -321,11 +345,8 @@ class _CalendarViewState extends State<CalendarView> {
                             alignment: Alignment.centerRight,
                             child: !_isMonth
                                 ? const SizedBox()
-                                : Text(_monthRangeLabel,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey.shade600)),
+                                : Text(_dayLabel(_effectiveSelected()),
+                                style: emrT(13, FontWeight.w700, EmrC.ink)),
                           ),
                         ),
                       ]),
@@ -574,6 +595,10 @@ class _CalendarViewState extends State<CalendarView> {
                           bg: bg,
                           visitColor: visitColor,
                           holiday: holiday,
+                          isSelected: DateUtils.isSameDay(
+                              _effectiveSelected(), DateTime(_currentDate.year, _currentDate.month, day)),
+                          onTap: () => setState(
+                              () => _selectedDay = DateTime(_currentDate.year, _currentDate.month, day)),
                         ),
                       );
                     }),
@@ -591,30 +616,36 @@ class _CalendarViewState extends State<CalendarView> {
 
   // ── MONTH LIST ───────────────────────────────────────────────────────────
   Widget _buildMonthList() {
-    final monthVisits = widget.visits.where((v) {
-      if (v.visiteDateTimeFrom == null || v.visiteDateTimeFrom!.isEmpty) {
-        return false;
-      }
-      try {
-        final dt = ClinicTime.parse(v.visiteDateTimeFrom!)!;
-        return dt.year == _currentDate.year && dt.month == _currentDate.month;
-      } catch (_) {
-        return false;
-      }
-    }).toList();
+    final day = _effectiveSelected();
+    final dayVisits = widget.visits.where((v) {
+      final dt = ClinicTime.parse(v.visiteDateTimeFrom);
+      return dt != null && DateUtils.isSameDay(dt, day);
+    }).toList()
+      ..sort((a, b) => (a.visiteDateTimeFrom ?? '').compareTo(b.visiteDateTimeFrom ?? ''));
 
-    return monthVisits.isEmpty
-        ? Center(
-        child: Text('No appointments!',
-            style: AllNoDataAvailable.customTextStyle(context)))
-        : ScrollConfiguration(
-      behavior: ScrollBehavior().copyWith(scrollbars: false),
-          child: ListView(
-                padding: const EdgeInsets.only(left:10,bottom: 8),
-                children:
-                monthVisits.map((v) => _MonthListCard(visit: v)).toList(),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 10, bottom: 8),
+        child: Text(
+          '${DateFormat('EEE, MMM d').format(day)} \u00b7 ${dayVisits.length} visit${dayVisits.length == 1 ? '' : 's'}',
+          style: emrT(13, FontWeight.w700),
+        ),
+      ),
+      Expanded(
+        child: dayVisits.isEmpty
+            ? const EmrEmptyState('No appointments on this day', icon: Icons.event_busy_outlined)
+            : ScrollConfiguration(
+                behavior: const ScrollBehavior().copyWith(scrollbars: false),
+                child: ListView(
+                  padding: const EdgeInsets.only(left: 10, bottom: 8),
+                  children: [
+                    for (final v in dayVisits)
+                      _MonthListCard(visit: v, onTap: () => _openVisitDetails(v.visitId ?? 0)),
+                  ],
+                ),
               ),
-        );
+      ),
+    ]);
   }
 }
 
@@ -628,8 +659,12 @@ class _MonthGridCell extends StatefulWidget {
   final Color bg;
   final Color visitColor;
   final HolidayData? holiday;
+  final bool isSelected;
+  final VoidCallback? onTap;
 
   const _MonthGridCell({
+    this.isSelected = false,
+    this.onTap,
     required this.day,
     required this.month,
     required this.isToday,
@@ -652,30 +687,22 @@ class _MonthGridCellState extends State<_MonthGridCell> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      // holiday cells and cells with visits hover; empty/blank cells don't
-      onEnter: (_) {
-        if (widget.hasVisits || widget.isHoliday) {
-          setState(() => _hovered = true);
-        }
-      },
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         decoration: BoxDecoration(
-          color: _hovered
-              ? (widget.isHoliday
-              ? HolidayStyle.cellHoverBg
-              : const Color(0xFFF5F0FF))
-              : widget.bg,
-          border: _hovered
-              ? Border(
-            left: BorderSide(
-              color: widget.isHoliday
-                  ? HolidayStyle.border
-                  : const Color(0xFF7C3AED),
-              width: 3,
-            ),
-          )
+          color: widget.isSelected
+              ? EmrC.cardHeader
+              : _hovered
+                  ? (widget.isHoliday ? HolidayStyle.cellHoverBg : EmrC.soft)
+                  : widget.bg,
+          border: widget.isSelected
+              ? Border.all(color: EmrC.brand, width: 2)
               : widget.isHoliday
               ? Border.all(
               color: HolidayStyle.border,
@@ -683,9 +710,8 @@ class _MonthGridCellState extends State<_MonthGridCell> {
               : Border.all(color: const Color(0xFFE0E0E0), width: 0.5),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: _hovered
-            ? (widget.isHoliday ? _buildHolidayHovered() : _buildHovered())
-            : _buildNormal(),
+        child: _hovered && widget.isHoliday ? _buildHolidayHovered() : _buildNormal(),
+      ),
       ),
     );
   }
@@ -865,40 +891,6 @@ class _MonthGridCellState extends State<_MonthGridCell> {
       ],
     );
   }
-
-  // ── hover content for a NORMAL cell (only ever shown when hasVisits) ──
-  Widget _buildHovered() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 4),
-        if (widget.visits != null)
-          Text(
-            'Pending Visits ${widget.visits.toString().padLeft(2, '0')}',
-            style: const TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF5B21B6)),
-            overflow: TextOverflow.ellipsis,
-          ),
-        const SizedBox(height: 3),
-        const Text('SOC Visits',
-            style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF5B21B6)),
-            overflow: TextOverflow.ellipsis),
-        const SizedBox(height: 3),
-        const Text('Recent Visit',
-            style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF5B21B6)),
-            overflow: TextOverflow.ellipsis),
-      ],
-    );
-  }
 }
 
 // ── Week Appointment Card ────────────────────────────────────────────────────
@@ -910,7 +902,8 @@ class _MonthGridCellState extends State<_MonthGridCell> {
 // ── Month List Card ──────────────────────────────────────────────────────────
 class _MonthListCard extends StatefulWidget {
   final ClinicianCalendarVisitData visit;
-  const _MonthListCard({required this.visit});
+  final VoidCallback? onTap;
+  const _MonthListCard({required this.visit, this.onTap});
 
   @override
   State<_MonthListCard> createState() => _MonthListCardState();
@@ -947,7 +940,10 @@ class _MonthListCardState extends State<_MonthListCard> {
         ? '--'
         : '${startDt.month.toString().padLeft(2, '0')}-${startDt.day.toString().padLeft(2, '0')}-${startDt.year}';
 
-    return Container(
+    return InkWell(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: emrRowCardDecoration(),
       clipBehavior: Clip.antiAlias,
@@ -996,6 +992,7 @@ class _MonthListCardState extends State<_MonthListCard> {
           ),
         ]),
       ),
+    ),
     );
   }
 
