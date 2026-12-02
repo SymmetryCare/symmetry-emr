@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:symmetry_emr/app/constants/app_config.dart';
@@ -351,8 +352,8 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
   }
 
   String get _formattedTimeRange {
-    final from = DateTime.tryParse(_visit?.visitDateFrom ?? '');
-    final to = DateTime.tryParse(_visit?.visitDateTo ?? '');
+    final from = ClinicTime.parse(_visit?.visitDateFrom);
+    final to = ClinicTime.parse(_visit?.visitDateTo);
     if (from == null || to == null) return '--';
     return '${_formatTime(from)}-${_formatTime(to)}';
   }

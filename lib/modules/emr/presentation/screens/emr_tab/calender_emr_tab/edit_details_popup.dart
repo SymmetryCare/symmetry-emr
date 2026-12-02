@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
@@ -36,7 +37,7 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
         widget.visit.visiteDateTimeFrom!.isNotEmpty) {
       try {
         final dt =
-        DateTime.parse(widget.visit.visiteDateTimeFrom!).toLocal();
+        ClinicTime.parse(widget.visit.visiteDateTimeFrom!)!;
         _selectedDate = dt;
         _selectedTime = TimeOfDay(hour: dt.hour, minute: dt.minute);
         final dd = dt.day.toString().padLeft(2, '0');
@@ -54,10 +55,9 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
 
   // ── Build ISO datetime string from selected date + time ──────────────────
   String _buildDateTime(TimeOfDay time) {
-    final date = _selectedDate ?? DateTime.now();
-    final dt = DateTime(
-        date.year, date.month, date.day, time.hour, time.minute);
-    return dt.toUtc().toIso8601String();
+    final date = _selectedDate ?? ClinicTime.now();
+    // Wall-clock time in UTC fields, as the backend stores visit times.
+    return ClinicTime.toWire(DateTime(date.year, date.month, date.day, time.hour, time.minute));
   }
 
   Future<void> _onSave() async {
@@ -70,11 +70,9 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
       if (_selectedTime != null) {
         fromStr = _buildDateTime(_selectedTime!);
         // to = from + 1 hour by default
-        final toTime = TimeOfDay(
-          hour: (_selectedTime!.hour + 1) % 24,
-          minute: _selectedTime!.minute,
-        );
-        toStr = _buildDateTime(toTime);
+        final d = _selectedDate ?? ClinicTime.now();
+        final fromWall = DateTime(d.year, d.month, d.day, _selectedTime!.hour, _selectedTime!.minute);
+        toStr = ClinicTime.toWire(fromWall.add(const Duration(hours: 1)));
       } else if (widget.visit.visiteDateTimeFrom != null &&
           widget.visit.visiteDateTimeFrom!.isNotEmpty) {
         fromStr = widget.visit.visiteDateTimeFrom!;

@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -317,7 +318,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
 
   String get _formattedDateFrom {
     if (_visit == null || _visit!.visitDateFrom.isEmpty) return '--';
-    final dt = DateTime.tryParse(_visit!.visitDateFrom);
+    final dt = ClinicTime.parse(_visit!.visitDateFrom);
     if (dt == null) return _visit!.visitDateFrom;
     return '${dt.month.toString().padLeft(2, '0')}/'
         '${dt.day.toString().padLeft(2, '0')}/'
@@ -333,15 +334,15 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
 
   String get _formattedTimeRange {
     if (_visit == null) return '--';
-    final from = DateTime.tryParse(_visit!.visitDateFrom);
-    final to = DateTime.tryParse(_visit!.visitDateTo);
+    final from = ClinicTime.parse(_visit!.visitDateFrom);
+    final to = ClinicTime.parse(_visit!.visitDateTo);
     if (from == null || to == null) return '--';
     return '${_formatTime(from)}-${_formatTime(to)}';
   }
 
   String get _dayLabel {
     if (_visit == null || _visit!.visitDateFrom.isEmpty) return '';
-    final dt = DateTime.tryParse(_visit!.visitDateFrom);
+    final dt = ClinicTime.parse(_visit!.visitDateFrom);
     if (dt == null) return '';
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return days[dt.weekday - 1];

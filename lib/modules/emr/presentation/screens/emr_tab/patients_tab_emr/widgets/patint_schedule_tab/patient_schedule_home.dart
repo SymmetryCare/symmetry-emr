@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -291,9 +292,9 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     final ranges = schedules
         .map((s) => _EpisodeRange(
       ptEpisodeId: s.episode.ptEpisodeId,
-      from: DateTime.parse(s.episode.episodeFrom),
-      mid: DateTime.parse(s.episode.mid30DayDate),
-      to: DateTime.parse(s.episode.episodeTo),
+      from: ClinicTime.parse(s.episode.episodeFrom)!,
+      mid: ClinicTime.parse(s.episode.mid30DayDate)!,
+      to: ClinicTime.parse(s.episode.episodeTo)!,
     ))
         .toList()
       ..sort((a, b) => a.from.compareTo(b.from));
@@ -339,9 +340,9 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     if (schedule == null) return null;
     return _EpisodeRange(
       ptEpisodeId: schedule.episode.ptEpisodeId,
-      from: DateTime.parse(schedule.episode.episodeFrom),
-      mid: DateTime.parse(schedule.episode.mid30DayDate),
-      to: DateTime.parse(schedule.episode.episodeTo),
+      from: ClinicTime.parse(schedule.episode.episodeFrom)!,
+      mid: ClinicTime.parse(schedule.episode.mid30DayDate)!,
+      to: ClinicTime.parse(schedule.episode.episodeTo)!,
     );
   }
 

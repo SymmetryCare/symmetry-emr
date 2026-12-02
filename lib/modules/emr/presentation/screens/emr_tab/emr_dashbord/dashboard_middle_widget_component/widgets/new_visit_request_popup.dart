@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -259,7 +260,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
   }
 
   String _formatDate(String isoString) {
-    final dt = DateTime.tryParse(isoString)?.toLocal();
+    final dt = ClinicTime.parse(isoString);
     if (dt == null) return isoString;
     return '${dt.year}/'
         '${dt.month.toString().padLeft(2, '0')}/'
@@ -267,8 +268,8 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
   }
 
   String _formatTimeframe(String from, String to) {
-    final f = DateTime.tryParse(from)?.toLocal();
-    final t = DateTime.tryParse(to)?.toLocal();
+    final f = ClinicTime.parse(from);
+    final t = ClinicTime.parse(to);
     if (f == null || t == null) return '';
     String fmt(DateTime d) =>
         '${d.year}/'

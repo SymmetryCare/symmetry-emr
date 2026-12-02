@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -115,9 +116,9 @@ class _RescheduleVisitTodaysVisitState
   }
 
   String _buildDateTime(DateTime date, TimeOfDay time) {
-    final local = DateTime(
-        date.year, date.month, date.day, time.hour, time.minute);
-    return local.toUtc().toIso8601String(); // adds Z → 2026-05-31T14:16:00.000Z
+    // The backend stores the clinic wall-clock time in UTC fields, so the
+    // picked date and time are sent as they are (no toUtc() shift).
+    return ClinicTime.toWire(DateTime(date.year, date.month, date.day, time.hour, time.minute));
   }
 
   Future<void> _submit() async {

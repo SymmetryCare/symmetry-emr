@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -53,7 +54,7 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
 
   String get _formattedDate {
     if (widget.visitData.visiteDateTimeFrom.isEmpty) return '--';
-    final dt = DateTime.tryParse(widget.visitData.visiteDateTimeFrom);
+    final dt = ClinicTime.parse(widget.visitData.visiteDateTimeFrom);
     if (dt == null) return widget.visitData.visiteDateTimeFrom;
     return '${dt.month.toString().padLeft(2, '0')}-'
         '${dt.day.toString().padLeft(2, '0')}-'
@@ -72,8 +73,8 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
   }
 
   String get _formattedTimeRange {
-    final from = DateTime.tryParse(widget.visitData.visiteDateTimeFrom);
-    final to = DateTime.tryParse(widget.visitData.visitDateTimeTo);
+    final from = ClinicTime.parse(widget.visitData.visiteDateTimeFrom);
+    final to = ClinicTime.parse(widget.visitData.visitDateTimeTo);
     if (from == null || to == null) return '--';
     return '${_formatTime(from)}-${_formatTime(to)}';
   }

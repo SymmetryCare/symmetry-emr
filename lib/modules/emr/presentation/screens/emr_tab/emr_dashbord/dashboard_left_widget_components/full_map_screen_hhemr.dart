@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -33,12 +34,7 @@ class _TodaysVisitsMapScreenState extends State<TodaysVisitsMapScreen> {
   // getClinicianTodayMapData now accepts a `selectedDate` param (used by
   // MapView to load other days) — this keeps this screen locked to today
   // and self-explanatory even if that internal default ever changes.
-  String get _todayStr {
-    final now = DateTime.now();
-    return '${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
-  }
+  String get _todayStr => ClinicTime.ymd();
 
   @override
   void initState() {
