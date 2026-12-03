@@ -400,7 +400,7 @@ class _MedicationRow extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: _infoWidth, child: Center(child: _InfoIcon())),
+            SizedBox(width: _infoWidth, child: Center(child: _InfoIcon(item))),
           ],
         ),
       ),
@@ -444,7 +444,7 @@ class _MedicationCards extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(child: _MedName(m.name)),
-                              const _InfoIcon(),
+                              _InfoIcon(m),
                             ],
                           ),
                           if (m.isHighRisk || m.isPrn) ...[
@@ -500,16 +500,23 @@ class _MedName extends StatelessWidget {
 }
 
 class _InfoIcon extends StatelessWidget {
-  const _InfoIcon();
+  final MedicationItem item;
+  const _InfoIcon(this.item);
 
   @override
   Widget build(BuildContext context) => Tooltip(
         message: 'Details',
         child: InkWell(
           customBorder: const CircleBorder(),
-          onTap: () => showDialog(
-            context: context,
-            builder: (_) => const MedicationTabletPopup(),
+          onTap: () => showPocDetailsDialog(
+            context,
+            rows: [
+              MapEntry('Medication', item.name),
+              MapEntry('Dose', item.dose),
+              MapEntry('Frequency', item.frequency),
+              MapEntry('Route', item.route),
+              MapEntry('Special Instructions', item.specialInstructions),
+            ],
           ),
           child: Icon(Icons.info_outline,
               size: IconSize.I18, color: ColorManager.blueprime),
