@@ -13,7 +13,9 @@ import 'package:symmetry_emr/modules/emr/data/models/clinical_manager_data/my_ta
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/chart_patient_referral_data_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/patient_form_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/widgets/referral_Screen_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_dashboard_screen.dart';
 
@@ -27,6 +29,7 @@ class NeedCorrectionPopup extends StatefulWidget {
 class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
 
   bool _isLoading = true;
+  int? _openingFormId;
   String? _error;
   List<PhysicianOrderData> _items = [];
 
@@ -92,6 +95,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
       );
 
       final total = result.total ?? 0;
+      if (!mounted) return;
 
       setState(() {
         if (loadMore) {
@@ -105,6 +109,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
         _isLoading  = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error     = e.toString();
         _isLoading = false;
@@ -117,61 +122,97 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
     required int chartNo,
     required int patientID,
   }) async {
-    final result = await getPatientFormByPatientID(
-      context,
-      patientFormId: patientFormId,
-    );
-    String role = await TokenManager.getRole();
-    if (result == null) return;
+    if (_openingFormId != null) return;
+    setState(() => _openingFormId = patientFormId);
 
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => OasisFormMapper(
-          form: PatientForm(
-            formID:     result.formId,
-            formName:   result.formName,
-            fillStatus: result.status,
-            subForms: result.subForms
-                .map((e) => PatientSubForm(
-              formID:        result.formId,
-              subFormID:     e.id,
-              subFormName:   e.subFormName,
-              patientFormID: result.patientFormId,
-              fillStatus:    e.isFilled,
-              commentCount:  e.comment_count,
-            ))
-                .toList(),
+    try {
+      if (patientFormId <= 0) {
+        throw StateError('Missing patient form ID');
+      }
+      final result = await getPatientFormByPatientID(
+        context,
+        patientFormId: patientFormId,
+      ).timeout(const Duration(seconds: 30));
+      if (!mounted) return;
+      if (result.formId <= 0 ||
+          (result.patientFormId > 0 && result.patientFormId != patientFormId) ||
+          (result.patientId > 0 &&
+              patientID > 0 &&
+              result.patientId != patientID)) {
+        throw StateError('Unexpected patient form details');
+      }
+
+      final form = PatientForm.fromDetails(result, patientFormId: patientFormId);
+      final selectedPatientId = result.patientId > 0 ? result.patientId : patientID;
+      if (form.subForms.isEmpty &&
+          selectedPatientId > 0 &&
+          result.chartId > 0 &&
+          result.episodeId > 0) {
+        final chart = await FormBuilderManager()
+            .getInitFormData(
+              context,
+              patientID: selectedPatientId,
+              chartID: result.chartId,
+              episodeID: result.episodeId,
+            )
+            .timeout(const Duration(seconds: 30));
+        if (!mounted) return;
+        if (chart.isEmpty) {
+          throw StateError('Could not load the patient chart forms');
+        }
+        form.subForms = form.sectionsFromChart([
+          if (chart['filled'] case final List<PatientForm> filled) ...filled,
+          if (chart['unfilled'] case final List<PatientForm> unfilled) ...unfilled,
+        ], patientFormId: patientFormId);
+      }
+      if (form.subForms.isEmpty) {
+        await _showFormError('This form has no sections to show.');
+        return;
+      }
+
+      final role = await TokenManager.getRole();
+      if (!mounted) return;
+      final referral = result.referralData;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => OasisFormMapper(
+            form: form,
+            subForm: form.subForms.first,
+            patient: ChartPatientReferral(
+              patientId: selectedPatientId,
+              firstName: referral.patientFirstname,
+              lastName: referral.patientLastname,
+              contactNumber: referral.patientPhone,
+              address: referral.patientAddress,
+              imageUrl: referral.patientImageUrl,
+              gender: Gender(genderID: 1, genderName: 'Male'),
+              dateOfBirth: DateTime.tryParse(referral.patientDob) ?? DateTime.now(),
+              chartNo: referral.patientChartNo > 0 ? referral.patientChartNo : chartNo,
+              episodes: [],
+            ),
+            userRole: role,
+            appBarString: 'EMR - Clinical',
+            formStatus: 'needs_correction',
           ),
-          subForm: PatientSubForm(
-            formID:        result.formId,
-            subFormID:     result.subForms.isNotEmpty ? result.subForms.first.id : 0,
-            subFormName:   result.subForms.isNotEmpty ? result.subForms.first.subFormName : '',
-            patientFormID: result.patientFormId,
-            fillStatus:    result.subForms.isNotEmpty ? result.subForms.first.isFilled : false,
-            commentCount:  result.subForms.isNotEmpty ? result.subForms.first.comment_count : 0,
-          ),
-          patient: ChartPatientReferral(
-            patientId:     patientID,
-            firstName:     result.referralData.patientFirstname,
-            lastName:      result.referralData.patientLastname,
-            contactNumber: result.referralData.patientPhone,
-            address:       result.referralData.patientAddress,
-            imageUrl:      result.referralData.patientImageUrl,
-            gender:        Gender(genderID: 1, genderName: 'Male'),
-            dateOfBirth:   DateTime.tryParse(result.referralData.patientDob ?? '') ?? DateTime.now(),
-            chartNo:       result.referralData.patientChartNo,
-            episodes:      [],
-          ),
-          userRole:     role,
-          appBarString: 'EMR - Clinical',
-          formStatus:   "needs_correction",
         ),
-      ),
-    );
-    if (!mounted) return;
-    _fetchData();
+      );
+      if (mounted) _fetchData();
+    } catch (_) {
+      if (mounted) {
+        await _showFormError('Could not load the selected form. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _openingFormId = null);
+    }
   }
+
+  Future<void> _showFormError(String message) => showDialog<void>(
+        context: context,
+        builder: (_) => EMRFailedPopup(
+          title: 'Could not open form',
+          message: message,
+        ),
+      );
 
   // ✅ insurance filtering now happens server-side (see _fetchData) so it's
   // no longer applied here — only formType filtering remains client-side,
@@ -342,6 +383,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                             final item = filtered[index];
                             return _CorrectionRow(
                               item: item,
+                              opening: _openingFormId == item.patientFormId,
                               onTap: () => _onTap(
                                 patientFormId:
                                 item.patientFormId,
@@ -394,8 +436,13 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
 
 class _CorrectionRow extends StatefulWidget {
   final PhysicianOrderData item;
+  final bool opening;
   final void Function() onTap;
-  const _CorrectionRow({required this.item, required this.onTap});
+  const _CorrectionRow({
+    required this.item,
+    required this.opening,
+    required this.onTap,
+  });
 
   @override
   State<_CorrectionRow> createState() => _CorrectionRowState();
@@ -474,17 +521,24 @@ class _CorrectionRowState extends State<_CorrectionRow> {
                 splashColor:    Colors.transparent,
                 highlightColor: Colors.transparent,
                 hoverColor:     Colors.transparent,
-                onTap: widget.onTap,
-                child: Text(
-                  item.formType,
-                  textAlign: TextAlign.center,
-                  style: EMRListViewHead.customTextStyle(context).copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: ColorManager.blueprime,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 2,
-                ),
+                onTap: widget.opening ? null : widget.onTap,
+                child: widget.opening
+                    ? const Center(
+                        child: SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : Text(
+                          item.formType,
+                          textAlign: TextAlign.center,
+                          style: EMRListViewHead.customTextStyle(context).copyWith(
+                            fontWeight: FontWeight.w400,
+                            color: ColorManager.blueprime,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 2,
+                        ),
               ),
             ),
           ),

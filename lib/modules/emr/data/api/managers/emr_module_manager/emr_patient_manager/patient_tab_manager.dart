@@ -61,7 +61,7 @@ Future<List<AssignedPatientData>?> getAssignedPatients({
             ? AssignedPatientAuthStatusData(
           isAuthorized:  authMap['isAuthorized'] ?? false,
           lastChecked:   authMap['lastChecked'] ?? '',
-          authRemaining: authMap['authRemaining'] ?? '',
+          authRemaining: authMap['authRemaining']?.toString() ?? '',
         )
             : null;
 

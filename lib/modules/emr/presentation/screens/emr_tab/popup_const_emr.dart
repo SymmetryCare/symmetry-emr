@@ -10,9 +10,11 @@ class DialogueTemplateNoButtons extends StatelessWidget {
   final String title;
   final Color? color;
   final List<Widget> body;
+  final Widget? expandedBody;
   const DialogueTemplateNoButtons(
       {super.key,
         this.color,
+        this.expandedBody,
         required this.width,
         required this.height,
         required this.body,
@@ -39,13 +41,16 @@ class DialogueTemplateNoButtons extends StatelessWidget {
                   topRight: Radius.circular(8),
                 ),
               ),
-              padding: const EdgeInsets.symmetric(vertical: AppPadding.p2, horizontal: AppPadding.p20),
+              padding: EdgeInsets.symmetric(
+                vertical: AppPadding.p2,
+                horizontal: expandedBody == null ? AppPadding.p20 : AppPadding.p12,
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p10),
+                    padding: EdgeInsets.only(left: expandedBody == null ? AppPadding.p10 : 0),
                     child: Text(
                       title,
                       style:PopupBlueBarText.customTextStyle(context),
@@ -69,7 +74,7 @@ class DialogueTemplateNoButtons extends StatelessWidget {
             Expanded(
               child: ScrollConfiguration(
                 behavior: const ScrollBehavior().copyWith(scrollbars: false),
-                child: SingleChildScrollView(
+                child: expandedBody ?? SingleChildScrollView(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: AppPadding.p18,

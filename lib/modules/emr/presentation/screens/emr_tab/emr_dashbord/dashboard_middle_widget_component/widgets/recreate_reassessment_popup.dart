@@ -1,10 +1,753 @@
-import 'package:flutter/material.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary.dart';
+import 'dart:math' as math;
 
-/// Open Recert / Reassessment / Supervisory / ROC visits in the next 14 days, from the dashboard summary.
-class RecertReassessmentPopup extends StatelessWidget {
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:symmetry_emr/app/router/emr_router.dart';
+import 'package:symmetry_emr/app/router/emr_routes.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/calender_map_tab_manager/calender_map_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/schedule_visit_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/schedule_visit_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_tab_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
+
+import 'dashboard_summary.dart';
+import 'upcoming_dashboard_visits.dart';
+import 'widgets/recert_reassessment_popup.dart';
+
+const _ink = Color(0xFF686464);
+const _teal = Color(0xFF0089B3);
+const _blue = Color(0xFF4BB3DB);
+const _headerFill = Color(0xFFE8F4F8);
+const _divider = Color(0xFFE8E8E8);
+const _assignedPatientsCacheKey = 'pat:assigned:all';
+final _dateFormat = DateFormat('MM/dd/yyyy');
+
+enum _VisitTab {
+  decisions(
+    'Recert/DC Decisions',
+    'No recert visits in the dashboard summary.',
+    ['Patient Name', 'End of Episode', 'Recert Window', ''],
+    [25, 24, 25, 26],
+    .83,
+    590,
+  ),
+  reassessments(
+    'Upcoming Reassessments',
+    'No upcoming reassessments.',
+    [
+      'Patient Name',
+      'Last Assessment Date',
+      'Closest Scheduled Visit',
+      'Due By Date',
+      '',
+    ],
+    [26, 20, 23, 21, 10],
+    .795,
+    610,
+  ),
+  supervisory(
+    'Upcoming Supervisory Visits',
+    'No upcoming supervisory visits.',
+    [
+      'Patient Name',
+      'Clinician Name',
+      'Last Supervisory Date',
+      'Due By Date',
+      'Closest Scheduled Visit',
+      '',
+    ],
+    [25, 15, 17, 14, 19, 10],
+    .875,
+    700,
+  );
+
+  const _VisitTab(
+    this.label,
+    this.emptyMessage,
+    this.headings,
+    this.flex,
+    this.widthFraction,
+    this.minimumWidth,
+  );
+
+  final String label;
+  final String emptyMessage;
+  final List<String> headings;
+  final List<int> flex;
+  final double widthFraction;
+  final double minimumWidth;
+
+  UpcomingVisitKind? get upcomingKind => switch (this) {
+        decisions => null,
+        reassessments => UpcomingVisitKind.reassessment,
+        supervisory => UpcomingVisitKind.supervisory,
+      };
+}
+
+class RecertReassessmentPopup extends StatefulWidget {
   const RecertReassessmentPopup({super.key});
 
   @override
-  Widget build(BuildContext context) => const SummaryPopup(kind: SummaryKind.recerts);
+  State<RecertReassessmentPopup> createState() =>
+      _RecertReassessmentPopupState();
 }
+
+class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
+  DashboardSummary? _summary =
+      EmrDataCache.peek<DashboardSummary>(kDashboardSummaryKey);
+  final _patients = <int, AssignedPatientData>{};
+  final _visitDetails = <int, Future<VisitDetailsData?>>{};
+  late final _today = ClinicTime.today();
+  UpcomingDashboardVisits? _calendar;
+  bool _loadFailed = false;
+  bool _calendarFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final cached =
+        EmrDataCache.peek<List<AssignedPatientData>>(_assignedPatientsCacheKey);
+    if (cached != null) _indexPatients(cached);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadSummary();
+      _loadCalendar();
+      if (EmrDataCache.needsRefresh(_assignedPatientsCacheKey)) {
+        _loadPatients();
+      }
+    });
+  }
+
+  void _indexPatients(List<AssignedPatientData> patients) {
+    _patients.clear();
+    for (final patient in patients) {
+      final id = patient.patientId;
+      if (id != null && id > 0) _patients[id] = patient;
+    }
+  }
+
+  Future<void> _loadSummary() async {
+    final summary = await getDashboardSummary(context);
+    if (!mounted) return;
+    setState(() {
+      if (summary != null) _summary = summary;
+      _loadFailed = _summary == null;
+    });
+  }
+
+  Future<void> _loadCalendar() async {
+    DateTime dayOffset(int days) =>
+        DateTime(_today.year, _today.month, _today.day + days);
+    final visits = await getClinicianCalendarVisits(
+      context: context,
+      dateFrom: ClinicTime.ymd(dayOffset(-90)),
+      dateTo: ClinicTime.ymd(dayOffset(14)),
+    );
+    if (!mounted) return;
+    setState(() {
+      if (visits != null) _calendar = UpcomingDashboardVisits(visits, _today);
+      _calendarFailed = visits == null;
+    });
+  }
+
+  Future<void> _loadPatients() async {
+    final patients = await getAssignedPatients(context: context);
+    if (mounted && patients != null) {
+      EmrDataCache.put(_assignedPatientsCacheKey, patients);
+      setState(() => _indexPatients(patients));
+    }
+  }
+
+  void _openVisit(int id) {
+    final nav = context.read<EMRNavigationController>();
+    Navigator.of(context).pop();
+    nav.passVisitId(id: id);
+    nav.openVisit();
+  }
+
+  void _openCalendar() {
+    Navigator.of(context).pop();
+    EmrRouter.open(context, const EmrLocation(EmrPage.calendar));
+  }
+
+  Future<void> _showRecert() => showDialog<void>(
+        context: context,
+        barrierColor: Colors.black26,
+        builder: (_) => const RecertPopup(),
+      );
+
+  Future<void> _showDischarge(SummaryVisit visit) => showDialog<void>(
+        context: context,
+        barrierColor: Colors.black26,
+        builder: (_) => DischargePopup(
+          patientId: visit.patientId,
+          visitDate: visit.from,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final dialogWidth = size.width * .816;
+    final dialogHeight = size.height * .878;
+    final scale = math
+        .min(dialogWidth / 972, dialogHeight / 615)
+        .clamp(.9, 1.3)
+        .toDouble();
+    final compact = dialogHeight < 460;
+    return Dialog(
+      alignment: Alignment.center,
+      insetPadding: const EdgeInsets.all(12),
+      backgroundColor: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
+      ),
+      child: SizedBox(
+        width: dialogWidth,
+        height: dialogHeight,
+        child: DefaultTabController(
+          length: _VisitTab.values.length,
+          child: Column(
+            children: [
+              ColoredBox(
+                color: _teal,
+                child: SizedBox(
+                  height: 38 * scale,
+                  child: Row(
+                    children: [
+                      SizedBox(width: 12 * scale),
+                      Expanded(
+                        child: Text(
+                          'Recerts, Reassessments, Supervisory Visits',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _text(13 * scale, color: Colors.white),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 40 * scale,
+                        child: IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.of(context).pop(),
+                          padding: EdgeInsets.zero,
+                          icon: Icon(Icons.close, size: 21 * scale),
+                          color: Colors.white,
+                        ),
+                      ),
+                      SizedBox(width: 5 * scale),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(height: compact ? 12 : 35 * scale),
+              SizedBox(
+                width: 474 * scale,
+                child: TabBar(
+                  indicatorColor: _teal,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  dividerColor: Colors.transparent,
+                  labelColor: _teal,
+                  unselectedLabelColor: _ink,
+                  labelStyle: _text(11 * scale),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+                  tabs: [
+                    for (final tab in _VisitTab.values)
+                      Tab(
+                        height: 34 * scale,
+                        child: Text(tab.label, textAlign: TextAlign.center),
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 17 * scale),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    for (final tab in _VisitTab.values) _content(tab, scale),
+                  ],
+                ),
+              ),
+              SizedBox(height: compact ? 12 : 60 * scale),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(_VisitTab tab, double scale) {
+    final summary = _summary?.recerts ?? const <SummaryVisit>[];
+    final kind = tab.upcomingKind;
+    final rows = kind == null
+        ? [
+            for (final visit in summary.where(isRecertDecision))
+              UpcomingVisitRow(patientRecord: visit, visit: visit),
+          ]
+        : (_calendar ?? UpcomingDashboardVisits(const [], _today))
+            .patientRows(kind, summary);
+    final waitingForSummary = _summary == null && !_loadFailed;
+    final waitingForCalendar =
+        kind != null && _calendar == null && !_calendarFailed;
+    final failed = _loadFailed || (kind != null && _calendarFailed);
+    return _VisitTable(
+      key: ValueKey(tab),
+      tab: tab,
+      scale: scale,
+      rowCount: rows.length,
+      emptyState: waitingForSummary || waitingForCalendar
+          ? const EmrTableShimmer(rows: 4, columns: 3)
+          : failed
+              ? Center(
+                  child: TextButton(
+                    onPressed: () {
+                      if (_loadFailed) _loadSummary();
+                      if (kind != null && _calendarFailed) _loadCalendar();
+                      setState(() {
+                        _loadFailed = false;
+                        if (kind != null) _calendarFailed = false;
+                      });
+                    },
+                    child: const Text('Could not load visits. Retry'),
+                  ),
+                )
+              : EmrEmptyState(tab.emptyMessage, icon: Icons.event_available),
+      cells: (index) => _cells(tab, rows[index], scale),
+    );
+  }
+
+  List<Widget> _cells(_VisitTab tab, UpcomingVisitRow row, double scale) {
+    final visit = row.visit;
+    final visitId = visit?.visitId ?? 0;
+    final patient = _patients[row.patientRecord.patientId];
+    final patientCell = _PatientCell(
+      row: row,
+      patient: patient,
+      calendarDiagnosis: visit == null ? null : _calendar?.diagnosis(visit),
+      scale: scale,
+      onPressed: visitId > 0 ? () => _openVisit(visitId) : null,
+    );
+    final kind = tab.upcomingKind;
+    final scheduled = kind == null || visit == null
+        ? null
+        : _calendar?.closestScheduled(kind, visit) ?? visit.from;
+    final lastCompleted =
+        kind == null ? null : _calendar?.lastCompleted(kind, row.patientRecord);
+    final closest = _value(
+      scheduled == null ? 'Not Available' : _dateFormat.format(scheduled),
+      scale,
+      color: scheduled == null ? const Color(0xFFBF1010) : _ink,
+    );
+    final unavailable = _value('—', scale);
+    final dueDate = Tooltip(
+      message: 'Clinical due date unavailable',
+      child: unavailable,
+    );
+    switch (tab) {
+      case _VisitTab.decisions:
+        return [
+          patientCell,
+          _value(
+              _formatDate(ClinicTime.parse(patient?.currentEpisode?.episodeTo)),
+              scale),
+          unavailable,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 29 * scale,
+            runSpacing: 4,
+            children: [
+              _DecisionButton(
+                  label: 'Recert', scale: scale, onPressed: _showRecert),
+              _DecisionButton(
+                label: 'Discharge',
+                scale: scale,
+                onPressed: row.patientRecord.patientId > 0
+                    ? () => _showDischarge(row.patientRecord)
+                    : null,
+              ),
+            ],
+          ),
+        ];
+      case _VisitTab.reassessments:
+        return [
+          patientCell,
+          _value(_formatDate(lastCompleted), scale),
+          closest,
+          dueDate,
+          IconButton(
+            tooltip: 'Open Calendar',
+            onPressed: _openCalendar,
+            color: _blue,
+            icon: Icon(Icons.date_range_outlined, size: 20 * scale),
+          ),
+        ];
+      case _VisitTab.supervisory:
+        return [
+          patientCell,
+          if (visitId > 0)
+            FutureBuilder<VisitDetailsData?>(
+              future: _visitDetails.putIfAbsent(
+                visitId,
+                () => getVisitDetails(context, visitId),
+              ),
+              builder: (_, snapshot) => _ClinicianCell(
+                clinicians: snapshot.data?.clinicians ?? const [],
+                scale: scale,
+              ),
+            )
+          else
+            unavailable,
+          _value(_formatDate(lastCompleted), scale),
+          dueDate,
+          closest,
+          IconButton(
+            onPressed: () {},
+            color: _blue,
+            icon: Icon(
+              Icons.file_copy_outlined,
+              size: 22 * scale,
+              semanticLabel: 'Supervisory visit document',
+            ),
+          ),
+        ];
+    }
+  }
+}
+
+class _VisitTable extends StatefulWidget {
+  const _VisitTable({
+    super.key,
+    required this.tab,
+    required this.scale,
+    required this.rowCount,
+    required this.emptyState,
+    required this.cells,
+  });
+
+  final _VisitTab tab;
+  final double scale;
+  final int rowCount;
+  final Widget emptyState;
+  final List<Widget> Function(int) cells;
+
+  @override
+  State<_VisitTable> createState() => _VisitTableState();
+}
+
+class _VisitTableState extends State<_VisitTable> {
+  final _vertical = ScrollController();
+  final _horizontal = ScrollController();
+
+  @override
+  void dispose() {
+    _vertical.dispose();
+    _horizontal.dispose();
+    super.dispose();
+  }
+
+  Widget _columns(List<Widget> cells) => Row(
+        children: [
+          for (var index = 0; index < cells.length; index++)
+            Expanded(
+              flex: widget.tab.flex[index],
+              child: Center(child: cells[index]),
+            ),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = widget.scale;
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final viewport = constraints.maxWidth;
+          final preferredWidth = viewport * widget.tab.widthFraction;
+          final minimumWidth = widget.tab.minimumWidth * scale;
+          final tableWidth =
+              preferredWidth < minimumWidth ? minimumWidth : preferredWidth;
+          final layoutWidth =
+              viewport < tableWidth + 32 ? tableWidth + 32 : viewport;
+          final inset = (layoutWidth - tableWidth) / 2;
+          final table = Column(
+            children: [
+              Container(
+                width: tableWidth,
+                height: 37 * scale,
+                decoration: BoxDecoration(
+                  color: _headerFill,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: _columns([
+                  for (final heading in widget.tab.headings)
+                    Text(
+                      heading,
+                      textAlign: TextAlign.center,
+                      style: _text(11 * scale),
+                    ),
+                ]),
+              ),
+              Expanded(
+                child: widget.rowCount == 0
+                    ? Center(
+                        child: SizedBox(
+                            width: tableWidth, child: widget.emptyState),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: RawScrollbar(
+                          controller: _vertical,
+                          thumbVisibility: true,
+                          interactive: true,
+                          thumbColor: widget.tab == _VisitTab.decisions
+                              ? _blue
+                              : const Color(0xFFD5D5D5),
+                          thickness: 5 * scale,
+                          radius: const Radius.circular(8),
+                          child: ListView.builder(
+                            key: PageStorageKey(widget.tab),
+                            controller: _vertical,
+                            padding: EdgeInsets.fromLTRB(
+                              inset - 16,
+                              3 * scale,
+                              inset - 16,
+                              0,
+                            ),
+                            itemCount: widget.rowCount,
+                            itemBuilder: (_, index) => Container(
+                              constraints:
+                                  BoxConstraints(minHeight: 97 * scale),
+                              decoration: const BoxDecoration(
+                                border:
+                                    Border(bottom: BorderSide(color: _divider)),
+                              ),
+                              child: _columns(widget.cells(index)),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ],
+          );
+          if (layoutWidth == viewport) return table;
+          return Scrollbar(
+            controller: _horizontal,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              controller: _horizontal,
+              child: SizedBox(width: layoutWidth, child: table),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PatientCell extends StatelessWidget {
+  const _PatientCell({
+    required this.row,
+    required this.patient,
+    required this.calendarDiagnosis,
+    required this.scale,
+    required this.onPressed,
+  });
+
+  final UpcomingVisitRow row;
+  final AssignedPatientData? patient;
+  final String? calendarDiagnosis;
+  final double scale;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final dob = ClinicTime.parse(patient?.dob);
+    final now = ClinicTime.today();
+    final age = dob == null || dob.isAfter(now)
+        ? null
+        : now.year -
+            dob.year -
+            (DateTime(now.year, dob.month, dob.day).isAfter(now) ? 1 : 0);
+    final chartDiagnosis = patient?.primaryDiagnosis;
+    final diagnosis = chartDiagnosis == null || chartDiagnosis.isEmpty
+        ? calendarDiagnosis ?? ''
+        : chartDiagnosis;
+    final name = [
+      row.patientRecord.patientName,
+      row.visit?.patientName,
+      patient?.patientName,
+    ]
+        .whereType<String>()
+        .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final mrn = [
+      row.patientRecord.mrn,
+      row.visit?.mrn,
+      patient?.mrn?.toString(),
+    ].whereType<String>().firstWhere(
+          (value) => value.isNotEmpty && value != '0',
+          orElse: () => '',
+        );
+    return InkWell(
+      onTap: onPressed,
+      child: Padding(
+        padding:
+            EdgeInsets.symmetric(horizontal: 19 * scale, vertical: 8 * scale),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18 * scale,
+              backgroundColor: const Color(0xFFFBE6BE),
+              child: Text(EmrAvatar.initialsOf(name), style: _text(14 * scale)),
+            ),
+            SizedBox(width: 15 * scale),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(name, style: _text(11 * scale)),
+                  if (mrn.isNotEmpty)
+                    Text('MRN: $mrn',
+                        style: _text(10 * scale, weight: FontWeight.w400)),
+                  if (dob != null)
+                    Text(
+                      '${_formatDate(dob)}${age == null ? '' : ' | ${age}y'}',
+                      style: _text(10 * scale, weight: FontWeight.w400),
+                    ),
+                  if (diagnosis.isNotEmpty)
+                    Text(
+                      diagnosis,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _text(10 * scale, weight: FontWeight.w300),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ClinicianCell extends StatelessWidget {
+  const _ClinicianCell({required this.clinicians, required this.scale});
+
+  final List<VisitClinicianData> clinicians;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    if (clinicians.isEmpty) return _value('—', scale);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final clinician in clinicians)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    EmrAvatar(
+                      url: clinician.imageUrl,
+                      name: clinician.name,
+                      radius: 13 * scale,
+                    ),
+                    if (clinician.employeeTypeAbbreviation.isNotEmpty)
+                      Positioned(
+                        right: -5 * scale,
+                        bottom: -4 * scale,
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: Color(
+                              (int.tryParse(
+                                        clinician.employeeTypeColor
+                                            .replaceFirst('#', ''),
+                                        radix: 16,
+                                      ) ??
+                                      _blue.toARGB32()) |
+                                  0xFF000000,
+                            ),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                          child: Text(
+                            clinician.employeeTypeAbbreviation,
+                            style: _text(7 * scale, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                SizedBox(width: 8 * scale),
+                Expanded(child: Text(clinician.name, style: _text(10 * scale))),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _DecisionButton extends StatelessWidget {
+  const _DecisionButton({
+    required this.label,
+    required this.scale,
+    required this.onPressed,
+  });
+
+  final String label;
+  final double scale;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: _teal,
+          side: BorderSide(color: _blue, width: .65 * scale),
+          minimumSize: Size.zero,
+          fixedSize: Size(51 * scale, 19 * scale),
+          visualDensity: VisualDensity.standard,
+          padding: EdgeInsets.symmetric(horizontal: 4 * scale),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(2.5 * scale),
+          ),
+          alignment: Alignment.center,
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 9 * scale,
+              height: 1.1,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+}
+
+String _formatDate(DateTime? date) =>
+    date == null ? '—' : _dateFormat.format(date);
+
+Widget _value(String value, double scale, {Color color = _ink}) => Text(value,
+    textAlign: TextAlign.center, style: _text(9 * scale, color: color));
+
+TextStyle _text(double size,
+        {Color color = _ink, FontWeight weight = FontWeight.w600}) =>
+    TextStyle(fontSize: size, height: 1.5, color: color, fontWeight: weight);

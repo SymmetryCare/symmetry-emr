@@ -1,0 +1,192 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_tab_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/late_documentation_view.dart';
+
+void main() {
+  SummaryVisit visit(int id, String name, String date, String type,
+          {int? patientId}) =>
+      SummaryVisit.fromJson({
+        'visitId': id,
+        'patientId': patientId ?? id,
+        'patientName': name,
+        'mrn': id + 1000,
+        'visitType': type,
+        'visitDateTimeFrom': '${date}T09:00:00Z',
+        'visitDateTimeTo': '${date}T11:00:00Z',
+      });
+
+  PendingVisitItemData pending(int id, int patientId, int? percent) =>
+      PendingVisitItemData(
+        visitId: id,
+        patientId: patientId,
+        patientName: '',
+        patientImgUrl: '',
+        primaryDiagnosis: '',
+        visitTypeName: '',
+        visitDate: '2026-11-05',
+        timeFrom: '',
+        timeTo: '',
+        completionPercentage: percent,
+      );
+
+  testWidgets('list filters and calendar selection share real late visits',
+      (tester) async {
+    tester.view.physicalSize = const Size(1100, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final requests = <String>[];
+    final opened = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 880,
+          height: 560,
+          child: LateDocumentationView(
+            visits: [
+              visit(11, 'Case One', '2026-11-05', 'Skilled Nursing',
+                  patientId: 111),
+              visit(12, 'Case Two', '2026-11-05', 'Start of Care'),
+              visit(13, 'Earlier Case', '2026-10-15', 'Skilled Nursing'),
+            ],
+            patients: [
+              AssignedPatientData(
+                patientId: 111,
+                dob: '1970-01-04',
+                primaryDiagnosis: 'Recorded diagnosis',
+                insurance: 'Medicare',
+              ),
+            ],
+            loadPendingVisits: (day) async {
+              requests.add(day);
+              return PendingVisitsPopupData(
+                date: day,
+                visits: day == '2026-11-05'
+                    ? [
+                        pending(11, 111, 48),
+                        pending(12, 99, 66),
+                        pending(99, 99, 80)
+                      ]
+                    : [],
+              );
+            },
+            dueLabel: (_) => null,
+            onOpenVisit: opened.add,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('48%'), findsOneWidget);
+    expect(find.text('66%'), findsNothing);
+    expect(find.text('80%'), findsNothing);
+    expect(find.text('Recorded diagnosis'), findsOneWidget);
+    expect(find.textContaining('01/04/1970'), findsOneWidget);
+    expect(find.text('Medicare'), findsOneWidget);
+    expect(requests.where((day) => day == '2026-11-05'), hasLength(1));
+    await tester.tap(find.text('Case One'));
+    expect(opened, [11]);
+
+    await tester.enterText(find.byType(TextField), 'CASE 1011');
+    await tester.pumpAndSettle();
+    expect(find.text('Case One').hitTestable(), findsOneWidget);
+    expect(find.text('Case Two').hitTestable(), findsNothing);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Filter late documentation'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All insurance').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Medicare').hitTestable().last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(find.text('Case One').hitTestable(), findsOneWidget);
+    expect(find.text('Case Two').hitTestable(), findsNothing);
+
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('Late Visits 1').hitTestable(), findsOneWidget);
+    expect(find.text('Case One').hitTestable(), findsOneWidget);
+    expect(find.text('Case Two').hitTestable(), findsNothing);
+    await tester.tap(find.text('Case One').hitTestable());
+    expect(opened, [11, 11]);
+
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(find.text('October 2026'), findsOneWidget);
+    expect(find.text('No late visits on this date.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('late-day-2026-11-06')));
+    await tester.pumpAndSettle();
+    expect(find.text('11/06/2026'), findsOneWidget);
+    expect(find.text('No late visits on this date.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('late-day-2026-11-05')));
+    await tester.pumpAndSettle();
+    expect(find.text('48%').hitTestable(), findsOneWidget);
+    expect(requests.where((day) => day == '2026-11-05'), hasLength(1));
+
+    await tester.tap(find.text('November 2026'));
+    await tester.pumpAndSettle();
+    final datePicker = find.byType(CalendarDatePicker);
+    expect(datePicker, findsOneWidget);
+    await tester.tap(find.descendant(of: datePicker, matching: find.text('7')));
+    await tester.pumpAndSettle();
+    expect(find.text('11/07/2026'), findsOneWidget);
+    expect(find.text('No late visits on this date.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('all visits for the selected date can be scrolled into view',
+      (tester) async {
+    tester.view.physicalSize = const Size(1100, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    int? opened;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 880,
+          height: 490,
+          child: LateDocumentationView(
+            visits: [
+              for (var index = 1; index <= 18; index++)
+                visit(
+                    index, 'Day case $index', '2026-11-05', 'Skilled Nursing'),
+              visit(19, 'Other day case', '2026-11-04', 'Skilled Nursing'),
+            ],
+            patients: const [],
+            loadPendingVisits: (_) async => null,
+            onOpenVisit: (id) => opened = id,
+            dueLabel: (_) => null,
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+
+    final visitList = find.byKey(const ValueKey('late-selected-date-visits'));
+    expect(find.text('Late Visits 18').hitTestable(), findsOneWidget);
+    expect(find.text('Day case 18').hitTestable(), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Day case 18'),
+      180,
+      scrollable:
+          find.descendant(of: visitList, matching: find.byType(Scrollable)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Day case 18').hitTestable(), findsOneWidget);
+    expect(find.text('Other day case').hitTestable(), findsNothing);
+    await tester.tap(find.text('Day case 18').hitTestable());
+    expect(opened, 18);
+    expect(tester.takeException(), isNull);
+  });
+}

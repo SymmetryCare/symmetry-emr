@@ -1,575 +1,498 @@
-import 'package:flutter/material.dart';
+part of '../late_documentation_view.dart';
 
-import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
-import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
-
-// ── Models ───────────────────────────────────────────────────────────────────
-
-class LateVisitItem {
-  final String initials;
-  final Color avatarColor;
-  final String name;
-  final String role;
-  final String time;
-  final int percent;
-
-  const LateVisitItem({
-    required this.initials,
-    required this.avatarColor,
-    required this.name,
-    required this.role,
-    required this.time,
-    required this.percent,
+class _LateCalendar extends StatefulWidget {
+  const _LateCalendar({
+    required this.rows,
+    required this.allVisits,
+    required this.scale,
+    required this.details,
+    required this.onOpen,
+    required this.dueLabel,
+    required this.pending,
   });
-}
 
-class CalendarDayData {
-  final int day;
-  final int lateVisits;
-  const CalendarDayData({required this.day, required this.lateVisits});
-}
-
-// ── Sample late visits data (day -> count) ───────────────────────────────────
-
-const Map<int, int> _lateVisitsData = {
-  1: 3, 2: 6, 3: 4, 4: 3, 5: 1, 9: 1,
-};
-
-// ── Sample side list ─────────────────────────────────────────────────────────
-
-final List<LateVisitItem> _sideList = [
-  const LateVisitItem(initials: 'LG', avatarColor: Color(0xFF7B5EA7), name: 'Lucas Garcia',  role: 'Anicity', time: '9:00AM–11:30AM', percent: 40),
-  const LateVisitItem(initials: 'RG', avatarColor: Color(0xFFE57373), name: 'Ross Geller',   role: 'Anicity', time: '9:00AM–11:30AM', percent: 48),
-  const LateVisitItem(initials: 'LS', avatarColor: Color(0xFF4CAF50), name: 'Lara Scott',    role: 'Anicity', time: '9:00AM–11:30AM', percent: 40),
-  const LateVisitItem(initials: 'KW', avatarColor: Color(0xFFFFB74D), name: 'Kia Williams',  role: 'Anicity', time: '9:00AM–11:30AM', percent: 40),
-  const LateVisitItem(initials: 'LG', avatarColor: Color(0xFF7B5EA7), name: 'Lucas Garcia',  role: 'Anicity', time: '9:00AM–11:30AM', percent: 40),
-  const LateVisitItem(initials: 'KW', avatarColor: Color(0xFFFFB74D), name: 'Kia Williams',  role: 'Anicity', time: '9:00AM–11:30AM', percent: 48),
-  const LateVisitItem(initials: 'LG', avatarColor: Color(0xFF7B5EA7), name: 'Lucas Garcia',  role: 'Anicity', time: '9:00AM–11:30AM', percent: 40),
-  const LateVisitItem(initials: 'KW', avatarColor: Color(0xFFFFB74D), name: 'Kia Williams',  role: 'Anicity', time: '9:00AM–11:30AM', percent: 48),
-];
-
-// ── Helper: build week grid dynamically for any month ────────────────────────
-
-List<List<CalendarDayData>> _buildWeeks(DateTime month) {
-  final firstDay = DateTime(month.year, month.month, 1);
-  final daysInMonth = DateUtils.getDaysInMonth(month.year, month.month);
-  // Convert Mon=1..Sun=7 → Sun=0 offset
-  final startOffset = firstDay.weekday % 7;
-
-  final flat = <CalendarDayData>[
-    ...List.generate(startOffset, (_) => const CalendarDayData(day: 0, lateVisits: 0)),
-    ...List.generate(daysInMonth, (i) {
-      final d = i + 1;
-      return CalendarDayData(day: d, lateVisits: _lateVisitsData[d] ?? 0);
-    }),
-  ];
-
-  while (flat.length % 7 != 0) {
-    flat.add(const CalendarDayData(day: 0, lateVisits: 0));
-  }
-
-  final weeks = <List<CalendarDayData>>[];
-  for (var i = 0; i < flat.length; i += 7) {
-    weeks.add(flat.sublist(i, i + 7));
-  }
-  return weeks;
-}
-
-// ── Root Widget ───────────────────────────────────────────────────────────────
-
-class CalenderScreenLateDocumentation extends StatefulWidget {
-  const CalenderScreenLateDocumentation({super.key});
+  final List<_LateRow> rows;
+  final List<SummaryVisit> allVisits;
+  final double scale;
+  final _LoadDetails details;
+  final ValueChanged<int> onOpen;
+  final String? Function(DateTime?) dueLabel;
+  final bool pending;
 
   @override
-  State<CalenderScreenLateDocumentation> createState() =>
-      _CalenderScreenLateDocumentationState();
+  State<_LateCalendar> createState() => _LateCalendarState();
 }
 
-class _CalenderScreenLateDocumentationState
-    extends State<CalenderScreenLateDocumentation> {
-  DateTime _currentMonth = DateTime.now();
+class _LateCalendarState extends State<_LateCalendar>
+    with AutomaticKeepAliveClientMixin {
+  static const _weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  static final _monthFormat = DateFormat('MMMM yyyy');
+  DateTime? _picked;
+  DateTime? _hoveredDay;
+  final _detailScroll = ScrollController();
 
-  void _prev() => setState(() =>
-  _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1));
+  @override
+  bool get wantKeepAlive => true;
 
-  void _next() => setState(() =>
-  _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1));
-
-  String get _monthLabel {
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-    return '${months[_currentMonth.month - 1]} ${_currentMonth.year}';
+  @override
+  void dispose() {
+    _detailScroll.dispose();
+    super.dispose();
   }
 
+  DateTime get _selected {
+    final picked = _picked;
+    if (picked != null) return picked;
+    DateTime? latest;
+    for (final visit in widget.allVisits) {
+      final date = visit.from;
+      if (date != null && (latest == null || date.isAfter(latest))) {
+        latest = date;
+      }
+    }
+    return DateUtils.dateOnly(latest ?? ClinicTime.today());
+  }
 
-// 1. Add a GlobalKey for the date pill anchor
-  final GlobalKey _datePillKey = GlobalKey();
+  void _select(DateTime date) {
+    if (_detailScroll.hasClients) _detailScroll.jumpTo(0);
+    setState(() {
+      _picked = DateUtils.dateOnly(date);
+      _hoveredDay = null;
+    });
+  }
+
+  void _moveMonth(int delta) {
+    final month = DateTime(_selected.year, _selected.month + delta);
+    DateTime? first;
+    for (final row in widget.rows) {
+      final date = row.visit.from;
+      if (date != null &&
+          DateUtils.isSameMonth(date, month) &&
+          (first == null || date.isBefore(first))) {
+        first = date;
+      }
+    }
+    _select(first ?? month);
+  }
+
+  Future<void> _pickDate() async {
+    final date = await CalendarDialogHelper.show(
+        context: context, selectedDate: _selected);
+    if (mounted && date != null) _select(date);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final weeks = _buildWeeks(_currentMonth);
-    final today = DateTime.now();
-    final isCurrentMonth = today.year == _currentMonth.year &&
-        today.month == _currentMonth.month;
-    final todayDay = isCurrentMonth ? today.day : -1;
-
-    return Container(
-      child: // Centered message
-      Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppPadding.p40),
-          child: Text(
-            'Dependency on forms builder which is under development!',
-            textAlign: TextAlign.center,
-            style: AllNoDataAvailable.customTextStyle(context),
-          ),
-        ),
-      ),
+    super.build(context);
+    final scale = widget.scale;
+    final selected = _selected;
+    final month = DateTime(selected.year, selected.month);
+    final offset = month.weekday % 7;
+    final days = DateUtils.getDaysInMonth(month.year, month.month);
+    final weeks = (offset + days + 6) ~/ 7;
+    final today = ClinicTime.today();
+    final byDate = <DateTime, List<_LateRow>>{};
+    for (final row in widget.rows) {
+      final date = row.visit.from;
+      if (date != null) {
+        byDate.putIfAbsent(DateUtils.dateOnly(date), () => []).add(row);
+      }
+    }
+    final selectedRows = byDate[selected] ?? const [];
+    final visitList = ListView.separated(
+      key: ValueKey(
+          '${widget.pending ? 'pending' : 'late'}-selected-date-visits'),
+      controller: _detailScroll,
+      primary: false,
+      scrollDirection: Axis.vertical,
+      itemCount: selectedRows.length,
+      separatorBuilder: (_, __) => SizedBox(height: 10 * scale),
+      itemBuilder: (_, index) => _detailTile(selectedRows[index]),
     );
-  }
-
-  Widget _buildCalendarHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                GestureDetector(
-                  onTap: _prev,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                    child: Icon(Icons.chevron_left, size: 20, color: Colors.blue.shade700),
-                  ),
-                ),
-                Container(width: 1, height: 20, color: Colors.grey.shade300),
-
-                // ── Tappable date pill ──────────────────────────────────────
-                GestureDetector(
-                  key: _datePillKey,
-                  onTap: () async {
-                    final picked = await CalendarPickerHelper.show(
-                      context: context,
-                      anchorKey: _datePillKey,
-                      selectedDate: _currentMonth,
-                    );
-                    if (picked != null) {
-                      setState(() {
-                        _currentMonth = DateTime(picked.year, picked.month); // ← sync grid
-                      });
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    child: SizedBox(
-                      width: 140,
-                      child: Center(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Swap to: Image.asset('images/hh_emr/calendar.png', width: 13, height: 13)
-                            Icon(Icons.calendar_today, size: 13, color: Colors.blue.shade700),
-                            const SizedBox(width: 6),
-                            Text(
-                              _monthLabel,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.blue.shade700,
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final width = math.max(constraints.maxWidth, 690 * scale);
+        final calendar = SizedBox(
+          width: width,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 76,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _monthBar(month),
+                    SizedBox(height: 10 * scale),
+                    ColoredBox(
+                      color: _headerFill,
+                      child: Row(
+                        children: [
+                          for (final day in _weekdays)
+                            Expanded(
+                              child: Padding(
+                                padding:
+                                    EdgeInsets.symmetric(vertical: 6 * scale),
+                                child: Text(day,
+                                    textAlign: TextAlign.center,
+                                    style: _label(9 * scale,
+                                        weight: FontWeight.w600)),
                               ),
                             ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: 8 * scale),
+                    Expanded(
+                      child: ListView.separated(
+                        primary: false,
+                        itemCount: weeks,
+                        separatorBuilder: (_, __) =>
+                            SizedBox(height: 8 * scale),
+                        itemBuilder: (_, week) => Row(
+                          children: [
+                            for (var col = 0; col < 7; col++)
+                              Expanded(
+                                child: _dayCell(
+                                  DateTime(month.year, month.month,
+                                      week * 7 + col - offset + 1),
+                                  month,
+                                  selected,
+                                  today,
+                                  byDate,
+                                ),
+                              ),
                           ],
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-                // ───────────────────────────────────────────────────────────
+              ),
+              SizedBox(width: 14 * scale),
+              Expanded(
+                flex: 24,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: 29 * scale,
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: Text(_dateFormat.format(selected),
+                            style: _label(9 * scale, weight: FontWeight.w600)),
+                      ),
+                    ),
+                    Expanded(
+                      child: selectedRows.isEmpty
+                          ? Center(
+                              child: Text(
+                                  widget.pending
+                                      ? 'No pending visits on this date.'
+                                      : 'No late visits on this date.',
+                                  textAlign: TextAlign.center,
+                                  style: _label(10 * scale)))
+                          : widget.pending
+                              ? visitList
+                              : RawScrollbar(
+                                  controller: _detailScroll,
+                                  thumbVisibility: true,
+                                  interactive: true,
+                                  thickness: 4 * scale,
+                                  radius: const Radius.circular(6),
+                                  thumbColor: const Color(0xFFD5D5D5),
+                                  child: visitList,
+                                ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+        return width == constraints.maxWidth
+            ? calendar
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: calendar,
+              );
+      },
+    );
+  }
 
-                Container(width: 1, height: 20, color: Colors.grey.shade300),
-                GestureDetector(
-                  onTap: _next,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                    child: Icon(Icons.chevron_right, size: 20, color: Colors.blue.shade700),
-                  ),
-                ),
-              ],
+  Widget _monthBar(DateTime month) {
+    final scale = widget.scale;
+    return Material(
+      color: const Color(0xFFF3F3F3),
+      borderRadius: BorderRadius.circular(5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Previous month',
+            onPressed: () => _moveMonth(-1),
+            padding: EdgeInsets.zero,
+            constraints:
+                BoxConstraints.tightFor(width: 25 * scale, height: 26 * scale),
+            icon: Icon(Icons.chevron_left, size: 15 * scale, color: _blue),
+          ),
+          TextButton.icon(
+            onPressed: _pickDate,
+            icon: Icon(Icons.date_range_outlined, size: 13 * scale),
+            label: Text(_monthFormat.format(month)),
+            style: TextButton.styleFrom(
+              foregroundColor: _blue,
+              textStyle: _label(9 * scale),
+              padding: EdgeInsets.symmetric(horizontal: 5 * scale),
+              minimumSize: Size(0, 24 * scale),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
+          ),
+          IconButton(
+            tooltip: 'Next month',
+            onPressed: () => _moveMonth(1),
+            padding: EdgeInsets.zero,
+            constraints:
+                BoxConstraints.tightFor(width: 25 * scale, height: 26 * scale),
+            icon: Icon(Icons.chevron_right, size: 15 * scale, color: _blue),
           ),
         ],
       ),
     );
   }
-}
 
-// ── Weekday Row ───────────────────────────────────────────────────────────────
-
-class _WeekdayRow extends StatelessWidget {
-  static const _days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.blue.shade50,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: _days
-            .map((d) => Expanded(
-          child: Center(
-            child: Text(
-              d,
-              style: const TextStyle(
-                fontSize: 11,
-                color: Colors.black45,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.3,
-              ),
-            ),
+  Widget _dayCell(
+    DateTime day,
+    DateTime month,
+    DateTime selected,
+    DateTime today,
+    Map<DateTime, List<_LateRow>> byDate,
+  ) {
+    final scale = widget.scale;
+    final rows = byDate[day] ?? const <_LateRow>[];
+    final count = rows.length;
+    final current = day.month == month.month;
+    final isSelected = day == selected;
+    final isToday = day == today;
+    final hovered = widget.pending && _hoveredDay == day && count > 0;
+    final kind = widget.pending ? 'pending' : 'late';
+    return Semantics(
+      label: _dateFormat.format(day),
+      selected: isSelected,
+      child: InkWell(
+        key: ValueKey('$kind-day-${ClinicTime.ymd(day)}'),
+        onTap: () => _select(day),
+        onHover: widget.pending && count > 0
+            ? (value) => setState(() {
+                  if (value || _hoveredDay == day) {
+                    _hoveredDay = value ? day : null;
+                  }
+                })
+            : null,
+        child: Container(
+          height: (widget.pending ? 60 : 63) * scale,
+          padding:
+              EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 7 * scale),
+          decoration: BoxDecoration(
+            color: hovered
+                ? const Color(0xFFF3EEFF)
+                : isSelected
+                    ? const Color(0xFFF0F8FC)
+                    : Colors.white,
+            border: hovered
+                ? const Border(
+                    left: BorderSide(color: Color(0xFF914FFF), width: 2))
+                : Border.all(
+                    color: isSelected ? const Color(0xFFACD9E8) : _rule,
+                    width: .6),
           ),
-        ))
-            .toList(),
+          child: hovered
+              ? _pendingDayBreakdown(rows)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                          color: isToday ? _blue : Colors.transparent,
+                          shape: BoxShape.circle),
+                      child: Padding(
+                        padding: EdgeInsets.all(3 * scale),
+                        child: Text(
+                            widget.pending && day.day == 1
+                                ? DateFormat('MMMM d').format(day)
+                                : '${day.day}',
+                            style: _label(9 * scale,
+                                color: isToday
+                                    ? Colors.white
+                                    : current
+                                        ? _ink
+                                        : const Color(0xFFAAAAAA))),
+                      ),
+                    ),
+                    if (count > 0) ...[
+                      SizedBox(height: 9 * scale),
+                      if (widget.pending && !current)
+                        Text('‹ +$count more',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _label(8 * scale,
+                                color: _blue, weight: FontWeight.w700))
+                      else
+                        Align(
+                          alignment: Alignment.center,
+                          child: Text.rich(
+                            TextSpan(children: [
+                              TextSpan(
+                                  text: widget.pending
+                                      ? 'Pending Visits '
+                                      : 'Late Visits '),
+                              TextSpan(
+                                  text: '$count',
+                                  style: _label(10 * scale,
+                                      color: const Color(0xFFBD1313),
+                                      weight: FontWeight.w700)),
+                            ]),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _label(8 * scale),
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+        ),
       ),
     );
   }
-}
 
-// ── Calendar Grid ─────────────────────────────────────────────────────────────
-
-class _CalendarGrid extends StatelessWidget {
-  final List<List<CalendarDayData>> weeks;
-  final int todayDay;
-
-  const _CalendarGrid({required this.weeks, required this.todayDay});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
-      itemCount: weeks.length,
-      itemBuilder: (_, weekIdx) {
-        return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: List.generate(
-              7,
-                  (dayIdx) => Expanded(
-                child: _CalendarCell(
-                  data: weeks[weekIdx][dayIdx],
-                  isToday: weeks[weekIdx][dayIdx].day != 0 &&
-                      weeks[weekIdx][dayIdx].day == todayDay,
-                ),
-              ),
-            ),
+  Widget _pendingDayBreakdown(List<_LateRow> rows) {
+    return FutureBuilder<Map<int, PendingVisitItemData>>(
+      future: widget.details(rows.first.visit),
+      builder: (_, snapshot) {
+        final counts = <String, int>{};
+        for (final row in rows) {
+          final detail = row.matchDetails(snapshot.data);
+          final (badge, _) =
+              _badge(detail?.recordTypeName ?? row.visit.visitType);
+          counts.update(badge, (count) => count + 1, ifAbsent: () => 1);
+        }
+        return Center(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (badge, label) in const [
+                ('SOC', 'SOC Visits'),
+                ('RECERT', 'Recert Visits'),
+                ('PRN', 'PRN Visits'),
+                ('', 'Pending Visits'),
+              ])
+                if (counts.containsKey(badge))
+                  Text('${counts[badge]} $label',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _label(8 * widget.scale,
+                          color: const Color(0xFF914FFF))),
+            ],
           ),
         );
       },
     );
   }
-}
 
-// ── Calendar Cell ─────────────────────────────────────────────────────────────
-
-class _CalendarCell extends StatefulWidget {
-  final CalendarDayData data;
-  final bool isToday;
-
-  const _CalendarCell({required this.data, required this.isToday});
-
-  @override
-  State<_CalendarCell> createState() => _CalendarCellState();
-}
-
-class _CalendarCellState extends State<_CalendarCell> {
-  bool _hovered = false;
-
-  bool get _isPadding => widget.data.day == 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = !_isPadding && widget.data.lateVisits > 0),
-      onExit:  (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        constraints: const BoxConstraints(minHeight: 64),
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(
-          color: _hovered && !_isPadding
-              ? const Color(0xFFF5F0FF)
-              : Colors.white,
-          border: _hovered && !_isPadding
-              ? const Border(
-            left: BorderSide(color: Color(0xFF7C3AED), width: 3),
-          )
-              : Border.all(color: Colors.grey.shade100, width: 0.8),
-
+  (String, Color) _badge(String type) {
+    final normalized = type.trim().toLowerCase();
+    return switch (normalized) {
+      'soc' => ('SOC', const Color(0xFFFAB7B1)),
+      'prn' => ('PRN', const Color(0xFFD9F58A)),
+      _ when normalized.contains('start of care') => (
+          'SOC',
+          const Color(0xFFFAB7B1)
         ),
-        padding: const EdgeInsets.all(5),
-        child: _hovered && !_isPadding
-            ? _buildHoveredContent()
-            : _buildNormalContent(),
-      ),
-    );
+      _ when normalized.contains('recert') => (
+          'RECERT',
+          const Color(0xFFFFD58F)
+        ),
+      _ when normalized.contains('prn') => ('PRN', const Color(0xFFD9F58A)),
+      _ => ('', widget.pending ? _headerFill : const Color(0xFFFAB7B1)),
+    };
   }
 
-  // ── Normal cell ────────────────────────────────────────────────────────────
-  Widget _buildNormalContent() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!_isPadding)
-          Align(
-            alignment: Alignment.topLeft,
-            child: Container(
-              width: 22,
-              height: 22,
-              decoration: widget.isToday
-                  ? BoxDecoration(
-                color: Colors.blue.shade500,
-                shape: BoxShape.circle,
-              )
-                  : null,
-              child: Center(
-                child: Text(
-                  '${widget.data.day}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: widget.isToday ? Colors.white : Colors.black87,
+  Widget _detailTile(_LateRow row) {
+    final visit = row.visit;
+    final scale = widget.scale;
+    final from = visit.from;
+    final to = visit.to;
+    final time = from == null
+        ? '—'
+        : '${ClinicTime.time12(from)}${to == null ? '' : '–${ClinicTime.time12(to)}'}';
+    final due = widget.dueLabel(visit.dueAt);
+    return FutureBuilder<Map<int, PendingVisitItemData>>(
+      future: widget.details(visit),
+      builder: (_, snapshot) {
+        final detail = row.matchDetails(snapshot.data);
+        final diagnosis = row.diagnosis.isEmpty
+            ? detail?.primaryDiagnosis ?? ''
+            : row.diagnosis;
+        final type = detail?.recordTypeName ?? visit.visitType;
+        final (badge, badgeColor) = _badge(type);
+        final VoidCallback? open =
+            visit.visitId > 0 ? () => widget.onOpen(visit.visitId) : null;
+        final progress = _LateProgress(
+          percent: visit.completionPercentage ??
+              detail?.reportedCompletionPercentage,
+          size: 34 * scale,
+          pending: widget.pending,
+        );
+        final tile = Container(
+          constraints: BoxConstraints(minHeight: 48 * scale),
+          decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: _rule))),
+          child: Row(
+            children: [
+              Tooltip(
+                message: type,
+                child: Container(
+                  width: 8 * scale,
+                  height: 48 * scale,
+                  color: badgeColor,
+                  alignment: Alignment.center,
+                  child: RotatedBox(
+                    quarterTurns: 3,
+                    child: Text(badge,
+                        style: _label(6 * scale, weight: FontWeight.w600)),
                   ),
                 ),
               ),
-            ),
-          ),
-        if (!_isPadding && widget.data.lateVisits > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Center(child: _LateVisitsBadge(count: widget.data.lateVisits)),
-          ),
-      ],
-    );
-  }
-
-  // ── Hovered cell ───────────────────────────────────────────────────────────
-  Widget _buildHoveredContent() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // ── Day number ────────────────────────────────────────────────
-        const SizedBox(height: 6),
-
-        // ── Pending Visits ────────────────────────────────────────────
-        if (widget.data.lateVisits > 0)
-          Text(
-            'Pending Visits ${widget.data.lateVisits}',
-            style: const TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF5B21B6),
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-
-        const SizedBox(height: 4),
-
-        // ── SOC Visits ────────────────────────────────────────────────
-        const Text(
-          'SOC Visits',
-          style: TextStyle(
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF5B21B6),
-          ),
-          overflow: TextOverflow.ellipsis,
-        ),
-
-        const SizedBox(height: 4),
-
-        // ── Recent Visit ──────────────────────────────────────────────
-        const Text(
-          'Recent Visit',
-          style: TextStyle(
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF5B21B6),
-          ),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    );
-  }
-}
-
-// ── Late Visits Badge ─────────────────────────────────────────────────────────
-
-class _LateVisitsBadge extends StatelessWidget {
-  final int count;
-  const _LateVisitsBadge({required this.count});
-
-  Color get _color {
-    if (count >= 5) return const Color(0xFFE53935);
-    if (count >= 3) return const Color(0xFFFF7043);
-    return const Color(0xFFFFCA28);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RichText(
-      text: TextSpan(
-        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600),
-        children: [
-          const TextSpan(
-            text: 'Late Visits ',
-            style: TextStyle(color: Colors.grey),
-          ),
-          TextSpan(
-            text: '$count',
-            style: TextStyle(color: _color),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Side List Panel ───────────────────────────────────────────────────────────
-
-class _SideListPanel extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(
-                '04/03/2025',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey.shade600,
-                  fontWeight: FontWeight.w500,
+              SizedBox(width: 7 * scale),
+              _LateAvatar(name: row.name, radius: 13 * scale),
+              SizedBox(width: 8 * scale),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4 * scale),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(row.name,
+                          style: _label(9 * scale, weight: FontWeight.w600)),
+                      if (diagnosis.isNotEmpty)
+                        Text(diagnosis, style: _label(8 * scale)),
+                      Text(time, style: _label(8 * scale)),
+                    ],
+                  ),
                 ),
               ),
+              progress,
+              SizedBox(width: (widget.pending ? 22 : 8) * scale),
             ],
           ),
-        ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            itemCount: _sideList.length,
-            separatorBuilder: (_, __) => Divider(
-              height: 1,
-              color: Colors.grey.shade100,
-              indent: 12,
-              endIndent: 12,
-            ),
-            itemBuilder: (_, i) => _SideListTile(item: _sideList[i]),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Side List Tile ────────────────────────────────────────────────────────────
-
-class _SideListTile extends StatelessWidget {
-  final LateVisitItem item;
-  const _SideListTile({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-      child: Row(
-        children: [
-          Container(
-            width: 5,
-            height: 48,
-            decoration: BoxDecoration(
-              color: item.avatarColor,
-            ),
-          ),
-          const SizedBox(width: 8),
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: item.avatarColor,
-            child: Text(
-              item.initials,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 3),
-                Text(item.role,
-                    style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
-                const SizedBox(height: 3),
-                Text(item.time,
-                    style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
-              ],
-            ),
-          ),
-          _CircularPercent(percent: item.percent, color: item.avatarColor),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Circular Percent ──────────────────────────────────────────────────────────
-
-class _CircularPercent extends StatelessWidget {
-  final int percent;
-  final Color color;
-  const _CircularPercent({required this.percent, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 38,
-      height: 38,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CircularProgressIndicator(
-            value: percent / 100,
-            strokeWidth: 4,
-            backgroundColor: Colors.grey.shade200,
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
-          Center(
-            child: Text(
-              '$percent%',
-              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
+        );
+        final content =
+            InkWell(onTap: open, hoverColor: _selectedFill, child: tile);
+        return due == null ? content : Tooltip(message: due, child: content);
+      },
     );
   }
 }

@@ -18,8 +18,8 @@ import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_dashboard/coder_desktop_screen.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/data/patient_form_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_dashboard/coder_desktop_screen.dart'
+    show AppBarIconWithImage;
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_start_of_care/static_screens/wound_screen.dart';
 
 class OasisFormMapper extends StatefulWidget {
@@ -50,133 +50,93 @@ class OasisFormMapper extends StatefulWidget {
 
 class _OasisFormMapperState extends State<OasisFormMapper> {
   List<SideDrawerItem> sideDrawerItems = [];
-  int initialDrawerIndex = 0;
-
   bool isLoading = true;
+  String? _loadError;
+  late int _patientFormId;
 
-  late PatientForm form;
-  late PatientSubForm subform;
-  late ChartPatientReferral patient;
+  ChartPatientReferral get patient => widget.patient;
 
   @override
   void initState() {
     super.initState();
-    //Initializing Data
-    form = widget.form;
-    subform = widget.subForm;
-    patient = widget.patient;
-    print("Patinetdob ${patient.dateOfBirth}");
-
+    _patientFormId = widget.subForm.patientFormID;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _buildSidebarAndInit(form);
-    });
-
-    //Constructing Sidebar Items
-    Future.delayed(Duration.zero).then((_) {
-      sideDrawerItems = form.subForms
-          .map(
-            (subform) => _buildSidebarItem(form, subform),
-          )
-          .toList();
-
-      final subFormIndex = form.subForms.indexWhere(
-          (subFormElement) => subFormElement.subFormID == subform.subFormID);
-      initialDrawerIndex = subFormIndex == -1 ? 0 : subFormIndex;
-
-      final sideDrawerProvider =
-          Provider.of<SideDrawerProvider>(context, listen: false);
-      sideDrawerProvider.updateSideBarItem(sideDrawerItems[initialDrawerIndex]);
-      setState(() {
-        isLoading = false;
-      });
+      if (!mounted) return;
+      try {
+        _buildSidebarAndInit(widget.form);
+      } catch (_) {
+        _finishWithError('Could not open the selected form. Please try again.');
+      }
     });
   }
 
   Future<void> _reloadFormMapper(int? formId) async {
-    if (!mounted) return;
+    if (!mounted || isLoading) return;
 
-    setState(() => isLoading = true);
+    final patientFormId = formId == null || formId == 0 ? _patientFormId : formId;
+    if (patientFormId <= 0) {
+      _finishWithError('This form has no saved record to reload.');
+      return;
+    }
+    setState(() {
+      isLoading = true;
+      _loadError = null;
+    });
 
     try {
-      // Fetch fresh form data from API
       final result = await getPatientFormByPatientID(
         context,
-        patientFormId: formId == 0 ? widget.subForm.patientFormID : formId!, // or however you store patientFormID
-      );
-
-
+        patientFormId: patientFormId,
+      ).timeout(const Duration(seconds: 30));
       if (!mounted) return;
-
-      // Rebuild sidebar items from fresh data
-      final updatedForm = PatientForm(
-        formID: result.formId,
-        formName: result.formName,
-        fillStatus: result.status,
-        subForms: result.subForms
-            .map((e) => PatientSubForm(
-          formID: result.formId,
-          subFormID: e.id,
-          subFormName: e.subFormName,
-          patientFormID: result.patientFormId,
-          fillStatus: e.isFilled,
-          commentCount: e.comment_count,
-        ))
-            .toList(),
+      if (result.formId <= 0 ||
+          (result.patientFormId > 0 && result.patientFormId != patientFormId)) {
+        _finishWithError('Could not load the selected form. Please try again.');
+        return;
+      }
+      _buildSidebarAndInit(
+        PatientForm.fromDetails(result, patientFormId: patientFormId),
       );
-
-      setState(() => form = updatedForm);         // 👈 update form reference
-      _buildSidebarAndInit(updatedForm);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      setState(() => isLoading = false);
-      // optionally show error snackbar
+      _finishWithError('Could not load the selected form. Please try again.');
     }
   }
 
   void _buildSidebarAndInit(PatientForm targetForm) {
-    if (!mounted) return;
+    if (targetForm.subForms.isEmpty) {
+      _finishWithError('This form has no sections to show.');
+      return;
+    }
 
-    final sideDrawerProvider =
-    Provider.of<SideDrawerProvider>(context, listen: false);
-
-    sideDrawerItems = targetForm.subForms
-        .map((subform) => _buildSidebarItem(targetForm, subform))
+    final items = targetForm.subForms
+        .map((section) => _buildSidebarItem(targetForm, section))
         .toList();
-
-    final subFormIndex = targetForm.subForms.indexWhere(
-          (s) => s.subFormID == subform.subFormID,
+    final index = targetForm.subForms.indexWhere(
+      (section) => section.subFormID == widget.subForm.subFormID,
     );
-    initialDrawerIndex = subFormIndex == -1 ? 0 : subFormIndex;
-
-    sideDrawerProvider.updateSideBarItem(sideDrawerItems[initialDrawerIndex]);
-
-    setState(() => isLoading = false);
+    final selectedIndex = index < 0 ? 0 : index;
+    context.read<SideDrawerProvider>().updateSideBarItem(items[selectedIndex]);
+    setState(() {
+      _patientFormId = targetForm.subForms[selectedIndex].patientFormID;
+      sideDrawerItems = items;
+      _loadError = null;
+      isLoading = false;
+    });
   }
 
-  // // Add this method to _OasisFormMapperState
-  // void _reloadFormMapper() {
-  //   if (!mounted) return;
-  //   setState(() {
-  //     isLoading = true;
-  //   });
-  //
-  //   final sideDrawerProvider = Provider.of<SideDrawerProvider>(context, listen: false);
-  //
-  //   sideDrawerItems = form.subForms
-  //       .map((subform) => _buildSidebarItem(form, subform))
-  //       .toList();
-  //
-  //   final subFormIndex = form.subForms.indexWhere(
-  //         (s) => s.subFormID == subform.subFormID,
-  //   );
-  //   initialDrawerIndex = subFormIndex == -1 ? 0 : subFormIndex;
-  //
-  //   sideDrawerProvider.updateSideBarItem(sideDrawerItems[initialDrawerIndex]);
-  //
-  //   setState(() {
-  //     isLoading = false;
-  //   });
-  // }
+  void _finishWithError(String message) {
+    final hasPreviousForm = sideDrawerItems.isNotEmpty;
+    setState(() {
+      isLoading = false;
+      _loadError = hasPreviousForm ? null : message;
+    });
+    if (hasPreviousForm) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
+  }
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -184,7 +144,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
   Widget build(BuildContext context) {
     ScreenUtil.init(context);
     final width = MediaQuery.of(context).size.width;
-    print(width);
+    final loadError = _loadError;
     return Scaffold(
       key: _scaffoldKey,
       drawer: Container(
@@ -192,6 +152,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
         width: 350,
         color: ColorManager.blueprime,
         child: CustomSideDrawer(
+          key: ObjectKey(sideDrawerItems),
           drawerItems: sideDrawerItems,
           patient: patient,
         ),
@@ -205,7 +166,9 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
           tablet: TabletAppBar(
             headingText: widget.appBarString,
             openDrawer: () {
-              _scaffoldKey.currentState!.openDrawer();
+              if (!isLoading && sideDrawerItems.isNotEmpty) {
+                _scaffoldKey.currentState?.openDrawer();
+              }
             },
           ),
           desktop:   ApplicationEmrAppBar(
@@ -270,8 +233,31 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
           ),
         ),
       ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
+      body: isLoading || loadError != null
+          ? Center(
+              child: isLoading
+                  ? const CircularProgressIndicator()
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(loadError!, textAlign: TextAlign.center),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              child: const Text('Back'),
+                            ),
+                            if (_patientFormId > 0)
+                              TextButton(
+                                onPressed: () => _reloadFormMapper(null),
+                                child: const Text('Retry'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+            )
           : Responsive(
               tablet: Column(
                 children: [
@@ -337,7 +323,10 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
                             width: width/6,
                             color: ColorManager.blueprime,
                             child:
-                                CustomSideDrawer(drawerItems: sideDrawerItems),
+                                CustomSideDrawer(
+                                  key: ObjectKey(sideDrawerItems),
+                                  drawerItems: sideDrawerItems,
+                                ),
                           ),
                         ),
                       ],

@@ -1,298 +1,193 @@
+part of '../late_documentation_view.dart';
 
-import 'package:flutter/material.dart';
-
-import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
-import 'package:symmetry_emr/app/resources/common_resources/emr_theme_const.dart';
-import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/constants/progress_circular_const.dart';
-
-// ─── Data Model ───────────────────────────────────────────────────────────────
-
-class LateDocItem {
-  final String avatarId;
-  final Color avatarBg;
-  final Color avatarFg;
-  final String name;
-  final String mrn;
-  final String dob;
-  final String age;
-  final String diagnosis;
-  final String formName;
-  final String formDate;
-  final String insurance;
-  final double percentage;
-  final String? note;
-
-  const LateDocItem({
-    required this.avatarId,
-    required this.avatarBg,
-    required this.avatarFg,
-    required this.name,
-    required this.mrn,
-    required this.dob,
-    required this.age,
-    required this.diagnosis,
-    required this.formName,
-    required this.formDate,
-    required this.insurance,
-    required this.percentage,
-    this.note,
+class _LateList extends StatelessWidget {
+  const _LateList({
+    required this.rows,
+    required this.scale,
+    required this.controller,
+    required this.details,
+    required this.onOpenVisit,
+    required this.pending,
+    required this.dueLabel,
+    required this.empty,
   });
-}
 
-// ─── List Screen ──────────────────────────────────────────────────────────────
-
-class ListScreenLateDocumentation extends StatelessWidget {
-  const ListScreenLateDocumentation({super.key});
-
-  final List<LateDocItem> items = const [
-    LateDocItem(
-      avatarId: 'LG', avatarBg: Color(0xFFFFE0B2), avatarFg: Color(0xFFE65100),
-      name: 'Lucas Garcia', mrn: '659653454',
-      dob: '05/08/2001', age: '24y', diagnosis: 'Anxiety',
-      formName: 'Skilled Nursing Visit', formDate: '05/04/2025',
-      insurance: 'Medicare', percentage: 25,
-      note: 'Patient requested morning visits only.',
-    ),
-    LateDocItem(
-      avatarId: 'DJ', avatarBg: Color(0xFFE3F2FD), avatarFg: Color(0xFF1565C0),
-      name: 'Daniel Johnson', mrn: '659653455',
-      dob: '12/14/1998', age: '26y', diagnosis: 'Hypertension',
-      formName: 'Physical Therapy Eval', formDate: '05/06/2025',
-      insurance: 'Medicaid', percentage: 60,
-      note: '',
-    ),
-    LateDocItem(
-      avatarId: 'RM', avatarBg: Color(0xFFF3E5F5), avatarFg: Color(0xFF6A1B9A),
-      name: 'Richard Miller', mrn: '659653456',
-      dob: '03/22/1975', age: '50y', diagnosis: 'Diabetes',
-      formName: 'Wound Care Assessment', formDate: '05/07/2025',
-      insurance: 'Medicare', percentage: 80,
-      note: 'Requires interpreter for Spanish during visits.',
-    ),
-    LateDocItem(
-      avatarId: 'JD', avatarBg: Color(0xFFE8F5E9), avatarFg: Color(0xFF2E7D32),
-      name: 'Joseph Davis', mrn: '659653457',
-      dob: '07/30/1990', age: '34y', diagnosis: 'COPD',
-      formName: 'Occupational Therapy Plan', formDate: '05/08/2025',
-      insurance: 'Private', percentage: 45,
-      note: '',
-    ),
+  List<int> get _flex =>
+      pending ? const [26, 22, 12, 22, 18] : const [27, 18, 18, 17, 20];
+  static const _headings = [
+    'Patient Name',
+    'Form Name',
+    'Form Date',
+    'Insurance',
+    '% Complete'
   ];
+  final List<_LateRow> rows;
+  final double scale;
+  final ScrollController controller;
+  final _LoadDetails details;
+  final ValueChanged<int> onOpenVisit;
+  final bool pending;
+  final String? Function(DateTime?) dueLabel;
+  final String empty;
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        // ── Header ────────────────────────────────────────────────────────────
-        Container(
-          height: AppSize.s33,
-          decoration: BoxDecoration(
-            color: ColorManager.SMFBlue,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          padding: const EdgeInsets.only(left: AppPadding.p60, right: AppPadding.p30),
-          child: Row(
-            children: [
-              Expanded(flex: 2,
-                  child: Text("Patient Name", style: EMRListViewHead.customTextStyle(context))),
-              Expanded(flex: 4,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: AppPadding.p0),
-                    child: Text("Form Name", textAlign: TextAlign.center,
-                        style: EMRListViewHead.customTextStyle(context)),
-                  )),
-              Expanded(flex: 3,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p45),
-                    child: Text("Form Date", style: EMRListViewHead.customTextStyle(context)),
-                  )),
-              Expanded(flex: 3,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p35),
-                    child: Text("Insurance", style: EMRListViewHead.customTextStyle(context)),
-                  )),
-              Expanded(flex: 2,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p20),
-                    child: Text("% Complete", style: EMRListViewHead.customTextStyle(context)),
-                  )),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSize.s10),
-
-        // Centered message
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppPadding.p40),
-              child: Text(
-                'Dependency on forms builder which is under development!',
-                textAlign: TextAlign.center,
-                style: AllNoDataAvailable.customTextStyle(context),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─── Row Widget ───────────────────────────────────────────────────────────────
-
-class _LateDocRow extends StatefulWidget {
-  final LateDocItem item;
-  const _LateDocRow({required this.item});
-
-  @override
-  State<_LateDocRow> createState() => _LateDocRowState();
-}
-
-class _LateDocRowState extends State<_LateDocRow> {
-  bool _showNote = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => setState(() => _showNote = !_showNote),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        decoration: BoxDecoration(
-          color: _showNote ? Colors.white : ColorManager.listTileColor,
-          border: Border(
-            bottom: BorderSide(color: Colors.grey.shade400, width: 1),
-          ),
-        ),
-        padding: const EdgeInsets.only(
-          left: AppPadding.p12,
-          top: AppPadding.p10,
-          bottom: AppPadding.p10,
-        ),
-        child: _showNote ? _buildNoteView() : _buildCardView(context),
-      ),
-    );
-  }
-
-  // ── Card view ─────────────────────────────────────────────────────────────
-  Widget _buildCardView(BuildContext context) {
-    return Row(
-      children: [
-        // Patient info
-        Expanded(
-          flex: 4,
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: widget.item.avatarBg,
-                child: Text(
-                  widget.item.avatarId,
-                  style: TextStyle(
-                    color: widget.item.avatarFg,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSize.s10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(widget.item.name,
-                      style: EMRListViewHead.customTextStyle(context)),
-                  const SizedBox(height: AppSize.s2),
-                  Text("MRN: ${widget.item.mrn}",
-                      style: EMRListViewHead.customTextStyle(context)
-                          .copyWith(fontWeight: FontWeight.w400)),
-                  Text("${widget.item.dob} | ${widget.item.age}",
-                      style: EMRListViewHead.customTextStyle(context)
-                          .copyWith(fontWeight: FontWeight.w400)),
-                  Text(widget.item.diagnosis,
-                      style: EMRListViewHead.customTextStyle(context)
-                          .copyWith(fontWeight: FontWeight.w400)),
-                ],
-              ),
-            ],
-          ),
-        ),
-
-        // Form name
-        Expanded(
-          flex: 4,
-          child: Text(widget.item.formName,
-              style: EMRListViewHead.customTextStyle(context)
-                  .copyWith(fontWeight: FontWeight.w400)),
-        ),
-
-        // Form date
-        Expanded(
-          flex: 3,
-          child: Text(widget.item.formDate,
-              style: EMRListViewHead.customTextStyle(context)
-                  .copyWith(fontWeight: FontWeight.w400)),
-        ),
-
-        // Insurance
-        Expanded(
-          flex: 3,
-          child: Text(widget.item.insurance,
-              style: EMRListViewHead.customTextStyle(context)
-                  .copyWith(fontWeight: FontWeight.w400)),
-        ),
-
-        // % Complete
-        Expanded(
-          flex: 2,
-          child: AppCircularProgress(
-            percentage: widget.item.percentage,
-            progressColor: ColorManager.blueprime,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ── Note view ─────────────────────────────────────────────────────────────
-  Widget _buildNoteView() {
-    final noteText = widget.item.note ?? '';
-    final hasNote = noteText.isNotEmpty;
-
-    return SizedBox(
-      height: 58,
-      width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+  Widget _columns(List<Widget> cells) => Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          for (var i = 0; i < _flex.length; i++)
+            Expanded(flex: _flex[i], child: Center(child: cells[i])),
+        ],
+      );
+
+  Widget _text(String text) => Text(
+        text.isEmpty ? '—' : text,
+        textAlign: TextAlign.center,
+        style: _label(9 * scale, weight: FontWeight.w600),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final gutter = (pending ? 32 : 30) * scale;
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final width = math.max(constraints.maxWidth, 570 * scale);
+        final table = SizedBox(
+          width: width,
+          child: Column(
             children: [
-              const Text(
-                'Note',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFBF360C),
+              Padding(
+                padding: EdgeInsets.only(right: gutter),
+                child: Container(
+                  constraints: BoxConstraints(minHeight: 33 * scale),
+                  decoration: BoxDecoration(
+                      color: _headerFill,
+                      borderRadius: BorderRadius.circular(4)),
+                  child: _columns([
+                    for (final heading in _headings)
+                      Text(heading,
+                          textAlign: TextAlign.center,
+                          style: _label(10 * scale, weight: FontWeight.w600)),
+                  ]),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: 5),
-                child: GestureDetector(
-                  onTap: () => setState(() => _showNote = false),
-                  child: const Icon(Icons.close, size: 20, color: Colors.black45),
-                ),
+              SizedBox(height: 18 * scale),
+              Expanded(
+                child: rows.isEmpty
+                    ? EmrEmptyState(empty, icon: Icons.description_outlined)
+                    : RawScrollbar(
+                        controller: controller,
+                        thumbVisibility: true,
+                        interactive: true,
+                        thickness: 5 * scale,
+                        radius: const Radius.circular(6),
+                        thumbColor: const Color(0xFFD5D5D5),
+                        child: ListView.builder(
+                          controller: controller,
+                          padding: EdgeInsets.only(right: gutter),
+                          itemCount: rows.length,
+                          itemBuilder: (_, index) {
+                            final row = rows[index];
+                            final visit = row.visit;
+                            return FutureBuilder<
+                                Map<int, PendingVisitItemData>>(
+                              future: details(visit),
+                              builder: (_, snapshot) {
+                                final detail = row.matchDetails(snapshot.data);
+                                final due = dueLabel(visit.dueAt);
+                                final date = _text(visit.from == null
+                                    ? ''
+                                    : _dateFormat.format(visit.from!));
+                                final patient = _LatePatient(
+                                    row: row, detail: detail, scale: scale);
+                                final tile = Container(
+                                  constraints: BoxConstraints(
+                                      minHeight: (pending ? 89 : 88) * scale),
+                                  decoration: const BoxDecoration(
+                                      border: Border(
+                                          bottom: BorderSide(color: _rule))),
+                                  child: _columns([
+                                    patient,
+                                    _text(visit.visitType),
+                                    due == null
+                                        ? date
+                                        : Tooltip(message: due, child: date),
+                                    _text(row.insurance),
+                                    _LateProgress(
+                                      percent: visit.completionPercentage ??
+                                          detail?.reportedCompletionPercentage,
+                                      size: (pending ? 51 : 47) * scale,
+                                      pending: pending,
+                                    ),
+                                  ]),
+                                );
+                                return InkWell(
+                                  onTap: visit.visitId > 0
+                                      ? () => onOpenVisit(visit.visitId)
+                                      : null,
+                                  hoverColor: _selectedFill,
+                                  focusColor: _selectedFill,
+                                  child: tile,
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
               ),
             ],
           ),
-          const SizedBox(height: 7),
-          Text(
-            hasNote ? noteText : 'No Note here',
-            style: TextStyle(
-              fontSize: 10,
-              color: Colors.grey.shade700,
-              fontStyle: hasNote ? FontStyle.normal : FontStyle.italic,
+        );
+        return width == constraints.maxWidth
+            ? table
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: table,
+              );
+      },
+    );
+  }
+}
+
+class _LatePatient extends StatelessWidget {
+  const _LatePatient(
+      {required this.row, required this.detail, required this.scale});
+  final _LateRow row;
+  final PendingVisitItemData? detail;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final dob = ClinicTime.parse(row.patient?.dob);
+    final now = ClinicTime.today();
+    final age = dob == null || dob.isAfter(now)
+        ? null
+        : now.year -
+            dob.year -
+            (DateTime(now.year, dob.month, dob.day).isAfter(now) ? 1 : 0);
+    final diagnosis =
+        row.diagnosis.isEmpty ? detail?.primaryDiagnosis ?? '' : row.diagnosis;
+    return Padding(
+      padding:
+          EdgeInsets.symmetric(horizontal: 17 * scale, vertical: 8 * scale),
+      child: Row(
+        children: [
+          _LateAvatar(name: row.name, radius: 17 * scale),
+          SizedBox(width: 14 * scale),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(row.name,
+                    style: _label(10 * scale, weight: FontWeight.w600)),
+                if (row.mrn.isNotEmpty && row.mrn != '0')
+                  Text('MRN: ${row.mrn}', style: _label(9 * scale)),
+                if (dob != null)
+                  Text(
+                      '${_dateFormat.format(dob)}${age == null ? '' : ' | ${age}y'}',
+                      style: _label(9 * scale)),
+                if (diagnosis.isNotEmpty)
+                  Text(diagnosis,
+                      style: _label(9 * scale, weight: FontWeight.w300)),
+              ],
             ),
           ),
         ],

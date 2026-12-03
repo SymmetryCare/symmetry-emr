@@ -794,9 +794,22 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
             ),
             const SizedBox(width: AppSize.s15),
             CustomElevatedButton(
-              width: AppSize.s200,
-              text: "Approve for a Different Day",
-              style: const TextStyle(fontWeight: FontWeight.w500),
+              width: 174,
+              paddingHorizontal: AppSize.s10,
+              paddingVertical: AppSize.s6,
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  "Approve for a Different Day",
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: FontSize.s12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
               onPressed: _approveForDifferentDay,
               isLoading: _isLoadingDifferentDay,
             ),

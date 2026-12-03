@@ -1,0 +1,147 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
+
+import 'dashboard_summary_model.dart';
+
+enum UpcomingVisitKind {
+  reassessment,
+  supervisory;
+
+  static UpcomingVisitKind? fromLabel(String label) {
+    final type = label.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
+    if (type.contains('supervisor')) return supervisory;
+    if (type.contains('reassess') || type.contains('reeval')) {
+      return reassessment;
+    }
+    return null;
+  }
+}
+
+bool isRecertDecision(SummaryVisit visit) =>
+    UpcomingVisitKind.fromLabel(visit.visitType) == null &&
+    visit.visitType
+        .toLowerCase()
+        .replaceAll(RegExp('[^a-z]'), '')
+        .contains('recert');
+
+class UpcomingVisitRow {
+  const UpcomingVisitRow({required this.patientRecord, this.visit});
+
+  final SummaryVisit patientRecord;
+  final SummaryVisit? visit;
+}
+
+/// Combines the dashboard's upcoming visits with scheduled and completed visits
+/// visible on the clinician's Calendar.
+class UpcomingDashboardVisits {
+  UpcomingDashboardVisits(List<ClinicianCalendarVisitData> visits, this.today) {
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
+    for (final visit in visits) {
+      final id = visit.visitId;
+      final patientId = visit.patientId;
+      final kind = UpcomingVisitKind.fromLabel(visit.visitTypeName ?? '');
+      final date = ClinicTime.parse(visit.visiteDateTimeFrom);
+      if (id == null ||
+          id <= 0 ||
+          patientId == null ||
+          patientId <= 0 ||
+          kind == null ||
+          date == null) {
+        continue;
+      }
+      final key = (kind, patientId);
+      _byId[id] = visit;
+      if (visit.isVisitMissed == true) continue;
+      if (visit.isVisitCompleted == true) {
+        final last = _lastCompleted[key];
+        if (date.isBefore(tomorrow) && (last == null || date.isAfter(last))) {
+          _lastCompleted[key] = date;
+        }
+      } else if (!date.isBefore(today)) {
+        final nearest = _nextScheduled[key];
+        if (nearest == null || date.isBefore(nearest)) {
+          _nextScheduled[key] = date;
+        }
+        _upcoming.putIfAbsent(kind, () => []).add(SummaryVisit(
+              visitId: id,
+              patientId: patientId,
+              patientName: visit.patientName ?? '',
+              mrn: '',
+              imgUrl: visit.patientImgUrl ?? '',
+              visitType: visit.visitTypeName ?? '',
+              from: date,
+              to: ClinicTime.parse(visit.visitDateTimeTo),
+              dueAt: null,
+            ));
+      }
+    }
+  }
+
+  final DateTime today;
+  final _byId = <int, ClinicianCalendarVisitData>{};
+  final _lastCompleted = <(UpcomingVisitKind, int), DateTime>{};
+  final _nextScheduled = <(UpcomingVisitKind, int), DateTime>{};
+  final _upcoming = <UpcomingVisitKind, List<SummaryVisit>>{};
+
+  List<SummaryVisit> rows(UpcomingVisitKind kind, List<SummaryVisit> summary) {
+    final knownIds = <int>{};
+    final dashboard = summary.where((visit) {
+      if (UpcomingVisitKind.fromLabel(visit.visitType) != kind) return false;
+      final calendar = _byId[visit.visitId];
+      if (calendar?.isVisitCompleted == true ||
+          calendar?.isVisitMissed == true) {
+        return false;
+      }
+      final scheduled = _scheduledDate(visit);
+      return (scheduled == null || !scheduled.isBefore(today)) &&
+          (visit.visitId <= 0 || knownIds.add(visit.visitId));
+    }).toList();
+    return [
+      ...dashboard,
+      for (final visit in _upcoming[kind] ?? const <SummaryVisit>[])
+        if (knownIds.add(visit.visitId)) visit,
+    ]..sort((a, b) {
+        final left = _scheduledDate(a);
+        final right = _scheduledDate(b);
+        if (left == null) return right == null ? 0 : 1;
+        return right == null ? -1 : left.compareTo(right);
+      });
+  }
+
+  List<UpcomingVisitRow> patientRows(
+    UpcomingVisitKind kind,
+    List<SummaryVisit> summary,
+  ) {
+    final recertPatients = <int, SummaryVisit>{};
+    for (final visit in summary.where(isRecertDecision)) {
+      if (visit.patientId > 0) {
+        recertPatients.putIfAbsent(visit.patientId, () => visit);
+      }
+    }
+
+    final visits = rows(kind, summary);
+    final patientsWithVisits = {for (final visit in visits) visit.patientId};
+    return [
+      for (final visit in visits)
+        UpcomingVisitRow(
+          patientRecord: recertPatients[visit.patientId] ?? visit,
+          visit: visit,
+        ),
+      for (final patient in recertPatients.values)
+        if (!patientsWithVisits.contains(patient.patientId))
+          UpcomingVisitRow(patientRecord: patient),
+    ];
+  }
+
+  DateTime? lastCompleted(UpcomingVisitKind kind, SummaryVisit visit) =>
+      _lastCompleted[(kind, visit.patientId)];
+
+  DateTime? closestScheduled(UpcomingVisitKind kind, SummaryVisit visit) =>
+      _scheduledDate(visit) ?? _nextScheduled[(kind, visit.patientId)];
+
+  String? diagnosis(SummaryVisit visit) =>
+      _byId[visit.visitId]?.primaryDiagnosis;
+
+  DateTime? _scheduledDate(SummaryVisit visit) =>
+      ClinicTime.parse(_byId[visit.visitId]?.visiteDateTimeFrom) ?? visit.from;
+}

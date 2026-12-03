@@ -290,7 +290,8 @@ class PendingVisitItemData {
   final String timeFrom;
   final String timeTo;
   final double? visitCharge;
-  final int completionPercentage;
+  final int? reportedCompletionPercentage;
+  int get completionPercentage => reportedCompletionPercentage ?? 0;
 
   PendingVisitItemData({
     required this.visitId,
@@ -304,8 +305,8 @@ class PendingVisitItemData {
     required this.timeFrom,
     required this.timeTo,
     this.visitCharge,
-    required this.completionPercentage,
-  });
+    required int? completionPercentage,
+  }) : reportedCompletionPercentage = completionPercentage;
 }
 
 class PendingVisitsPopupData {

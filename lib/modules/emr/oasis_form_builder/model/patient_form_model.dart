@@ -1,3 +1,5 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/data/patient_form_data.dart';
+
 class PatientForm {
   int formID;
   String formName;
@@ -12,6 +14,45 @@ class PatientForm {
     // required this.initStatus,
     required this.subForms,
   });
+
+  factory PatientForm.fromDetails(
+    PatientByPtIdFormModel details, {
+    required int patientFormId,
+  }) {
+    return PatientForm(
+      formID: details.formId,
+      formName: details.formName,
+      fillStatus: details.status,
+      subForms: [
+        for (final section in details.subForms)
+          if (section.id > 0 || section.subFormId > 0)
+            PatientSubForm(
+              formID: details.formId,
+              subFormID: section.id > 0 ? section.id : section.subFormId,
+              subFormName: section.subFormName,
+              patientFormID: patientFormId,
+              fillStatus: section.isFilled,
+              commentCount: section.comment_count,
+            ),
+      ],
+    );
+  }
+
+  List<PatientSubForm> sectionsFromChart(
+    Iterable<PatientForm> chartForms, {
+    required int patientFormId,
+  }) {
+    final sectionIds = <int>{};
+    return [
+      for (final form in chartForms)
+        if (form.formID == formID)
+          for (final section in form.subForms)
+            if (section.patientFormID == patientFormId &&
+                section.subFormID > 0 &&
+                sectionIds.add(section.subFormID))
+              section,
+    ];
+  }
 
   factory PatientForm.fromJson(Map<String, dynamic> json) {
     final form  =PatientForm(

@@ -569,7 +569,7 @@ Future<PendingVisitsPopupData?> getPendingVisitsPopup(
           visitCharge:          item['visit_charge'] != null
               ? (item['visit_charge'] as num).toDouble()
               : null,
-          completionPercentage: item['completionPercentage'] ?? 0,
+          completionPercentage: (item['completionPercentage'] as num?)?.toInt(),
         ));
       }
 

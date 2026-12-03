@@ -5,11 +5,15 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_tab_data.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/timesheet_tab_manager/timesheet_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
+
+import 'authorization_status_table.dart';
+import 'late_documentation_view.dart';
 
 export 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
 
@@ -45,6 +49,7 @@ class SummaryPopup extends StatefulWidget {
 class _SummaryPopupState extends State<SummaryPopup> {
   DashboardSummary? _summary = EmrDataCache.peek<DashboardSummary>(kDashboardSummaryKey);
   bool _failed = false;
+  Future<List<AssignedPatientData>?>? _assignedPatients;
 
   String get _title => switch (widget.kind) {
         SummaryKind.recerts => 'Recerts, Reassessments, Supervisory Visits',
@@ -58,6 +63,7 @@ class _SummaryPopupState extends State<SummaryPopup> {
     super.initState();
     // What the card loaded is shown at once; a fresh copy comes behind it.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
       final s = await getDashboardSummary(context);
       if (!mounted) return;
       setState(() {
@@ -65,6 +71,11 @@ class _SummaryPopupState extends State<SummaryPopup> {
         _failed = s == null && _summary == null;
       });
     });
+  }
+
+  Future<List<AssignedPatientData>?> _loadAssignedPatients() async {
+    final cached = EmrDataCache.peek<List<AssignedPatientData>>('pat:assigned:all');
+    return cached ?? await getAssignedPatients(context: context, statusFilter: 'all');
   }
 
   void _openVisit(int id) {
@@ -76,14 +87,18 @@ class _SummaryPopupState extends State<SummaryPopup> {
 
   /// Opens the patient the way the Patients tab does (needs the patient's
   /// chart and episode, which the Patients list has).
-  Future<void> _openPatient(SummaryAuth a) async {
+  Future<void> _openPatient(int patientId) async {
     final nav = context.read<EMRNavigationController>();
     final messenger = ScaffoldMessenger.maybeOf(context);
-    var patients = EmrDataCache.peek<List<AssignedPatientData>>('pat:assigned:all');
-    patients ??= await getAssignedPatients(context: context, statusFilter: 'all');
+    var patients = await (_assignedPatients ??= _loadAssignedPatients());
+    if (!mounted) return;
+    if (patients == null) {
+      patients = await (_assignedPatients = _loadAssignedPatients());
+      if (!mounted) return;
+    }
     AssignedPatientData? p;
     for (final x in patients ?? const <AssignedPatientData>[]) {
-      if (x.patientId == a.patientId) p = x;
+      if (x.patientId == patientId) p = x;
     }
     final ep = p?.currentEpisode;
     if (p == null || ep?.chartId == null || ep?.episodeId == null) {
@@ -130,7 +145,19 @@ class _SummaryPopupState extends State<SummaryPopup> {
         width: double.infinity,
         height: double.infinity,
         title: _title,
-        body: [
+        color: switch (widget.kind) {
+          SummaryKind.authorization => AuthorizationStatusTable.headerColor,
+          SummaryKind.lateDocumentation => LateDocumentationView.headerColor,
+          SummaryKind.pendingDocumentation => LateDocumentationView.headerColor,
+          _ => null,
+        },
+        expandedBody: widget.kind == SummaryKind.pendingDocumentation
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(9, 17, 21, 12),
+                child: _content(),
+              )
+            : null,
+        body: widget.kind == SummaryKind.pendingDocumentation ? const [] : [
           const SizedBox(height: 8),
           SizedBox(height: height, child: _content()),
         ],
@@ -148,9 +175,27 @@ class _SummaryPopupState extends State<SummaryPopup> {
       case SummaryKind.recerts:
         return _visitList(s.recerts, 'No recerts, reassessments or supervisory visits coming up.', due: false);
       case SummaryKind.lateDocumentation:
-        return _visitList(s.late, 'No late documentation.', due: true);
+        return FutureBuilder<List<AssignedPatientData>?>(
+          future: s.late.isEmpty ? null : (_assignedPatients ??= _loadAssignedPatients()),
+          builder: (_, snapshot) => LateDocumentationView(
+            visits: s.late,
+            patients: snapshot.data ?? const [],
+            loadPendingVisits: (date) => getPendingVisitsPopup(context, date),
+            onOpenVisit: _openVisit,
+            dueLabel: _dueText,
+          ),
+        );
       case SummaryKind.pendingDocumentation:
-        return _visitList(s.pending, 'No pending documentation.', due: true);
+        return FutureBuilder<List<AssignedPatientData>?>(
+          future: s.pending.isEmpty ? null : (_assignedPatients ??= _loadAssignedPatients()),
+          builder: (_, snapshot) => LateDocumentationView.pending(
+            visits: s.pending,
+            patients: snapshot.data ?? const [],
+            loadPendingVisits: (date) => getPendingVisitsPopup(context, date),
+            onOpenVisit: _openVisit,
+            dueLabel: _dueText,
+          ),
+        );
       case SummaryKind.authorization:
         return _authList(s.authorization);
     }
@@ -178,21 +223,13 @@ class _SummaryPopupState extends State<SummaryPopup> {
   }
 
   Widget _authList(List<SummaryAuth> rows) {
-    if (rows.isEmpty) return const EmrEmptyState('No patients waiting for authorization.', icon: Icons.verified_outlined);
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-      itemCount: rows.length,
-      itemBuilder: (_, i) {
-        final a = rows[i];
-        return _Row(
-          onTap: () => _openPatient(a),
-          avatarUrl: a.imgUrl,
-          name: a.patientName,
-          sub: a.mrn.isEmpty ? null : 'MRN ${a.mrn}',
-          chip: a.status.isEmpty ? null : EmrChip(a.status, EmrC.onTheWay),
-          line1: a.insurance.isEmpty ? '--' : a.insurance,
-        );
-      },
+    return FutureBuilder<List<AssignedPatientData>?>(
+      future: rows.isEmpty ? null : (_assignedPatients ??= _loadAssignedPatients()),
+      builder: (_, snapshot) => AuthorizationStatusTable(
+        rows: rows,
+        patients: snapshot.data ?? const [],
+        onOpenPatient: (row) => _openPatient(row.patientId),
+      ),
     );
   }
 

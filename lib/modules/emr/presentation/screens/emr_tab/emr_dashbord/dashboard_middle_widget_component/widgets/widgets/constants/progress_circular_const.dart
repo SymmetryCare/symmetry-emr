@@ -8,6 +8,7 @@ class AppCircularProgress extends StatelessWidget {
 
   /// Color of the progress arc. Defaults to indigo if not provided.
   final Color progressColor;
+  final Color? trackColor;
 
   /// Diameter of the widget. Default: 200.
   final double size;
@@ -20,6 +21,7 @@ class AppCircularProgress extends StatelessWidget {
     super.key,
     required this.percentage,
     required this.progressColor,
+    this.trackColor,
     this.size = 50,
     this.strokeWidth = 6,
   });
@@ -40,6 +42,7 @@ class AppCircularProgress extends StatelessWidget {
               progress: _progress,
               strokeWidth: strokeWidth,
               progressColor: progressColor,
+              trackColor: trackColor,
             ),
           ),
           Text(
@@ -62,11 +65,13 @@ class _CircularProgressPainter extends CustomPainter {
   final double progress;
   final double strokeWidth;
   final Color progressColor;
+  final Color? trackColor;
 
   const _CircularProgressPainter({
     required this.progress,
     required this.strokeWidth,
     required this.progressColor,
+    required this.trackColor,
   });
 
   @override
@@ -79,7 +84,7 @@ class _CircularProgressPainter extends CustomPainter {
       center,
       radius,
       Paint()
-        ..color = Colors.grey.withOpacity(0.2)
+        ..color = trackColor ?? Colors.grey.withOpacity(0.2)
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
         ..strokeCap = StrokeCap.round,
@@ -102,5 +107,6 @@ class _CircularProgressPainter extends CustomPainter {
   bool shouldRepaint(_CircularProgressPainter old) =>
       old.progress != progress ||
           old.strokeWidth != strokeWidth ||
+          old.trackColor != trackColor ||
           old.progressColor != progressColor;
 }

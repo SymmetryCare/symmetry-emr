@@ -13,6 +13,7 @@ class SummaryVisit {
   final DateTime? from;
   final DateTime? to;
   final DateTime? dueAt;
+  final int? completionPercentage;
 
   const SummaryVisit({
     required this.visitId,
@@ -24,6 +25,7 @@ class SummaryVisit {
     required this.from,
     required this.to,
     required this.dueAt,
+    this.completionPercentage,
   });
 
   factory SummaryVisit.fromJson(Map<String, dynamic> j) => SummaryVisit(
@@ -36,6 +38,11 @@ class SummaryVisit {
         from: ClinicTime.parse(j['visitDateTimeFrom'] as String?),
         to: ClinicTime.parse(j['visitDateTimeTo'] as String?),
         dueAt: ClinicTime.parse(j['documentationDueAt'] as String?),
+        completionPercentage: switch (j['completionPercentage']) {
+          final num value when value.isFinite => value.round(),
+          final String value => int.tryParse(value),
+          _ => null,
+        },
       );
 }
 
