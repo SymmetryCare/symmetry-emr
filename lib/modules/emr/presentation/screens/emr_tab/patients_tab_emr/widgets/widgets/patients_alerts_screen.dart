@@ -1,127 +1,151 @@
 import 'package:flutter/material.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
-import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/alert_manager/alert_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/alert_data/alart_data.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_icon_button_constant.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/company_identity/widgets/ci_corporate_compliance_doc/widgets/corporate_compliance_constants.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/header_content_const.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets/add_alert_popup.dart';
+import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 
+/// Turn on to show the ProHealth mockup rows instead of calling
+/// `/alert/ByPatient/{id}/{type}` (handy for demos while the backend is empty).
+const bool kUseSampleAlerts = true;
 
+/// The three tabs on the Alerts screen, in display order.
+enum PatientAlertTab {
+  patient('Patient Alerts', 'patient'),
+  visit('Visit Alerts', 'visit'),
+  discipline('Discipline Alerts', 'discipline');
+
+  const PatientAlertTab(this.label, this.apiType);
+  final String label;
+
+  /// Value sent as `alertType` to the API.
+  final String apiType;
+}
+
+/// Patients → {patient} → Alerts. Opened from the "Alerts" button on the
+/// patient details header. Shows Patient / Visit / Discipline alert tabs.
 class PatientsAlertsScreen extends StatefulWidget {
   final int ptId;
-  const PatientsAlertsScreen({super.key, required this.ptId});
+
+  /// Rows to show instead of calling the API (tests / sample data).
+  final Map<PatientAlertTab, List<ClinicianAlertData>>? alertsOverride;
+
+  const PatientsAlertsScreen({
+    super.key,
+    required this.ptId,
+    this.alertsOverride,
+  });
 
   @override
   State<PatientsAlertsScreen> createState() => _PatientsAlertsScreenState();
 }
 
 class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
-  // ── State ──────────────────────────────────────────────────────────────────
-  List<ClinicianAlertData> _alerts = [];
-  bool _isLoading = false;
-  String _selectedAlertType = 'patient'; // 'patient' | 'visit' | 'discipline'
+  PatientAlertTab _tab = PatientAlertTab.patient;
 
-  final _alertTypeMap = {
-    'Patients Alert':    'patient',
-    'Visits Alert':      'visit',
-    'Discipline Alerts': 'discipline',
-  };
+  /// Loaded rows per tab, so switching back does not refetch.
+  final Map<PatientAlertTab, List<ClinicianAlertData>> _alerts = {};
+  final Set<PatientAlertTab> _loading = {};
+  final Set<PatientAlertTab> _failed = {};
 
-  // ── Lifecycle ──────────────────────────────────────────────────────────────
+  Map<PatientAlertTab, List<ClinicianAlertData>>? get _override =>
+      widget.alertsOverride ?? (kUseSampleAlerts ? samplePatientAlerts : null);
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchAlerts());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetch(_tab));
   }
 
-  // ── GET alerts ─────────────────────────────────────────────────────────────
-  Future<void> _fetchAlerts() async {
-    setState(() => _isLoading = true);
-    final result = await getAlertsByPatient(
-      context:    context,
-      patientId:  widget.ptId,
-      alertType:  _selectedAlertType,
-    );
-    if (mounted) {
-      setState(() {
-        _alerts    = result ?? [];
-        _isLoading = false;
-      });
+  Future<void> _fetch(PatientAlertTab tab, {bool force = false}) async {
+    final override = _override;
+    if (override != null) {
+      setState(() => _alerts[tab] = List.of(override[tab] ?? const []));
+      return;
     }
+    if (!force && (_alerts.containsKey(tab) || _loading.contains(tab))) return;
+
+    setState(() {
+      _loading.add(tab);
+      _failed.remove(tab);
+    });
+    final result = await getAlertsByPatient(
+      context: context,
+      patientId: widget.ptId,
+      alertType: tab.apiType,
+    );
+    if (!mounted) return;
+    setState(() {
+      _loading.remove(tab);
+      if (result == null) {
+        _failed.add(tab);
+        _alerts.remove(tab);
+      } else {
+        _alerts[tab] = result;
+      }
+    });
   }
 
-  // ── DELETE alert ───────────────────────────────────────────────────────────
-  Future<void> _deleteAlert(int alertId) async {
+  void _selectTab(PatientAlertTab tab) {
+    if (tab == _tab) return;
+    setState(() => _tab = tab);
+    _fetch(tab);
+  }
+
+  Future<void> _deleteAlert(ClinicianAlertData alert) async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Delete Alert'),
         content: const Text('Are you sure you want to delete this alert?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
     );
+    if (confirm != true || !mounted) return;
 
-    if (confirm != true) return;
-
-    final result = await deleteAlert(
-      context: context,
-      alertId: alertId,
-    );
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message),
-          backgroundColor: result.success ? Colors.green : Colors.red,
-        ),
-      );
-      if (result.success) _fetchAlerts();
+    if (_override != null) {
+      // Sample data: just drop the row locally.
+      setState(() => _alerts[_tab]?.removeWhere((a) => a.alertId == alert.alertId));
+      return;
     }
+
+    final result = await deleteAlert(context: context, alertId: alert.alertId);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result.message),
+        backgroundColor: result.success ? Colors.green : Colors.red,
+      ),
+    );
+    if (result.success) _fetch(_tab, force: true);
   }
 
-  // ── PATCH alert (resolve toggle) ───────────────────────────────────────────
-  Future<void> _patchAlert(ClinicianAlertData alert) async {
-    final result = await patchAlert(
-      context:      context,
-      alertId:      alert.alertId,
-      userId:       0,
-      clinicianId:  alert.clinicians.map((c) => c.employeeId).toList(),
-      alertHeading: alert.alertHeading,
-      alertBody:    alert.alertBody,
-      alertResolve: !alert.alertResolve,
-      alertType:    alert.alertType,
-      fkPtId:       widget.ptId,
-    );
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.message),
-          backgroundColor: result.success ? Colors.green : Colors.red,
-        ),
-      );
-      if (result.success) _fetchAlerts();
-    }
+  void _editAlert(ClinicianAlertData alert) {
+    // TODO(backend/design): no edit-alert popup exists yet; patchAlert() in
+    // alert_manager.dart is ready to call once one is designed.
   }
 
-  // ── Build ──────────────────────────────────────────────────────────────────
+  void _addAlert() {
+    // TODO: AddAlertPopup is still the old placeholder (no create-alert API);
+    // refresh this tab once it posts a real alert.
+    showDialog(context: context, builder: (_) => const AddAlertPopup());
+  }
+
   @override
   Widget build(BuildContext context) {
     final nav = context.read<EMRNavigationController>();
@@ -129,253 +153,633 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: AppPadding.p70),
-      child:
-      Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Breadcrumb ─────────────────────────────────────────────────────
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: AppPadding.p12),
-            child: Row(
-              children: [
-                InkWell(
-                  splashColor: Colors.transparent,
-                  hoverColor: Colors.transparent,
-                  highlightColor: Colors.transparent,
-                  focusColor: Colors.transparent,
-                  onTap: () {
-                    nav.closeAlerts();
-                    nav.closePatientDetail();
-                  },
-                  borderRadius: BorderRadius.circular(4),
-                  child: Text(
-                    'Patients',
-                    style: TextStyle(
-                      fontSize: FontSize.s13,
-                      fontWeight: FontWeight.w600,
-                      color: ColorManager.blueprime,
+          PatientBreadcrumbEMR(
+            patientName: nav.selectedPatient?.name ?? '',
+            current: 'Alerts',
+            onPatients: () {
+              nav.closeAlerts();
+              nav.closePatientDetail();
+            },
+            onPatient: nav.closeAlerts,
+          ),
+          Center(
+            child: _AlertTabs(selected: _tab, onSelect: _selectTab),
+          ),
+          const SizedBox(height: AppSize.s24),
+          Expanded(child: _buildBody()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    final tab = _tab;
+    if (_loading.contains(tab) && !_alerts.containsKey(tab)) {
+      return Center(
+        child: CircularProgressIndicator(color: ColorManager.blueprime),
+      );
+    }
+
+    final alerts = _alerts[tab] ?? const <ClinicianAlertData>[];
+    final failed = _failed.contains(tab);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: AppPadding.p20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: tab == PatientAlertTab.visit ? 580 : 560,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (failed)
+                _EmptyMessage(
+                  text: "Couldn't load alerts.",
+                  actionLabel: 'Try again',
+                  onAction: () => _fetch(tab, force: true),
+                )
+              else if (alerts.isEmpty)
+                _EmptyMessage(text: 'No ${tab.label.toLowerCase()} yet.')
+              else
+                for (var i = 0; i < alerts.length; i++)
+                  tab == PatientAlertTab.visit
+                      ? _VisitAlertRow(
+                          alert: alerts[i],
+                          onEdit: () => _editAlert(alerts[i]),
+                          onDelete: () => _deleteAlert(alerts[i]),
+                        )
+                      : _AlertCard(
+                          index: i + 1,
+                          alert: alerts[i],
+                          showDisciplineBadge: tab == PatientAlertTab.discipline,
+                          onEdit: () => _editAlert(alerts[i]),
+                          onDelete: () => _deleteAlert(alerts[i]),
+                        ),
+              const SizedBox(height: AppSize.s40),
+              Center(child: _AddAlertButton(onPressed: _addAlert)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+class _AlertTabs extends StatelessWidget {
+  final PatientAlertTab selected;
+  final ValueChanged<PatientAlertTab> onSelect;
+
+  const _AlertTabs({required this.selected, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final tab in PatientAlertTab.values)
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelect(tab),
+              child: Container(
+                width: 130,
+                padding: const EdgeInsets.symmetric(vertical: AppPadding.p8),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      width: 2,
+                      color: tab == selected
+                          ? ColorManager.bluebottom
+                          : Colors.transparent,
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppPadding.p6),
-                  child: Icon(Icons.chevron_right,
-                      size: IconSize.I18, color: ColorManager.mediumgrey),
-                ),
-                InkWell(
-                  splashColor: Colors.transparent,
-                  hoverColor: Colors.transparent,
-                  highlightColor: Colors.transparent,
-                  focusColor: Colors.transparent,
-                  onTap: () => nav.closeAlerts(),
-                  borderRadius: BorderRadius.circular(4),
-                  child: Text(
-                    nav.selectedPatient?.name ?? '',
-                    style: TextStyle(
-                      fontSize: FontSize.s13,
-                      fontWeight: FontWeight.w600,
-                      color: ColorManager.blueprime,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppPadding.p6),
-                  child: Icon(Icons.chevron_right,
-                      size: IconSize.I18, color: ColorManager.mediumgrey),
-                ),
-                Text(
-                  'Alerts',
+                child: Text(
+                  tab.label,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: FontSize.s13,
+                    fontSize: FontSize.s12,
+                    fontWeight: FontWeight.w600,
+                    color: tab == selected
+                        ? ColorManager.bluebottom
+                        : ColorManager.darkgrey,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ── Patient / Discipline alert card ───────────────────────────────────────────
+class _AlertCard extends StatelessWidget {
+  final int index;
+  final ClinicianAlertData alert;
+  final bool showDisciplineBadge;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _AlertCard({
+    required this.index,
+    required this.alert,
+    required this.showDisciplineBadge,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final clinician = alert.clinicians.isEmpty ? null : alert.clinicians.first;
+    final badge = showDisciplineBadge
+        ? (alert.disciplineAbbreviation?.isNotEmpty == true
+            ? alert.disciplineAbbreviation!
+            : clinician?.abbreviation ?? '')
+        : clinician?.abbreviation ?? '';
+
+    return ListViewContainerConstantEMR(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              vertical: AppPadding.p10, horizontal: AppPadding.p14),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 110,
+                child: Text(
+                  'Alert #$index:',
+                  style: TextStyle(
+                    fontSize: FontSize.s12,
                     fontWeight: FontWeight.w600,
                     color: ColorManager.darkgrey,
                   ),
                 ),
-              ],
+              ),
+              Expanded(
+                flex: 4,
+                child: clinician == null
+                    ? const SizedBox()
+                    : _ClinicianChip(clinician: clinician, badge: badge),
+              ),
+              Expanded(
+                flex: 5,
+                child: _AlertText(alert: alert),
+              ),
+              _RowActions(onEdit: onEdit, onDelete: onDelete),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Visit alert row ───────────────────────────────────────────────────────────
+class _VisitAlertRow extends StatelessWidget {
+  final ClinicianAlertData alert;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _VisitAlertRow({
+    required this.alert,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  static DateTime? _parse(String? v) =>
+      (v == null || v.isEmpty) ? null : DateTime.tryParse(v)?.toLocal();
+
+  @override
+  Widget build(BuildContext context) {
+    final clinician = alert.clinicians.isEmpty ? null : alert.clinicians.first;
+    final from = _parse(alert.visiteDateTimeFrom);
+    final to = _parse(alert.visitDateTimeTo);
+    final time = DateFormat('h:mma');
+    final date = from == null ? '' : DateFormat('MM/dd/yyyy').format(from);
+    final range = from == null
+        ? ''
+        : to == null
+            ? time.format(from)
+            : '${time.format(from)}-${time.format(to)}';
+    final textStyle = TextStyle(
+      fontSize: FontSize.s12,
+      fontWeight: FontWeight.w500,
+      color: ColorManager.darkgrey,
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: ColorManager.cream)),
+      ),
+      padding: const EdgeInsets.only(top: AppPadding.p8),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _VisitTypeStrip(type: alert.visitType),
+            const SizedBox(width: AppSize.s10),
+            Expanded(
+              flex: 4,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppPadding.p8),
+                child: Row(
+                  children: [
+                    if (clinician != null)
+                      _ClinicianAvatar(
+                          clinician: clinician, badge: clinician.abbreviation),
+                    const SizedBox(width: AppSize.s10),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (alert.visitNumber?.isNotEmpty == true)
+                            Text(
+                              'Visit# ${alert.visitNumber}',
+                              style: TextStyle(
+                                fontSize: FontSize.s11,
+                                color: ColorManager.darkgrey,
+                              ),
+                            ),
+                          Text(
+                            clinician?.fullName ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: FontSize.s12,
+                              fontWeight: FontWeight.w600,
+                              color: ColorManager.darkgrey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(date, style: textStyle),
+              ),
+            ),
+            Expanded(
+              flex: 4,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(range, style: textStyle),
+              ),
+            ),
+            Expanded(
+              flex: 5,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _AlertText(alert: alert),
+              ),
+            ),
+            _RowActions(onEdit: onEdit, onDelete: onDelete, size: AppSize.s20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Coloured vertical strip with the rotated visit type (SOC, RECERT…).
+class _VisitTypeStrip extends StatelessWidget {
+  final String? type;
+  const _VisitTypeStrip({this.type});
+
+  static Color colorFor(String? type) {
+    switch ((type ?? '').toUpperCase()) {
+      case 'SOC':
+        return const Color(0xFFF5A3A3);
+      case 'RECERT':
+        return const Color(0xFFF7CD8C);
+      case 'ROC':
+        return const Color(0xFFB9D7F2);
+      case 'DC':
+      case 'DISCHARGE':
+        return const Color(0xFFC9C9C9);
+      default:
+        return const Color(0xFFD6E4F0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = (type ?? '').toUpperCase();
+    return Container(
+      width: 14,
+      color: colorFor(type),
+      alignment: Alignment.center,
+      child: label.isEmpty
+          ? null
+          : RotatedBox(
+              quarterTurns: 3,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 7,
+                  fontWeight: FontWeight.w600,
+                  color: ColorManager.darkgrey,
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+// ── Shared bits ───────────────────────────────────────────────────────────────
+class _AlertText extends StatelessWidget {
+  final ClinicianAlertData alert;
+  const _AlertText({required this.alert});
+
+  @override
+  Widget build(BuildContext context) {
+    final text =
+        alert.alertBody.isNotEmpty ? alert.alertBody : alert.alertHeading;
+    return Tooltip(
+      message: text,
+      waitDuration: const Duration(milliseconds: 500),
+      child: Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: FontSize.s11,
+          color: ColorManager.darkgrey,
+          decoration: alert.alertResolve ? TextDecoration.lineThrough : null,
+        ),
+      ),
+    );
+  }
+}
+
+class _ClinicianChip extends StatelessWidget {
+  final AlertClinician clinician;
+  final String badge;
+  const _ClinicianChip({required this.clinician, required this.badge});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _ClinicianAvatar(clinician: clinician, badge: badge),
+        const SizedBox(width: AppSize.s8),
+        Expanded(
+          child: Text(
+            clinician.fullName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: FontSize.s12,
+              fontWeight: FontWeight.w600,
+              color: ColorManager.darkgrey,
             ),
           ),
-          const Spacer(),
-          Center(
-            child: Text("Dependency on forms builder which is under development!",
-              style: AllNoDataAvailable.customTextStyle(context),),
+        ),
+      ],
+    );
+  }
+}
+
+/// Round photo (or initials) with a small discipline badge bottom-right.
+class _ClinicianAvatar extends StatelessWidget {
+  final AlertClinician clinician;
+  final String badge;
+  const _ClinicianAvatar({required this.clinician, required this.badge});
+
+  static Color _badgeColor(AlertClinician c, String badge) {
+    final hex = c.color.replaceFirst('#', '');
+    if (hex.length == 6) {
+      final v = int.tryParse('FF$hex', radix: 16);
+      if (v != null) return Color(v);
+    }
+    switch (badge.toUpperCase()) {
+      case 'PT':
+      case 'PTA':
+        return const Color(0xFFF28B82);
+      case 'OT':
+      case 'COTA':
+        return const Color(0xFFF7B267);
+      case 'ST':
+        return const Color(0xFFB39DDB);
+      case 'RN':
+      case 'LVN':
+      case 'LPN':
+      default:
+        return ColorManager.green;
+    }
+  }
+
+  String get _initials {
+    final parts = clinician.fullName.trim().split(RegExp(r'\s+'));
+    if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    return clinician.fullName.isNotEmpty
+        ? clinician.fullName[0].toUpperCase()
+        : '?';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImg = clinician.imgUrl.isNotEmpty;
+    return SizedBox(
+      width: 28,
+      height: 28,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          CircleAvatar(
+            radius: 12,
+            backgroundColor: ColorManager.faintGrey,
+            backgroundImage: hasImg ? NetworkImage(clinician.imgUrl) : null,
+            onBackgroundImageError: hasImg ? (_, __) {} : null,
+            child: hasImg
+                ? null
+                : Text(
+                    _initials,
+                    style: const TextStyle(fontSize: 9, color: Colors.white),
+                  ),
           ),
-          const Spacer(),
+          if (badge.isNotEmpty)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                constraints: const BoxConstraints(minWidth: 13, minHeight: 11),
+                decoration: BoxDecoration(
+                  color: _badgeColor(clinician, badge),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  badge,
+                  style: const TextStyle(
+                    fontSize: 7,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-// ── Alert Card ─────────────────────────────────────────────────────────────────
-class _AlertCard extends StatelessWidget {
-  final ClinicianAlertData alert;
-  final VoidCallback onDelete;
+class _RowActions extends StatelessWidget {
   final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final double size;
 
-  const _AlertCard({
-    required this.alert,
-    required this.onDelete,
+  const _RowActions({
     required this.onEdit,
+    required this.onDelete,
+    this.size = AppSize.s16,
   });
 
   @override
   Widget build(BuildContext context) {
+    Widget btn(IconData icon, String tip, VoidCallback onTap) => IconButton(
+          tooltip: tip,
+          onPressed: onTap,
+          icon: Icon(icon, size: size, color: ColorManager.mediumgrey),
+          padding: const EdgeInsets.all(4),
+          constraints: const BoxConstraints(),
+          splashRadius: 16,
+        );
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(flex: 2, child: Container()),
-        Expanded(
-          flex: 6,
-          child: ListViewContainerConstantEMR(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                  vertical: 8.0, horizontal: 30),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // ── Heading ── flex 2 ──────────────────────────────────────
-                  Expanded(
-                    flex: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          alert.alertHeading,
-                          style: TextStyle(
-                            fontSize: FontSize.s12,
-                            fontWeight: FontWeight.w600,
-                            color: ColorManager.darkgrey,
-                          ),
-                        ),
-                        if (alert.alertResolve)
-                          const Text(
-                            'Resolved',
-                            style: TextStyle(
-                              fontSize: FontSize.s10,
-                              color: Colors.green,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  // ── Clinicians ── flex 3 ───────────────────────────────────
-                  Expanded(
-                    flex: 3,
-                    child: alert.clinicians.isEmpty
-                        ? const SizedBox()
-                        : Row(
-                      children: [
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            CircleAvatar(
-                              radius: AppSize.s16,
-                              backgroundColor: alert.clinicians.first.color.isNotEmpty
-                                  ? Color(int.parse(
-                                  alert.clinicians.first.color
-                                      .replaceFirst('#', '0xFF')))
-                                  : const Color(0xFF4CAF50),
-                              backgroundImage: alert.clinicians.first.imgUrl.isNotEmpty
-                                  ? NetworkImage(alert.clinicians.first.imgUrl)
-                                  : null,
-                              child: alert.clinicians.first.imgUrl.isEmpty
-                                  ? Text(
-                                alert.clinicians.first.abbreviation,
-                                style: const TextStyle(
-                                    fontSize: 10,
-                                    color: Colors.white),
-                              )
-                                  : null,
-                            ),
-                            Positioned(
-                              bottom: -2,
-                              right: -4,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 3, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: ColorManager.blueprime,
-                                  borderRadius: BorderRadius.circular(3),
-                                  border: Border.all(
-                                      color: Colors.white, width: 1),
-                                ),
-                                child: Text(
-                                  alert.clinicians.first.abbreviation,
-                                  style: const TextStyle(
-                                    fontSize: FontSize.s10,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(width: AppSize.s8),
-                        Expanded(
-                          child: Text(
-                            alert.clinicians.first.fullName,
-                            style: TextStyle(
-                              fontSize: FontSize.s12,
-                              fontWeight: FontWeight.w600,
-                              color: ColorManager.darkgrey,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // ── Body ── flex 2 ─────────────────────────────────────────
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      alert.alertBody,
-                      style: TextStyle(
-                        fontSize: FontSize.s12,
-                        color: ColorManager.grey,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 2,
-                    ),
-                  ),
-
-                  // ── Edit + Delete ── flex 1 ────────────────────────────────
-                  Expanded(
-                    flex: 1,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        IconButton(
-                          onPressed: (){},
-                          icon: Icon(Icons.edit_outlined,
-                              size: AppSize.s16,
-                              color: ColorManager.mediumgrey),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                        const SizedBox(width: AppSize.s8),
-                        IconButton(
-                          onPressed: onDelete,
-                          icon: Icon(Icons.delete_outline,
-                              size: AppSize.s16,
-                              color: ColorManager.mediumgrey),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Expanded(flex: 2, child: Container()),
+        btn(Icons.edit_outlined, 'Edit', onEdit),
+        const SizedBox(width: AppSize.s8),
+        btn(Icons.delete_outline, 'Delete', onDelete),
       ],
     );
   }
 }
+
+class _AddAlertButton extends StatelessWidget {
+  final VoidCallback onPressed;
+  const _AddAlertButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 32,
+      child: ElevatedButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.add, size: 18, color: Colors.white),
+        label: const Text(
+          'Add Alert',
+          style: TextStyle(
+            fontSize: FontSize.s11,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: ColorManager.bluebottom,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyMessage extends StatelessWidget {
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const _EmptyMessage({required this.text, this.actionLabel, this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppPadding.p20),
+      child: Column(
+        children: [
+          Text(
+            text,
+            style: TextStyle(fontSize: FontSize.s12, color: ColorManager.grey),
+          ),
+          if (actionLabel != null)
+            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Sample data (ProHealth mockup) ────────────────────────────────────────────
+final Map<PatientAlertTab, List<ClinicianAlertData>> samplePatientAlerts = {
+  PatientAlertTab.patient: [
+    _sample(1, 'Gate code is 012345#', 'Era Thompson', 'RN'),
+    _sample(2, 'Call patient when on your way so she can put away the dogs',
+        'Era Thompson', 'RN'),
+  ],
+  PatientAlertTab.visit: [
+    _sample(3, 'Wound Measurements Due', 'Era Thompson', 'RN',
+        type: 'visit', visitType: 'SOC', visitNumber: '2'),
+    _sample(4, 'Get NOMNC Signed', 'John Davis (PCC)', '',
+        type: 'visit', visitType: 'RECERT', visitNumber: '2'),
+  ],
+  PatientAlertTab.discipline: [
+    _sample(5, 'Assess 30 sec sit to stand every visit', 'Kia Smith', 'PT',
+        type: 'discipline'),
+    _sample(6, 'Measure blood glucose every visit', 'Era Thompson', 'RN',
+        type: 'discipline'),
+  ],
+};
+
+ClinicianAlertData _sample(
+  int id,
+  String body,
+  String name,
+  String abbr, {
+  String type = 'patient',
+  String? visitType,
+  String? visitNumber,
+}) =>
+    ClinicianAlertData(
+      alertId: id,
+      alertHeading: body,
+      alertBody: body,
+      alertType: type,
+      alertResolve: false,
+      createdAt: '',
+      clinicians: [
+        AlertClinician(
+          employeeId: id,
+          fullName: name,
+          imgUrl: '',
+          abbreviation: abbr,
+          color: '',
+        ),
+      ],
+      visiteDateTimeFrom: type == 'visit' ? '2024-05-08T09:00:00' : null,
+      visitDateTimeTo: type == 'visit' ? '2024-05-08T11:00:00' : null,
+      visitType: visitType,
+      visitNumber: visitNumber,
+      discipline: null,
+      disciplineAbbreviation: type == 'discipline' ? abbr : null,
+    );

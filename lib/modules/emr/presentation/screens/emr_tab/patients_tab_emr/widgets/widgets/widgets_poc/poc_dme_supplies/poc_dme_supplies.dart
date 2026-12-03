@@ -1,51 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_dme_supplies/poc_suplies_popup.dart';
 
-import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
-
+/// Plan of Care → DME/Supplies: a DME table and a Supplies table.
+/// Static sample rows for now.
 class PocDmeSupplies extends StatelessWidget {
   const PocDmeSupplies({super.key});
 
+  // TODO(backend): load the POC DME and supplies once an endpoint exists.
+  static const _dme = [PocDateRow('Bedside Commode', '4/12/2025')];
+  static const _supplies = [
+    PocDateRow('Gauze', '4/12/2025'),
+    PocDateRow('Wound Cleanser', '4/12/2025'),
+    PocDateRow('Non-sterile Gloves', '4/12/2025'),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return const SingleChildScrollView(
-      padding: EdgeInsets.all(AppPadding.p20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── DME Section ────────────────────────────────────────────
-
-          SectionChildPocData(
-            title: 'DME',
-            formName: 'RN plan of care',
-            clinicianName: 'John Smith',
-            date: '2/3/2025',
-            abbreviation: 'RN',
-            showBottomDivider: false,
-            items: [
-              PocDataItem(text: 'Bedside Commode', date: '4/12/2025'),
-            ],
-          ),
-
-
-
-          SizedBox(height: AppSize.s10),
-          SectionChildPocData(
-            title: 'Supplies',
-            formName: 'RN plan of care',
-            clinicianName: 'John Smith',
-            date: '2/3/2025',
-            abbreviation: 'RN',
-            showBottomDivider: false,
-            items: [
-              PocDataItem(text: 'Gauze',              date: '4/12/2025'),
-              PocDataItem(text: 'Wound Cleanser',     date: '4/12/2025'),
-              PocDataItem(text: 'Non-sterile Gloves', date: '4/12/2025'),
-            ],
-          ),
-        ],
+    return PocSectionsPage(sections: [
+      PocTableSection(
+        label: 'DME',
+        title: 'DME',
+        rows: _dme,
+        popup: (_) => const PocDmeSupliesPopup(),
       ),
-    );
+      PocTableSection(
+        label: 'SUPPLIES',
+        title: 'Supplies',
+        rows: _supplies,
+        popup: (_) => const PocDmeSupliesPopup(),
+      ),
+    ]);
   }
 }

@@ -15,6 +15,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/registered_dietician_notes_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/lab_results_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/visit_timeline_screen.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/patient_chart_episode_dropdown.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_form_tab/patient_form_tab_home.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_profile_tab/patient_profile_tab_home.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patint_schedule_tab/patient_schedule_home.dart';
@@ -136,7 +137,13 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
 
   Widget _buildRightContent(EMRSelectedPatient patient) {
     if (_selectedMainTab == 0) {
-      if (!_subTabActive) return const PatientChartScreen();
+      if (!_subTabActive) {
+        return PatientChartScreen(
+          patientId: patient.patientId,
+          chartId:   patient.chartId,
+          episodeId: patient.episodeId,
+        );
+      }
       switch (_selectedSubTab) {
         case 0:  return  PatientDataScreen(patientId: patient.patientId,);
         case 1:  return OasisPlanOfCareScreen(
@@ -373,6 +380,20 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
                         controller: _rightPanelScrollController,
                         child: Column(
                           children: [
+                            // ── Chart / episode picker ─────────────────────
+                            // TODO(backend): pass the patient's episodes and
+                            // switch chartId/episodeId on change.
+                            const Padding(
+                              padding: EdgeInsets.only(
+                                left: AppPadding.p10,
+                                top: AppPadding.p5,
+                                bottom: AppPadding.p20,
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: PatientChartEpisodeDropdown(),
+                              ),
+                            ),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [

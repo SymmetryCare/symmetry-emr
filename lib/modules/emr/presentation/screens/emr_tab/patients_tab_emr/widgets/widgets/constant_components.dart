@@ -174,3 +174,90 @@ class CircleAvatarListViewData extends StatelessWidget {
     );
   }
 }
+
+// ── Patient breadcrumb (Patients > {name} > {page}) ──────────────────────────
+/// Breadcrumb used by the screens opened from the patient details header
+/// (Alerts, Plan of Care…).
+class PatientBreadcrumbEMR extends StatelessWidget {
+  final String patientName;
+  final String current;
+  final VoidCallback onPatients;
+  final VoidCallback onPatient;
+
+  const PatientBreadcrumbEMR({
+    super.key,
+    required this.patientName,
+    required this.current,
+    required this.onPatients,
+    required this.onPatient,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    TextStyle style(Color c) => TextStyle(
+          fontSize: FontSize.s13,
+          fontWeight: FontWeight.w600,
+          color: c,
+        );
+    Widget link(String text, VoidCallback onTap) => MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: onTap,
+            child: Text(text, style: style(ColorManager.blueprime)),
+          ),
+        );
+    Widget sep(Color c) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppPadding.p6),
+          child: Text('>', style: style(c)),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppPadding.p12),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          link('Patients', onPatients),
+          sep(ColorManager.blueprime),
+          link(patientName, onPatient),
+          sep(ColorManager.darkgrey),
+          Text(current, style: style(ColorManager.darkgrey)),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Care-team discipline tag (RN / PT / OT …) ────────────────────────────────
+Color careTeamColorEMR(String tag) {
+  switch (tag.toUpperCase()) {
+    case 'RN':  return Colors.teal;
+    case 'PT':  return Colors.orange;
+    case 'OT':  return Colors.blue;
+    case 'SLP': return Colors.purple;
+    case 'HHA': return Colors.indigo;
+    case 'MSW': return Colors.green;
+    default:    return Colors.blueGrey;
+  }
+}
+
+/// The small coloured discipline box shown under a patient's name.
+class CareTeamTagEMR extends StatelessWidget {
+  final String label;
+  final Color? color;
+  const CareTeamTagEMR(this.label, {super.key, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+          color: color ?? careTeamColorEMR(label),
+          borderRadius: BorderRadius.circular(3)),
+      child: Text(label,
+          style: const TextStyle(
+              color: Colors.white,
+              fontSize: FontSize.s10,
+              fontWeight: FontWeight.w600)),
+    );
+  }
+}

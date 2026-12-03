@@ -1,78 +1,99 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
-import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
-import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
+import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DATA MODEL
+// Colours from the ProHealth "Edit Frequencies" design.
+// ─────────────────────────────────────────────────────────────────────────────
+const _kText = Color(0xFF3F3F3F);
+const _kSoft = Color(0xFF6F6C6C);
+const _kMuted = Color(0xFFBDBDBD);
+const _kVisitDay = Color(0xFFDAEFF5); // a visit of the chosen discipline
+const _kFirstWeek = Color(0xFFE3F1E4); // first week of the frequency
+const _kInFrequency = Color(0xFFFFF1F0); // rest of the frequency
+const _kAfterDc = Color(0xFFFFEFD8); // after the discipline's discharge
+const _kBlue = Color(0xFF0080B2);
+const _kCheck = Color(0xFF33974A);
+
+/// Each discipline's colour for its visit labels.
+const _kDisciplineColor = {
+  'PT': _kBlue,
+  'OT': Color(0xFFF39C3C),
+  'ST': Color(0xFF5B7DB1),
+  'PTA': Color(0xFFF0569A),
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DATA
 // ─────────────────────────────────────────────────────────────────────────────
 
-enum VisitType {
-  ptSOC,
-  ptRevisit,
-  ptDisciplineDC,
-  otRevisit,
-  otDisciplineDC,
-  stRevisit,
-  stEvalOasis,
-  ptaRevisit,
-  ptaMissedVisit,
-  episodeStarts,
-  episodeEnds,
-  startOf2nd30Days,
-}
-
-class CalendarVisitEvent {
+/// One label in a day cell. [discipline] null = an episode marker
+/// ("Episode Starts", "Start of 2nd 30 days").
+class _CalEvent {
   final DateTime date;
-  final VisitType type;
-  final bool isCompleted;
+  final String label;
+  final String? discipline;
+  final bool completed;
+  const _CalEvent(this.date, this.label, {this.discipline, this.completed = false});
 
-  CalendarVisitEvent({
-    required this.date,
-    required this.type,
-    this.isCompleted = false,
-  });
+  bool get isMarker => discipline == null;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// SAMPLE DATA
-// ─────────────────────────────────────────────────────────────────────────────
-
-List<CalendarVisitEvent> getSampleEvents() {
-  final now = DateTime.now();
-  final y = now.year;
-  final m = now.month;
-  return [
-    CalendarVisitEvent(date: DateTime(y, m, 2),      type: VisitType.episodeStarts),
-    CalendarVisitEvent(date: DateTime(y, m, 2),      type: VisitType.ptSOC, isCompleted: true),
-    CalendarVisitEvent(date: DateTime(y, m, 4),      type: VisitType.otRevisit, isCompleted: true),
-    CalendarVisitEvent(date: DateTime(y, m, 5),      type: VisitType.ptRevisit, isCompleted: true),
-    CalendarVisitEvent(date: DateTime(y, m, 8),      type: VisitType.ptRevisit, isCompleted: true),
-    CalendarVisitEvent(date: DateTime(y, m, 10),     type: VisitType.ptRevisit),
-    CalendarVisitEvent(date: DateTime(y, m, 10),     type: VisitType.otRevisit),
-    CalendarVisitEvent(date: DateTime(y, m, 11),     type: VisitType.ptaMissedVisit),
-    CalendarVisitEvent(date: DateTime(y, m, 15),     type: VisitType.stEvalOasis),
-    CalendarVisitEvent(date: DateTime(y, m, 17),     type: VisitType.otRevisit),
-    CalendarVisitEvent(date: DateTime(y, m, 19),     type: VisitType.ptRevisit),
-    CalendarVisitEvent(date: DateTime(y, m, 24),     type: VisitType.otRevisit),
-    CalendarVisitEvent(date: DateTime(y, m, 24),     type: VisitType.ptRevisit),
-    CalendarVisitEvent(date: DateTime(y, m, 30),     type: VisitType.ptDisciplineDC),
-    CalendarVisitEvent(date: DateTime(y, m + 1, 1),  type: VisitType.otDisciplineDC),
-    CalendarVisitEvent(date: DateTime(y, m + 1, 2),  type: VisitType.stRevisit),
-    CalendarVisitEvent(date: DateTime(y, m + 1, 3),  type: VisitType.startOf2nd30Days),
-    CalendarVisitEvent(date: DateTime(y, m + 1, 9),  type: VisitType.stEvalOasis),
-    CalendarVisitEvent(date: DateTime(y, m + 1, 26), type: VisitType.episodeEnds),
-    CalendarVisitEvent(date: DateTime(y, m + 1, 30), type: VisitType.episodeStarts),
-  ];
+/// A discipline's frequency: the order text, when it starts, and its
+/// discharge date (null = runs to the end of the episode).
+class _Frequency {
+  final String order;
+  final DateTime effective;
+  final DateTime? discharge;
+  const _Frequency(this.order, this.effective, this.discharge);
 }
+
+// TODO(backend): load the episode, frequencies and visits for the patient.
+final _kEpisodeStart = DateTime(2025, 4, 2);
+final _kEpisodeEnd = DateTime(2025, 5, 31);
+final _kSampleToday = DateTime(2025, 4, 10);
+
+final _kFrequencies = <String, _Frequency>{
+  'PT': _Frequency('2w2, 1w3 eff 4/2/2025', DateTime(2025, 4, 2), DateTime(2025, 4, 30)),
+  'OT': _Frequency('1w2, 2w1 eff 4/4/2025', DateTime(2025, 4, 4), DateTime(2025, 5, 1)),
+  'PTA': _Frequency('3w1 eff 4/9/2025', DateTime(2025, 4, 9), DateTime(2025, 4, 30)),
+  'ST': _Frequency('2w2 eff 4/15/2025', DateTime(2025, 4, 15), null),
+};
+
+final _kEvents = <_CalEvent>[
+  _CalEvent(DateTime(2025, 4, 2), 'Episode Starts'),
+  _CalEvent(DateTime(2025, 4, 2), 'PT SOC', discipline: 'PT', completed: true),
+  _CalEvent(DateTime(2025, 4, 4), 'OT Eval', discipline: 'OT', completed: true),
+  _CalEvent(DateTime(2025, 4, 5), 'PT Revisit', discipline: 'PT', completed: true),
+  _CalEvent(DateTime(2025, 4, 8), 'PT Revisit', discipline: 'PT', completed: true),
+  _CalEvent(DateTime(2025, 4, 10), 'PT Revisit', discipline: 'PT'),
+  _CalEvent(DateTime(2025, 4, 10), 'OT Revisit', discipline: 'OT'),
+  _CalEvent(DateTime(2025, 4, 11), 'PTA Missed Visit', discipline: 'PTA'),
+  _CalEvent(DateTime(2025, 4, 15), 'ST Eval', discipline: 'ST'),
+  _CalEvent(DateTime(2025, 4, 17), 'OT Revisit', discipline: 'OT'),
+  _CalEvent(DateTime(2025, 4, 19), 'PT Revisit', discipline: 'PT'),
+  _CalEvent(DateTime(2025, 4, 24), 'OT Revisit', discipline: 'OT'),
+  _CalEvent(DateTime(2025, 4, 24), 'PT Revisit', discipline: 'PT'),
+  _CalEvent(DateTime(2025, 4, 24), 'ST Revisit', discipline: 'ST'),
+  _CalEvent(DateTime(2025, 4, 30), 'PT Discipline DC', discipline: 'PT'),
+  _CalEvent(DateTime(2025, 5, 1), 'OT Discipline DC', discipline: 'OT'),
+  _CalEvent(DateTime(2025, 5, 2), 'ST Revisit', discipline: 'ST'),
+  _CalEvent(DateTime(2025, 5, 3), 'Start of 2nd 30 days'),
+];
+
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FREQUENCY DETAIL SCREEN
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// Plan of Care → Frequencies "+" → Edit Frequencies. A continuous calendar of
+/// the episode, coloured by the chosen discipline's frequency periods.
 class FrequencyDetailScreen extends StatefulWidget {
   const FrequencyDetailScreen({super.key});
 
@@ -81,192 +102,120 @@ class FrequencyDetailScreen extends StatefulWidget {
 }
 
 class _FrequencyDetailScreenState extends State<FrequencyDetailScreen> {
-  final List<CalendarVisitEvent> _events = getSampleEvents();
-  String _selectedDiscipline = 'PT';
-  final List<String> _disciplines = ['ALL', 'PT', 'OT', 'PTA', 'ST'];
-
-  static const Map<String, String> _freqLabels = {
-    'ALL': 'Multiple disciplines',
-    'PT':  '2w2, 1w3 eff 4/2/2025',
-    'OT':  '1w2, 2w1 eff 4/2/2025',
-    'PTA': '3w1 eff 4/9/2025',
-    'ST':  '2w2 eff 4/15/2025',
-  };
-
-  List<CalendarVisitEvent> get _filteredEvents {
-    if (_selectedDiscipline == 'ALL') return _events;
-    return _events.where((e) {
-      switch (_selectedDiscipline) {
-        case 'PT':
-          return [
-            VisitType.ptSOC, VisitType.ptRevisit, VisitType.ptDisciplineDC,
-            VisitType.episodeStarts, VisitType.episodeEnds, VisitType.startOf2nd30Days,
-          ].contains(e.type);
-        case 'OT':
-          return [
-            VisitType.otRevisit, VisitType.otDisciplineDC,
-            VisitType.episodeStarts, VisitType.episodeEnds, VisitType.startOf2nd30Days,
-          ].contains(e.type);
-        case 'PTA':
-          return [
-            VisitType.ptaRevisit, VisitType.ptaMissedVisit,
-            VisitType.episodeStarts, VisitType.episodeEnds, VisitType.startOf2nd30Days,
-          ].contains(e.type);
-        case 'ST':
-          return [
-            VisitType.stRevisit, VisitType.stEvalOasis,
-            VisitType.episodeStarts, VisitType.episodeEnds, VisitType.startOf2nd30Days,
-          ].contains(e.type);
-        default:
-          return true;
-      }
-    }).toList();
-  }
-
-  void _onSave() => print("Save pressed");
-  void _onCancel() => Navigator.pop(context);
+  String _discipline = 'PT';
+  static const _disciplines = ['ALL', 'PT', 'OT', 'PTA', 'ST'];
 
   @override
   Widget build(BuildContext context) {
     final nav = context.read<EMRNavigationController>();
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final totalHeight = constraints.maxHeight == double.infinity
-            ? MediaQuery.of(context).size.height
-            : constraints.maxHeight;
+    return Container(
+      color: Colors.white,
+      child: LayoutBuilder(builder: (context, c) {
+        final hPad = c.maxWidth >= 1100
+            ? 118.0
+            : (c.maxWidth >= 700 ? 40.0 : AppPadding.p16);
+        final freq = _kFrequencies[_discipline];
 
-        return Container(
-          color: Colors.white,
-          height: totalHeight,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── Top bar ──────────────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.only(
-                  top: AppPadding.p16,
-                  left: AppPadding.p25,
-                  right: AppPadding.p20,
-                  bottom: AppPadding.p8,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    GestureDetector(
-                      onTap: () => nav.closeFrequencyDetail(),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const SizedBox(width: AppSize.s20),
-                          Icon(Icons.arrow_back,
-                              size: AppSize.s14, color: ColorManager.darkgrey),
-                          const SizedBox(width: AppSize.s6),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 100),
-                            child: Text(
-                              'Edit Frequencies',
-                              style: TextStyle(
-                                fontSize: FontSize.s13,
-                                fontWeight: FontWeight.w600,
-                                color: ColorManager.darkgrey,
-                              ),
-                            ),
-                          ),
-                        ],
+        final discipline = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Select Discipline',
+                style: TextStyle(
+                    fontSize: FontSize.s11,
+                    fontWeight: FontWeight.w600,
+                    color: _kText)),
+            const SizedBox(height: AppSize.s6),
+            _DisciplineDropdown(
+              value: _discipline,
+              items: _disciplines,
+              onChanged: (v) => setState(() => _discipline = v),
+            ),
+            const SizedBox(height: AppSize.s8),
+            Text(freq?.order ?? 'All disciplines',
+                style: const TextStyle(
+                    fontSize: FontSize.s10,
+                    fontStyle: FontStyle.italic,
+                    color: _kSoft)),
+          ],
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── Top bar ────────────────────────────────────────────────
+            Padding(
+              padding: EdgeInsets.fromLTRB(AppPadding.p10, AppPadding.p10, hPad, 0),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                runSpacing: AppSize.s12,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: nav.closeFrequencyDetail,
+                        icon: const Icon(Icons.arrow_back, size: 20, color: _kText),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 150),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Select Discipline',
-                            style: TextStyle(
+                      SizedBox(width: hPad > 60 ? hPad - 70 : AppSize.s6),
+                      const Text('Edit Frequencies',
+                          style: TextStyle(
                               fontSize: FontSize.s12,
-                              fontWeight: FontWeight.w500,
-                              color: ColorManager.darkgrey,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          _DisciplineDropdown(
-                            value: _selectedDiscipline,
-                            items: _disciplines,
-                            onChanged: (v) {
-                              if (v != null)
-                                setState(() => _selectedDiscipline = v);
-                            },
-                          ),
-                          const SizedBox(height: AppSize.s10),
-                          Text(
-                            _freqLabels[_selectedDiscipline] ?? '',
-                            style: TextStyle(
-                              fontSize: FontSize.s13,
-                              fontWeight: FontWeight.w500,
-                              color: ColorManager.mediumgrey,
-                            ),
-                          ),
-                        ],
-                      ),
+                              fontWeight: FontWeight.w600,
+                              color: _kText)),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppPadding.p6),
+                    child: discipline,
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Calendar + buttons ─────────────────────────────────────
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(hPad, AppPadding.p24, hPad, AppPadding.p24),
+                child: Column(
+                  children: [
+                    LayoutBuilder(builder: (context, cc) {
+                      const minWidth = 640.0;
+                      final cal = _EpisodeCalendar(
+                        discipline: _discipline,
+                        frequency: freq,
+                      );
+                      if (cc.maxWidth >= minWidth) return cal;
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(width: minWidth, child: cal),
+                      );
+                    }),
+                    const SizedBox(height: AppSize.s24),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CustomButtonTransparent(
+                          text: 'Cancel',
+                          onPressed: nav.closeFrequencyDetail,
+                        ),
+                        const SizedBox(width: AppSize.s12),
+                        CustomElevatedButton(
+                          text: 'Save',
+                          width: 100,
+                          // TODO(backend): save the frequency once an endpoint exists.
+                          onPressed: nav.closeFrequencyDetail,
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-
-              // ── Scrollable body ──────────────────────────────────────────
-              Expanded(
-                child: ScrollConfiguration(
-                  behavior:
-                  ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const SizedBox(height: AppSize.s20),
-
-                        // ── Continuous 2-month calendar ───────────────────
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppPadding.p150),
-                          child: _ContinuousCalendarWidget(
-                            startMonth: DateTime(
-                                DateTime.now().year, DateTime.now().month),
-                            monthCount: 2,
-                            events: _filteredEvents,
-                          ),
-                        ),
-
-                        const SizedBox(height: AppSize.s24),
-
-                        // ── Buttons ───────────────────────────────────────
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _FooterButton(
-                                label: 'Cancel',
-                                onTap: _onCancel,
-                                isPrimary: false),
-                            const SizedBox(width: AppSize.s12),
-                            _FooterButton(
-                                label: 'Save',
-                                onTap: _onSave,
-                                isPrimary: true),
-                          ],
-                        ),
-
-                        const SizedBox(height: AppSize.s24),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         );
-      },
+      }),
     );
   }
 }
@@ -278,7 +227,7 @@ class _FrequencyDetailScreenState extends State<FrequencyDetailScreen> {
 class _DisciplineDropdown extends StatelessWidget {
   final String value;
   final List<String> items;
-  final ValueChanged<String?> onChanged;
+  final ValueChanged<String> onChanged;
 
   const _DisciplineDropdown({
     required this.value,
@@ -289,29 +238,27 @@ class _DisciplineDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 250,
-      height: 32,
+      width: 183,
+      height: 24,
+      padding: const EdgeInsets.only(left: AppPadding.p30, right: AppPadding.p8),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: Colors.grey.shade300, width: 0.8),
-        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xFF9E9E9E)),
+        borderRadius: BorderRadius.circular(8),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
           isExpanded: true,
-          icon: Icon(Icons.keyboard_arrow_down,
-              size: 18, color: ColorManager.mediumgrey),
-          style: TextStyle(
-            fontSize: FontSize.s13,
-            fontWeight: FontWeight.w500,
-            color: ColorManager.darkgrey,
-          ),
-          items: items
-              .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-              .toList(),
-          onChanged: onChanged,
+          isDense: true,
+          icon: const Icon(Icons.arrow_drop_down, size: 20, color: Colors.black87),
+          style: const TextStyle(fontSize: FontSize.s10, color: _kText),
+          items: [
+            for (final d in items) DropdownMenuItem(value: d, child: Text(d)),
+          ],
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
         ),
       ),
     );
@@ -319,446 +266,176 @@ class _DisciplineDropdown extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _DaySlot — carries the date, whether it belongs to the current month block,
-// and (for day 1 of each month) the month label to render inside the cell.
+// EPISODE CALENDAR — one continuous 7-column grid from the Sunday before the
+// episode start to the Saturday after its end.
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _DaySlot {
-  final DateTime day;
-  final bool isCurrentMonth; // false → blank white cell (leading/trailing pad)
-  final String? monthLabel;  // non-null only on day 1 of each rendered month
+class _EpisodeCalendar extends StatelessWidget {
+  final String discipline;
+  final _Frequency? frequency; // null for ALL
 
-  _DaySlot({
-    required this.day,
-    required this.isCurrentMonth,
-    this.monthLabel,
-  });
-}
+  const _EpisodeCalendar({required this.discipline, required this.frequency});
 
-// ─────────────────────────────────────────────────────────────────────────────
-// CONTINUOUS CALENDAR
-// Renders monthCount months as ONE continuous 7-column grid.
-// Leading padding of month 1 → blank.
-// Trailing padding of last month → blank.
-// Between months: no gap — month 2 starts immediately after month 1's last day.
-// Day 1 of every month shows the month name inside the cell above the date.
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _ContinuousCalendarWidget extends StatelessWidget {
-  final DateTime startMonth;
-  final int monthCount;
-  final List<CalendarVisitEvent> events;
-
-  const _ContinuousCalendarWidget({
-    required this.startMonth,
-    required this.monthCount,
-    required this.events,
-  });
-
-  static const List<String> _monthNames = [
+  static const _months = [
     '', 'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December',
   ];
 
-  List<CalendarVisitEvent> _eventsForDay(DateTime day) {
-    return events
-        .where((e) =>
-    e.date.year == day.year &&
-        e.date.month == day.month &&
-        e.date.day == day.day)
-        .toList();
-  }
-
-  /// Builds the flat list of all day-slots across all months:
-  ///   - Leading blank pads for the first month only
-  ///   - All real days for every month, with monthLabel set on day 1
-  ///   - Trailing blank pads to complete the last week row
-  List<_DaySlot> _buildAllSlots() {
-    final slots = <_DaySlot>[];
-
-    for (int mi = 0; mi < monthCount; mi++) {
-      final month = DateTime(startMonth.year, startMonth.month + mi);
-      final first = DateTime(month.year, month.month, 1);
-      final last  = DateTime(month.year, month.month + 1, 0);
-
-      if (mi == 0) {
-        // Leading blank pads — only for the very first month
-        final startPad = first.weekday % 7; // Sun=0 … Sat=6
-        for (int i = startPad; i > 0; i--) {
-          slots.add(_DaySlot(
-            day: first.subtract(Duration(days: i)),
-            isCurrentMonth: false,
-          ));
-        }
-      }
-
-      // Real days
-      for (int d = 1; d <= last.day; d++) {
-        final date = DateTime(month.year, month.month, d);
-        slots.add(_DaySlot(
-          day: date,
-          isCurrentMonth: true,
-          // day 1 of every month gets the label
-          monthLabel: d == 1
-              ? '${_monthNames[month.month]} ${month.year}'
-              : null,
-        ));
-      }
-    }
-
-    // Trailing blank pads to fill the last partial row
-    final remainder = slots.length % 7;
-    if (remainder != 0) {
-      final lastDay = slots.last.day;
-      final trailingCount = 7 - remainder;
-      for (int i = 1; i <= trailingCount; i++) {
-        slots.add(_DaySlot(
-          day: lastDay.add(Duration(days: i)),
-          isCurrentMonth: false,
-        ));
-      }
-    }
-
-    return slots;
+  Color? _background(DateTime day, List<_CalEvent> events) {
+    if (day.isBefore(_kEpisodeStart) || day.isAfter(_kEpisodeEnd)) return null;
+    final visits = events.where((e) => !e.isMarker);
+    final mine = discipline == 'ALL'
+        ? visits.isNotEmpty
+        : visits.any((e) => e.discipline == discipline);
+    if (mine) return _kVisitDay;
+    final f = frequency;
+    if (f == null) return _kInFrequency;
+    if (day.isBefore(f.effective)) return _kAfterDc;
+    if (day.isBefore(f.effective.add(const Duration(days: 7)))) return _kFirstWeek;
+    if (f.discharge == null || !day.isAfter(f.discharge!)) return _kInFrequency;
+    return _kAfterDc;
   }
 
   @override
   Widget build(BuildContext context) {
+    final first = _kEpisodeStart.subtract(Duration(days: _kEpisodeStart.weekday % 7));
+    final last = _kEpisodeEnd.add(Duration(days: 6 - _kEpisodeEnd.weekday % 7));
+    final days = <DateTime>[
+      for (var d = first; !d.isAfter(last); d = DateTime(d.year, d.month, d.day + 1)) d,
+    ];
+
     const headers = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    final allSlots = _buildAllSlots();
-    final weekCount = allSlots.length ~/ 7;
-    final rows = <TableRow>[];
-
-    // ── Day-of-week header row ────────────────────────────────────────────
-    rows.add(
-      TableRow(
-        children: headers.map((h) => Container(
-          height: 28,
-          alignment: Alignment.center,
-          child: Text(
-            h,
-            style: TextStyle(
-              fontSize: FontSize.s11,
-              fontWeight: FontWeight.w500,
-              color: ColorManager.mediumgrey,
-            ),
-          ),
-        )).toList(),
-      ),
-    );
-
-    // ── Week rows ─────────────────────────────────────────────────────────
-    for (int w = 0; w < weekCount; w++) {
-      final week = allSlots.sublist(w * 7, w * 7 + 7);
-      rows.add(
-        TableRow(
-          children: week.map((slot) {
-            final dayEvents = slot.isCurrentMonth
-                ? _eventsForDay(slot.day)
-                : <CalendarVisitEvent>[];
-            return _DayCell(
-              day: slot.day,
-              isCurrentMonth: slot.isCurrentMonth,
-              monthLabel: slot.monthLabel,
-              events: dayEvents,
-            );
-          }).toList(),
-        ),
-      );
-    }
-
-    return Table(
-      border: const TableBorder(
-        horizontalInside: BorderSide(color: Colors.white, width: 4),
-        verticalInside:   BorderSide(color: Colors.white, width: 3),
-      ),
-      children: rows,
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// DAY CELL
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _DayCell extends StatelessWidget {
-  final DateTime day;
-  final bool isCurrentMonth;
-  final String? monthLabel; // shown above the date on day 1
-  final List<CalendarVisitEvent> events;
-
-  const _DayCell({
-    required this.day,
-    required this.isCurrentMonth,
-    required this.events,
-    this.monthLabel,
-  });
-
-  Color _cellBackground() {
-    final types = events.map((e) => e.type).toSet();
-    if (types.contains(VisitType.episodeStarts) ||
-        types.contains(VisitType.episodeEnds)) {
-      return const Color(0xFFE8F5E9);
-    }
-    if (types.contains(VisitType.startOf2nd30Days)) return const Color(0xFFFFF9C4);
-    if (types.any((t) => [
-      VisitType.ptRevisit, VisitType.ptSOC, VisitType.ptDisciplineDC
-    ].contains(t))) {
-      return const Color(0xFFFCE4EC);
-    }
-    if (types.any((t) =>
-        [VisitType.otRevisit, VisitType.otDisciplineDC].contains(t))) {
-      return const Color(0xFFFFF3E0);
-    }
-    if (types.any((t) =>
-        [VisitType.stRevisit, VisitType.stEvalOasis].contains(t))) {
-      return const Color(0xFFE8F5E9);
-    }
-    if (types.any((t) =>
-        [VisitType.ptaRevisit, VisitType.ptaMissedVisit].contains(t))) {
-      return const Color(0xFFF3E5F5);
-    }
-    return const Color(0xFFFFF9F0);
-  }
-
-  bool get _isToday {
-    final now = DateTime.now();
-    return day.year == now.year &&
-        day.month == now.month &&
-        day.day == now.day;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // ── Blank cell for out-of-month padding ──────────────────────────────
-    if (!isCurrentMonth) {
-      return Container(height: 90, color: Colors.white);
-    }
-
-    // ── Normal in-month cell ─────────────────────────────────────────────
-    final episodeEvents = events
-        .where((e) => [
-      VisitType.episodeStarts,
-      VisitType.episodeEnds,
-      VisitType.startOf2nd30Days,
-    ].contains(e.type))
-        .toList();
-
-    final visitEvents = events
-        .where((e) => ![
-      VisitType.episodeStarts,
-      VisitType.episodeEnds,
-      VisitType.startOf2nd30Days,
-    ].contains(e.type))
-        .toList();
-
-    final visibleVisits = visitEvents.take(2).toList();
-    final extraCount    = visitEvents.length - visibleVisits.length;
-
-    return Container(
-      height: 90,
-      color: _cellBackground(),
-      padding: const EdgeInsets.all(5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // ── Day number (+ inline month name on day 1) ─────────────────
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _isToday
-                  ? Container(
-                width: 20,
-                height: 20,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: ColorManager.blueprime,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  '${day.day}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-              )
-                  : Text(
-                '${day.day}',
-                style: TextStyle(
-                  fontSize: FontSize.s11,
-                  fontWeight: FontWeight.w500,
-                  color: ColorManager.darkgrey,
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (final h in headers)
+              Expanded(
+                child: Center(
+                  child: Text(h,
+                      style: const TextStyle(
+                          fontSize: FontSize.s11, color: _kSoft)),
                 ),
               ),
-              if (monthLabel != null) ...[
-                const SizedBox(width: 3),
-                Flexible(
-                  child: Text(
-                    // show only "May" / "June" — short form to fit cell width
-                    monthLabel!.split(' ').first,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: ColorManager.darkgrey,
-                      letterSpacing: 0.2,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+          ],
+        ),
+        const SizedBox(height: AppSize.s14),
+        for (int w = 0; w < days.length ~/ 7; w++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              children: [
+                for (int i = 0; i < 7; i++) ...[
+                  if (i > 0) const SizedBox(width: 3),
+                  Expanded(child: _cell(days[w * 7 + i])),
+                ],
               ],
-            ],
-          ),
-
-          const SizedBox(height: 2),
-          ...episodeEvents.map((e) => _EpisodeBadge(type: e.type)),
-          ...visibleVisits.map((e) => _VisitTag(event: e)),
-          if (extraCount > 0)
-            Text('More',
-                style: TextStyle(fontSize: 9, color: ColorManager.blueprime)),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// EPISODE BADGE
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _EpisodeBadge extends StatelessWidget {
-  final VisitType type;
-  const _EpisodeBadge({required this.type});
-
-  @override
-  Widget build(BuildContext context) {
-    String label;
-    Color color;
-    switch (type) {
-      case VisitType.episodeStarts:
-        label = 'Episode Starts';
-        color = const Color(0xFF1565C0);
-        break;
-      case VisitType.episodeEnds:
-        label = 'Episode Ends';
-        color = const Color(0xFFE65100);
-        break;
-      case VisitType.startOf2nd30Days:
-        label = 'Start of 2nd 30 days';
-        color = const Color(0xFFE65100);
-        break;
-      default:
-        return const SizedBox();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: color),
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// VISIT TAG
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _VisitTag extends StatelessWidget {
-  final CalendarVisitEvent event;
-  const _VisitTag({required this.event});
-
-  ({String text, Color color}) _style() {
-    switch (event.type) {
-      case VisitType.ptSOC:
-        return (text: 'PT SOC',           color: const Color(0xFF185FA5));
-      case VisitType.ptRevisit:
-        return (text: 'PT Revisit',       color: const Color(0xFF185FA5));
-      case VisitType.ptDisciplineDC:
-        return (text: 'PT Discipline DC', color: const Color(0xFF5C3489));
-      case VisitType.otRevisit:
-        return (text: 'OT Revisit',       color: const Color(0xFFE65100));
-      case VisitType.otDisciplineDC:
-        return (text: 'OT Discipline DC', color: const Color(0xFFE65100));
-      case VisitType.stRevisit:
-        return (text: 'ST Revisit',       color: const Color(0xFF0F6E56));
-      case VisitType.stEvalOasis:
-        return (text: 'ST EC OASIS',      color: const Color(0xFF0F6E56));
-      case VisitType.ptaRevisit:
-        return (text: 'PTA Revisit',      color: const Color(0xFF6A1B9A));
-      case VisitType.ptaMissedVisit:
-        return (text: 'PTA Missed Visit', color: const Color(0xFFA32D2D));
-      default:
-        return (text: '', color: Colors.grey);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = _style();
-    if (s.text.isEmpty) return const SizedBox();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              s.text,
-              style: TextStyle(
-                  fontSize: 9, fontWeight: FontWeight.w600, color: s.color),
-              overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (event.isCompleted) Icon(Icons.check, size: 9, color: s.color),
+      ],
+    );
+  }
+
+  Widget _cell(DateTime day) {
+    final events = _kEvents.where((e) => _sameDay(e.date, day)).toList();
+    final bg = _background(day, events);
+    final inEpisode = bg != null;
+    final markers = events.where((e) => e.isMarker).toList();
+    final visits = events.where((e) => !e.isMarker).toList();
+    final shown = visits.take(2).toList();
+    final more = visits.length - shown.length;
+    final isToday = _sameDay(day, _kSampleToday);
+    final dayText = day.day == 1 ? '${_months[day.month]} 1' : '${day.day}';
+
+    // The first marker sits beside the day number when it is short
+    // ("Episode Starts"), otherwise under it.
+    final besideNumber = markers.isNotEmpty ? markers.first : null;
+
+    return Container(
+      height: 68,
+      color: bg ?? Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  isToday
+                      ? Container(
+                          width: 16,
+                          height: 16,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                              color: _kBlue, shape: BoxShape.circle),
+                          child: Text('${day.day}',
+                              style: const TextStyle(
+                                  fontSize: FontSize.s9,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white)),
+                        )
+                      : Text(dayText,
+                          style: TextStyle(
+                              fontSize: FontSize.s12,
+                              color: inEpisode ? _kText : _kMuted)),
+                  if (besideNumber != null) ...[
+                    const SizedBox(width: AppSize.s6),
+                    Flexible(
+                      child: Text(besideNumber.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.w700,
+                              color: _kBlue)),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: AppSize.s8),
+              for (final e in shown) _VisitLabel(event: e),
+            ],
+          ),
+          if (more > 0)
+            const Positioned(
+              right: 0,
+              bottom: 0,
+              child: Text('More',
+                  style: TextStyle(fontSize: 7, color: _kBlue)),
+            ),
         ],
       ),
     );
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FOOTER BUTTON
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _FooterButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-  final bool isPrimary;
-
-  const _FooterButton({
-    required this.label,
-    required this.onTap,
-    required this.isPrimary,
-  });
+class _VisitLabel extends StatelessWidget {
+  final _CalEvent event;
+  const _VisitLabel({required this.event});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 90,
-        height: 34,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isPrimary ? ColorManager.blueprime : Colors.white,
-          border: Border.all(
-            color: isPrimary ? ColorManager.blueprime : Colors.grey.shade400,
-            width: 1,
+    final color = _kDisciplineColor[event.discipline] ?? _kSoft;
+    final bold = event.discipline == 'PT';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 1),
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(event.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 8,
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+                    color: color)),
           ),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: FontSize.s13,
-            fontWeight: FontWeight.w500,
-            color: isPrimary ? Colors.white : ColorManager.darkgrey,
-          ),
-        ),
+          if (event.completed) ...[
+            const SizedBox(width: AppSize.s6),
+            const Icon(Icons.check, size: 10, color: _kCheck),
+          ],
+        ],
       ),
     );
   }

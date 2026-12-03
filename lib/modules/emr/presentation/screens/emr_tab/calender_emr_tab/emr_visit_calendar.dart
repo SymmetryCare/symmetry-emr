@@ -501,6 +501,9 @@ class _SlotCard extends StatelessWidget {
 
   Widget _singleContent(EmrCalVisit v) {
     final roomy = height >= 56;
+    // Short slots (e.g. 15-min visits) only have room for the name line:
+    // drop the vertical padding and centre it so the Column can't overflow.
+    final tiny = height < 32;
     return Tooltip(
       message: '${v.patientName} · ${_range(v)}${v.type.isNotEmpty ? ' · ${v.type}' : ''}',
       waitDuration: const Duration(milliseconds: 400),
@@ -510,8 +513,11 @@ class _SlotCard extends StatelessWidget {
           Container(width: 4, color: v.color),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              padding: EdgeInsets.fromLTRB(6, tiny ? 0 : 4, 6, tiny ? 0 : 4),
+              child: Column(
+                  mainAxisAlignment: tiny ? MainAxisAlignment.center : MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                 Row(children: [
                   if (v.discipline.isNotEmpty && !roomy) ...[_Badge(v.discipline, v.disciplineColor), const SizedBox(width: 4)],
                   Expanded(

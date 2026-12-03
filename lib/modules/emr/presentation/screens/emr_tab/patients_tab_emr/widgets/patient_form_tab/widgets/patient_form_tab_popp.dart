@@ -7,112 +7,211 @@ import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 
-class PatientFormTabPopp extends StatelessWidget {
-  final String formTitle;
-  const PatientFormTabPopp({super.key, required this.formTitle});
+/// Patient details shown at the top of the "Confirm Details" popup.
+class PatientFormConfirmInfo {
+  final String name;
+  final String initials;
+  final Color avatarColor;
+  final String dob;        // already formatted, e.g. 05/08/2001 | 25y
+  final String diagnosis;
+  final String mrn;
+  final String address;
+
+  const PatientFormConfirmInfo({
+    required this.name,
+    required this.initials,
+    required this.avatarColor,
+    required this.dob,
+    required this.diagnosis,
+    required this.mrn,
+    required this.address,
+  });
+}
+
+/// Whether a patient form is completed, from its backend status and sections.
+class PatientFormCompletion {
+  final bool isCompleted;
+  final int filledSections;
+  final int totalSections;
+
+  const PatientFormCompletion({
+    required this.isCompleted,
+    required this.filledSections,
+    required this.totalSections,
+  });
+
+  static const _completedStatuses = {
+    'SUBMITTED_BY_CLINICIAN',
+    'QA_APPROVED',
+    'ASSIGNED_TO_CODER',
+    'COMPLETED',
+    'SUBMITTED',
+  };
+
+  /// [status] is PatientForm.fillStatus; [sectionFilled] is each section's
+  /// fill flag. A form counts as completed when its status says submitted /
+  /// approved, or — if the status is unknown — when every section is filled.
+  factory PatientFormCompletion.from(String status, List<bool> sectionFilled) {
+    final filled = sectionFilled.where((f) => f).length;
+    final total = sectionFilled.length;
+    final s = status.trim().toUpperCase();
+    final bool completed;
+    if (_completedStatuses.contains(s)) {
+      completed = true;
+    } else if (s.isEmpty || s == 'UNKNOWN') {
+      completed = total > 0 && filled == total;
+    } else {
+      completed = false;
+    }
+    return PatientFormCompletion(
+        isCompleted: completed, filledSections: filled, totalSections: total);
+  }
+}
+
+/// Small Completed / In Progress tag shown in the Confirm Details popup.
+class PatientFormStatusTag extends StatelessWidget {
+  final PatientFormCompletion completion;
+  const PatientFormStatusTag({super.key, required this.completion});
 
   @override
   Widget build(BuildContext context) {
+    final done = completion.isCompleted;
+    final color = done ? const Color(0xFF2E9E5B) : const Color(0xFFE0891B);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        done ? 'Completed' : 'In Progress',
+        style: TextStyle(
+            fontSize: FontSize.s10, fontWeight: FontWeight.w600, color: color),
+      ),
+    );
+  }
+}
+
+/// "Confirm Details" popup shown before a patient form is opened.
+/// Returns `true` from the dialog when the user taps Yes.
+class PatientFormTabPopp extends StatefulWidget {
+  final String formTitle;
+  final PatientFormConfirmInfo patient;
+  final PatientFormCompletion completion;
+
+  const PatientFormTabPopp({
+    super.key,
+    required this.formTitle,
+    required this.patient,
+    required this.completion,
+  });
+
+  @override
+  State<PatientFormTabPopp> createState() => _PatientFormTabPoppState();
+}
+
+class _PatientFormTabPoppState extends State<PatientFormTabPopp> {
+  DateTime _selectedDate = DateTime.now();
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) setState(() => _selectedDate = picked);
+  }
+
+  String get _formattedDate =>
+      '${_selectedDate.month.toString().padLeft(2, '0')}/'
+      '${_selectedDate.day.toString().padLeft(2, '0')}/'
+      '${_selectedDate.year}';
+
+  TextStyle get _label => TextStyle(
+      fontSize: FontSize.s11,
+      fontWeight: FontWeight.w600,
+      color: ColorManager.darkgrey);
+
+  TextStyle get _value =>
+      TextStyle(fontSize: FontSize.s11, color: ColorManager.grey);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.patient;
+    final c = widget.completion;
     return DialogueTemplate(
       width: AppSize.s400,
-      height: AppSize.s400,
+      height: 480,
+      isScrollable: true,
       title: "Confirm Details",
       body: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppPadding.p10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.start,
             children: [
-              // Patient Details label
-              Text(
-                'Patient Details',
-                style: TextStyle(
-                  fontSize: FontSize.s13,
-                  fontWeight: FontWeight.w600,
-                  color: ColorManager.darkgrey,
-                ),
-              ),
+              Text('Patient Details',
+                  style: TextStyle(
+                      fontSize: FontSize.s13,
+                      fontWeight: FontWeight.w600,
+                      color: ColorManager.darkgrey)),
               const SizedBox(height: AppSize.s20),
 
-              // Avatar + patient info row
+              // Avatar + patient info
               Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: AppSize.s20,
-                    backgroundColor: Color(0xFFE0C99A),
-                    child: Text(
-                      'JS',
-                      style: TextStyle(
-                        fontSize: FontSize.s13,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
+                    backgroundColor: p.avatarColor,
+                    child: Text(p.initials,
+                        style: const TextStyle(
+                            fontSize: FontSize.s13,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white)),
                   ),
                   const SizedBox(width: AppSize.s10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'John Scott',
-                        style: TextStyle(
-                          fontSize: FontSize.s13,
-                          fontWeight: FontWeight.w600,
-                          color: ColorManager.darkgrey,
-                        ),
-                      ),
-                      Text(
-                        '05/08/2001 | 25y',
-                        style: TextStyle(
-                          fontSize: FontSize.s12,
-                          color: ColorManager.grey,
-                        ),
-                      ),
-                      Text(
-                        'Anxiety',
-                        style: TextStyle(
-                          fontSize: FontSize.s12,
-                          color: ColorManager.grey,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: AppSize.s16),
-
-              // MRN + Address row
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // MRN
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'MRN:',
-                          style: TextStyle(
-                            fontSize: FontSize.s11,
-                            fontWeight: FontWeight.w600,
-                            color: ColorManager.darkgrey,
-                          ),
-                        ),
-                        Text(
-                          'TFGH#23984512',
-                          style: TextStyle(
-                            fontSize: FontSize.s11,
-                            color: ColorManager.grey,
-                          ),
-                        ),
+                        Text(p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: FontSize.s13,
+                                fontWeight: FontWeight.w600,
+                                color: ColorManager.darkgrey)),
+                        Text(p.dob,
+                            style: TextStyle(
+                                fontSize: FontSize.s12,
+                                color: ColorManager.grey)),
+                        Text(p.diagnosis,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: FontSize.s12,
+                                color: ColorManager.grey)),
                       ],
                     ),
                   ),
+                ],
+              ),
+              const SizedBox(height: AppSize.s16),
 
-                  // Address
+              // MRN + Address
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('MRN:', style: _label),
+                        Text(p.mrn, style: _value),
+                      ],
+                    ),
+                  ),
                   Expanded(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,52 +220,39 @@ class PatientFormTabPopp extends StatelessWidget {
                             size: AppSize.s14, color: ColorManager.blueprime),
                         const SizedBox(width: AppSize.s4),
                         Flexible(
-                          child: Text(
-                            '132 My Street, Kingston,\nNew York 12401',
-                            style: TextStyle(
-                              fontSize: FontSize.s11,
-                              color: ColorManager.grey,
-                            ),
-                          ),
+                          child: Text(p.address,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: _value),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-
               const SizedBox(height: AppSize.s16),
 
-              // Form Type + Date row
+              // Form type + status, date picker
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Form type label
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Form Type:',
-                          style: TextStyle(
-                            fontSize: FontSize.s11,
-                            fontWeight: FontWeight.w600,
-                            color: ColorManager.darkgrey,
-                          ),
-                        ),
-                        Text(
-                          formTitle,
-                          style: TextStyle(
-                            fontSize: FontSize.s11,
-                            color: ColorManager.grey,
-                          ),
-                        ),
+                        Text('Form Type:', style: _label),
+                        Text(widget.formTitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: _value),
                       ],
                     ),
                   ),
-
-                  // Date picker field
-                  Container(
+                  const SizedBox(width: AppSize.s10),
+                  InkWell(
+                    onTap: _pickDate,
+                    borderRadius: BorderRadius.circular(AppSize.s6),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: AppPadding.p10, vertical: AppPadding.p8),
                       decoration: BoxDecoration(
@@ -176,51 +262,64 @@ class PatientFormTabPopp extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            '08/05/2025',
-                            style: TextStyle(
-                              fontSize: FontSize.s12,
-                              color: ColorManager.darkgrey,
-                            ),
-                          ),
+                          Text(_formattedDate,
+                              style: TextStyle(
+                                  fontSize: FontSize.s12,
+                                  color: ColorManager.darkgrey)),
                           const SizedBox(width: AppSize.s8),
                           Icon(Icons.calendar_month_outlined,
                               size: AppSize.s16, color: ColorManager.blueprime),
                         ],
                       ),
                     ),
-                  const SizedBox(width: 60,)
+                  ),
                 ],
               ),
+              const SizedBox(height: AppSize.s12),
 
+              // Completion status
+              Row(
+                children: [
+                  Text('Status:', style: _label),
+                  const SizedBox(width: AppSize.s8),
+                  PatientFormStatusTag(completion: c),
+                  if (c.totalSections > 0) ...[
+                    const SizedBox(width: AppSize.s8),
+                    Flexible(
+                      child: Text(
+                          '${c.filledSections} of ${c.totalSections} sections filled',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _value),
+                    ),
+                  ],
+                ],
+              ),
               const SizedBox(height: AppSize.s20),
 
-              // Confirmation question
               Center(
-                child: Text(
-                  'Do you really want to open this form?',
-                  style: TextStyle(
-                    fontSize: FontSize.s13,
-                    fontWeight: FontWeight.w500,
-                    color: ColorManager.darkgrey,
-                  ),
-                ),
+                child: Text('Do you really want to open this form?',
+                    style: TextStyle(
+                        fontSize: FontSize.s13,
+                        fontWeight: FontWeight.w500,
+                        color: ColorManager.darkgrey)),
               ),
             ],
           ),
-        )
-
+        ),
       ],
       bottomButtons: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CustomButtonTransparent(text: "Cancel", onPressed: () {}),
+          CustomButtonTransparent(
+              text: "Cancel",
+              onPressed: () => Navigator.of(context).pop(false)),
           const SizedBox(width: AppSize.s12),
           CustomElevatedButton(
             width: AppSize.s105,
             height: AppSize.s30,
             text: "Yes",
-            onPressed: () {},
+            onPressed: () => Navigator.of(context).pop(true),
           ),
         ],
       ),

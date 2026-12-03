@@ -10,6 +10,10 @@ class ClinicianAlertData {
   // visit alert extras
   final String? visiteDateTimeFrom;
   final String? visitDateTimeTo;
+  // TODO(backend): not in the alert response yet — the Visit Alerts tab shows
+  // the SOC / RECERT strip and "Visit# n" only when these are sent.
+  final String? visitType;
+  final String? visitNumber;
 
   // discipline alert extras
   final String? discipline;
@@ -25,6 +29,8 @@ class ClinicianAlertData {
     required this.clinicians,
     this.visiteDateTimeFrom,
     this.visitDateTimeTo,
+    this.visitType,
+    this.visitNumber,
     this.discipline,
     this.disciplineAbbreviation,
   });
