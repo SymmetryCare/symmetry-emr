@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -151,13 +152,17 @@ Future<ApiData> patchStartVisit({
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       print("patch start visit response: ${response.data}");
-      var data = response.data;
-      int ptId = data['pt_id'] ?? 0;
-      int ptFormId = data['patient_form_id'] ?? 0;
-      bool isVisitTypeSection = data['episodeStatus']['requiresVisitTypeSelection'] ?? false;
-      bool isEpisodeEndDecision = data['isSecondLastEpisodeVisit'] ??false;
-      String lastVisitAssistant = data['lastVisitPerformedBy'] ?? '';
-      List<int> pendingFormsIds = List<int>.from(data['pendingAssistantFormIds'] ?? []);
+      var data = _vMap(response.data);
+      if (!data.containsKey('patient_form_id') && data['data'] is Map) {
+        data = _vMap(data['data']);
+      }
+      int ptId = _vInt(data['pt_id']);
+      int ptFormId = _vInt(data['patient_form_id']);
+      bool isVisitTypeSection =
+          _vBool(_vMap(data['episodeStatus'])['requiresVisitTypeSelection']);
+      bool isEpisodeEndDecision = _vBool(data['isSecondLastEpisodeVisit']);
+      String lastVisitAssistant = _vStr(data['lastVisitPerformedBy']);
+      List<int> pendingFormsIds = _vIntList(data['pendingAssistantFormIds']);
       print("isSecondLastEpisodeVisit: $isEpisodeEndDecision");
       return ApiData(
         statusCode: response.statusCode!,
@@ -175,10 +180,18 @@ Future<ApiData> patchStartVisit({
       return ApiData(
           statusCode: response.statusCode!,
           success: false,
-          message: response.data['message']);
+          message: _vApiMessage(response.data));
     }
-  } catch (e) {
-    print("Error $e");
+  } on DioException catch (e) {
+    // Dio throws on 4xx/5xx — show what the backend said, not a generic line.
+    debugPrint('[START-VISIT] PATCH /patient-visits/$visitId '
+        '${e.response?.statusCode}: ${e.response?.data}');
+    return ApiData(
+        statusCode: e.response?.statusCode ?? 500,
+        success: false,
+        message: _vApiMessage(e.response?.data));
+  } catch (e, st) {
+    debugPrint('[START-VISIT] PATCH /patient-visits/$visitId error: $e\n$st');
     return ApiData(
         statusCode: 404, success: false, message: AppString.somethingWentWrong);}
 }
@@ -194,111 +207,116 @@ Future<VisitPrefillByIdModel> getVisitDataUsingVisitId({
         path: EMRDashboardRepo.patientVisitById(visitId: visitId));
 
     if (response.statusCode == 200 || response.statusCode == 201) {
-      final Map<String, dynamic> data = response.data;
+      // Some endpoints wrap the payload in { data: {...} }.
+      Map<String, dynamic> data = _vMap(response.data);
+      if (!data.containsKey('visitId') && data['data'] is Map) {
+        data = _vMap(data['data']);
+      }
+      debugPrint('[START-VISIT] GET /patient-visits/$visitId keys: ${data.keys.toList()}');
 
-      final patientData = data['patient'];
-      final employeeTypeData = data['employeeType'];
-      final employeeData = data['employee'];
+      final patientData = _vMap(data['patient']);
+      final employeeTypeData = data['employeeType'] is Map ? _vMap(data['employeeType']) : null;
+      final employeeData = data['employee'] is Map ? _vMap(data['employee']) : null;
 
       itemsData = VisitPrefillByIdModel(
-        remainingVisitsCount: data['remainingVisitsCount'] ?? 0,
-        episodeTriggerType: data['episodeTriggerType'] ?? '',
-        daysToEpisodeEnd: data['daysToEpisodeEnd'] ?? 0,
-        lastVisitPerformedBy: data['lastVisitPerformedBy'] ?? '',
-        pendingAssistantFormIds: List<int>.from(data['pendingAssistantFormIds'] ?? []),
-        lastVisitIds: List<int>.from(data['lastVisitIds'] ?? []),
-        isAttemptedVisit: data['isAttemptedVisit'] ?? false,
-        isSecoundLastEpisodeVisit: data['isSecondLastEpisodeVisit'] ?? false,
-        visitId: data['visitId'] ?? 0,
-        ptId: data['pt_id'] ?? 0,
-        employeeTypeId: data['employeeTypeId'] ?? 0,
-        employeeId: data['employeeId'] ?? 0,
-        visitType: data['visitType'] ?? 0,
-        visiteDateTimeFrom: data['visiteDateTimeFrom'] ?? '',
-        visitDateTimeTo: data['visitDateTimeTo'] ?? '',
-        isVisitCompleted: data['isVisitCompleted'] ?? false,
-        isVisitMissed: data['isVisitMissed'] ?? false,
-        onWay: data['onWay'] ?? false,
-        recordTypeId: data['recordTypeId'] ?? 0,
-        inZone: data['inZone'] ?? false,
-        isRescheduled: data['isRescheduled'] ?? false,
-        rescheduledAt: data['rescheduledAt'] ?? '',
-        rescheduleReasonId: data['rescheduleReasonId'] ?? 0,
-        visitPhotoUrl: data['visitPhotoUrl'] ?? '',
+        remainingVisitsCount: _vInt(data['remainingVisitsCount']),
+        episodeTriggerType: _vStr(data['episodeTriggerType']),
+        daysToEpisodeEnd: _vInt(data['daysToEpisodeEnd']),
+        lastVisitPerformedBy: _vStr(data['lastVisitPerformedBy']),
+        pendingAssistantFormIds: _vIntList(data['pendingAssistantFormIds']),
+        lastVisitIds: _vIntList(data['lastVisitIds']),
+        isAttemptedVisit: _vBool(data['isAttemptedVisit']),
+        isSecoundLastEpisodeVisit: _vBool(data['isSecondLastEpisodeVisit']),
+        visitId: _vInt(data['visitId']),
+        ptId: _vInt(data['pt_id']),
+        employeeTypeId: _vInt(data['employeeTypeId']),
+        employeeId: _vInt(data['employeeId']),
+        visitType: _vInt(data['visitType']),
+        visiteDateTimeFrom: _vStr(data['visiteDateTimeFrom']),
+        visitDateTimeTo: _vStr(data['visitDateTimeTo']),
+        isVisitCompleted: _vBool(data['isVisitCompleted']),
+        isVisitMissed: _vBool(data['isVisitMissed']),
+        onWay: _vBool(data['onWay']),
+        recordTypeId: _vInt(data['recordTypeId']),
+        inZone: _vBool(data['inZone']),
+        isRescheduled: _vBool(data['isRescheduled']),
+        rescheduledAt: _vStr(data['rescheduledAt']),
+        rescheduleReasonId: _vInt(data['rescheduleReasonId']),
+        visitPhotoUrl: _vStr(data['visitPhotoUrl']),
         employee: employeeData != null
             ? EmployeeModel(
-          employeeId: employeeData['employeeId'] ?? 0,
-          code: employeeData['code'] ?? '',
-          firstName: employeeData['firstName'] ?? '',
-          lastName: employeeData['lastName'] ?? '',
-          expertise: employeeData['expertise'] ?? '',
-          gender: employeeData['gender'] ?? '',
-          imgurl: employeeData['imgurl'] ?? '',
-          regOfficId: employeeData['regOfficId'] ?? '',
-          onboardingStatus: employeeData['onboardingStatus'] ?? '',
-          userId: employeeData['userId'] ?? 0,
-          ssnNbr: employeeData['SSNNbr'] ?? '',
-          address: employeeData['address'] ?? '',
-          cityId: employeeData['cityId'] ?? 0,
-          dateOfBirth: employeeData['dateOfBirth'] ?? '',
-          departmentId: employeeData['departmentId'] ?? 0,
-          emergencyContact: employeeData['emergencyContact'] ?? '',
-          employeeTypeId: employeeData['employeeTypeId'] ?? 0,
-          employment: employeeData['employment'] ?? '',
-          personalEmail: employeeData['personalEmail'] ?? '',
-          primaryPhoneNbr: employeeData['primaryPhoneNbr'] ?? '',
-          secondryPhoneNbr: employeeData['secondryPhoneNbr'] ?? '',
-          service: employeeData['service'] ?? '',
-          status: employeeData['status'] ?? '',
-          workEmail: employeeData['workEmail'] ?? '',
-          workPhoneNbr: employeeData['workPhoneNbr'] ?? '',
-          companyId: employeeData['companyId'] ?? 0,
-          createdAt: employeeData['createdAt'] ?? '',
-          resumeurl: employeeData['resumeurl'] ?? '',
-          covreage: employeeData['covreage'] ?? '',
-          approved: employeeData['approved'],
-          terminationFlag: employeeData['terminationFlag'],
-          zoneId: employeeData['zoneId'] ?? 0,
-          countryId: employeeData['countryId'] ?? 0,
-          checkDate: employeeData['checkDate'] ?? '',
-          dateofResignation: employeeData['dateofResignation'] ?? '',
-          dateofTermination: employeeData['dateofTermination'] ?? '',
-          finalAddress: employeeData['finalAddress'] ?? '',
-          finalPayCheck: (employeeData['finalPayCheck'] ?? 0).toDouble(),
-          grossPay: (employeeData['grossPay'] ?? 0).toDouble(),
-          materials: employeeData['materials'] ?? '',
-          methods: employeeData['methods'] ?? '',
-          netPay: (employeeData['netPay'] ?? 0).toDouble(),
-          reason: employeeData['reason'] ?? '',
-          rehirable: employeeData['rehirable'] ?? '',
-          type: employeeData['type'] ?? '',
-          dateofHire: employeeData['dateofHire'] ?? '',
-          position: employeeData['position'] ?? '',
-          driverLicenceNbr: employeeData['driverLicenceNbr'] ?? '',
-          race: employeeData['race'] ?? '',
-          rating: employeeData['rating'] ?? '',
-          signatureURL: employeeData['signatureURL'] ?? '',
-          countyId: employeeData['countyId'] ?? 0,
-          active: employeeData['active'] ?? false,
-          summary: employeeData['summary'] ?? '',
-          documentName: employeeData['documentName'],
-          documentUrl: employeeData['documentUrl'],
+          employeeId: _vInt(employeeData['employeeId']),
+          code: _vStr(employeeData['code']),
+          firstName: _vStr(employeeData['firstName']),
+          lastName: _vStr(employeeData['lastName']),
+          expertise: _vStr(employeeData['expertise']),
+          gender: _vStr(employeeData['gender']),
+          imgurl: _vStr(employeeData['imgurl']),
+          regOfficId: _vStr(employeeData['regOfficId']),
+          onboardingStatus: _vStr(employeeData['onboardingStatus']),
+          userId: _vInt(employeeData['userId']),
+          ssnNbr: _vStr(employeeData['SSNNbr']),
+          address: _vStr(employeeData['address']),
+          cityId: _vInt(employeeData['cityId']),
+          dateOfBirth: _vStr(employeeData['dateOfBirth']),
+          departmentId: _vInt(employeeData['departmentId']),
+          emergencyContact: _vStr(employeeData['emergencyContact']),
+          employeeTypeId: _vInt(employeeData['employeeTypeId']),
+          employment: _vStr(employeeData['employment']),
+          personalEmail: _vStr(employeeData['personalEmail']),
+          primaryPhoneNbr: _vStr(employeeData['primaryPhoneNbr']),
+          secondryPhoneNbr: _vStr(employeeData['secondryPhoneNbr']),
+          service: _vStr(employeeData['service']),
+          status: _vStr(employeeData['status']),
+          workEmail: _vStr(employeeData['workEmail']),
+          workPhoneNbr: _vStr(employeeData['workPhoneNbr']),
+          companyId: _vInt(employeeData['companyId']),
+          createdAt: _vStr(employeeData['createdAt']),
+          resumeurl: _vStr(employeeData['resumeurl']),
+          covreage: _vStr(employeeData['covreage']),
+          approved: _vStrN(employeeData['approved']),
+          terminationFlag: _vStrN(employeeData['terminationFlag']),
+          zoneId: _vInt(employeeData['zoneId']),
+          countryId: _vInt(employeeData['countryId']),
+          checkDate: _vStr(employeeData['checkDate']),
+          dateofResignation: _vStr(employeeData['dateofResignation']),
+          dateofTermination: _vStr(employeeData['dateofTermination']),
+          finalAddress: _vStr(employeeData['finalAddress']),
+          finalPayCheck: _vDbl(employeeData['finalPayCheck']),
+          grossPay: _vDbl(employeeData['grossPay']),
+          materials: _vStr(employeeData['materials']),
+          methods: _vStr(employeeData['methods']),
+          netPay: _vDbl(employeeData['netPay']),
+          reason: _vStr(employeeData['reason']),
+          rehirable: _vStr(employeeData['rehirable']),
+          type: _vStr(employeeData['type']),
+          dateofHire: _vStr(employeeData['dateofHire']),
+          position: _vStr(employeeData['position']),
+          driverLicenceNbr: _vStr(employeeData['driverLicenceNbr']),
+          race: _vStr(employeeData['race']),
+          rating: _vStr(employeeData['rating']),
+          signatureURL: _vStr(employeeData['signatureURL']),
+          countyId: _vInt(employeeData['countyId']),
+          active: _vBool(employeeData['active']),
+          summary: _vStr(employeeData['summary']),
+          documentName: _vStrN(employeeData['documentName']),
+          documentUrl: _vStrN(employeeData['documentUrl']),
         )
             : null,
-        typeOfVisitId: data['typeOfVisitId'] ?? 0,
-        typeOfVisitName: data['typeOfVisitName'] ?? '',
+        typeOfVisitId: _vInt(data['typeOfVisitId']),
+        typeOfVisitName: _vStr(data['typeOfVisitName']),
         employeeType:employeeTypeData != null ? EmployeePatientTypeModel(
-          employeeTypeId: employeeTypeData['employeeTypeId'] ?? 0,
-          employeeType: employeeTypeData['employeeType'] ?? '',
-          color: employeeTypeData['color'] ?? '',
-          abbreviation: employeeTypeData['abbreviation'] ?? '',
-          departmentId: employeeTypeData['DepartmentId'] ?? 0,
-          roleId: employeeTypeData['roleId'] ?? 0,
-          masterEmpTypeId: employeeTypeData['masterEmpTypeId'] ?? 0,
-          childEmpTypeId: List<int>.from(employeeTypeData['childEmpTypeId'] ?? []),
-          templateIdSalaried: employeeTypeData['templateId_salaried'] ?? 0,
-          templateIdParttime: employeeTypeData['templateId_parttime'] ?? 0,
-          templateIdPerdiem: employeeTypeData['templateId_perdiem'] ?? 0,
+          employeeTypeId: _vInt(employeeTypeData['employeeTypeId']),
+          employeeType: _vStr(employeeTypeData['employeeType']),
+          color: _vStr(employeeTypeData['color']),
+          abbreviation: _vStr(employeeTypeData['abbreviation']),
+          departmentId: _vInt(employeeTypeData['DepartmentId']),
+          roleId: _vInt(employeeTypeData['roleId']),
+          masterEmpTypeId: _vInt(employeeTypeData['masterEmpTypeId']),
+          childEmpTypeId: _vIntList(employeeTypeData['childEmpTypeId']),
+          templateIdSalaried: _vInt(employeeTypeData['templateId_salaried']),
+          templateIdParttime: _vInt(employeeTypeData['templateId_parttime']),
+          templateIdPerdiem: _vInt(employeeTypeData['templateId_perdiem']),
         ) : EmployeePatientTypeModel(
           employeeTypeId: 0,
           employeeType: '',
@@ -313,55 +331,55 @@ Future<VisitPrefillByIdModel> getVisitDataUsingVisitId({
           templateIdPerdiem: 0,
         ),
         patient: PatientPrefillModel(
-          ptId: patientData['pt_id'] ?? 0,
-          ptFirstName: patientData['pt_first_name'] ?? '',
-          ptLastName: patientData['pt_last_name'] ?? '',
-          ptContactNo: patientData['pt_contact_no'] ?? '',
-          ptZipCode: patientData['pt_zip_code'] ?? '',
-          ptChartNo: patientData['pt_chart_no'] ?? 0,
-          ptSummary: patientData['pt_summary'] ?? '',
-          ptRefferalDate: patientData['pt_refferal_date'] ?? '',
-          fkSrvId: patientData['fk_srv_id'] ?? 0,
-          fkPtPrimaryDiagnosis: patientData['fk_pt_primary_diagnosis'] ?? 0,
-          fkPtSecondaryDiagnosis: List<dynamic>.from(patientData['fk_pt_secondary_diagnosis'] ?? []),
-          fkPtRefferalSource: patientData['fk_pt_refferal_source'] ?? 0,
-          fkPtPcp: patientData['fk_pt_pcp'] ?? 0,
-          fkPtMarketer: patientData['fk_pt_marketer'] ?? 0,
-          fkPtDiscplines: List<int>.from(patientData['fk_pt_discplines'] ?? []),
-          ptCoverageArea: patientData['pt_coverage_area'] ?? 0,
-          isIntake: patientData['is_intake'] ?? false,
-          intakeTime: patientData['intake_time'] ?? '',
-          isArchieved: patientData['is_archieved'] ?? false,
-          archievedTime: patientData['archieved_time'] ?? '',
-          createdAt: patientData['created_at'] ?? '',
-          ptDateOfBirth: patientData['pt_date_of_birth'] ?? '',
-          ptImgUrl: patientData['pt_img_url'] ?? '',
-          fkEmpIdArchived: patientData['fk_emp_id_archived'],
-          fkRptiId: patientData['fk_rpti_id'] ?? 0,
-          isSelfPay: patientData['is_selfPay'] ?? false,
-          documentName: patientData['document_name'] ?? '',
-          moveToScheduler: patientData['moveToScheduler'] ?? false,
-          moveToSchedulerDatetime: patientData['moveToSchedulerDatetime'] ?? '',
-          admitDateTime: patientData['admitDateTime'],
-          isNonAdmit: patientData['is_non_admit'] ?? false,
-          ptMRN: patientData['pt_MRN'] ?? 0,
-          ptSOCDate: patientData['pt_SOC_date'] ?? '',
-          ptSOCStatus: patientData['pt_SOC_status'] ?? false,
-          potentialDischargeDate: patientData['potential_discharge_date'] ?? '',
-          ptAddress: patientData['pt_address'] ?? '',
-          ptMedicalNote: patientData['pt_medical_note'] ?? '',
-          isDemographicFilled: patientData['is_demographic_filled'] ?? false,
-          isDocumentationUpload: patientData['is_documentation_upload'] ?? false,
-          isInitialContactFilled: patientData['is_initialContact_filled'] ?? false,
-          isOrdersFilled: patientData['is_orders_filled'] ?? false,
-          isPhysicianFilled: patientData['is_physician_filled'] ?? false,
-          isPrimaryInsuranceFilled: patientData['is_primaryInsurance_filled'] ?? false,
-          companyId: patientData['companyId'] ?? 0,
-          genderId: patientData['genderId'] ?? 0,
-          potentialDuplicate: patientData['potential_duplicate'] ?? false,
-          fkPatientStatusId: patientData['fk_patientStatusId'] ?? 0,
-          specialPrecautions: patientData['specialPrecautions'] ?? '',
-          rehospitalizationRisk: patientData['rehospitalizationRisk'] ?? '',
+          ptId: _vInt(patientData['pt_id']),
+          ptFirstName: _vStr(patientData['pt_first_name']),
+          ptLastName: _vStr(patientData['pt_last_name']),
+          ptContactNo: _vStr(patientData['pt_contact_no']),
+          ptZipCode: _vStr(patientData['pt_zip_code']),
+          ptChartNo: _vInt(patientData['pt_chart_no']),
+          ptSummary: _vStr(patientData['pt_summary']),
+          ptRefferalDate: _vStr(patientData['pt_refferal_date']),
+          fkSrvId: _vInt(patientData['fk_srv_id']),
+          fkPtPrimaryDiagnosis: _vInt(patientData['fk_pt_primary_diagnosis']),
+          fkPtSecondaryDiagnosis: _vList(patientData['fk_pt_secondary_diagnosis']),
+          fkPtRefferalSource: _vInt(patientData['fk_pt_refferal_source']),
+          fkPtPcp: _vInt(patientData['fk_pt_pcp']),
+          fkPtMarketer: _vInt(patientData['fk_pt_marketer']),
+          fkPtDiscplines: _vIntList(patientData['fk_pt_discplines']),
+          ptCoverageArea: _vInt(patientData['pt_coverage_area']),
+          isIntake: _vBool(patientData['is_intake']),
+          intakeTime: _vStr(patientData['intake_time']),
+          isArchieved: _vBool(patientData['is_archieved']),
+          archievedTime: _vStr(patientData['archieved_time']),
+          createdAt: _vStr(patientData['created_at']),
+          ptDateOfBirth: _vStr(patientData['pt_date_of_birth']),
+          ptImgUrl: _vStr(patientData['pt_img_url']),
+          fkEmpIdArchived: _vIntN(patientData['fk_emp_id_archived']),
+          fkRptiId: _vInt(patientData['fk_rpti_id']),
+          isSelfPay: _vBool(patientData['is_selfPay']),
+          documentName: _vStr(patientData['document_name']),
+          moveToScheduler: _vBool(patientData['moveToScheduler']),
+          moveToSchedulerDatetime: _vStr(patientData['moveToSchedulerDatetime']),
+          admitDateTime: _vStrN(patientData['admitDateTime']),
+          isNonAdmit: _vBool(patientData['is_non_admit']),
+          ptMRN: _vInt(patientData['pt_MRN']),
+          ptSOCDate: _vStr(patientData['pt_SOC_date']),
+          ptSOCStatus: _vBool(patientData['pt_SOC_status']),
+          potentialDischargeDate: _vStr(patientData['potential_discharge_date']),
+          ptAddress: _vStr(patientData['pt_address']),
+          ptMedicalNote: _vStr(patientData['pt_medical_note']),
+          isDemographicFilled: _vBool(patientData['is_demographic_filled']),
+          isDocumentationUpload: _vBool(patientData['is_documentation_upload']),
+          isInitialContactFilled: _vBool(patientData['is_initialContact_filled']),
+          isOrdersFilled: _vBool(patientData['is_orders_filled']),
+          isPhysicianFilled: _vBool(patientData['is_physician_filled']),
+          isPrimaryInsuranceFilled: _vBool(patientData['is_primaryInsurance_filled']),
+          companyId: _vInt(patientData['companyId']),
+          genderId: _vInt(patientData['genderId']),
+          potentialDuplicate: _vBool(patientData['potential_duplicate']),
+          fkPatientStatusId: _vInt(patientData['fk_patientStatusId']),
+          specialPrecautions: _vStr(patientData['specialPrecautions']),
+          rehospitalizationRisk: _vStr(patientData['rehospitalizationRisk']),
         ),
       );
     } else {
@@ -377,7 +395,7 @@ Future<VisitPrefillByIdModel> getVisitDataUsingVisitId({
       pendingAssistantFormIds: [],
       isSecoundLastEpisodeVisit: false,
       isAttemptedVisit: false,
-      visitId: 0,
+      visitId: visitId, // keep the id so Start Visit still targets it
       ptId: 0,
       employeeTypeId: 0,
       employeeId: null,
@@ -461,8 +479,8 @@ Future<VisitPrefillByIdModel> getVisitDataUsingVisitId({
         rehospitalizationRisk: '',
       ),
     );
-  } catch (e) {
-    debugPrint("get visit data error: $e");
+  } catch (e, st) {
+    debugPrint("[START-VISIT] get visit data error for $visitId: $e\n$st");
     return VisitPrefillByIdModel(
       remainingVisitsCount: 0,
       episodeTriggerType: '',
@@ -472,7 +490,7 @@ Future<VisitPrefillByIdModel> getVisitDataUsingVisitId({
       pendingAssistantFormIds: [],
       isSecoundLastEpisodeVisit: false,
       isAttemptedVisit: false,
-      visitId: 0,
+      visitId: visitId, // keep the id so Start Visit still targets it
       ptId: 0,
       employeeTypeId: 0,
       employeeId: null,
@@ -734,4 +752,41 @@ Future<List<PendingReviewAssistanceForm>> getEmrPendingReviewForm({
     debugPrint("get patient visit error: $e");
     return itemsData;
   }
+}
+
+// ── Tolerant readers for the visit-by-id responses ──────────────────────────
+// The backend sometimes sends numbers as strings (or the reverse); a single
+// strict cast used to throw and blank the whole Start Visit popup.
+Map<String, dynamic> _vMap(dynamic v) =>
+    v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+int? _vIntN(dynamic v) {
+  if (v == null) return null;
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  if (v is bool) return v ? 1 : 0;
+  return int.tryParse(v.toString()) ?? double.tryParse(v.toString())?.toInt();
+}
+int _vInt(dynamic v) => _vIntN(v) ?? 0;
+double _vDbl(dynamic v) =>
+    v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
+String? _vStrN(dynamic v) => v?.toString();
+String _vStr(dynamic v) => v == null ? '' : v.toString();
+bool _vBool(dynamic v) {
+  if (v is bool) return v;
+  if (v is num) return v != 0;
+  if (v is String) return v.toLowerCase() == 'true' || v == '1';
+  return false;
+}
+List<dynamic> _vList(dynamic v) => v is List ? List<dynamic>.from(v) : [];
+List<int> _vIntList(dynamic v) => v is List
+    ? v.map((e) => e is Map ? _vIntN(e['id'] ?? e['patientFormId']) : _vIntN(e)).whereType<int>().toList()
+    : <int>[];
+
+String _vApiMessage(dynamic body) {
+  if (body is Map) {
+    final m = body['message'] ?? body['error'];
+    if (m is List && m.isNotEmpty) return m.join('\n');
+    if (m != null && m.toString().trim().isNotEmpty) return m.toString();
+  }
+  return AppString.somethingWentWrong;
 }

@@ -253,16 +253,20 @@ class DialogueTemplateNoButtonsColoum extends StatelessWidget {
                 ],
               ),
             ),
-            SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppPadding.p18,
-                  horizontal: AppPadding.p30,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: body,
+            // Flexible: the body scrolls inside the fixed height instead of
+            // overflowing it when content runs long.
+            Flexible(
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppPadding.p18,
+                    horizontal: AppPadding.p30,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    children: body,
+                  ),
                 ),
               ),
             )

@@ -193,7 +193,7 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
     return DialogueTemplateNoButtonsColoum(
       title: 'View Start Visit',
       width: 400,
-      height: 425,
+      height: 445, // room for a 2-line summary
       body: [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -230,29 +230,42 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
                         : null,
                   ),
                   const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _fullName.isNotEmpty ? _fullName : '--',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15,
-                            color: Colors.black87),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(_dob,
+                  // Expanded: long names / summaries wrap or ellipsize
+                  // instead of overflowing the 400px dialog.
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _fullName.isNotEmpty ? _fullName : '--',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.black54)),
-                      const SizedBox(height: 4),
-                      Text(
-                        _patient.ptSummary.isNotEmpty
-                            ? _patient.ptSummary
-                            : '--',
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.black54),
-                      ),
-                    ],
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                              color: Colors.black87),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(_dob,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.black54)),
+                        const SizedBox(height: 4),
+                        Tooltip(
+                          message: _patient.ptSummary,
+                          child: Text(
+                            _patient.ptSummary.isNotEmpty
+                                ? _patient.ptSummary
+                                : '--',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.black54),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
