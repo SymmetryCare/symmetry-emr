@@ -47,6 +47,8 @@ Future<List<ClinicianAlertData>?> getAlertsByPatient({
           // visit extras
           visiteDateTimeFrom: alert['visiteDateTimeFrom'],
           visitDateTimeTo:    alert['visitDateTimeTo'],
+          visitType:   (alert['visit_type'] ?? alert['visitType'])?.toString(),
+          visitNumber: (alert['visit_number'] ?? alert['visitNumber'])?.toString(),
           // discipline extras
           discipline:             alert['discipline'],
           disciplineAbbreviation: alert['disciplineAbbreviation'],

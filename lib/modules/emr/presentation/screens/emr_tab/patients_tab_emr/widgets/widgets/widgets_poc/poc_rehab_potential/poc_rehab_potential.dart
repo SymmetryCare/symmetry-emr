@@ -1,48 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_rehab_potential/poc_rehab_potential_popup.dart';
 
-import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
-
+/// Plan of Care → Rehab Potential, one table per discipline.
+/// Static sample rows for now.
 class PocRehabPotential extends StatelessWidget {
   const PocRehabPotential({super.key});
 
+  // TODO(backend): load from the POC API once an endpoint exists.
+  static const _tables = [
+    PocTableData('SN Rehab Potential', [PocDateRow('Good', '4/12/2025')]),
+    PocTableData('OT Rehab Potential', [PocDateRow('Fair', '4/12/2025')]),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return const SingleChildScrollView(
-      padding: EdgeInsets.all(AppPadding.p20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── SN Rehab Potential ─────────────────────────────────────
-          SectionChildPocData(
-            title: 'SN Rehab Potential',
-            formName: 'RN plan of care',
-            clinicianName: 'John Smith',
-            date: "2/3/2025",
-            abbreviation: 'RN',
-            showBottomDivider: false,
-            items: [
-              PocDataItem(text: 'Good', date: '4/12/2025'),
-            ],
-          ),
-
-          SizedBox(height: AppSize.s16),
-
-          // ── OT Rehab Potential ─────────────────────────────────────
-          SectionChildPocData(
-            title: 'OT Rehab Potential',
-            formName: 'OT plan of care',
-            clinicianName: 'Jane Doe',
-            date: "2/3/2025",
-            abbreviation: 'OT',
-            showBottomDivider: false,
-            items: [
-              PocDataItem(text: 'Fair', date: '4/12/2025'),
-            ],
-          ),
-        ],
+    return PocSectionsPage(sections: [
+      PocTableSection.multi(
+        label: 'REHAB POTENTIAL',
+        tables: _tables,
+        popup: (_) => const PocRehabPotentialPopup(),
       ),
-    );
+    ]);
   }
 }

@@ -1,9 +1,21 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
+import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 
+// Colours from the ProHealth "Hold" design.
+const _kText = Color(0xFF5D5959);
+const _kFieldBorder = Color(0xFF9E9E9E);
+const _kMenuBorder = Color(0xFFE4E4E4);
+const double _kFieldWidth = 275;
+
+/// Medication → Hold. Pick how to hold (next dose / # of doses / until a
+/// date) and how to resume. Save has no API yet.
 class HoldMedicationPopup extends StatefulWidget {
   const HoldMedicationPopup({super.key});
 
@@ -12,43 +24,64 @@ class HoldMedicationPopup extends StatefulWidget {
 }
 
 class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
-  String? _selectedHold;
-  String? _selectedResume;
+  static const _holdNext = 'Hold Next Dose';
+  static const _holdDoses = 'Hold # of Doses';
+  static const _holdUntil = 'Hold until Date';
+  static const _holdOptions = [_holdNext, _holdDoses, _holdUntil];
+  static const _resumeOptions = [
+    'Resume same regimen',
+    'Resume with changed regimen',
+  ];
 
-  final List<String> _holdOptions = ['Option 1', 'Option 2', 'Option 3'];
-  final List<String> _resumeOptions = ['Option 1', 'Option 2', 'Option 3'];
+  String? _hold;
+  String? _resume;
+  final TextEditingController _dosesController = TextEditingController();
+  DateTime? _untilDate;
+
+  @override
+  void dispose() {
+    _dosesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _untilDate ?? now.add(const Duration(days: 1)),
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (picked != null) setState(() => _untilDate = picked);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final width = (MediaQuery.sizeOf(context).width - 32).clamp(320.0, 615.0);
+    const label = TextStyle(
+        fontSize: FontSize.s11, fontWeight: FontWeight.w600, color: _kText);
+
     return Dialog(
       backgroundColor: Colors.transparent,
       child: Container(
-        width: AppSize.s700,
+        width: width,
         decoration: BoxDecoration(
           color: ColorManager.white,
-          borderRadius: BorderRadius.circular(AppSize.s8),
+          borderRadius: BorderRadius.circular(AppSize.s12),
         ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // ── Blue header ──────────────────────────────────────────
             Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(AppSize.s8),
-                  topRight: Radius.circular(AppSize.s8),
-                ),
-              ),
-              padding: const EdgeInsets.symmetric(
-                  vertical: AppPadding.p5, horizontal: AppPadding.p20),
+              color: ColorManager.blueprime,
+              padding: const EdgeInsets.only(left: AppPadding.p20),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
-                    'Hold',
-                    style: PopupBlueBarText.customTextStyle(context),
+                  Expanded(
+                    child: Text('Hold',
+                        style: PopupBlueBarText.customTextStyle(context)),
                   ),
                   IconButton(
                     splashColor: Colors.transparent,
@@ -63,123 +96,128 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
 
             // ── Body ─────────────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppPadding.p40, vertical: AppPadding.p20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const SizedBox(height: AppSize.s10),
-                  // Hold dropdown
-                  SizedBox(
-                    width: 300,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Hold',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: ColorManager.black,
-                          ),
-                        ),
-                        const SizedBox(height: AppSize.s8),
-                        _buildDropdown(
-                          value: _selectedHold,
-                          items: _holdOptions,
-                          onChanged: (val) =>
-                              setState(() => _selectedHold = val),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: AppSize.s20),
-
-                  // Resume dropdown
-                  SizedBox(
-                    width: 300,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Resume',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: ColorManager.black,
-                          ),
-                        ),
-                        const SizedBox(height: AppSize.s8),
-                        _buildDropdown(
-                          value: _selectedResume,
-                          items: _resumeOptions,
-                          onChanged: (val) =>
-                              setState(() => _selectedResume = val),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: AppSize.s40),
-
-                  // ── Buttons ───────────────────────────────────────
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+              padding: const EdgeInsets.fromLTRB(
+                  AppPadding.p20, AppPadding.p20, AppPadding.p20, AppPadding.p30),
+              child: Center(
+                child: SizedBox(
+                  width: _kFieldWidth,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Cancel button
-                      OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: ColorManager.blueprime),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppSize.s8),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppPadding.p32,
-                              vertical: AppPadding.p12),
-                        ),
-                        child: Text(
-                          'Cancel',
-                          style: TextStyle(
-                            color: ColorManager.blueprime,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+                      const Text('Hold', style: label),
+                      const SizedBox(height: AppSize.s6),
+                      _SelectField(
+                        value: _hold,
+                        options: _holdOptions,
+                        onSelected: (v) => setState(() => _hold = v),
                       ),
-
-                      const SizedBox(width: AppSize.s16),
-
-                      // Save button
-                      ElevatedButton(
-                        onPressed: () {
-                          // TODO: handle save
-                          Navigator.pop(context);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: ColorManager.blueprime,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppSize.s8),
+                      if (_hold == _holdDoses) ...[
+                        const SizedBox(height: AppSize.s12),
+                        const Text('Number of Doses', style: label),
+                        const SizedBox(height: AppSize.s6),
+                        _BoxField(
+                          child: TextField(
+                            controller: _dosesController,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly
+                            ],
+                            style: const TextStyle(
+                                fontSize: FontSize.s11, color: _kText),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.zero,
+                              hintText: 'Enter number',
+                              hintStyle: TextStyle(
+                                  fontSize: FontSize.s11, color: _kFieldBorder),
+                            ),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppPadding.p32,
-                              vertical: AppPadding.p12),
                         ),
-                        child: Text(
-                          'Save',
-                          style: TextStyle(
-                            color: ColorManager.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                      ],
+                      if (_hold == _holdUntil) ...[
+                        const SizedBox(height: AppSize.s12),
+                        const Text('Hold Until', style: label),
+                        const SizedBox(height: AppSize.s6),
+                        InkWell(
+                          onTap: _pickDate,
+                          borderRadius: BorderRadius.circular(8),
+                          child: _BoxField(
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _untilDate == null
+                                        ? 'mm/dd/yyyy'
+                                        : DateFormat('MM/dd/yyyy')
+                                            .format(_untilDate!),
+                                    style: TextStyle(
+                                        fontSize: FontSize.s11,
+                                        color: _untilDate == null
+                                            ? _kFieldBorder
+                                            : _kText),
+                                  ),
+                                ),
+                                Icon(Icons.calendar_month,
+                                    size: 14, color: ColorManager.blueprime),
+                              ],
+                            ),
                           ),
+                        ),
+                      ],
+                      const SizedBox(height: AppSize.s14),
+                      const Text('Resume', style: label),
+                      const SizedBox(height: AppSize.s6),
+                      _ResumeList(
+                        options: _resumeOptions,
+                        value: _resume,
+                        onSelected: (v) => setState(() => _resume = v),
+                      ),
+                      const SizedBox(height: AppSize.s14),
+                      Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CustomButtonTransparent(
+                              text: 'Cancel',
+                              width: 82,
+                              height: 24,
+                              verticalPadding: 0,
+                              borderRadius: 12,
+                              style: TextStyle(
+                                fontSize: FontSize.s11,
+                                fontWeight: FontWeight.w600,
+                                color: ColorManager.bluebottom,
+                              ),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                            const SizedBox(width: AppSize.s6),
+                            CustomElevatedButton(
+                              text: 'Save',
+                              width: 82,
+                              height: 24,
+                              borderRadius: 12,
+                              paddingVertical: 0,
+                              paddingHorizontal: 0,
+                              style: const TextStyle(
+                                fontSize: FontSize.s11,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                              // TODO(backend): save the hold once an endpoint exists.
+                              onPressed: () => Navigator.pop(context, {
+                                'hold': _hold,
+                                'doses': _dosesController.text,
+                                'until': _untilDate,
+                                'resume': _resume,
+                              }),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: AppSize.s10),
-                ],
+                ),
               ),
             ),
           ],
@@ -187,35 +225,125 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
       ),
     );
   }
+}
 
-  Widget _buildDropdown({
-    required String? value,
-    required List<String> items,
-    required ValueChanged<String?> onChanged,
-  }) {
-    return Container(
-      width: 300,
-      height: 35,
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppPadding.p12, vertical: AppPadding.p4),
-      decoration: BoxDecoration(
-        border: Border.all(color: ColorManager.grey),
-        borderRadius: BorderRadius.circular(AppSize.s8),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value,
-          hint: const Text('Select'),
-          isExpanded: true,
-          icon: const Icon(Icons.keyboard_arrow_down),
-          items: items
-              .map((item) => DropdownMenuItem(
-            value: item,
-            child: Text(item),
-          ))
-              .toList(),
-          onChanged: onChanged,
+/// Rounded bordered box, the same size as the Hold field.
+class _BoxField extends StatelessWidget {
+  final Widget child;
+  const _BoxField({required this.child});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: AppPadding.p12),
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: _kFieldBorder),
+          borderRadius: BorderRadius.circular(8),
         ),
+        child: child,
+      );
+}
+
+/// "Select ▾" field whose menu drops down over the content below it.
+class _SelectField extends StatelessWidget {
+  final String? value;
+  final List<String> options;
+  final ValueChanged<String> onSelected;
+
+  const _SelectField({
+    required this.value,
+    required this.options,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: '',
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 4),
+      constraints: const BoxConstraints.tightFor(width: _kFieldWidth),
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      elevation: 0,
+      menuPadding: const EdgeInsets.symmetric(vertical: AppPadding.p8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: const BorderSide(color: _kMenuBorder),
+      ),
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        for (final o in options)
+          PopupMenuItem(
+            value: o,
+            height: 23,
+            padding: const EdgeInsets.symmetric(horizontal: AppPadding.p16),
+            child: Text(o,
+                style: TextStyle(
+                  fontSize: FontSize.s10,
+                  fontWeight: FontWeight.w600,
+                  color: o == value ? ColorManager.bluebottom : _kText,
+                )),
+          ),
+      ],
+      child: _BoxField(
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(value ?? 'Select',
+                  style: const TextStyle(fontSize: FontSize.s10, color: _kText)),
+            ),
+            const Icon(Icons.arrow_drop_down, size: 16, color: _kText),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The Resume choices as an always-visible bordered list.
+class _ResumeList extends StatelessWidget {
+  final List<String> options;
+  final String? value;
+  final ValueChanged<String> onSelected;
+
+  const _ResumeList({
+    required this.options,
+    required this.value,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: AppPadding.p4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: _kFieldBorder),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final o in options)
+            InkWell(
+              onTap: () => onSelected(o),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppPadding.p12, vertical: AppPadding.p6),
+                color: o == value ? ColorManager.lightBlue : Colors.transparent,
+                child: Text(o,
+                    style: TextStyle(
+                      fontSize: FontSize.s10,
+                      fontWeight: o == value ? FontWeight.w600 : FontWeight.w400,
+                      color: o == value ? ColorManager.bluebottom : _kText,
+                    )),
+              ),
+            ),
+        ],
       ),
     );
   }

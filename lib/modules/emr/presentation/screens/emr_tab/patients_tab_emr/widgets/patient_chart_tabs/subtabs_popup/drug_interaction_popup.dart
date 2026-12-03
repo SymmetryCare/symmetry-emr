@@ -1,175 +1,111 @@
-
 import 'package:flutter/material.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/view_start_visit.dart';
-
+import 'package:flutter/services.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
-import 'package:symmetry_emr/app/resources/theme_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dash_manager/patient_visit_list_manager.dart';
-import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/patientVisit_list_emr_model.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/dialogue_template.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 
+// Colours from the ProHealth "Drug Interactions" design.
+const _kText = Color(0xFF575757);
+const _kSoft = Color(0xFF838080);
+const _kCardBorder = Color(0xFFE4E4E4);
+const _kDuplicate = Color(0xFF2E6DA4);
+const _kModerate = Color(0xFFF7941D);
+
+/// One interaction card: a coloured heading, "drug A with drug B", and a
+/// "Label - detail" line.
+class _Interaction {
+  final String heading;
+  final Color color;
+  final String drugA;
+  final String drugB;
+  final String label;
+  final String detail;
+  const _Interaction(
+      this.heading, this.color, this.drugA, this.drugB, this.label, this.detail);
+
+  String get asText => '$heading\n$drugA with $drugB\n$label - $detail';
+}
+
+/// Medications → "Check for Drug Interactions" dialog.
+/// TODO(backend): load the interactions for the patient's medication list.
 class DrugInteractionPopup extends StatelessWidget {
   const DrugInteractionPopup({super.key});
 
+  static const _interactions = [
+    _Interaction(
+      'Duplicate Therapy:',
+      _kDuplicate,
+      'Hydrocodone/Acetaminophen 5 mg/325 mg tablet',
+      'Acetaminophen 650 mg tablet',
+      'Potential Abuse',
+      'No Abuse/Dependency Potential',
+    ),
+    _Interaction(
+      'Moderate Interaction:',
+      _kModerate,
+      'Metformin 500 mg tablet',
+      'Lisinopril 10 mg tablet',
+      'Action',
+      'Assess the risk to the patient and take action as needed',
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final width = (size.width - 32).clamp(320.0, 830.0);
+    final height = (size.height - 32).clamp(300.0, 436.0);
+
     return DialogueTemplate(
-      width: AppSize.s750,
-      height: AppSize.s460,
-      title: "Drug Interactions",
+      width: width,
+      height: height,
+      title: 'Drug Interactions',
+      isScrollable: true,
       body: [
-        SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ListViewContainerConstantEMR(
-                  paddingLeft: AppPadding.p30,
-                  paddingRight: AppPadding.p30,
-                  paddingBottom: AppPadding.p20,
-                  paddingTop: AppPadding.p20,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text("Duplicate Therapy", style: CustomTextStylesCommon.commonStyle(),),
-                      const SizedBox(height: AppSize.s20,),
-                      Center(
-                        child: RichText(
-                          textAlign: TextAlign.center,
-                          text: TextSpan(
-                            style: TextStyle(
-                                fontSize: FontSize.s12,
-                                color: ColorManager.darkgrey),
-                            children: const [
-                              TextSpan(
-                                text: 'Hydrocodone/Acetaminophen 5 mg/325 mg tablet',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w600),
-                              ),
-                              TextSpan(text: ' with '),
-                              TextSpan(
-                                text: 'Acetaminophen 650 mg tablet',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSize.s20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        children: [
-                          RichText(
-                            text: TextSpan(
-                              style: TextStyle(
-                                  fontSize: FontSize.s12,
-                                  color: ColorManager.darkgrey),
-                              children: const [
-                                TextSpan(
-                                  text: 'Potential Abuse – ',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                                TextSpan(
-                                    text: 'No Abuse/Dependency Potential'),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: AppSize.s16),
-
-            ListViewContainerConstantEMR(
-              paddingLeft: AppPadding.p30,
-              paddingRight: AppPadding.p30,
-              paddingBottom: AppPadding.p20,
-              paddingTop: AppPadding.p20,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Moderate Interaction', style: CustomTextStylesCommon.commonStyle(color: ColorManager.orange),),
-                      const SizedBox(height: AppSize.s20,),
-                      Center(
-                        child: RichText(
-                          textAlign: TextAlign.center,
-                          text: TextSpan(
-                            style: TextStyle(
-                                fontSize: FontSize.s12,
-                                color: ColorManager.darkgrey),
-                            children: [
-                              const TextSpan(
-                                text: 'Metformin 500 mg tablet',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w600),
-                              ),
-                              const TextSpan(text: ' with '),
-                              TextSpan(
-                                text: 'Lisinopril 10 mg tablet',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: ColorManager.darkgrey,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSize.s20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.start,
-
-                        children: [
-                          RichText(
-                            text: TextSpan(
-                              style: TextStyle(
-                                  fontSize: FontSize.s12,
-                                  color: ColorManager.darkgrey),
-                              children: const [
-                                TextSpan(
-                                  text: 'Action – ',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                                TextSpan(
-                                    text:
-                                    'Assess the risk to the patient and take action as needed'),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        for (int i = 0; i < _interactions.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSize.s12),
+          _InteractionCard(item: _interactions[i]),
+        ],
       ],
       bottomButtons: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           CustomButtonTransparent(
-            width: 160,
-            text: "Copy Interactions",
-            onPressed: () {},
-          ),
-          const SizedBox(width: AppSize.s12),
-          CustomElevatedButton(
-            onPressed: (){
+            text: 'Copy Interactions',
+            width: 112,
+            height: 24,
+            verticalPadding: 0,
+            borderRadius: 20,
+            style: TextStyle(
+              fontSize: FontSize.s9,
+              fontWeight: FontWeight.w600,
+              color: ColorManager.bluebottom,
+            ),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(
+                  text: _interactions.map((e) => e.asText).join('\n\n')));
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                const SnackBar(content: Text('Interactions copied')),
+              );
             },
-            text: "Done",
+          ),
+          const SizedBox(width: AppSize.s14),
+          CustomElevatedButton(
+            text: 'Done',
+            width: 64,
+            height: 24,
+            borderRadius: 20,
+            paddingVertical: 0,
+            paddingHorizontal: 0,
+            style: const TextStyle(
+              fontSize: FontSize.s9,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(context),
           ),
         ],
       ),
@@ -177,34 +113,59 @@ class DrugInteractionPopup extends StatelessWidget {
   }
 }
 
-// ── Section wrapper ───────────────────────────────────────────────────────────
-class _InteractionSection extends StatelessWidget {
-  final String sectionTitle;
-  final Color titleColor;
-  final List<Widget> children;
-
-  const _InteractionSection({
-    required this.sectionTitle,
-    required this.titleColor,
-    required this.children,
-  });
+class _InteractionCard extends StatelessWidget {
+  final _Interaction item;
+  const _InteractionCard({required this.item});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          sectionTitle,
-          style: TextStyle(
-            fontSize: FontSize.s12,
-            fontWeight: FontWeight.w700,
-            color: titleColor,
+    const bold = TextStyle(fontWeight: FontWeight.w600, color: _kText);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(
+          AppPadding.p14, AppPadding.p16, AppPadding.p14, AppPadding.p14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _kCardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.heading,
+              style: TextStyle(
+                  fontSize: FontSize.s10,
+                  fontWeight: FontWeight.w700,
+                  color: item.color)),
+          const SizedBox(height: AppSize.s30),
+          Center(
+            child: Text.rich(
+              TextSpan(
+                style: const TextStyle(fontSize: FontSize.s10, color: _kSoft),
+                children: [
+                  TextSpan(text: item.drugA, style: bold),
+                  const TextSpan(text: ' with '),
+                  TextSpan(text: item.drugB, style: bold),
+                ],
+              ),
+              textAlign: TextAlign.center,
+            ),
           ),
-        ),
-        const SizedBox(height: AppSize.s8),
-        ...children,
-      ],
+          const SizedBox(height: AppSize.s30),
+          Padding(
+            padding: const EdgeInsets.only(left: AppPadding.p20),
+            child: Text.rich(
+              TextSpan(
+                style: const TextStyle(fontSize: FontSize.s9, color: _kSoft),
+                children: [
+                  TextSpan(text: item.label, style: bold),
+                  TextSpan(text: ' - ${item.detail}'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -14,6 +14,9 @@ class Question10009003 extends StatelessWidget {
   const Question10009003({super.key, required this.queWrapper});
   final QuestionWrapper queWrapper;
 
+  static TextStyle get _labelStyle => FormBuilderTextStyle.normal10style
+      .copyWith(fontWeight: FontWeight.w600, height: 1.3);
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<QuestionWrapper>.value(
@@ -85,6 +88,7 @@ class Question10009003 extends StatelessWidget {
                     ),
                   )
                 : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: List.generate(
                       6,
                       (index) {
@@ -98,7 +102,11 @@ class Question10009003 extends StatelessWidget {
                                 ?.value;
                             return Expanded(
                               child: Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 14.w),
+                                // Was `14.w` (~66 px a side on desktop with
+                                // ScreenUtil's 360 design), which left the
+                                // label ~1 letter wide and hid the faces.
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
                                 child: Column(
                                   children: [
                                     Image.asset(
@@ -113,13 +121,18 @@ class Question10009003 extends StatelessWidget {
                                       height: 48.h,
                                     ),
                                     customHeight(10.h),
-                                    Text(
-                                      que.subQuestionWrappers[0].subQuestion
-                                          .options[index].label,
-                                      textAlign: TextAlign.center,
-                                      style: FormBuilderTextStyle.normal10style
-                                          .copyWith(
-                                              fontWeight: FontWeight.w600),
+                                    // Two-line slot so the radios line up
+                                    // whether or not a label wraps.
+                                    SizedBox(
+                                      height: _labelStyle.fontSize! * 2.8,
+                                      child: Text(
+                                        que.subQuestionWrappers[0].subQuestion
+                                            .options[index].label,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: _labelStyle,
+                                      ),
                                     ),
                                     customHeight(10.h),
                                     AppRadioButton(

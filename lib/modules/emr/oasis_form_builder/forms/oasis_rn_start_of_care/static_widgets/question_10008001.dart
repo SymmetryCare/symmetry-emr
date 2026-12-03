@@ -15,6 +15,21 @@ class Question10008001 extends StatelessWidget {
 
   final QuestionWrapper queWrapper;
 
+  // Plain logical pixels, not ScreenUtil `.w`: the form builder runs
+  // ScreenUtil with its default 360-wide design size, so e.g. `150.w` became
+  // ~700 px on desktop and these rows overflowed the half-width card.
+  static const double _wideField = 200;
+  static const double _shortField = 140;
+  static const double _dropdownWidth = 260;
+
+  /// Field that takes up to [maxWidth] but shrinks when the card is narrow.
+  static Widget _capped(double maxWidth, Widget child) => Flexible(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: child,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<QuestionWrapper>.value(
@@ -34,11 +49,8 @@ class Question10008001 extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  SizedBox(
-                    width: 150.w,
-                    child: _getTextField(subQuestionWrappers[0]),
-                  ),
-                  customWidth(5.w),
+                  _capped(_wideField, _getTextField(subQuestionWrappers[0])),
+                  const SizedBox(width: 8),
                   Text(
                     'F - Degrees Fahrenheit',
                     style: FormBuilderTextStyle.normal10style,
@@ -67,12 +79,14 @@ class Question10008001 extends StatelessWidget {
                           'Temperature Method:',
                           style: FormBuilderTextStyle.normal10style,
                         ),
-                        SizedBox(
-                            width: 226.w,
-                            // height: 30.h,
-                            child: StaticDropdownWidget(
-                              subQuestionWrapper: subQuestionWrappers[1],
-                            )),
+                        const SizedBox(width: 12),
+                        _capped(
+                          _dropdownWidth,
+                          StaticDropdownWidget(
+                            subQuestionWrapper: subQuestionWrappers[1],
+                            hideEmptyTitle: true,
+                          ),
+                        ),
                       ],
                     ),
             ),
@@ -89,39 +103,31 @@ class Question10008001 extends StatelessWidget {
               padding: const EdgeInsets.only(left: 8.0),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 120.w,
-                    // height: 30.h,
-                    child: _getTextField(
-                      subQuestionWrappers[2],
-                    ),
-                  ),
-                  customWidth(5.w),
+                  _capped(_shortField, _getTextField(subQuestionWrappers[2])),
+                  const SizedBox(width: 8),
                   Text(
                     '/',
                     style: FormBuilderTextStyle.normal10style,
                   ),
-                  customWidth(5.w),
-                  SizedBox(
-                    width: 120.w,
-                    // height: 30.h,
-                    child: _getTextField(
-                      subQuestionWrappers[3],
-                    ),
-                  ),
+                  const SizedBox(width: 8),
+                  _capped(_shortField, _getTextField(subQuestionWrappers[3])),
+                  const SizedBox(width: 8),
                   Text(
-                    '   mmHg',
+                    'mmHg',
                     style: FormBuilderTextStyle.normal10style,
                   )
                 ],
               ),
             ),
-            SizedBox(
-                width: 226.w,
-                // height: 30.h,
+            Padding(
+              padding: const EdgeInsets.only(left: 8.0),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
                 child: StaticDropdownWidget(
                   subQuestionWrapper: que.subQuestionWrappers[4],
-                )),
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.only(left: 8.0),
               child: Row(
@@ -130,7 +136,7 @@ class Question10008001 extends StatelessWidget {
                     'BP Location:',
                     style: FormBuilderTextStyle.normal10style,
                   ),
-                  customWidth(12.w),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: StaticRadioWidget(
                         subQuestionWrapper: que.subQuestionWrappers[5]),
@@ -151,11 +157,8 @@ class Question10008001 extends StatelessWidget {
               padding: const EdgeInsets.only(left: 8.0),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 104.w,
-                    child: _getTextField(subQuestionWrappers[6]),
-                  ),
-                  customWidth(12.w),
+                  _capped(_shortField, _getTextField(subQuestionWrappers[6])),
+                  const SizedBox(width: 12),
                   Text(
                     'beats / minute',
                     style: FormBuilderTextStyle.normal10style,
@@ -178,13 +181,8 @@ class Question10008001 extends StatelessWidget {
               padding: const EdgeInsets.only(left: 8.0),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 104.w,
-                    child: _getTextField(
-                      subQuestionWrappers[9],
-                    ),
-                  ),
-                  customWidth(12.w),
+                  _capped(_shortField, _getTextField(subQuestionWrappers[9])),
+                  const SizedBox(width: 12),
                   Text(
                     'Breaths/Minute',
                     style: FormBuilderTextStyle.normal10style,
@@ -206,13 +204,8 @@ class Question10008001 extends StatelessWidget {
               padding: const EdgeInsets.only(left: 8.0),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 104.w,
-                    child: _getTextField(
-                      subQuestionWrappers[11],
-                    ),
-                  ),
-                  customWidth(12.w),
+                  _capped(_shortField, _getTextField(subQuestionWrappers[11])),
+                  const SizedBox(width: 12),
                   Text(
                     '%',
                     style: FormBuilderTextStyle.normal10style,

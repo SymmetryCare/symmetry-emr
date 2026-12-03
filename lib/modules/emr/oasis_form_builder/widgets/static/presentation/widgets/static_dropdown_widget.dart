@@ -18,7 +18,11 @@ class StaticDropdownWidget extends StatelessWidget {
   final SubQuestionWrapper subQuestionWrapper;
   final bool forceScrollAxis;
 
-  const StaticDropdownWidget({super.key, required this.subQuestionWrapper,  this.forceScrollAxis=false});
+  /// In the horizontal layout an empty title still reserves 4/9 of the width.
+  /// Set this when the caller draws its own label beside the dropdown.
+  final bool hideEmptyTitle;
+
+  const StaticDropdownWidget({super.key, required this.subQuestionWrapper,  this.forceScrollAxis=false, this.hideEmptyTitle = false});
 
   @override
   Widget build(BuildContext context) {
@@ -31,10 +35,11 @@ class StaticDropdownWidget extends StatelessWidget {
           return subQuestion.scrollAxisAlignment == OptionsAlignment.horizontal && (!isMobile || forceScrollAxis==true)
               ? Row(
                   children: [
-                    Expanded(
-                      flex: 4,
-                      child: getTitleWidget(context, subQuestion),
-                    ),
+                    if (!(hideEmptyTitle && subQuestion.title.isEmpty))
+                      Expanded(
+                        flex: 4,
+                        child: getTitleWidget(context, subQuestion),
+                      ),
                     Expanded(
                       flex: 5,
                       child: Column(

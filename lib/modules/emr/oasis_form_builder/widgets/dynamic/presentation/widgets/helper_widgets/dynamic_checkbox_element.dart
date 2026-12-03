@@ -55,9 +55,11 @@ class DynamicCheckboxElement extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.start,
               children: [
+                // Fixed logical px: ScreenUtil runs on a 360-wide design, so
+                // `20.w` was ~94 px on desktop and squeezed the label.
                 SizedBox(
-                  height: 20.h,
-                  width: 20.w,
+                  height: 24,
+                  width: 24,
                   child: AbsorbPointer(
                     absorbing: !enabled || (popupCode ?? '').isNotEmpty,
                     child: Checkbox(
@@ -82,6 +84,7 @@ class DynamicCheckboxElement extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (label.isNotEmpty) const SizedBox(width: 4),
                 if (label.isNotEmpty)
                   Flexible(
                     child: Html(

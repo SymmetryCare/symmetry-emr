@@ -6,6 +6,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/rehospitalization_risk_popup.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_tab_constants.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/em_dashboard_theme.dart';
@@ -15,7 +16,6 @@ import 'package:symmetry_emr/modules/emr/providers/emr_provider/emr_patient_prov
 import 'package:symmetry_emr/app/resources/theme_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_header_data.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 
 class PatientConstantHeader extends StatelessWidget {
   final EMRSelectedPatient patient;
@@ -191,11 +191,10 @@ class PatientConstantHeader extends StatelessWidget {
                             .map((tag) => Padding(
                           padding:
                           const EdgeInsets.only(right: 3),
-                          child: _tag(
-                              tag, _careTeamColor(tag), tag),
+                          child: CareTeamTagEMR(tag),
                         ))
                             .toList()
-                            : [_tag("—", Colors.grey, "No care team")],
+                            : [const CareTeamTagEMR("—", color: Colors.grey)],
                       ),
                       const SizedBox(height: AppSize.s5),
                     ],
@@ -351,7 +350,7 @@ class PatientConstantHeader extends StatelessWidget {
                             onTap: () {
                               showDialog(
                                 context: context,
-                                builder: (_) => const EMRUnderDevelopmentPopup(),
+                                builder: (_) => const PatientsCareAnalysisPopup(),
                               );
                             },
                           ),
@@ -409,31 +408,6 @@ class PatientConstantHeader extends StatelessWidget {
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
-
-  Color _careTeamColor(String tag) {
-    switch (tag.toUpperCase()) {
-      case 'RN':  return Colors.teal;
-      case 'PT':  return Colors.orange;
-      case 'OT':  return Colors.blue;
-      case 'SLP': return Colors.purple;
-      case 'HHA': return Colors.indigo;
-      case 'MSW': return Colors.green;
-      default:    return Colors.blueGrey;
-    }
-  }
-
-  Widget _tag(String label, Color color, String name) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      decoration: BoxDecoration(
-          color: color, borderRadius: BorderRadius.circular(3)),
-      child: Text(label,
-          style: const TextStyle(
-              color: Colors.white,
-              fontSize: FontSize.s10,
-              fontWeight: FontWeight.w600)),
-    );
-  }
 
   Widget _detailRow(String label, String value) {
     return Row(

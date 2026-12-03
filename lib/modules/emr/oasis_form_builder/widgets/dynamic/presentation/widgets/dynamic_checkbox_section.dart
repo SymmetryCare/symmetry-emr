@@ -31,7 +31,11 @@ class DynamicCheckBoxSection extends StatelessWidget {
                   }),
                 ])
               : LayoutBuilder(builder: (context, constraints) {
-                  final columnCount = Responsive.isMobile(context) ? 2 : 4;
+                  // Up to 4 columns, but never narrower than ~150 px so
+                  // labels like "Cramping" stay on one line in half-width cards.
+                  final maxColumns = Responsive.isMobile(context) ? 2 : 4;
+                  final columnCount =
+                      (constraints.maxWidth / 150).floor().clamp(1, maxColumns);
                   double itemWidth = (constraints.maxWidth / columnCount);
                   return  Wrap(
                           crossAxisAlignment: WrapCrossAlignment.start,
