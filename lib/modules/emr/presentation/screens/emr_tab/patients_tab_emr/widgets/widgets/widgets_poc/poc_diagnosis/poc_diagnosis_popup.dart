@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/dialogue_template.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -424,8 +425,22 @@ class _DiagnosisRow extends StatelessWidget {
         const SizedBox(width: AppSize.s6),
 
         // Info icon
-        Icon(Icons.info_outline,
-            size: AppSize.s16, color: ColorManager.blueprime),
+        IconButton(
+          tooltip: 'Details',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          icon: Icon(Icons.info_outline,
+              size: AppSize.s16, color: ColorManager.blueprime),
+          onPressed: () => showPocDetailsDialog(
+            context,
+            rows: [
+              MapEntry('Description', item.description),
+              MapEntry('ICD Code', item.icdCode),
+              MapEntry('Control Rating', item.controlRating),
+              MapEntry('Source', item.tag),
+            ],
+          ),
+        ),
 
         const SizedBox(width: AppSize.s6),
 

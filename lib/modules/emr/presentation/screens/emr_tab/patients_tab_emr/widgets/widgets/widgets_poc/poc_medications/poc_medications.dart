@@ -4,6 +4,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/drug_interaction_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/edit_allergies_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/medication_tablet_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/emr_theme_const.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
@@ -454,8 +455,23 @@ class _MedicationRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(
                   horizontal: AppPadding.p8, vertical: AppPadding.p8),
-              child: Icon(Icons.info_outline,
-                  size: AppSize.s16, color: ColorManager.blueprime),
+              child: IconButton(
+                tooltip: 'Details',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                icon: Icon(Icons.info_outline,
+                    size: AppSize.s16, color: ColorManager.blueprime),
+                onPressed: () => showPocDetailsDialog(
+                  context,
+                  rows: [
+                    MapEntry('Medication', item.name),
+                    MapEntry('Dose', item.dose),
+                    MapEntry('Frequency', item.frequency),
+                    MapEntry('Route', item.route),
+                    MapEntry('Special Instructions', item.specialInstructions),
+                  ],
+                ),
+              ),
             ),
           ],
         ),

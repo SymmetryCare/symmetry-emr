@@ -2,6 +2,60 @@ import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+// ── Shared details dialog for the ⓘ icons in POC rows ─────────────────────────
+Future<void> showPocDetailsDialog(
+  BuildContext context, {
+  required List<MapEntry<String, String>> rows,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(
+        'Details',
+        style: TextStyle(
+          fontSize: FontSize.s14,
+          fontWeight: FontWeight.w700,
+          color: ColorManager.darkgrey,
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final row in rows) ...[
+              Text(
+                row.key,
+                style: TextStyle(
+                  fontSize: FontSize.s11,
+                  fontWeight: FontWeight.w700,
+                  color: ColorManager.grey,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                row.value.isEmpty ? '-' : row.value,
+                style: TextStyle(
+                  fontSize: FontSize.s11,
+                  color: ColorManager.darkgrey,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+}
+
 // ── Data model for each row in SectionChildPocData ───────────────────────────
 class PocDataItem {
   final String text;
@@ -246,8 +300,20 @@ class SectionChildPocData extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: AppSize.s10),
-                                Icon(Icons.info_outline,
-                                    size: AppSize.s16, color: ColorManager.blueprime),
+                                IconButton(
+                                  tooltip: 'Details',
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  icon: Icon(Icons.info_outline,
+                                      size: AppSize.s16, color: ColorManager.blueprime),
+                                  onPressed: () => showPocDetailsDialog(
+                                    context,
+                                    rows: [
+                                      MapEntry('Details', item.text),
+                                      MapEntry('Effective', item.date),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
