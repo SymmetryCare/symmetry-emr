@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 import 'package:provider/provider.dart';
 
@@ -450,13 +451,6 @@ class _CorrectionRow extends StatefulWidget {
 
 class _CorrectionRowState extends State<_CorrectionRow> {
 
-  String get _initials {
-    final parts = widget.item.patient.name.trim().split(' ');
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    return parts.isNotEmpty && parts[0].isNotEmpty
-        ? parts[0][0].toUpperCase()
-        : '?';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -476,13 +470,10 @@ class _CorrectionRowState extends State<_CorrectionRow> {
             flex: 4,
             child: Row(
               children: [
-                CircleAvatar(
+                EmrAvatar(
+                  url: item.patient.ptImgUrl,
+                  name: item.patient.name,
                   radius: 20,
-                  backgroundColor: const Color(0xFFFFE0B2),
-                  child: Text(_initials,
-                      style: const TextStyle(
-                          color: Color(0xFFE65100),
-                          fontWeight: FontWeight.bold)),
                 ),
                 const SizedBox(width: AppSize.s10),
                 Expanded(

@@ -442,7 +442,15 @@ class PocDateTable extends StatelessWidget {
       message: 'Details',
       child: InkWell(
         customBorder: const CircleBorder(),
-        onTap: onInfo == null ? null : () => onInfo!(r),
+        onTap: () => onInfo != null
+            ? onInfo!(r)
+            : showPocDetailsDialog(
+                context,
+                rows: [
+                  MapEntry('Details', r.text),
+                  MapEntry('Effective', r.date),
+                ],
+              ),
         child: Icon(Icons.info_outline,
             size: IconSize.I20, color: ColorManager.blueprime),
       ),

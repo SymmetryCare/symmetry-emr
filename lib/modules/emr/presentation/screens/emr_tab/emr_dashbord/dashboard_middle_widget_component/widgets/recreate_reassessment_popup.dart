@@ -595,6 +595,14 @@ class _PatientCell extends StatelessWidget {
           (value) => value.isNotEmpty && value != '0',
           orElse: () => '',
         );
+    final imgUrl = [
+      row.patientRecord.imgUrl,
+      row.visit?.imgUrl,
+      patient?.imgUrl,
+    ].whereType<String>().firstWhere(
+          (value) => value.startsWith('http'),
+          orElse: () => '',
+        );
     return InkWell(
       onTap: onPressed,
       child: Padding(
@@ -602,11 +610,7 @@ class _PatientCell extends StatelessWidget {
             EdgeInsets.symmetric(horizontal: 19 * scale, vertical: 8 * scale),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 18 * scale,
-              backgroundColor: const Color(0xFFFBE6BE),
-              child: Text(EmrAvatar.initialsOf(name), style: _text(14 * scale)),
-            ),
+            EmrAvatar(url: imgUrl, name: name, radius: 20 * scale),
             SizedBox(width: 15 * scale),
             Expanded(
               child: Column(

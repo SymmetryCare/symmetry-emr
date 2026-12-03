@@ -169,7 +169,7 @@ class _LatePatient extends StatelessWidget {
           EdgeInsets.symmetric(horizontal: 17 * scale, vertical: 8 * scale),
       child: Row(
         children: [
-          _LateAvatar(name: row.name, radius: 17 * scale),
+          _LateAvatar(name: row.name, url: row.imgUrl, radius: 20 * scale),
           SizedBox(width: 14 * scale),
           Expanded(
             child: Column(

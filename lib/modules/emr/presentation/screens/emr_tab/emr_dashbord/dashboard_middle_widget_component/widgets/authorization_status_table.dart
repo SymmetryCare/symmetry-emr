@@ -289,14 +289,12 @@ class _PatientDetails extends StatelessWidget {
           EdgeInsets.symmetric(horizontal: 17 * scale, vertical: 8 * scale),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 17 * scale,
-            backgroundColor: const Color(0xFFFBE6BE),
-            child: Text(
-              EmrAvatar.initialsOf(name),
-              style: style.copyWith(
-                  fontSize: 14 * scale, fontWeight: FontWeight.w700),
-            ),
+          EmrAvatar(
+            url: row.imgUrl.startsWith('http')
+                ? row.imgUrl
+                : patient?.imgUrl ?? '',
+            name: name,
+            radius: 20 * scale,
           ),
           SizedBox(width: 14 * scale),
           Expanded(

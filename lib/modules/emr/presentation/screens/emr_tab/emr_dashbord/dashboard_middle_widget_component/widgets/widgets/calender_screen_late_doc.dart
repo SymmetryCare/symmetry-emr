@@ -466,7 +466,7 @@ class _LateCalendarState extends State<_LateCalendar>
                 ),
               ),
               SizedBox(width: 7 * scale),
-              _LateAvatar(name: row.name, radius: 13 * scale),
+              _LateAvatar(name: row.name, url: row.imgUrl, radius: 13 * scale),
               SizedBox(width: 8 * scale),
               Expanded(
                 child: Padding(

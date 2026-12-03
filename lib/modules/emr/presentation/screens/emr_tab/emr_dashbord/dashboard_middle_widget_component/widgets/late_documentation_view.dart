@@ -310,6 +310,9 @@ class _LateRow {
       : visit.patientName;
   String get mrn =>
       visit.mrn.isEmpty ? patient?.mrn?.toString() ?? '' : visit.mrn;
+  String get imgUrl => visit.imgUrl.startsWith('http')
+      ? visit.imgUrl
+      : patient?.imgUrl ?? '';
   String get diagnosis => patient?.primaryDiagnosis ?? '';
   String get insurance => patient?.insurance ?? '';
   String get searchText => [name, mrn, diagnosis, insurance, visit.visitType]
@@ -329,16 +332,14 @@ class _LateRow {
 }
 
 class _LateAvatar extends StatelessWidget {
-  const _LateAvatar({required this.name, required this.radius});
+  const _LateAvatar(
+      {required this.name, required this.url, required this.radius});
   final String name;
+  final String url;
   final double radius;
   @override
-  Widget build(BuildContext context) => CircleAvatar(
-        radius: radius,
-        backgroundColor: const Color(0xFFFBE6BE),
-        child: Text(EmrAvatar.initialsOf(name),
-            style: _label(radius * .75, weight: FontWeight.w700)),
-      );
+  Widget build(BuildContext context) =>
+      EmrAvatar(url: url, name: name, radius: radius);
 }
 
 class _LateProgress extends StatelessWidget {

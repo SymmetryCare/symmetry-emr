@@ -11,6 +11,7 @@ import 'widgets_poc/const_components.dart';
 import 'widgets_poc/poc_activities_permitted/poc_activities_permitted.dart';
 import 'widgets_poc/poc_advance_directives/poc_advance_directives.dart';
 import 'widgets_poc/poc_allergies/poc_allergies.dart';
+import 'widgets_poc/poc_current_view_dialog.dart';
 import 'widgets_poc/poc_diagnosis/poc_diagnosis_popup.dart';
 import 'widgets_poc/poc_discharge_planning/poc_discharge_planning.dart';
 import 'widgets_poc/poc_dme_supplies/poc_dme_supplies.dart';
@@ -112,8 +113,8 @@ class _PlanOfCareScreenState extends State<PlanOfCareScreen> {
           icon: Icons.visibility,
           text: 'View Current POC',
           width: 180,
-          // TODO(backend): open the current signed POC document once available.
-          onPressed: () {},
+          // TODO(backend): content is sample text until a current-POC API exists.
+          onPressed: () => showCurrentPocDialog(context, patientName: name),
         );
         final header = Padding(
           padding: EdgeInsets.fromLTRB(hPad, AppPadding.p10, hPad, AppPadding.p10),
@@ -511,8 +512,8 @@ class _PocDiagnosisTable extends StatelessWidget {
                   if (!stacked) _header(),
                   for (int i = 0; i < _rows.length; i++)
                     stacked
-                        ? _stackedRow(_rows[i], i == _rows.length - 1)
-                        : _row(_rows[i], i == _rows.length - 1),
+                        ? _stackedRow(context, _rows[i], i == _rows.length - 1)
+                        : _row(context, _rows[i], i == _rows.length - 1),
                 ],
               ),
             ),
@@ -551,11 +552,18 @@ class _PocDiagnosisTable extends StatelessWidget {
         style: _cellStyle,
       );
 
-  Widget _info() => Tooltip(
+  Widget _info(BuildContext context, _PocDiagnosisRow r) => Tooltip(
         message: 'Details',
         child: InkWell(
           customBorder: const CircleBorder(),
-          onTap: () {},
+          onTap: () => showPocDetailsDialog(
+            context,
+            rows: [
+              MapEntry('Diagnosis', r.title),
+              MapEntry('ICD-10', r.code),
+              MapEntry('Start', r.date),
+            ],
+          ),
           child: Icon(Icons.info_outline,
               size: IconSize.I24, color: ColorManager.blueprime),
         ),
@@ -567,7 +575,7 @@ class _PocDiagnosisTable extends StatelessWidget {
             : const Border(bottom: BorderSide(color: EmrC.line, width: 1.2)),
       );
 
-  Widget _row(_PocDiagnosisRow r, bool last) => Container(
+  Widget _row(BuildContext context, _PocDiagnosisRow r, bool last) => Container(
         decoration: _rowBorder(last),
         padding: const EdgeInsets.symmetric(
             horizontal: AppPadding.p16, vertical: AppPadding.p14),
@@ -583,12 +591,12 @@ class _PocDiagnosisTable extends StatelessWidget {
             Expanded(flex: _flexDate, child: Text(r.date, style: _cellStyle)),
             Expanded(
                 flex: _flexIcon,
-                child: Align(alignment: Alignment.centerRight, child: _info())),
+                child: Align(alignment: Alignment.centerRight, child: _info(context, r))),
           ],
         ),
       );
 
-  Widget _stackedRow(_PocDiagnosisRow r, bool last) => Container(
+  Widget _stackedRow(BuildContext context, _PocDiagnosisRow r, bool last) => Container(
         decoration: _rowBorder(last),
         padding: const EdgeInsets.fromLTRB(
             AppPadding.p16, AppPadding.p14, AppPadding.p12, AppPadding.p14),
@@ -613,7 +621,7 @@ class _PocDiagnosisTable extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSize.s8),
-            _info(),
+            _info(context, r),
           ],
         ),
       );
