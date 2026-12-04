@@ -131,16 +131,22 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
     if (result.success) _fetch(_tab, force: true);
   }
 
-  void _editAlert(ClinicianAlertData alert) {
-    // TODO(backend/design): no edit-alert popup exists yet; patchAlert() in
-    // alert_manager.dart is ready to call once one is designed.
+  Future<void> _openForm({ClinicianAlertData? alert}) async {
+    if (_override != null) return; // sample/test data: nothing to save to
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => AddAlertPopup(
+        ptId: widget.ptId,
+        alertType: _tab.apiType,
+        alert: alert,
+      ),
+    );
+    if (saved == true && mounted) _fetch(_tab, force: true);
   }
 
-  void _addAlert() {
-    // TODO: AddAlertPopup is still the old placeholder (no create-alert API);
-    // refresh this tab once it posts a real alert.
-    showDialog(context: context, builder: (_) => const AddAlertPopup());
-  }
+  void _editAlert(ClinicianAlertData alert) => _openForm(alert: alert);
+
+  void _addAlert() => _openForm();
 
   @override
   Widget build(BuildContext context) {

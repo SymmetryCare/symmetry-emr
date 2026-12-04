@@ -117,6 +117,57 @@ Future<List<AlertCategory>?> getAlertCategories({
   }
 }
 
+/// A visit a new visit alert can point at.
+class AlertVisitTarget {
+  final int visitId;
+  final String label; // "12/03/2026 · SN · Skilled Nursing Visit Note"
+  const AlertVisitTarget(this.visitId, this.label);
+}
+
+/// A discipline (employee type) on the patient's care team.
+class AlertDisciplineTarget {
+  final int disciplineId;
+  final String name;
+  final String? abbreviation;
+  const AlertDisciplineTarget(this.disciplineId, this.name, this.abbreviation);
+}
+
+class AlertTargets {
+  final List<AlertVisitTarget> visits;
+  final List<AlertDisciplineTarget> disciplines;
+  const AlertTargets(this.visits, this.disciplines);
+}
+
+/// GET /alert/ByPatient/:id/targets: the visits and disciplines the Add Alert
+/// form offers on the Visit / Discipline tabs. Null on failure.
+Future<AlertTargets?> getAlertTargets({
+  required BuildContext context,
+  required int patientId,
+}) async {
+  try {
+    final response = await Api(context).get(
+        path: ProfileSectonRepo.alertTargetsByPatient(patientId: patientId));
+    if (!_ok(response) || response.data is! Map) return null;
+    final data = (response.data['data'] as Map?) ?? const {};
+    return AlertTargets(
+      [
+        for (final v in (data['visits'] as List? ?? const []).whereType<Map>())
+          AlertVisitTarget(
+              (v['visit_id'] as num).toInt(), '${v['label'] ?? v['visit_id']}'),
+      ],
+      [
+        for (final d
+            in (data['disciplines'] as List? ?? const []).whereType<Map>())
+          AlertDisciplineTarget((d['discipline_id'] as num).toInt(),
+              '${d['discipline'] ?? ''}', d['abbreviation']?.toString()),
+      ],
+    );
+  } catch (e) {
+    debugPrint('getAlertTargets error: $e');
+    return null;
+  }
+}
+
 /// POST /alert. Creates an EMR patient alert (no `user_id`: the creator is the
 /// signed-in user). Heading, body, category and priority are required;
 /// `visitId` for visit alerts, `disciplineId` for discipline alerts.

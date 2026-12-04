@@ -108,6 +108,8 @@ class ProfileSectonRepo {
       '/alert/ByPatient/$patientId/counts';
 
   static const String alertCategories = '/alert/categories';
+  static String alertTargetsByPatient({required int patientId}) =>
+      '/alert/ByPatient/$patientId/targets';
   static const String createAlert = '/alert';
 
   static String resolveAlert({required int alertId}) => '/alert/$alertId/resolve';
