@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:symmetry_emr/app/services/api/managers/auth/auth_manager.dart';
 import 'package:symmetry_emr/app/constants/app_config.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -23,6 +25,31 @@ class TabUpdatePass extends StatefulWidget {
 }
 
 class _TabUpdatePassState extends State<TabUpdatePass> {
+
+  /// Password reset worked: say so, then go to sign in.
+  void _showPasswordUpdated() {
+    showDialog(
+      context: context,
+      builder: (_) => const StatusPopup(
+        kind: StatusKind.success,
+        title: 'Password updated',
+        message: 'Your password has been reset. Sign in with your new password.',
+        buttonText: 'Continue to sign in',
+        autoClose: Duration.zero,
+      ),
+    ).then((_) {
+      if (!mounted) return;
+      Navigator.push(context, MaterialPageRoute(builder: (context) => const LoginScreen()));
+    });
+  }
+
+  void _showPasswordError(String message) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (_) => StatusPopup.problem(message, title: "Couldn't update password"),
+    );
+  }
   final TextEditingController controllerNew = TextEditingController();
   final TextEditingController controllerConfirm = TextEditingController();
   TextEditingController newPasswordController = TextEditingController();
@@ -232,145 +259,19 @@ class _TabUpdatePassState extends State<TabUpdatePass> {
                                   _isUpdatingPassword = true;
                                 });
                                 try {
-                                  await AuthManager().confirmPassword(
+                                  final response = await AuthManager().confirmPassword(
                                       widget.email,
                                       widget.otp,
                                       controllerNew.text,
                                       context);
                                   print('${widget.email}');
-                                  print('${controllerNew.text}');
-                                  showDialog(
-                                    context: context,
-                                    builder: (BuildContext context) {
-                                      return AlertDialog(
-                                        backgroundColor:
-                                        ColorManager.white,
-                                        content: Container(
-                                          padding: const EdgeInsets.only(
-                                              top: AppPadding.p25),
-                                          height: AppSize.s300,
-                                          width: AppSize.s400,
-                                          child: Column(
-                                            mainAxisAlignment:
-                                            MainAxisAlignment
-                                                .spaceEvenly,
-                                            crossAxisAlignment:
-                                            CrossAxisAlignment
-                                                .center,
-                                            children: [
-                                              Image.asset(
-                                                'images/upload.png',
-                                                width: AppSize.s120,
-                                                height: AppSize.s120,
-                                              ),
-                                              Text(
-                                                AppString
-                                                    .successfully,
-                                                style:
-                                                CustomTextStylesCommon
-                                                    .commonStyle(
-                                                  color: ColorManager
-                                                      .darkgrey,
-                                                  fontSize:
-                                                  FontSize.s30,
-                                                  fontWeight:
-                                                  FontWeight.w800,
-                                                ),
-                                              ),
-                                              Text(
-                                                AppString
-                                                    .resetsuccessfully,
-                                                style:
-                                                CustomTextStylesCommon
-                                                    .commonStyle(
-                                                  color: ColorManager
-                                                      .darkgrey,
-                                                  fontSize:
-                                                  FontSize.s14,
-                                                  fontWeight:
-                                                  FontWeight.w500,
-                                                ),
-                                              ),
-                                              CustomButton(
-                                                width: AppSize.s181,
-                                                height: AppSize.s45,
-                                                text: AppString.continuebutton,
-                                                style: CustomTextStylesCommon.commonStyle(
-                                                  fontSize: FontSize.s12,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: ColorManager.white,
-                                                ),
-                                                borderRadius: 24,
-                                                onPressed: () {
-                                                  Navigator.push(
-                                                    context,
-                                                    MaterialPageRoute(
-                                                        builder:
-                                                            (context) =>
-                                                            const LoginScreen()),
-                                                  );
-                                                },
-                                              )
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  );
+                                  if (response.success) {
+                                    _showPasswordUpdated();
+                                  } else {
+                                    _showPasswordError(response.message);
+                                  }
                                 } catch (e) {
-                                  AlertDialog(
-                                    backgroundColor:
-                                    ColorManager.white,
-                                    content: Container(
-                                      padding: const EdgeInsets.only(
-                                          top: AppPadding.p10),
-                                      height: AppSize.s300,
-                                      width: AppSize.s400,
-                                      child: Column(
-                                        mainAxisAlignment:
-                                        MainAxisAlignment
-                                            .spaceEvenly,
-                                        crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                        children: [
-                                          const Text(
-                                            AppString
-                                                .threetimepasscanchange,
-                                            style: TextStyle(
-                                              fontSize: FontSize.s30,
-                                              color:
-                                              Color(0xff686464),
-                                              fontWeight:
-                                              FontWeight.w700,
-                                            ),
-                                          ),
-                                          Text(
-                                            AppString.cannotchangepass,
-                                            style: CustomTextStylesCommon.commonStyle(
-                                              color: ColorManager.darkgrey,
-                                              fontSize: FontSize.s14,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                          CustomButton(
-                                            width: AppSize.s181,
-                                            height: AppSize.s45,
-                                            text: AppString
-                                                .continuebutton,
-                                            borderRadius: 24,
-                                            onPressed: () {
-                                              Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                    builder: (context) =>
-                                                        const LoginScreen()),
-                                              );
-                                            },
-                                          )
-                                        ],
-                                      ),
-                                    ),
-                                  );
+                                  _showPasswordError(friendlyApiError(e));
                                   print(
                                       'Error occurred while confirming password: $e');
                                   // Handle error

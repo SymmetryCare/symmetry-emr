@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -103,12 +104,15 @@ class _DailySummaryPopupState extends State<DailySummaryPopup> {
       height: 320,
       title: 'Daily Summary',
       body: [
-        if (_isLoading)
-          const SizedBox(
+        EmrLoadSwitch(
+          loading: _isLoading,
+          skeleton: const SizedBox(
             height: 200,
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else ...[
+            child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 4, padding: EdgeInsets.zero),
+          ),
+          builder: (_) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
 
           // ── Header row ─────────────────────────────────────────────────
           Padding(
@@ -200,6 +204,8 @@ class _DailySummaryPopupState extends State<DailySummaryPopup> {
             ),
           ),
         ],
+          ),
+        ),
       ],
     );
   }

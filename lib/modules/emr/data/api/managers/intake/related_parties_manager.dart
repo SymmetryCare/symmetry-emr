@@ -1,10 +1,10 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/cupertino.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_demographics/demographics_dropdown_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_demographics/related_parties_data.dart';
 // removed in extraction: import '../../../../../../presentation/screens/scheduler_model/sm_Intake/widgets/intake_demographics/widgets/patients_related_party/post_model.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/intake/relatedParties_repo.dart';
 
@@ -140,7 +140,7 @@ Future<ApiData> addPatientEmergencyContact(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -170,7 +170,7 @@ Future<ApiData> deletePatientEmergencyContact(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -234,7 +234,7 @@ Future<ApiData> addPatientRepresent(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 Future<ApiData> deletePatientRepresent(
@@ -264,7 +264,7 @@ Future<ApiData> deletePatientRepresent(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 /// Role dropdown
@@ -460,6 +460,6 @@ Future<ApiData> addPatientRepresentative(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }

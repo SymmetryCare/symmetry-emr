@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/setting_profile_data/my_earning_data.dart';
@@ -59,9 +60,10 @@ class _MyEarningScreenState extends State<MyEarningScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ScrollConfiguration(
+      body: EmrLoadSwitch(
+          loading: _isLoading,
+          skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 8, padding: EdgeInsets.symmetric(horizontal: 30, vertical: 16)),
+          builder: (_) => ScrollConfiguration(
         behavior: const ScrollBehavior().copyWith(scrollbars: false),
         child: SingleChildScrollView(
           child: Padding(
@@ -267,7 +269,7 @@ class _MyEarningScreenState extends State<MyEarningScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -381,18 +383,16 @@ class VisitTile extends StatelessWidget {
               width: 48,
               height: 48,
               child: avatarUrl.isNotEmpty
-                  ? Image.network(
-                avatarUrl,
-                width: 48,
-                height: 48,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Image.asset(
-                  'images/profilepic.png',
-                  width: 48,
-                  height: 48,
-                  fit: BoxFit.cover,
-                ),
-              )
+                  ? EmrFadeInImage(
+                  url: avatarUrl,
+                  size: 48,
+                  error: Image.asset(
+                    'images/profilepic.png',
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                  ),
+                )
                   : Image.asset(
                 'images/profilepic.png',
                 width: 48,

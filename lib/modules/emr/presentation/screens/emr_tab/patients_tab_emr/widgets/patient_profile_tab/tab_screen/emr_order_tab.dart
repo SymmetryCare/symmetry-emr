@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -274,25 +275,10 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                   FutureBuilder<String>(
                                     future: _extractedTextFuture,
                                     builder: (context, snapshot) {
-                                      if (snapshot.connectionState ==
-                                          ConnectionState.waiting) {
-                                        return Padding(
-                                          padding:
-                                          const EdgeInsets.symmetric(
-                                              vertical: 50),
-                                          child: Center(
-                                            child: SizedBox(
-                                              height: 25,
-                                              width: 25,
-                                              child:
-                                              CircularProgressIndicator(
-                                                color: ColorManager
-                                                    .blueprime,
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      }
+                                      return EmrLoadSwitch(
+                                        loading: snapshot.connectionState == ConnectionState.waiting,
+                                        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 5, height: 140),
+                                        builder: (context) {
                                       if (snapshot.data!.isEmpty) {
                                         return Padding(
                                           padding:
@@ -337,6 +323,8 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                           ),
                                         ),
                                       );
+                                        },
+                                      );
                                     },
                                   ),
                                   const SizedBox(height: 100),
@@ -359,16 +347,10 @@ class _EmrOrderTabState extends State<EmrOrderTab>
           child: FutureBuilder<List<PatientOrderData>>(
             future: _orderFuture,
             builder: (context, snapshotPatient) {
-              if (snapshotPatient.connectionState ==
-                  ConnectionState.waiting) {
-                return SizedBox(
-                  height: 300,
-                  child: Center(
-                    child: CircularProgressIndicator(
-                        color: ColorManager.blueprime),
-                  ),
-                );
-              }
+              return EmrLoadSwitch(
+                loading: snapshotPatient.connectionState == ConnectionState.waiting,
+                skeleton: const Padding(padding: EdgeInsets.symmetric(horizontal: 35), child: Row(children: [Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)), Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)), Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300))])),
+                builder: (context) {
               if (snapshotPatient.hasError) {
                 return const SizedBox(
                   height: 300,
@@ -575,14 +557,10 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                     _clinicalInReferralsFuture,
                                                     builder: (context,
                                                         snapshot) {
-                                                      if (snapshot
-                                                          .connectionState ==
-                                                          ConnectionState
-                                                              .waiting) {
-                                                        return const Center(
-                                                            child:
-                                                            CircularProgressIndicator());
-                                                      }
+                                                      return EmrLoadSwitch(
+                                                        loading: snapshot.connectionState == ConnectionState.waiting,
+                                                        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 3, height: 90, padding: EdgeInsets.all(12)),
+                                                        builder: (context) {
                                                       if (snapshot
                                                           .hasError ||
                                                           !snapshot
@@ -692,6 +670,8 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                             );
                                                           },
                                                         ),
+                                                      );
+                                                        },
                                                       );
                                                     },
                                                   ),
@@ -1012,16 +992,10 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                           _streamDiagnosis.add(data);
                                         }).catchError((error) {});
 
-                                        if (snapshotDiagnosis
-                                            .connectionState ==
-                                            ConnectionState.waiting) {
-                                          return Center(
-                                            child:
-                                            CircularProgressIndicator(
-                                                color: ColorManager
-                                                    .blueprime),
-                                          );
-                                        }
+                                        return EmrLoadSwitch(
+                                          loading: snapshotDiagnosis.connectionState == ConnectionState.waiting,
+                                          skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 2, height: 160),
+                                          builder: (context) {
 
                                         // Guard empty
                                         if (!snapshotDiagnosis.hasData ||
@@ -1165,6 +1139,8 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                             );
                                           },
                                         );
+                                          },
+                                        );
                                       },
                                     ),
                                   ),
@@ -1232,12 +1208,10 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                     FutureBuilder<List<SpacialOrderData>>(
                                       future: _specialOrderFuture,
                                       builder: (context, snapshot) {
-                                        if (snapshot.connectionState ==
-                                            ConnectionState.waiting) {
-                                          return const Center(
-                                              child:
-                                              CircularProgressIndicator());
-                                        }
+                                        return EmrLoadSwitch(
+                                          loading: snapshot.connectionState == ConnectionState.waiting,
+                                          skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 3, height: 80, padding: EdgeInsets.symmetric(vertical: 8)),
+                                          builder: (context) {
                                         if (snapshot.hasError) {
                                           return const Text(
                                               'Failed to load special orders.');
@@ -1295,6 +1269,8 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                             );
                                           }).toList(),
                                         );
+                                          },
+                                        );
                                       },
                                     ),
                                     const Padding(
@@ -1311,6 +1287,8 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                         ],
                       ),
                   );
+                },
+              );
                 },
               );
             },

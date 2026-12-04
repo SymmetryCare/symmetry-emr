@@ -904,9 +904,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
         future: visitDataFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(
-              child: CircularProgressIndicator(color: ColorManager.blueprime),
-            );
+            return const EmrDialogLoading(width: 400, height: 420, kind: EmrSkeleton.lines, count: 5);
           }
           if (!snapshot.hasData || snapshot.hasError) {
             return Center(

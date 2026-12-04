@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/pending_visit_notes_model.dart';
@@ -172,9 +173,10 @@ class _PendingVisitNotesTabState extends State<PendingVisitNotesTab> {
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    return EmrLoadSwitch(
+      loading: _isLoading,
+      skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6, padding: EdgeInsets.zero),
+      builder: (context) {
 
     if (_errorMessage != null) {
       return Center(
@@ -213,6 +215,8 @@ class _PendingVisitNotesTabState extends State<PendingVisitNotesTab> {
           return _VisitCard(visit: _visits[index]);
         },
       ),
+    );
+      },
     );
   }
 
@@ -337,18 +341,16 @@ class _VisitCard extends StatelessWidget {
                       backgroundColor: Colors.transparent,
                       child: ClipOval(
                         child: hasImage
-                            ? Image.network(
-                          visit.imageUrl,
-                          width: 44,
-                          height: 44,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Image.asset(
-                            'images/profilepic.png',
-                            width: 44,
-                            height: 44,
-                            fit: BoxFit.cover,
-                          ),
-                        )
+                            ? EmrFadeInImage(
+                            url: visit.imageUrl,
+                            size: 44,
+                            error: Image.asset(
+                              'images/profilepic.png',
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                            ),
+                          )
                             : Image.asset(
                           'images/profilepic.png',
                           width: 44,

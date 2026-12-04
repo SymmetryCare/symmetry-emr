@@ -23,6 +23,7 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_da
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/pending_forms_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/constant_widgets/dashboard_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_calender_screen.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 class ScheduleVisitDetails extends StatefulWidget {
   final int visitId;
@@ -73,9 +74,7 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
         future: visitPrefillFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(
-              child: CircularProgressIndicator(color: ColorManager.blueprime),
-            );
+            return const EmrDialogLoading(width: 400, height: 420, kind: EmrSkeleton.lines, count: 5);
           }
           if (!snapshot.hasData || snapshot.hasError) {
             return Center(
@@ -423,13 +422,6 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -461,8 +453,13 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
 
           const SizedBox(height: 10),
 
+          // While the visit loads: skeleton + blue progress line (RIS
+          // style); the top bar stays live so Back works meanwhile.
           Expanded(
-            child: Row(
+            child: EmrLoadSwitch(
+              loading: _isLoading,
+              skeleton: const EmrVisitDetailsShimmer(),
+              builder: (context) => Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // ── LEFT PANEL ───────────────────────────────────────────
@@ -492,14 +489,10 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
                                           ClipOval(
                                             child: (_patient?.imageUrl ?? '')
                                                 .isNotEmpty
-                                                ? Image.network(
-                                              _patient!.imageUrl,
-                                              height: 56,
-                                              width: 56,
-                                              fit: BoxFit.cover,
-                                              errorBuilder:
-                                                  (_, __, ___) =>
-                                                  CircleAvatar(
+                                                ? EmrFadeInImage(
+                                              url: _patient!.imageUrl,
+                                              size: 56,
+                                              error: CircleAvatar(
                                                     radius: 28,
                                                     backgroundColor:
                                                     Colors.transparent,
@@ -967,24 +960,13 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
 
                                 // ── Loading overlay ───────────────────
                                 if (_mapRouteLoading)
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.7),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Center(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: ColorManager.blueprime,
-                                          ),
-                                          const SizedBox(height: 8),
-                                          const Text('Loading route...',
-                                              style:
-                                              TextStyle(fontSize: 12)),
-                                        ],
+                                  Positioned.fill(
+                                    child: Opacity(
+                                      opacity: 0.85,
+                                      child: EmrLoadSwitch(
+                                        loading: true,
+                                        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.block, padding: EdgeInsets.zero),
+                                        builder: (_) => const SizedBox(),
                                       ),
                                     ),
                                   ),
@@ -1094,6 +1076,7 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
                   ),
                 ),
               ],
+            ),
             ),
           ),
         ]),

@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -591,7 +592,7 @@ Future<ApiData> patchEmployeeEdit({
     );
   } catch (e) {
     print("Error: $e");
-    return ApiData(statusCode: 500, success: false, message: "Server error");
+    return ApiData(statusCode: 500, success: false, message: friendlyApiError(e));
   }
 }
 

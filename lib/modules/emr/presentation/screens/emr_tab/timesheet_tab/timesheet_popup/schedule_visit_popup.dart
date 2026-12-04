@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:flutter/material.dart';
 
@@ -41,13 +42,14 @@ class _ScheduledVisitsPopupState extends State<ScheduledVisitsPopup> {
       height: 350,
       title: 'Scheduled Visits',
       body: [
-        if (_isLoading)
-          const SizedBox(
+        EmrLoadSwitch(
+          loading: _isLoading,
+          skeleton: const SizedBox(
             height: 200,
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (_visits.isEmpty)
-          const SizedBox(
+            child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 3, padding: EdgeInsets.zero),
+          ),
+          builder: (_) => _visits.isEmpty
+          ? const SizedBox(
             height: 200,
             child: Center(
               child: Text(
@@ -56,8 +58,7 @@ class _ScheduledVisitsPopupState extends State<ScheduledVisitsPopup> {
               ),
             ),
           )
-        else
-          SizedBox(
+          : SizedBox(
             height: 260,
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
@@ -71,6 +72,7 @@ class _ScheduledVisitsPopupState extends State<ScheduledVisitsPopup> {
               ),
             ),
           ),
+        ),
       ],
     );
   }

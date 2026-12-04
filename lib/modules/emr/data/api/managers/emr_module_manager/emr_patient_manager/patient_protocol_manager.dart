@@ -1,8 +1,8 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_protocol_model.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/base64/encode_decode_base64.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/emr_repository/emr_patient_repo/patient_protocol_repo.dart';
@@ -110,7 +110,7 @@ Future<ApiData> postPatientProtocol({
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -139,6 +139,6 @@ Future<ApiData> uploadPatientProtocolDocument({
     }
   } catch (e) {
     print("uploadPatientProtocolDocument error: $e");
-    return ApiData(statusCode: 404, success: false, message: AppString.somethingWentWrong);
+    return ApiData(statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }

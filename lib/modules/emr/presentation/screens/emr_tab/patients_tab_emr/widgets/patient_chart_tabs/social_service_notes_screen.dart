@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/patients_data_summary_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/const_form_tap.dart';
 import 'package:provider/provider.dart';
@@ -75,12 +76,13 @@ class _SocialServiceNotesScreenState extends State<SocialServiceNotesScreen> {
                 const SizedBox(height: AppSizeConst.A20),
 
                 // ── loading / empty / list ──
-                if (_isLoading)
-                  const Center(child: Padding(
-                    padding:  EdgeInsets.symmetric(vertical: AppPadding.p50),
-                    child: CircularProgressIndicator(),
-                  ))
-                else if (_emrData == null || _emrData!.data.isEmpty)
+                EmrLoadSwitch(
+                  loading: _isLoading,
+                  skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 4, height: 280, padding: EdgeInsets.zero),
+                  builder: (context) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                if (_emrData == null || _emrData!.data.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: AppPadding.p50),
                     child: Center(child: Text('No records found!',
@@ -100,6 +102,8 @@ class _SocialServiceNotesScreenState extends State<SocialServiceNotesScreen> {
                       },),
                     ),
                   ),
+                  ]),
+                ),
               ],
             ),
           ),

@@ -15,6 +15,7 @@ import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/app_
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/side_drawer/side_drawer.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/side_drawer/side_drawer_item.dart';
 import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
@@ -233,14 +234,15 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
           ),
         ),
       ),
-      body: isLoading || loadError != null
+      body: EmrLoadSwitch(
+        loading: isLoading,
+        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 10, padding: EdgeInsets.all(24)),
+        builder: (context) => loadError != null
           ? Center(
-              child: isLoading
-                  ? const CircularProgressIndicator()
-                  : Column(
+              child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(loadError!, textAlign: TextAlign.center),
+                        Text(loadError, textAlign: TextAlign.center),
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -345,6 +347,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
                 ],
               ),
             ),
+      ),
     );
   }
 

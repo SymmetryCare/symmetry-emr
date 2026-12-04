@@ -1,5 +1,5 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/material.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/new_visit_request_data.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
@@ -113,7 +113,7 @@ Future<ApiData> approveAllVisits(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -148,7 +148,7 @@ Future<ApiData> approveAllVisits(
 //     return ApiData(
 //       statusCode: 404,
 //       success: false,
-//       message: AppString.somethingWentWrong,
+//       message: friendlyApiError(e),
 //     );
 //   }
 // }
@@ -187,7 +187,7 @@ Future<ApiData> approveAllVisits(
 //     return ApiData(
 //       statusCode: 404,
 //       success: false,
-//       message: AppString.somethingWentWrong,
+//       message: friendlyApiError(e),
 //     );
 //   }
 // }
@@ -234,7 +234,7 @@ Future<ApiData> rejectVisit(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -283,7 +283,7 @@ Future<ApiData> approveVisitForDifferentDay(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -326,7 +326,7 @@ Future<ApiData> approveRejectedVisit(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }

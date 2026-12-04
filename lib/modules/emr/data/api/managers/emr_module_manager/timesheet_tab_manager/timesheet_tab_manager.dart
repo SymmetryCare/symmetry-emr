@@ -1,7 +1,7 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/emr_repository/timesheet_repo.dart';
 
@@ -150,7 +150,7 @@ Future<ApiData> postClinicianEvent({
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }

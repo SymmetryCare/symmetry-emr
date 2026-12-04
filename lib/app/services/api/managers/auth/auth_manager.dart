@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
@@ -99,7 +100,7 @@ class AuthManager {
       // True exception (no network, timeout, bad JSON) — no HTTP status exists
       return ApiData(
         success: false,
-        message: AppString.somethingWentWrong,
+        message: friendlyApiError(e),
         statusCode: 500,
       );
     }
@@ -192,7 +193,7 @@ class AuthManager {
       return ApiData(
           statusCode: 404,
           success: false,
-          message: AppString.somethingWentWrong);
+          message: friendlyApiError(e));
     }
   }
 
@@ -218,7 +219,7 @@ class AuthManager {
       return ApiData(
           statusCode: 404,
           success: false,
-          message: AppString.somethingWentWrong);
+          message: friendlyApiError(e));
     }
   }
 
@@ -266,7 +267,7 @@ class AuthManager {
       return ApiData(
         statusCode: 500,
         success: false,
-        message: AppString.somethingWentWrong,
+        message: friendlyApiError(e),
       );
     }
   }
@@ -367,7 +368,7 @@ class AuthManager {
       return ApiData(
           statusCode: 404,
           success: false,
-          message: AppString.somethingWentWrong);
+          message: friendlyApiError(e));
     }
   }
 

@@ -7,6 +7,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_datefield_widget.dart';
 import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
@@ -35,9 +36,10 @@ class _Question10032008DateState extends State<Question10032008Date> {
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
-    return isLoading
-        ? const Center(child: CircularProgressIndicator())
-        : ChangeNotifierProvider<QuestionWrapper>.value(
+    return EmrLoadSwitch(
+        loading: isLoading,
+        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 2, height: 70, padding: EdgeInsets.zero),
+        builder: (context) => ChangeNotifierProvider<QuestionWrapper>.value(
             value: widget.questionWrapper,
             child: Consumer<QuestionWrapper>(builder:
                 (BuildContext context, questionWrapper, Widget? child) {
@@ -104,7 +106,8 @@ class _Question10032008DateState extends State<Question10032008Date> {
                 ],
               );
             }),
-          );
+          ),
+    );
   }
 
   Future<void> loadEmployeeTypes() async {

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/intake/all_intake_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_demographics/demographic_patient_data.dart';
@@ -146,18 +148,9 @@ class _PatientFormsPageState extends State<PatientFormsPage> {
     if (patientFormId <= 0) {
       showDialog(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: ColorManager.white,
-          title: const Text('Couldn\'t open form',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          content: const Text('This form has no saved data to open yet.',
-              style: TextStyle(fontSize: 13)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text('OK', style: TextStyle(color: ColorManager.blueprime)),
-            ),
-          ],
+        builder: (_) => const StatusPopup.warning(
+          'This form has no saved data to open yet.',
+          title: "Couldn't open form",
         ),
       );
       return;
@@ -298,14 +291,14 @@ class _PatientFormsPageState extends State<PatientFormsPage> {
                   style: AllNoDataAvailable.customTextStyle(context),),
                 ),
               )
-            else if (_isFormsLoading && _isUserSelection)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.only(top: 40),
-                  child: CircularProgressIndicator(),
-                ),
-              )
-            else if (_filledForms.isEmpty)
+            else
+              EmrLoadSwitch(
+                loading: _isFormsLoading && _isUserSelection,
+                skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 10, height: 320, padding: EdgeInsets.only(top: 20)),
+                builder: (context) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+            if (_filledForms.isEmpty)
                 Center(child: Padding(
                   padding: const EdgeInsets.only(top: AppPadding.p50),
                   child: Text('No filled forms found!',
@@ -364,6 +357,8 @@ class _PatientFormsPageState extends State<PatientFormsPage> {
                     const Expanded(flex: 1, child: SizedBox()),
                   ],
                 ),
+                  ]),
+              ),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/patients_data_summary_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
@@ -188,12 +189,10 @@ class _PatientDataScreenState extends State<PatientDataScreen> {
   Widget build(BuildContext context) {
     return Container(
       color: ColorManager.white,
-      child: _isLoading
-          ?  Center(child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 100),
-        child: CircularProgressIndicator(color: ColorManager.blueprime,),
-      ))
-          : Padding(
+      child: EmrLoadSwitch(
+          loading: _isLoading,
+          skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 5, height: 300, padding: EdgeInsets.all(AppPadding.p20)),
+          builder: (context) => Padding(
         padding: const EdgeInsets.all(AppPadding.p20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,6 +268,7 @@ class _PatientDataScreenState extends State<PatientDataScreen> {
             }),
           ],
         ),
+      ),
       ),
     );
   }

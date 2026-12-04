@@ -1,7 +1,7 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/hr_module_repository/manage_emp/manage_emp_repo.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
@@ -178,7 +178,7 @@ Future<ApiData> addEquipment(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -213,6 +213,6 @@ Future<ApiData> updateEquipmentStatusPatch(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }

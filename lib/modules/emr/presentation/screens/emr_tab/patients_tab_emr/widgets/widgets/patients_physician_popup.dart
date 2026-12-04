@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -49,14 +50,10 @@ class _PatientsPhysicianPopupState extends State<PatientsPhysicianPopup> {
           FutureBuilder<List<PatientPhysicianModel>>(
             future: _physiciansFuture,
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSize.s150),
-                  child:  Center(child: CircularProgressIndicator(
-                    color: ColorManager.blueprime,
-                  )),
-                );
-              }
+              return EmrLoadSwitch(
+                loading: snapshot.connectionState == ConnectionState.waiting,
+                skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 3, height: 240),
+                builder: (context) {
 
               if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
                 return SizedBox(
@@ -75,6 +72,7 @@ class _PatientsPhysicianPopupState extends State<PatientsPhysicianPopup> {
                   imageUrl: p.profileUrl.phyUrl,
                 )).toList(),
               );
+              });
             },
           ),
         ],
@@ -128,12 +126,10 @@ class _PhysicianRow extends StatelessWidget {
       backgroundColor: Colors.transparent,
       child: ClipOval(
         child: imageUrl.isNotEmpty
-            ? Image.network(
-                imageUrl,
-                width: 48,
-                height: 48,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Image.asset(
+            ? EmrFadeInImage(
+                url: imageUrl,
+                size: 48,
+                error: Image.asset(
                   'images/profilepic.png',
                   width: 48,
                   height: 48,

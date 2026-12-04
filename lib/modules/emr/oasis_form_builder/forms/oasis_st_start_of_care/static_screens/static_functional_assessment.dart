@@ -14,6 +14,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/overla
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/model/question_data_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/dynamic_question.dart';
 import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
@@ -73,16 +74,10 @@ class _StaticFunctionalAssessmentState
           future: _formFuture,
           builder: (context, snap) {
             print(snap.connectionState);
-            if (snap.connectionState == ConnectionState.waiting) {
-              return const Center(child: Text('Loading Questions...'));
-              /* return const Center(
-                child: SizedBox(
-                  height: 50,
-                  width: 50,
-                  child: CircularProgressIndicator(),
-                ),
-              );*/
-            }
+            return EmrLoadSwitch(
+              loading: snap.connectionState == ConnectionState.waiting,
+              skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 8),
+              builder: (context) {
             if (snap.hasData) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,6 +242,8 @@ class _StaticFunctionalAssessmentState
             } else {
               return const Center(child: Text("Error"));
             }
+              },
+            );
           }),
     );
   }

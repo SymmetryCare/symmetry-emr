@@ -1,8 +1,8 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:symmetry_emr/app/constants/app_config.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/hr_module_repository/manage_emp/upload_repo.dart';
 import 'package:symmetry_emr/app/services/base64/encode_decode_base64.dart';
@@ -53,7 +53,7 @@ Future<ApiData> uploadDocuments({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -107,7 +107,7 @@ Future<ApiData> patchEmployeeBase64Documents({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -226,7 +226,7 @@ Future<ApiData> patchEmployeeDocuments({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -304,7 +304,7 @@ Future<ApiData> deleteEmployeeDocuments({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 

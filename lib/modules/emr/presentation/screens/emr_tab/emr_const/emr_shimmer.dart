@@ -995,3 +995,432 @@ class EmrWeekShimmer extends StatelessWidget {
     });
   }
 }
+
+/// Skeleton for the Visit Details screen (dashboard "Today's Visits" row and
+/// calendar visit): patient row, address line, discipline tabs, the visit
+/// block and clinician cards on the left; the map and the three action
+/// buttons on the right. Same paddings and flexes as the real screen so
+/// nothing jumps when the data arrives.
+class EmrVisitDetailsShimmer extends StatelessWidget {
+  const EmrVisitDetailsShimmer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return EmrSkeletonFit(
+      child: EmrShimmer(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // ── Left panel ──
+          Expanded(
+            flex: 6,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 40, right: 20),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                // Patient row: avatar + name lines, badges, phone, date/time.
+                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  Expanded(
+                    flex: 3,
+                    child: Row(children: [
+                      const EmrShimmerBox(height: 56, circle: true),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                          FractionallySizedBox(widthFactor: 0.75, child: EmrShimmerBox(height: 12)),
+                          SizedBox(height: 7),
+                          FractionallySizedBox(widthFactor: 0.9, child: EmrShimmerBox(height: 9)),
+                          SizedBox(height: 6),
+                          FractionallySizedBox(widthFactor: 0.45, child: EmrShimmerBox(height: 8)),
+                          SizedBox(height: 5),
+                          FractionallySizedBox(widthFactor: 0.6, child: EmrShimmerBox(height: 8)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: const [
+                      EmrShimmerBox(width: 30, height: 18, radius: 4),
+                      SizedBox(width: 6),
+                      EmrShimmerBox(width: 30, height: 18, radius: 4),
+                    ]),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                      FractionallySizedBox(widthFactor: 0.7, child: EmrShimmerBox(height: 8)),
+                      SizedBox(height: 7),
+                      FractionallySizedBox(widthFactor: 0.85, child: EmrShimmerBox(height: 11)),
+                    ]),
+                  ),
+                  Expanded(
+                    flex: 4,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                      FractionallySizedBox(widthFactor: 0.35, child: EmrShimmerBox(height: 9)),
+                      SizedBox(height: 7),
+                      FractionallySizedBox(widthFactor: 0.5, child: EmrShimmerBox(height: 10)),
+                    ]),
+                  ),
+                ]),
+                const SizedBox(height: 22),
+
+                // Address · zone · charge · episode · in zone · chat.
+                Row(children: const [
+                  EmrShimmerBox(height: 13, circle: true),
+                  SizedBox(width: 6),
+                  Expanded(flex: 5, child: EmrShimmerBox(height: 9)),
+                  SizedBox(width: 14),
+                  Expanded(flex: 1, child: EmrShimmerBox(height: 9)),
+                  SizedBox(width: 14),
+                  Expanded(flex: 1, child: EmrShimmerBox(height: 9)),
+                  SizedBox(width: 14),
+                  Expanded(flex: 4, child: EmrShimmerBox(height: 9)),
+                  SizedBox(width: 14),
+                  Expanded(flex: 1, child: EmrShimmerBox(height: 9)),
+                  SizedBox(width: 14),
+                  EmrShimmerBox(height: 22, circle: true),
+                ]),
+                const SizedBox(height: 14),
+                const EmrShimmerBox(height: 1, radius: 0),
+
+                // Discipline tabs.
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: const [
+                    EmrShimmerBox(width: 44, height: 12),
+                    SizedBox(width: 56),
+                    EmrShimmerBox(width: 44, height: 12),
+                  ]),
+                ),
+
+                // Remaining frequency.
+                const FractionallySizedBox(widthFactor: 0.4, child: EmrShimmerBox(height: 10)),
+                const SizedBox(height: 14),
+
+                // Today's Visit block.
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: _cardBorder),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: const [
+                      EmrShimmerBox(width: 90, height: 11),
+                      Spacer(),
+                      EmrShimmerBox(width: 64, height: 18, radius: 9),
+                    ]),
+                    const SizedBox(height: 14),
+                    Row(children: const [
+                      EmrShimmerBox(width: 20, height: 20, radius: 4),
+                      SizedBox(width: 10),
+                      Expanded(child: FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: 0.4, child: EmrShimmerBox(height: 10))),
+                      EmrShimmerBox(width: 70, height: 9),
+                      SizedBox(width: 16),
+                      EmrShimmerBox(width: 90, height: 9),
+                    ]),
+                  ]),
+                ),
+                const SizedBox(height: 18),
+
+                // Clinicians.
+                const EmrShimmerBox(width: 80, height: 11),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (var i = 0; i < 2; i++)
+                    Container(
+                      width: 180,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: _cardBorder),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(children: const [
+                        EmrShimmerBox(height: 32, circle: true),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            FractionallySizedBox(widthFactor: 0.85, child: EmrShimmerBox(height: 10)),
+                            SizedBox(height: 6),
+                            EmrShimmerBox(width: 28, height: 14, radius: 4),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                ]),
+              ]),
+            ),
+          ),
+
+          // ── Right panel: map + actions ──
+          Expanded(
+            flex: 3,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 40, left: 10),
+              child: Column(children: [
+                const SizedBox(height: 300, width: double.infinity, child: EmrShimmerBox(radius: 8)),
+                const SizedBox(height: 20),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 40),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    for (var i = 0; i < 3; i++)
+                      const Column(children: [
+                        EmrShimmerBox(height: 18, circle: true),
+                        SizedBox(height: 6),
+                        EmrShimmerBox(width: 52, height: 8),
+                      ]),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A network photo that shows a shimmering placeholder (circle by default)
+/// until its first frame is decoded, then fades the photo in over it.
+///
+/// Uses `frameBuilder`, not `loadingBuilder`: on web the byte progress is
+/// often never reported, so a `loadingBuilder` placeholder never shows and
+/// the slot stays blank until the photo pops in.
+class EmrFadeInImage extends StatelessWidget {
+  const EmrFadeInImage({
+    super.key,
+    required this.url,
+    this.size,
+    this.circle = true,
+    this.fit = BoxFit.cover,
+    this.error,
+    this.fadeDuration = const Duration(milliseconds: 350),
+  });
+
+  final String url;
+
+  /// Width and height. Null: the image takes the space its parent gives
+  /// (e.g. a chat attachment in a sized box).
+  final double? size;
+  final bool circle;
+  final BoxFit fit;
+
+  /// Shown if the photo fails to load. Defaults to an empty grey shape.
+  final Widget? error;
+  final Duration fadeDuration;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = this.size;
+    final fallback = error ??
+        Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: _base,
+            shape: circle ? BoxShape.circle : BoxShape.rectangle,
+            borderRadius: circle ? null : BorderRadius.circular(8),
+          ),
+        );
+    final image = Image.network(
+      url,
+      width: size,
+      height: size,
+      fit: fit,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => fallback,
+      frameBuilder: (context, child, frame, sync) {
+        // Already in the cache: show it at once, no shimmer or fade.
+        if (sync) return child;
+        return _EmrImageFade(
+          loaded: frame != null,
+          duration: fadeDuration,
+          placeholder: EmrImageShimmer(size: size ?? 120, circle: circle),
+          child: child,
+        );
+      },
+    );
+    return SizedBox(
+      width: size,
+      height: size,
+      child: circle ? ClipOval(child: image) : ClipRRect(borderRadius: BorderRadius.circular(8), child: image),
+    );
+  }
+}
+
+/// Shimmer underneath, the photo fading in on top; the shimmer is dropped
+/// once the fade is over so it doesn't keep animating behind the photo.
+class _EmrImageFade extends StatefulWidget {
+  const _EmrImageFade({required this.loaded, required this.duration, required this.placeholder, required this.child});
+
+  final bool loaded;
+  final Duration duration;
+  final Widget placeholder;
+  final Widget child;
+
+  @override
+  State<_EmrImageFade> createState() => _EmrImageFadeState();
+}
+
+class _EmrImageFadeState extends State<_EmrImageFade> {
+  bool _faded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(fit: StackFit.passthrough, children: [
+      if (!_faded) Positioned.fill(child: widget.placeholder),
+      AnimatedOpacity(
+        opacity: widget.loaded ? 1 : 0,
+        duration: widget.duration,
+        curve: Curves.easeOut,
+        onEnd: () {
+          if (widget.loaded && mounted) setState(() => _faded = true);
+        },
+        child: widget.child,
+      ),
+    ]);
+  }
+}
+
+/// Shown in place of a popup while the data it needs is still loading (a
+/// `showDialog` whose FutureBuilder is waiting): a white rounded card the
+/// size of a small popup, with the blue progress line across its top and a
+/// soft skeleton inside. Replaces a bare spinner floating over the barrier.
+class EmrDialogLoading extends StatelessWidget {
+  const EmrDialogLoading({
+    super.key,
+    this.width = 480,
+    this.height = 320,
+    this.kind = EmrSkeleton.lines,
+    this.count = 4,
+  });
+
+  final double width;
+  final double height;
+  final EmrSkeleton kind;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        elevation: 8,
+        shadowColor: Colors.black26,
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: EmrLoadSwitch(
+            loading: true,
+            skeleton: EmrPanelShimmer(kind: kind, count: count, padding: const EdgeInsets.fromLTRB(20, 18, 20, 12)),
+            builder: (_) => const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Skeleton for the patient / care-team chat panels: group header (photo,
+/// name, members), the grey recipient strip, message bubbles alternating
+/// left and right, and the input bar at the bottom.
+class EmrChatShimmer extends StatelessWidget {
+  const EmrChatShimmer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // (isMe, width share, lines)
+    const bubbles = [
+      (false, 0.46, 2),
+      (true, 0.38, 1),
+      (false, 0.55, 3),
+      (true, 0.42, 2),
+      (false, 0.32, 1),
+      (true, 0.5, 2),
+    ];
+    return _EmrFill(
+      fallbackWidth: 600,
+      fallbackHeight: 480,
+      child: EmrShimmer(
+        child: Column(children: [
+          // Header.
+          SizedBox(
+            height: 75,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(children: [
+                const EmrShimmerBox(width: 55, height: 55, radius: 10),
+                const SizedBox(width: 12),
+                Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: const [
+                  EmrShimmerBox(width: 150, height: 12),
+                  SizedBox(height: 8),
+                  EmrShimmerBox(width: 90, height: 9),
+                ]),
+                const Spacer(),
+                const EmrShimmerBox(height: 26, circle: true),
+                const SizedBox(width: 12),
+                const EmrShimmerBox(height: 26, circle: true),
+              ]),
+            ),
+          ),
+          // Recipient strip.
+          // (No fill: under the shimmer any fill paints as one solid bar.)
+          Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(children: const [
+              EmrShimmerBox(width: 50, height: 9),
+              SizedBox(width: 14),
+              EmrShimmerBox(height: 20, circle: true),
+              SizedBox(width: 6),
+              EmrShimmerBox(width: 70, height: 9),
+              SizedBox(width: 14),
+              EmrShimmerBox(height: 20, circle: true),
+              SizedBox(width: 6),
+              EmrShimmerBox(width: 60, height: 9),
+            ]),
+          ),
+          // Messages.
+          Expanded(
+            child: ClipRect(
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                child: Column(children: [
+                  for (final (isMe, share, lines) in bubbles)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Row(
+                        mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (!isMe) ...[const EmrShimmerBox(height: 28, circle: true), const SizedBox(width: 8)],
+                          Flexible(
+                            child: FractionallySizedBox(
+                              widthFactor: share,
+                              alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                              child: EmrShimmerBox(height: 16.0 + lines * 14, radius: 12),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+          // Input bar.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(children: const [
+              Expanded(child: EmrShimmerBox(height: 40, radius: 20)),
+              SizedBox(width: 10),
+              EmrShimmerBox(height: 40, circle: true),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}

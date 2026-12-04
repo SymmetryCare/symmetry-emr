@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_model_data/patient_insurances_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/widgets/constant_widgets/dropdown_constant_sm.dart';
@@ -126,14 +127,10 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
       future: _insuranceFuture,
       builder: (context, snapshot) {
         // ── Loading ────────────────────────────────────────────────────
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return SizedBox(
-            height: 300,
-            child: Center(
-              child: CircularProgressIndicator(color: ColorManager.blueprime),
-            ),
-          );
-        }
+        return EmrLoadSwitch(
+          loading: snapshot.connectionState == ConnectionState.waiting,
+          skeleton: const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: Row(children: [Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)), Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)), Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300))])),
+          builder: (context) {
 
         // ── Error ──────────────────────────────────────────────────────
         if (snapshot.hasError) {
@@ -1364,13 +1361,10 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                     List<PatientInsuranceDocumentData>>(
                                   future: _insuranceDocFuture,
                                   builder: (context, snapshotDoc) {
-                                    if (snapshotDoc.connectionState ==
-                                        ConnectionState.waiting) {
-                                      return Center(
-                                        child: CircularProgressIndicator(
-                                            color: ColorManager.blueprime),
-                                      );
-                                    }
+                                    return EmrLoadSwitch(
+                                      loading: snapshotDoc.connectionState == ConnectionState.waiting,
+                                      skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 2, height: 160),
+                                      builder: (context) {
 
                                     // A Future always resolves to either data,
                                     // an error, or an empty list — never hangs
@@ -1595,6 +1589,8 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         );
                                       },
                                     );
+                                      },
+                                    );
                                   },
                                 ),
                                 const SizedBox(height: AppSize.s25),
@@ -1610,6 +1606,8 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                 ],
               ),
             );
+          },
+        );
           },
         );
       },

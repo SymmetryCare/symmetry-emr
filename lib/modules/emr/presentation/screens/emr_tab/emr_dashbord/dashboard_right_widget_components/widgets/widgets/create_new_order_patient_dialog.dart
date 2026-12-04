@@ -12,6 +12,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/reminder_model.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/company_identity/widgets/whitelabelling/success_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_right_widget_components/widgets/common_components.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 void showCreateNewOrderDialog(BuildContext context) {
   showDialog(
@@ -406,16 +407,7 @@ class _PatientsOrderDialogState extends State<PatientsOrderDialog> {
               ),
             ] else if (_selectedPatientId != null && _patientDetails == null) ...[
               const SizedBox(height: 8),
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              ),
+              const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 120, padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
             ],
 
             const SizedBox(height: AppSize.s25),
@@ -423,16 +415,7 @@ class _PatientsOrderDialogState extends State<PatientsOrderDialog> {
             fieldLabel(context,'Select Category'),
             const SizedBox(height: AppSize.s6),
             _categoriesLoading
-                ? const SizedBox(
-              height: 38,
-              child: Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            )
+                ? const EmrPanelShimmer(kind: EmrSkeleton.block, height: 38, padding: EdgeInsets.zero)
                 : MultiSelectDropdown(
               options: _categories,
               selected: _selectedCategories,

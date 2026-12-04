@@ -1,10 +1,10 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/intake/initial_contact_repo.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_initial_contact_data/initial_contact_data.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 
 Future<List<PatientInitialContactData>> getInitialContactWithPtid({
@@ -103,7 +103,7 @@ Future<ApiData> updatePatientinitialContact(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -153,6 +153,6 @@ Future<ApiData> addPatientinitialContact(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }

@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
@@ -66,7 +67,7 @@ Future<ApiData> sendClinicianMessage(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -301,7 +302,7 @@ Future<ApiData> deleteEmployeeChat(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -368,7 +369,7 @@ Future<ApiData> uploadMediaEmpChat({
     return ApiData(
       statusCode: 500, // better than fake 404
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -416,7 +417,7 @@ Future<ApiData> uploadMediaEmpChatsm({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -507,7 +508,7 @@ Future<ApiData> uploadVoiceEmpChat({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: "Something Went Wrong!");
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 

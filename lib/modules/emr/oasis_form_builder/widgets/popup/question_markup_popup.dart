@@ -9,6 +9,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/parse_html_t
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/question_markup_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/overlays/popup_template.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
@@ -131,7 +132,7 @@ class _QuestionMarkupPopupState extends State<QuestionMarkupPopup> {
       body: isLoading
           ? [
               sbh(20),
-              const CircularProgressIndicator(),
+              const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 5, height: 110, padding: EdgeInsets.zero),
               sbh(20),
             ]
           : questionMarkup == null

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 import 'package:provider/provider.dart';
 
@@ -334,9 +335,10 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                   // ── List body ───────────────────────────────────────
                   SizedBox(
                     height: 400,
-                    child: _isLoading && _items.isEmpty
-                        ? const Center(child: CircularProgressIndicator())
-                        : _error != null && _items.isEmpty
+                    child: EmrLoadSwitch(
+                      loading: _isLoading && _items.isEmpty,
+                      skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6),
+                      builder: (context) => _error != null && _items.isEmpty
                         ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -374,11 +376,11 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                           filtered.length + (_isLoading ? 1 : 0),
                           itemBuilder: (context, index) {
                             if (index == filtered.length) {
-                              return const Padding(
-                                padding: EdgeInsets.all(12),
-                                child: Center(
-                                    child:
-                                    CircularProgressIndicator()),
+                              return const EmrPanelShimmer(
+                                kind: EmrSkeleton.rows,
+                                count: 1,
+                                height: 72,
+                                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               );
                             }
                             final item = filtered[index];
@@ -395,6 +397,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                           },
                         );
                       },
+                    ),
                     ),
                   ),
                 ],

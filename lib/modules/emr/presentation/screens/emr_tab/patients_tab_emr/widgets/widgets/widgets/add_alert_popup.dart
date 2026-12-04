@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
@@ -289,7 +290,7 @@ class _AddAlertPopupState extends State<AddAlertPopup> {
       ));
     }
     if (_loadingTargets) {
-      return _field(const LinearProgressIndicator());
+      return _field(const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 1, height: 56, padding: EdgeInsets.zero));
     }
     final targets = _targets;
     if (targets == null) {

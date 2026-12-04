@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -95,7 +96,7 @@ Future<ApiData> approveRejectVisit({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);}
+        statusCode: 404, success: false, message: friendlyApiError(e));}
 }
 
 /// Bulk Approve visits
@@ -127,7 +128,7 @@ Future<ApiData> bulkApproveVisits({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);}
+        statusCode: 404, success: false, message: friendlyApiError(e));}
 }
 
 /// Start visit
@@ -193,7 +194,7 @@ Future<ApiData> patchStartVisit({
   } catch (e, st) {
     debugPrint('[START-VISIT] PATCH /patient-visits/$visitId error: $e\n$st');
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);}
+        statusCode: 404, success: false, message: friendlyApiError(e));}
 }
 
 
@@ -629,7 +630,7 @@ Future<ApiData> patchMissedVisitVisit({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);}
+        statusCode: 404, success: false, message: friendlyApiError(e));}
 }
 
 
@@ -673,7 +674,7 @@ Future<ApiData> patchTreatmentPauseVisit({
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -711,7 +712,7 @@ Future<ApiData> patchRecertVisit({
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }

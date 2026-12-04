@@ -30,6 +30,7 @@ import 'package:symmetry_emr/modules/emr/providers/emr_provider/emr_patient_prov
 import 'package:symmetry_emr/modules/emr/data/api/managers/download_doc_get_api/download_doc_get_api.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/communication/widgets/call_screens/new_videocall_screen.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 class EmrChatBotContainer extends StatefulWidget {
   final int ptGroupId;
@@ -64,6 +65,9 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
   int? currentUserId;
   ChatPatientsGroupCommunicationData? chatData;
   bool isLoadingChat = false;
+  /// False until the first chat request has finished (ok or not); until
+  /// then the panel shows the chat skeleton.
+  bool _chatLoadAttempted = false;
 
   int  _resolvedGroupId = 0;
   bool _groupNotFound   = false;
@@ -239,8 +243,11 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
       print("EmrChatBotContainer loadGroupChat error: $e");
     } finally {
       _fetchInFlight = false;
-      // ✅ only setState if isLoadingChat was actually true — avoids a no-op rebuild
-      if (mounted && isLoadingChat) {
+      final bool firstAttempt = !_chatLoadAttempted;
+      _chatLoadAttempted = true;
+      // ✅ only setState if isLoadingChat was actually true (or the skeleton
+      // has to go after the first attempt) — avoids a no-op rebuild
+      if (mounted && (isLoadingChat || firstAttempt)) {
         setState(() => isLoadingChat = false);
       }
     }
@@ -510,9 +517,12 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
         ),
         border: Border.all(color: ColorManager.bordercolorcontainer),
       ),
-      child: chatData == null && isLoadingChat
-          ? const Center(child: CircularProgressIndicator())
-          : chatData == null
+      // First load: chat skeleton + blue progress line (RIS style). If the
+      // load fails the old 'Loading…' line stays until a poll succeeds.
+      child: EmrLoadSwitch(
+        loading: chatData == null && (isLoadingChat || !_chatLoadAttempted),
+        skeleton: const EmrChatShimmer(),
+        builder: (context) => chatData == null
           ? Center(
         child: Text(
           'Loading patient chat…',
@@ -526,6 +536,7 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
           _buildMessageList(),
           _buildInputArea(),
         ],
+      ),
       ),
     );
   }
@@ -549,11 +560,10 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
                   backgroundColor: Colors.transparent,
                   child: Image.asset('images/profilepic.png'),
                 )
-                    : Image.network(
-                  chatData!.groupInfo.groupProfileUrl!,
-                  height: 55, width: 55, fit: BoxFit.cover,
-                  gaplessPlayback: true, // ✅ prevents blank-frame blink on rebuild
-                  errorBuilder: (_, __, ___) => ClipRRect(
+                    : EmrFadeInImage(
+                  url: chatData!.groupInfo.groupProfileUrl!,
+                  size: 55, circle: false,
+                  error: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
                     child: Image.asset('images/profilepic.png',
                         height: 55, width: 55),
@@ -803,11 +813,10 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
                                       child: (p.imgUrl.isEmpty || p.imgUrl == 'imgurl')
                                           ? Image.asset('images/profilepic.png',
                                           height: 19, width: 19)
-                                          : Image.network(
-                                        p.imgUrl,
-                                        height: 18, width: 18, fit: BoxFit.cover,
-                                        gaplessPlayback: true, // ✅ no blink on rebuild
-                                        errorBuilder: (_, __, ___) =>
+                                          : EmrFadeInImage(
+                  url: p.imgUrl,
+                  size: 18, circle: true,
+                  error:
                                             Image.asset('images/profilepic.png',
                                                 height: 19, width: 19),
                                       ),
@@ -915,11 +924,10 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
                       if (!isMe)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(4),
-                          child: Image.network(
-                            msg.sender.imgUrl,
-                            width: 28, height: 28, fit: BoxFit.cover,
-                            gaplessPlayback: true, // ✅ no blink on rebuild
-                            errorBuilder: (_, __, ___) => ClipRRect(
+                          child: EmrFadeInImage(
+                  url: msg.sender.imgUrl,
+                  size: 28, circle: false,
+                  error: ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: Container(
                                 color: Colors.grey[300],
@@ -968,10 +976,9 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
                                     color:        Colors.white,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: Image.network(url,
-                                      fit: BoxFit.contain,
-                                      gaplessPlayback: true, // ✅ no blink on rebuild
-                                      errorBuilder: (_, __, ___) =>
+                                  child: EmrFadeInImage(
+                                    url: url, circle: false, fit: BoxFit.contain,
+                                    error:
                                       const Center(
                                         child: Icon(Icons.broken_image,
                                             size: 50),
@@ -1045,11 +1052,10 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
                       if (isMe)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(4),
-                          child: Image.network(
-                            msg.sender.imgUrl,
-                            width: 28, height: 28, fit: BoxFit.cover,
-                            gaplessPlayback: true, // ✅ no blink on rebuild
-                            errorBuilder: (_, __, ___) => ClipRRect(
+                          child: EmrFadeInImage(
+                  url: msg.sender.imgUrl,
+                  size: 28, circle: false,
+                  error: ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: Container(
                                 color: Colors.grey[300],
@@ -1235,17 +1241,11 @@ class _EmrChatBotContainerState extends State<EmrChatBotContainer> {
                 },
               ),
             ),
-          if (isLoadingChat && chatData != null)
-            const Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: EdgeInsets.only(top: 50),
-                child: SizedBox(
-                  width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            ),
+          // Reloading with messages on screen: thin progress line on top.
+          Positioned(
+            top: 0, left: 0, right: 0,
+            child: EmrLoadingBar(loading: isLoadingChat && chatData != null),
+          ),
         ],
       ),
     );

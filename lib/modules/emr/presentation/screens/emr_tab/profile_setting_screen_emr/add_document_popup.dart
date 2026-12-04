@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'dart:typed_data';
 import 'package:camera/camera.dart';
 import 'package:file_picker/file_picker.dart';
@@ -309,9 +310,9 @@ class _AddDocumentPopupState extends State<AddDocumentPopup> {
       if (mounted) {
         showDialog(
           context: context,
-          builder: (_) => const EMRFailedPopup(
+          builder: (_) => EMRFailedPopup(
             title: 'Failed',
-            message: 'Something went wrong.\nPlease try again.',
+            message: friendlyApiError(e),
           ),
         );
       }

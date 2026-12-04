@@ -70,17 +70,8 @@ class EmrAvatar extends StatelessWidget {
     );
     final u = url ?? '';
     if (u.isEmpty || !u.startsWith('http')) return fallback;
-    return ClipOval(
-      child: Image.network(
-        u,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => fallback,
-        loadingBuilder: (context, child, progress) =>
-            progress == null ? child : SizedBox(width: size, height: size, child: EmrImageShimmer(size: size)),
-      ),
-    );
+    // Shimmer circle until the photo is decoded, then the photo fades in.
+    return EmrFadeInImage(url: u, size: size, error: fallback);
   }
 }
 

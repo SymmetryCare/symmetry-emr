@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -97,19 +99,13 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
   Future<void> _deleteAlert(ClinicianAlertData alert) async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Alert'),
-        content: const Text('Are you sure you want to delete this alert?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
+      builder: (dialogContext) => ConfirmPopup(
+        title: 'Delete alert?',
+        message: 'This alert will be removed for this patient.',
+        confirmText: 'Delete',
+        danger: true,
+        onCancel: () => Navigator.pop(dialogContext, false),
+        onConfirm: () => Navigator.pop(dialogContext, true),
       ),
     );
     if (confirm != true || !mounted) return;
@@ -122,11 +118,11 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
 
     final result = await deleteAlert(context: context, alertId: alert.alertId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(result.message),
-        backgroundColor: result.success ? Colors.green : Colors.red,
-      ),
+    showDialog(
+      context: context,
+      builder: (_) => result.success
+          ? const StatusPopup.success('The alert has been deleted.', title: 'Deleted')
+          : StatusPopup.error(result.message, title: "Couldn't delete alert"),
     );
     if (result.success) _fetch(_tab, force: true);
   }
@@ -171,7 +167,18 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
             child: _AlertTabs(selected: _tab, onSelect: _selectTab),
           ),
           const SizedBox(height: AppSize.s24),
-          Expanded(child: _buildBody()),
+          Expanded(
+            child: EmrLoadSwitch(
+              loading: _loading.contains(_tab) && !_alerts.containsKey(_tab),
+              skeleton: const Center(
+                child: SizedBox(
+                  width: 560,
+                  child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 5, padding: EdgeInsets.zero),
+                ),
+              ),
+              builder: (_) => _buildBody(),
+            ),
+          ),
         ],
       ),
     );
@@ -179,11 +186,6 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
 
   Widget _buildBody() {
     final tab = _tab;
-    if (_loading.contains(tab) && !_alerts.containsKey(tab)) {
-      return Center(
-        child: CircularProgressIndicator(color: ColorManager.blueprime),
-      );
-    }
 
     final alerts = _alerts[tab] ?? const <ClinicianAlertData>[];
     final failed = _failed.contains(tab);
@@ -608,10 +610,12 @@ class _ClinicianAvatar extends StatelessWidget {
           CircleAvatar(
             radius: 12,
             backgroundColor: ColorManager.faintGrey,
-            backgroundImage: hasImg ? NetworkImage(clinician.imgUrl) : null,
-            onBackgroundImageError: hasImg ? (_, __) {} : null,
             child: hasImg
-                ? null
+                ? EmrFadeInImage(
+                    url: clinician.imgUrl,
+                    size: 24,
+                    error: const SizedBox(width: 24, height: 24),
+                  )
                 : Text(
                     _initials,
                     style: const TextStyle(fontSize: 9, color: Colors.white),

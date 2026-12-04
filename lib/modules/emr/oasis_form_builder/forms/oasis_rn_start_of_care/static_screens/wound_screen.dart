@@ -17,6 +17,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/static_question_box.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/title_description.dart';
 import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
@@ -74,9 +75,10 @@ class _WoundScreenState extends State<WoundScreen> {
     return FutureBuilder(
         future: _formFuture,
         builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: Text('Loading Questions...'));
-          }
+          return EmrLoadSwitch(
+            loading: snap.connectionState == ConnectionState.waiting,
+            skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 8),
+            builder: (context) {
           if (snap.hasData) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,6 +262,8 @@ class _WoundScreenState extends State<WoundScreen> {
           } else {
             return const Center(child: Text("Error"));
           }
+            },
+          );
         });
   }
 

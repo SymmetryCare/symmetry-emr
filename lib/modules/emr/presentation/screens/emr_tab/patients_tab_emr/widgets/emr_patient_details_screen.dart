@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/patient_chart_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/patient_data_screen.dart';
@@ -369,9 +370,10 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
 
           // ── Right side ─────────────────────────────────────────────────
           Expanded(
-            child: _headerLoading
-                ? const Center(child: CircularProgressIndicator())
-                : Consumer<EmrPatientProvider>(
+            child: EmrLoadSwitch(
+              loading: _headerLoading,
+              skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 8, padding: EdgeInsets.all(AppPadding.p20)),
+              builder: (_) => Consumer<EmrPatientProvider>(
               builder: (context, patientEmrProvider, child) {
                 return Stack(
                   children: [
@@ -531,6 +533,7 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
                   ],
                 );
               },
+            ),
             ),
           ),
         ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -103,13 +104,11 @@ class _RehospitalizationRiskPopupState
         height: double.infinity,
         title: "Risk for Rehospitalization / Emergency Room Visit",
         body: [
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.all(AppPadding.p20),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_error != null)
-            Padding(
+          EmrLoadSwitch(
+            loading: _loading,
+            skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 12, height: 300, padding: EdgeInsets.all(AppPadding.p20)),
+            builder: (_) => _error != null
+            ? Padding(
               padding: const EdgeInsets.all(AppPadding.p20),
               child: Column(
                 children: [
@@ -121,8 +120,7 @@ class _RehospitalizationRiskPopupState
                 ],
               ),
             )
-          else
-          SingleChildScrollView(
+            : SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -228,6 +226,7 @@ class _RehospitalizationRiskPopupState
 
               ],
             ),
+          ),
           ),
         ],
       ),

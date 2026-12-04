@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
@@ -46,12 +47,10 @@ class _CompletedVisitsPopupState extends State<CompletedVisitsPopup> {
         StreamBuilder<List<CompletedVisitsPopupData>>(
           stream: _stream.stream,
           builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return const SizedBox(
-                height: 200,
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
+            return EmrLoadSwitch(
+              loading: !snapshot.hasData,
+              skeleton: const SizedBox(height: 200, child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 3, padding: EdgeInsets.zero)),
+              builder: (context) {
             if (snapshot.data!.isEmpty) {
               return const SizedBox(
                 height: 200,
@@ -79,6 +78,8 @@ class _CompletedVisitsPopupState extends State<CompletedVisitsPopup> {
                   ),
                 ),
               ),
+            );
+              },
             );
           },
         ),

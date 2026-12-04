@@ -15,6 +15,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/chart_patient_
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/patient_form_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 // ─── Color Constants ───────────────────────────────────────────────────────────
 
@@ -329,14 +330,14 @@ class _PendingReviewFormPopupState extends State<PendingReviewFormPopup> {
 
   Widget _buildTableBody() {
     // ── Loading state (initial fetch only) ────────────────────────────────
-    if (_isLoading) {
-      return const SizedBox(
-        height: 200,
-        child: Center(
-          child: CircularProgressIndicator(color: _kPrimaryBlue),
-        ),
-      );
-    }
+    return EmrLoadSwitch(
+      loading: _isLoading,
+      skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 5, height: 320, padding: EdgeInsets.only(top: 8)),
+      builder: (context) => _buildTableBodyContent(),
+    );
+  }
+
+  Widget _buildTableBodyContent() {
 
     // ── Error state ────────────────────────────────────────────────────────
     if (_errorMessage != null) {

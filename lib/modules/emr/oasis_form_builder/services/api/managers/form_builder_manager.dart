@@ -1,7 +1,7 @@
 
 
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/advance_beneficiary_notice_of_non_coverage/form_data_advance_beneficiary_notice_of_non_coverage.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/care_coordination_note/form_data_care_coordination_note.dart';
@@ -166,7 +166,7 @@ class FormBuilderManager {
       return ApiData(
           statusCode: 404,
           success: false,
-          message: AppString.somethingWentWrong);
+          message: friendlyApiError(e));
     }
   }
 
@@ -201,7 +201,7 @@ class FormBuilderManager {
       return ApiData(
           statusCode: 505,
           success: false,
-          message: AppString.somethingWentWrong);
+          message: friendlyApiError(e));
     }
   }
 
@@ -233,7 +233,7 @@ class FormBuilderManager {
       return ApiData(
           statusCode: 404,
           success: false,
-          message: AppString.somethingWentWrong);
+          message: friendlyApiError(e));
     }
   }
 
@@ -345,7 +345,7 @@ class FormBuilderManager {
       return ApiData(
           statusCode: 505,
           success: false,
-          message: AppString.somethingWentWrong);
+          message: friendlyApiError(e));
     }
   }
 
@@ -700,7 +700,7 @@ class FormBuilderManager {
       return ApiData(
           statusCode: 500,
           success: true,
-          message: 'Something went wrong');
+          message: friendlyApiError(e));
     }
   }
 

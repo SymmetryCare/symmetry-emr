@@ -11,6 +11,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/reminder_model.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/company_identity/widgets/whitelabelling/success_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_right_widget_components/widgets/common_components.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 void showClinicianOrderDialog(BuildContext context) {
   showDialog(
@@ -391,16 +392,7 @@ class _ClinicianOrderDialogState extends State<ClinicianOrderDialog> {
             fieldLabel(context,'Select Category'),
             const SizedBox(height: AppSize.s6),
             _categoriesLoading
-                ? const SizedBox(
-              height: 38,
-              child: Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            )
+                ? const EmrPanelShimmer(kind: EmrSkeleton.block, height: 38, padding: EdgeInsets.zero)
                 : MultiSelectDropdown(
               options: _categories,
               selected: _selectedCategories,
@@ -559,17 +551,13 @@ class _ClinicianOrderDialogState extends State<ClinicianOrderDialog> {
                             shape: BoxShape.circle,
                           ),
                           child: clinician.photo.isNotEmpty
-                              ? ClipOval(
-                            child: Image.network(
-                              clinician.photo,
-                              width: 28,
-                              height: 28,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Icon(
-                                Icons.person_outline,
-                                size: 15,
-                                color: ColorManager.blueprime,
-                              ),
+                              ? EmrFadeInImage(
+                            url: clinician.photo,
+                            size: 28,
+                            error: Icon(
+                              Icons.person_outline,
+                              size: 15,
+                              color: ColorManager.blueprime,
                             ),
                           )
                               : Icon(

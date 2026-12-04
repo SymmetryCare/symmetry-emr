@@ -5,6 +5,7 @@ import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/emr_theme_const.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 class ConstClinicalCard extends StatelessWidget {
   final String title;
@@ -338,12 +339,10 @@ class ClinicalAvatarWithBadge extends StatelessWidget {
           backgroundColor: Colors.transparent,
           child: ClipOval(
             child: circleImage.isNotEmpty
-                ? Image.network(
-              circleImage,
-              width: 56,
-              height: 56,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Image.asset(
+                ? EmrFadeInImage(
+              url: circleImage,
+              size: 56,
+              error: Image.asset(
                 "images/profilepic.png",
                 width: 56,
                 height: 56,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
@@ -201,12 +202,11 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
 
                               // Allergy items
                               if (_loading)
-                                const Padding(
+                                const EmrPanelShimmer(
+                                  kind: EmrSkeleton.paragraph,
+                                  count: 4,
+                                  height: 100,
                                   padding: EdgeInsets.symmetric(vertical: AppPadding.p10),
-                                  child: SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2)),
                                 )
                               else if (_loadError != null)
                                 Padding(

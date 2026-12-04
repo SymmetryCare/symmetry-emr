@@ -1,4 +1,5 @@
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -180,8 +181,8 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
     } else {
       showDialog(
         context: context,
-        builder: (_) => EMRSuccessPopup(
-          title: "Error",
+        builder: (_) => EMRFailedPopup(
+          title: "Couldn't start visit",
           message: result.message,
         ),
       );
@@ -215,19 +216,23 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
               // ── Avatar + Name / DOB / Summary ─────────────────────────
               Row(
                 children: [
-                  CircleAvatar(
+                  _patient.ptImgUrl.isNotEmpty
+                      ? EmrFadeInImage(
+                    url: _patient.ptImgUrl,
+                    size: 44,
+                    error: const CircleAvatar(
+                      radius: 22,
+                      backgroundColor: Color(0xFF4CAF93),
+                    ),
+                  )
+                      : CircleAvatar(
                     radius: 22,
                     backgroundColor: const Color(0xFF4CAF93),
-                    backgroundImage: _patient.ptImgUrl.isNotEmpty
-                        ? NetworkImage(_patient.ptImgUrl)
-                        : null,
-                    child: _patient.ptImgUrl.isEmpty
-                        ? Text(_initials,
+                    child: Text(_initials,
                         style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
-                            fontSize: 14))
-                        : null,
+                            fontSize: 14)),
                   ),
                   const SizedBox(width: 10),
                   // Expanded: long names / summaries wrap or ellipsize

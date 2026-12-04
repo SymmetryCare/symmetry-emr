@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 
@@ -144,29 +145,7 @@ class PatienFormTapping with ChangeNotifier{
   void _showError(BuildContext context, String message) {
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: ColorManager.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: const Row(
-          children: [
-            Icon(Icons.error_outline, color: Colors.redAccent),
-            SizedBox(width: 8),
-            Text('Couldn\'t open form',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          ],
-        ),
-        content: Text(message,
-            style: const TextStyle(fontSize: 13, color: Colors.black87)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text('OK',
-                style: TextStyle(
-                    color: ColorManager.blueprime,
-                    fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
+      builder: (_) => StatusPopup.error(message, title: "Couldn't open form"),
     );
   }
 }

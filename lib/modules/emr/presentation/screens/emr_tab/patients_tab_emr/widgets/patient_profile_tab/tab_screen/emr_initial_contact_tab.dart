@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -99,15 +100,16 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
             future: _initialContactFuture,
             builder: (context, snapshot) {
               // ── Loading ──────────────────────────────────────────────
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 100),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                        color: ColorManager.blueprime),
-                  ),
-                );
-              }
+              return EmrLoadSwitch(
+                loading: snapshot.connectionState == ConnectionState.waiting,
+                skeleton: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 30),
+                  child: Row(children: [
+                    Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)),
+                    Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)),
+                  ]),
+                ),
+                builder: (context) {
 
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 30),
@@ -538,6 +540,8 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                 ],
               ),
             );
+                },
+              );
           },
         );
       },

@@ -1241,11 +1241,11 @@ class _MapViewState extends State<MapView> {
                                                                     style: emrT(11.5, FontWeight.w400, EmrC.ink3),
                                                                   ),
                                                                   const SizedBox(height: 3),
-                                                                  Row(children: [
+                                                                  // Wrap, not Row: in the narrow map side panel the
+                                                                  // three chips don't fit on one line (overflowed by ~92px).
+                                                                  Wrap(spacing: 5, runSpacing: 4, children: [
                                                                     if ((v.discipline ?? '').isNotEmpty) EmrChip(v.discipline!, emrDisciplineColor(v.disciplineColor), filled: true),
- if ((v.discipline ?? '').isNotEmpty) const SizedBox(width: 5),
- if (type.isNotEmpty) EmrChip(type, accent),
-                                                                    if (type.isNotEmpty) const SizedBox(width: 5),
+                                                                    if (type.isNotEmpty) EmrChip(type, accent),
                                                                     EmrChip(
                                                                         emrStatusLook(emrVisitStatus(
                                                                             completed: v.isVisitCompleted == true,

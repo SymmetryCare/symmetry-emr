@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/intake/intake_physician_info_manager.dart';
 import 'package:provider/provider.dart';
 
@@ -158,20 +159,18 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
 
   Widget _buildMainContent(int currentPatientId) {
     if (_physicianFuture == null) {
-      return const SizedBox(
+      return SizedBox(
         height: 300,
-        child: Center(child: CircularProgressIndicator()),
+        child: EmrLoadSwitch(loading: true, skeleton: _physicianSkeleton, builder: (_) => const SizedBox.shrink()),
       );
     }
     return FutureBuilder<List<PhysicianInfoPrefillData>>(
       future: _physicianFuture,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return SizedBox(
-            height: 300,
-            child: Center(child: CircularProgressIndicator(color: ColorManager.blueprime)),
-          );
-        }
+        return EmrLoadSwitch(
+          loading: snapshot.connectionState == ConnectionState.waiting,
+          skeleton: _physicianSkeleton,
+          builder: (context) {
         if (snapshot.hasError) {
           return SizedBox(
             height: 300,
@@ -192,9 +191,18 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(children: [_buildPhysicianForm()]),
         );
+          },
+        );
       },
     );
   }
+
+  // Form-shaped skeleton shown while the physician data loads.
+  static const Widget _physicianSkeleton = Row(children: [
+    Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)),
+    Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)),
+    Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)),
+  ]);
 
   // ── Physician Form ────────────────────────────────────────────────────────
   Widget _buildPhysicianForm() {

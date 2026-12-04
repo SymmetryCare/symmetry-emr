@@ -1,5 +1,5 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/establishment_manager/establishment_repository.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
@@ -136,7 +136,7 @@ Future<ApiData> uploadCompanyLogoApi(BuildContext context, String type) async {
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -217,7 +217,7 @@ Future<ApiData> addNewOffice(
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -403,6 +403,6 @@ Future<ApiData> addNewOfficeServices(
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }

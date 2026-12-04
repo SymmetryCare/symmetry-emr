@@ -1,669 +1,85 @@
-///success popup
+/// Result popups used across EMR.
+///
+/// These keep their old names and constructors so the call sites did not
+/// change, but all of them now draw [StatusPopup] (status_popup.dart): one
+/// design, colour by outcome (green success, amber "please check", red
+/// error), tidied wording, and developer-only server text replaced with a
+/// plain sentence.
 import 'package:flutter/material.dart';
-import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
-import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/app/resources/font_manager.dart';
-import 'package:symmetry_emr/app/resources/theme_manager.dart';
-import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'dart:async';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
-class CCSuccessPopup extends StatefulWidget {
+export 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart'
+    show StatusPopup, StatusKind, ConfirmPopup;
+
+/// "Saved" with no message of its own.
+class CCSuccessPopup extends StatelessWidget {
   const CCSuccessPopup({super.key});
 
   @override
-  State<CCSuccessPopup> createState() => _CCSuccessPopupState();
+  Widget build(BuildContext context) =>
+      const StatusPopup.success('Your changes have been saved.', title: 'Saved');
 }
 
-class _CCSuccessPopupState extends State<CCSuccessPopup> {
-  Timer? _autoDismissTimer;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _autoDismissTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _autoDismissTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s300,
-        height: AppSize.s150,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: 35,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p15),
-                    child: Text(
-                      "Success",
-                      style:PopupBlueBarText.customTextStyle(context),
-
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Center(
-              child: Container(
-                height: AppSize.s50,
-                width: AppSize.s210,
-                child: Text('Save Successfully \nThank You.',textAlign: TextAlign.center,
-                  style:CustomTextStylesCommon.commonStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: FontSize.s14,
-                      color: ColorManager.mediumgrey
-                  ),),
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class EditSuccessPopup extends StatefulWidget {
+class EditSuccessPopup extends StatelessWidget {
   final String message;
-
   const EditSuccessPopup({super.key, required this.message});
 
   @override
-  State<EditSuccessPopup> createState() => _EditSuccessPopupState();
+  Widget build(BuildContext context) =>
+      StatusPopup.success(message.trim().isEmpty ? 'Your changes have been saved.' : message);
 }
 
-class _EditSuccessPopupState extends State<EditSuccessPopup> {
-  Timer? _autoDismissTimer;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _autoDismissTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _autoDismissTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s300,
-        height: AppSize.s150,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: AppSize.s35,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p10),
-                    child: Text(
-                      "Success",
-                      style: PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Center(
-              child: Container(
-                height: AppSize.s50,
-                width: AppSize.s210,
-                child: Text('Submitted Successfully \nThank You.',textAlign: TextAlign.center,
-                  style:ConstTextFieldRegister.customTextStyle(context),),
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class VendorSelectNoti extends StatefulWidget {
+/// A step that must come first, e.g. "Select county first."
+class VendorSelectNoti extends StatelessWidget {
   final String message;
   const VendorSelectNoti({super.key, required this.message});
 
   @override
-  State<VendorSelectNoti> createState() => _VendorSelectNotiState();
+  Widget build(BuildContext context) => StatusPopup.warning(message);
 }
 
-class _VendorSelectNotiState extends State<VendorSelectNoti> {
-  Timer? _autoDismissTimer;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _autoDismissTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _autoDismissTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s300,
-        height: AppSize.s150,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: AppSize.s35,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p10),
-                    child: Text(
-                      "Required",
-                      style:  PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Center(
-              child: Container(
-                height: AppSize.s50,
-                width: AppSize.s210,
-                child: Center(
-                  child: Text(widget.message == ""?'Added Successfully \nThank You.':widget.message,textAlign: TextAlign.center,
-                    style:ConstTextFieldRegister.customTextStyle(context),),
-                ),
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-//////
-
-class AddSuccessPopup extends StatefulWidget {
+class AddSuccessPopup extends StatelessWidget {
   final String message;
   final String? title;
-  const AddSuccessPopup({super.key, this.title,required this.message});
+  const AddSuccessPopup({super.key, this.title, required this.message});
 
   @override
-  State<AddSuccessPopup> createState() => _AddSuccessPopupState();
+  Widget build(BuildContext context) => StatusPopup.success(message, title: title);
 }
 
-class _AddSuccessPopupState extends State<AddSuccessPopup> {
-  Timer? _autoDismissTimer;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _autoDismissTimer = Timer(const Duration(seconds: 2), () {
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _autoDismissTimer?.cancel();
-    super.dispose();
-  }
-
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s300,
-        height: AppSize.s150,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: AppSize.s35,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 10.0),
-                    child: widget.title != null ? Text(
-                      widget.title!,
-                      style:  PopupBlueBarText.customTextStyle(context),
-                    ) : Text(
-                      "Success",
-                      style:  PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Center(
-              child: Container(
-                height: AppSize.s50,
-                width: AppSize.s210,
-                child: Center(
-                  child: Text(widget.message == ""?'Added Successfully \nThank You.':widget.message,textAlign: TextAlign.center,
-                    style:ConstTextFieldRegister.customTextStyle(context),),
-                ),
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-
-class CountySuccessPopup extends StatefulWidget {
+class CountySuccessPopup extends StatelessWidget {
   final String message;
-
   const CountySuccessPopup({super.key, required this.message});
 
   @override
-  State<CountySuccessPopup> createState() => _CountySuccessPopupState();
+  Widget build(BuildContext context) =>
+      StatusPopup.success(message.trim().isEmpty ? 'Your changes have been saved.' : message);
 }
 
-class _CountySuccessPopupState extends State<CountySuccessPopup> {
-  Timer? _autoDismissTimer;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _autoDismissTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _autoDismissTimer?.cancel();
-    super.dispose();
-  }
-
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s300,
-        height: AppSize.s150,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: AppSize.s35,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 10.0),
-                    child: Text(
-                      "Success",
-                      style:  PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Center(
-              child: Container(
-                height: AppSize.s50,
-                width: AppSize.s210,
-                child: Text('Save Successfully \nThank You.',textAlign: TextAlign.center,
-                  style:CustomTextStylesCommon.commonStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: FontSize.s14,
-                      color: ColorManager.mediumgrey
-                  ),),
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-
-class AddErrorPopup extends StatefulWidget {
+/// Used for both input problems ("Please select…") and failures; the first
+/// shows as an amber warning, the second as a red error.
+class AddErrorPopup extends StatelessWidget {
   final String message;
   const AddErrorPopup({super.key, required this.message});
 
   @override
-  State<AddErrorPopup> createState() => _AddErrorPopupState();
+  Widget build(BuildContext context) => StatusPopup.problem(message);
 }
 
-class _AddErrorPopupState extends State<AddErrorPopup> {
-  Timer? _autoDismissTimer;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _autoDismissTimer = Timer(const Duration(seconds: 2), () {
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _autoDismissTimer?.cancel();
-    super.dispose();
-  }
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s300,
-        height: AppSize.s150,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: AppSize.s40,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 10.0),
-                    child: Text(
-                      "Error",
-                      style:  PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Center(
-              child: Container(
-                height: AppSize.s50,
-                width: AppSize.s210,
-                child: Center(
-                  child: Text(widget.message == ""?'Something went wrong!':widget.message,textAlign: TextAlign.center,
-                    style:ConstTextFieldRegister.customTextStyle(context),),
-                ),
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-///Add Fail Popup
-class AddFailePopup extends StatefulWidget {
+/// A save/add call that failed. Always red.
+class AddFailePopup extends StatelessWidget {
   final String message;
-
   const AddFailePopup({super.key, required this.message});
 
   @override
-  State<AddFailePopup> createState() => _AddFailePopupState();
+  Widget build(BuildContext context) => StatusPopup.error(message, title: "Couldn't save");
 }
 
-class _AddFailePopupState extends State<AddFailePopup> {
-  Timer? _autoDismissTimer;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _autoDismissTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _autoDismissTimer?.cancel();
-    super.dispose();
-  }
-
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s300,
-        height: AppSize.s150,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: AppSize.s40,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 10.0),
-                    child: Text(
-                      "Failed",
-                      style:  PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Center(
-              child: Container(
-                height: AppSize.s50,
-                width: AppSize.s210,
-                child: Center(
-                  child: Text(widget.message == ""?'Added Successfully \nThank You.':widget.message,textAlign: TextAlign.center,
-                    style:ConstTextFieldRegister.customTextStyle(context),),
-                ),
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-
-
-
-class offerSuccessPopup extends StatefulWidget {
+// ignore: camel_case_types
+class offerSuccessPopup extends StatelessWidget {
   final String message;
-
   const offerSuccessPopup({super.key, required this.message});
 
   @override
-  State<offerSuccessPopup> createState() => _offerSuccessPopupState();
-}
-
-class _offerSuccessPopupState extends State<offerSuccessPopup> {
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s300,
-        height: AppSize.s150,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: AppSize.s35,
-              child: Center(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 10.0),
-                      child: Text(
-                        "Success",
-                        style:  PopupBlueBarText.customTextStyle(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const Spacer(),
-            Center(
-              child: Container(
-                height: AppSize.s50,
-                width: AppSize.s210,
-                child: Center(
-                  child: Text(widget.message == ""?'Added Successfully \nThank You.':widget.message,textAlign: TextAlign.center,
-                    style:ConstTextFieldRegister.customTextStyle(context),),
-                ),
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => StatusPopup.success(message);
 }

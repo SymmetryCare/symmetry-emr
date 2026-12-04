@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/const_string.dart';
@@ -83,7 +84,7 @@ Future<ApiData> markVisitMissed(
     return ApiData(
       statusCode: 404,
       success:    false,
-      message:    AppString.somethingWentWrong,
+      message:    friendlyApiError(e),
     );
   }
 }
@@ -139,7 +140,7 @@ Future<ApiData> rescheduleVisit(
       return ApiData(
         statusCode: e.response?.statusCode ?? 500,
         success: false,
-        message: e.response?.data?['message'] ?? AppString.somethingWentWrong,
+        message: friendlyApiError(e),
       );
     }
     return ApiData(
@@ -188,7 +189,7 @@ Future<ApiData> uploadVisitPhoto(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }

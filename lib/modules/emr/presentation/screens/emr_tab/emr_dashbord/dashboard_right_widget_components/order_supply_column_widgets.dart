@@ -2,6 +2,8 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_right_widget_components/widgets/widgets/add_reminder_popup.dart';
@@ -11,7 +13,6 @@ import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.d
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dash_manager/emr_dashboard_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/reminder_model.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/constants/dropdown_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_right_widget_components/widgets/order_supply_popup.dart';
@@ -462,8 +463,7 @@ class _TodoCardState extends State<TodoCard> {
                             future: reminderPrefillFuture,
                             builder: (context,snapshot){
                                 if(snapshot.connectionState == ConnectionState.waiting){
-                                  return Center(child: CircularProgressIndicator(
-                                      color: ColorManager.blueprime));
+                                  return const EmrDialogLoading(width: 700, height: 350, kind: EmrSkeleton.lines, count: 5);
                                 }
                                 if(snapshot.hasError){
                                   return const Center(child: Text("Error loading data"));
@@ -485,70 +485,44 @@ class _TodoCardState extends State<TodoCard> {
                   onTap: () {
                     showDialog(
                       context: context,
-                      builder: (context) => AlertDialog(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        content: SizedBox(
-                          height: 150,
-                          width: 250,
-                          child: Column(
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  IconButton(
-                                    splashColor: Colors.transparent,
-                                    highlightColor: Colors.transparent,
-                                    hoverColor: Colors.transparent,
-                                    onPressed: () => Navigator.pop(context),
-                                    icon: Icon(Icons.close,
-                                        color: ColorManager.mediumgrey),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              const Text(
-                                "Are you sure want to delete this\ntask?",
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 30),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  CustomButtonTransparent(
-                                    text: "Cancel",
-                                    onPressed: () => Navigator.pop(context),
-                                    height: 28,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  CustomButton(
-                                    height: 28,
-                                    width: 100,
-                                    onPressed: () async{
-                                      try{
-                                        var response = await deleteToDoReminder(
-                                          context: context,
-                                          reminderId:widget.item.reminderId,
-                                        );
-                                        if(response.statusCode == 200 || response.statusCode == 201){
-                                          Navigator.pop(context);
-                                          widget.onDeleted();
-                                        }
-                                      }finally{
-
-                                      }
-
-                                    },
-                                    text: "Yes",
-                                    borderRadius: 12,
-                                  ),
-                                ],
-                              ),
-                            ],
+                      builder: (dialogContext) {
+                        var deleting = false;
+                        return StatefulBuilder(
+                          builder: (dialogContext, setDialogState) => ConfirmPopup(
+                            title: 'Delete task?',
+                            message: 'This task will be removed from your To Do list.',
+                            confirmText: 'Delete',
+                            danger: true,
+                            loading: deleting,
+                            onCancel: () => Navigator.pop(dialogContext),
+                            onConfirm: () async {
+                              setDialogState(() => deleting = true);
+                              String? error;
+                              try {
+                                final response = await deleteToDoReminder(
+                                  context: context,
+                                  reminderId: widget.item.reminderId,
+                                );
+                                if (response.statusCode != 200 && response.statusCode != 201) {
+                                  error = response.message;
+                                }
+                              } catch (e) {
+                                error = friendlyApiError(e);
+                              }
+                              if (!dialogContext.mounted) return;
+                              Navigator.pop(dialogContext);
+                              if (error == null) {
+                                widget.onDeleted();
+                              } else if (context.mounted) {
+                                showDialog(
+                                  context: context,
+                                  builder: (_) => StatusPopup.error(error!, title: "Couldn't delete task"),
+                                );
+                              }
+                            },
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     );
                   },
                   borderRadius: BorderRadius.circular(4),

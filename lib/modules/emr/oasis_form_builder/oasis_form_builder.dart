@@ -19,6 +19,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/mode
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/dynamic_question.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/static_question_box.dart';
 import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dash_manager/patient_visit_list_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/company_identity/widgets/whitelabelling/success_popup.dart';
@@ -186,13 +187,10 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
       body: FutureBuilder(
           future: _formFuture,
           builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
-              return Center(
-                  child: Text(
-                'Loading Questions...',
-                style: FormBuilderTextStyle.normal10style,
-              ));
-            }
+            return EmrLoadSwitch(
+              loading: snap.connectionState == ConnectionState.waiting,
+              skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 10, padding: EdgeInsets.all(24)),
+              builder: (context) {
             if (snap.hasData) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1304,6 +1302,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
             } else {
               return const Center(child: Text("Error"));
             }
+              },
+            );
           }),
     );
 

@@ -1,6 +1,7 @@
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 
@@ -443,12 +444,22 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
 
     return ColoredBox(
       color: Colors.white,
-      child: _loadingEpisodes
-          ?  Center(child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 100),
-        child: CircularProgressIndicator(color: ColorManager.blueprime,),
-      ))
-          : Column(
+      child: EmrLoadSwitch(
+          loading: _loadingEpisodes,
+          skeleton: const Padding(
+            padding: EdgeInsets.only(top: 20),
+            child: SizedBox(
+              height: 44 + 28 + 5 * 95,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 6, child: EmrCalendarGridShimmer(rows: 5)),
+                  Expanded(flex: 3, child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6)),
+                ],
+              ),
+            ),
+          ),
+          builder: (context) => Column(
         children: [
           const SizedBox(height: 20),
           SizedBox(
@@ -481,11 +492,13 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
                         },
                       ),
                       Expanded(
-                        child: _loadingSchedules
-                            ? const Center(
-                            child:
-                            CircularProgressIndicator())
-                            : _MultiMonthGrid(
+                        child: EmrLoadSwitch(
+                            loading: _loadingSchedules,
+                            skeleton: const EmrSkeletonFit(
+                                child: SizedBox(
+                                    height: 30 + 6 * 95,
+                                    child: EmrCalendarGridShimmer(rows: 6))),
+                            builder: (_) => _MultiMonthGrid(
                           baseMonth: _baseMonth,
                           monthsCount: _monthsCount,
                           events: _selectedEvents,
@@ -495,6 +508,7 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
                             setState(() => _selected = d);
                             _loadDailyVisits(d);
                           },
+                        ),
                         ),
                       ),
                     ],
@@ -519,6 +533,7 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -1070,9 +1085,11 @@ class _VisitCard extends StatelessWidget {
               ? CircleAvatar(
             radius: 22,
             backgroundColor: Colors.transparent,
-            backgroundImage:
-            NetworkImage(visit.clinician.imgUrl!),
-            onBackgroundImageError: (_, __) {},
+            child: EmrFadeInImage(
+              url: visit.clinician.imgUrl!,
+              size: 44,
+              error: const SizedBox(width: 44, height: 44),
+            ),
           )
               : CircleAvatar(
             radius: 22,

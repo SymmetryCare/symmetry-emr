@@ -1,9 +1,9 @@
 
 
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 class MoveToSchedulerrepo{
   static String postmovetoscdeduler ='/discipline';
@@ -57,7 +57,7 @@ Future<ApiData> scheduleVisits({
     return ApiData(
       statusCode: 500,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }

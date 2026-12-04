@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -120,9 +121,8 @@ class _EmrRelatedPartyState extends State<EmrRelatedParty> {
                 HeadText: "Emergency Contact",
                 body: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 50),
-                  child: emergencyLoading
-                      ? Center(child: CircularProgressIndicator(color: ColorManager.blueprime))
-                      : emergencyContacts.isEmpty
+                  child: EmrLoadSwitch(loading: emergencyLoading, skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 3, height: 200, padding: EdgeInsets.symmetric(vertical: 16)), builder: (_) =>
+                      emergencyContacts.isEmpty
                       ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: 20),
                     child: Center(
@@ -144,7 +144,7 @@ class _EmrRelatedPartyState extends State<EmrRelatedParty> {
                         providerUpdate: providerUpdate,
                       );
                     }).toList(),
-                  ),
+                  )),
                 ),
               ),
             ),
@@ -158,9 +158,8 @@ class _EmrRelatedPartyState extends State<EmrRelatedParty> {
                 HeadText: "Patient Representative",
                 body: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 50),
-                  child: representativeLoading
-                      ? Center(child: CircularProgressIndicator(color: ColorManager.blueprime))
-                      : representatives.isEmpty
+                  child: EmrLoadSwitch(loading: representativeLoading, skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 3, height: 200, padding: EdgeInsets.symmetric(vertical: 16)), builder: (_) =>
+                      representatives.isEmpty
                       ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: 20),
                     child: Center(
@@ -182,7 +181,7 @@ class _EmrRelatedPartyState extends State<EmrRelatedParty> {
                         providerUpdate: providerUpdate,
                       );
                     }).toList(),
-                  ),
+                  )),
                 ),
               ),
             ),

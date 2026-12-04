@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -1396,8 +1397,8 @@ class _ClinicianScreenTabChatsState extends State<ClinicianScreenTabChats> {
                       showDialog(
                         context: context,
                         builder: (BuildContext context) {
-                          return const AddErrorPopup(
-                            message: 'Something went wrong while sending. Please try again.',
+                          return AddErrorPopup(
+                            message: friendlyApiError(e),
                           );
                         },
                       );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets/upload_protocol_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_icon_button_constant.dart';
 import 'package:provider/provider.dart';
@@ -132,9 +133,10 @@ class _PatientsProtocolScreenState extends State<PatientsProtocolScreen> {
             child: FutureBuilder<List<PatientProtocolListModule>>(
               future: _protocolListFuture,
               builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+                return EmrLoadSwitch(
+                  loading: snapshot.connectionState == ConnectionState.waiting,
+                  skeleton: const EmrPanelShimmer(kind: EmrSkeleton.block, padding: EdgeInsets.symmetric(vertical: AppPadding.p30, horizontal: AppPadding.p120)),
+                  builder: (context) {
 
                 if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
                   return Center(child: Text("No protocols found!",
@@ -159,6 +161,7 @@ class _PatientsProtocolScreenState extends State<PatientsProtocolScreen> {
                         .toList(),
                   ),
                 );
+                });
               },
             ),
           ),

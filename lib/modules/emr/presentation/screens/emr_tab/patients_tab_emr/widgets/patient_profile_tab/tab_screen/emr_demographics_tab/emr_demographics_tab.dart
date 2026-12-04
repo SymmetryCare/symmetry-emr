@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -182,23 +183,10 @@ class _EmrDemographicsTabState extends State<EmrDemographicsTab>
                                   FutureBuilder<String>(
                                     future: _extractedTextFuture,
                                     builder: (context, snapshot) {
-                                      if (snapshot.connectionState ==
-                                          ConnectionState.waiting) {
-                                        return Padding(
-                                          padding: const EdgeInsets
-                                              .symmetric(vertical: 80),
-                                          child: Center(
-                                            child: SizedBox(
-                                              height: 25,
-                                              width: 25,
-                                              child:
-                                              CircularProgressIndicator(
-                                                  color: ColorManager
-                                                      .blueprime),
-                                            ),
-                                          ),
-                                        );
-                                      }
+                                      return EmrLoadSwitch(
+                                        loading: snapshot.connectionState == ConnectionState.waiting,
+                                        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 7, height: 185),
+                                        builder: (context) {
                                       final text = snapshot.data ?? '';
                                       return Container(
                                         width: MediaQuery.of(context)
@@ -247,6 +235,8 @@ class _EmrDemographicsTabState extends State<EmrDemographicsTab>
                                             ),
                                           ),
                                         ),
+                                      );
+                                        },
                                       );
                                     },
                                   ),

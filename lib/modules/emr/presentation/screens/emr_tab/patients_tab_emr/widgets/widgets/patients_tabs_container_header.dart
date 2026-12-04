@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_emergency_contact_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_physician_popup.dart';
@@ -629,12 +630,10 @@ class _HoverableAvatarState extends State<_HoverableAvatar> {
               backgroundColor: Colors.transparent,
               child: ClipOval(
                 child: widget.imgUrl.isNotEmpty
-                    ? Image.network(
-                  widget.imgUrl,
-                  width: 56,
-                  height: 56,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Image.asset(
+                    ? EmrFadeInImage(
+                  url: widget.imgUrl,
+                  size: 56,
+                  error: Image.asset(
                     "images/profilepic.png",
                     width: 56,
                     height: 56,

@@ -14,6 +14,7 @@ import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/manage_h
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/profile_setting_screen_emr/profile_emr_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/company_logo_widget.dart';
 import 'package:symmetry_emr/app/services/session/app_session.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 // removed in extraction: import '../../../main.dart'; // ✅ gives access to global navigatorKey
 
 /// ✅ NEW — shared guard so a null/empty/literal-"null" value never
@@ -181,14 +182,18 @@ class _UserAppBarWidgetEmrState extends State<UserAppBarWidgetEmr> {
           FutureBuilder<UserAppBar>(
             future: _appBarFuture,
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.done &&
-                  snapshot.hasData &&
-                  snapshot.data!.imgUrl.isNotEmpty) {
-                return CircleAvatar(
-                  backgroundColor: Colors.transparent,
-                  radius: 20,
-                  backgroundImage: NetworkImage(snapshot.data!.imgUrl),
-                );
+              const placeholder = CircleAvatar(
+                backgroundColor: Color(0xFFF5F5F5),
+                radius: 20,
+                backgroundImage: AssetImage("images/profilepic.png"),
+              );
+              // Shimmer circle while the user is fetched, then while the
+              // photo downloads; the photo fades in when it's ready.
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const SizedBox(width: 40, height: 40, child: EmrImageShimmer(size: 40));
+              }
+              if (snapshot.hasData && snapshot.data!.imgUrl.isNotEmpty) {
+                return EmrFadeInImage(url: snapshot.data!.imgUrl, size: 40, error: placeholder);
               }
               return CircleAvatar(
                 backgroundColor: Colors.grey[100],

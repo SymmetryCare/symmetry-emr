@@ -1,10 +1,10 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 // removed in extraction: import '../../../../../data/api_data/establishment_data/ci_manage_button/manage_corporate_conpliance_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/establishment_data/ci_manage_button/manage_details_data.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/establishment_manager/establishment_repository.dart';
 
@@ -197,7 +197,7 @@ Future<ApiData> addNewService(
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -291,7 +291,7 @@ Future<ApiData> patchCompanyOffice(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -337,7 +337,7 @@ Future<ApiData> patchCompanyOfficeService(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -368,7 +368,7 @@ Future<ApiData> deleteCompanyOfficeService(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 

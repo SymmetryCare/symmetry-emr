@@ -1,7 +1,10 @@
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
@@ -62,97 +65,58 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
     showDialog(
       context: context,
       builder: (BuildContext ctx) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          content: SizedBox(
-            height: 150,
-            width: 250,
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    IconButton(
-                      splashColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      hoverColor: Colors.transparent,
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: Icon(Icons.close, color: ColorManager.mediumgrey),
+        return ConfirmPopup(
+          title: 'Approve all requests?',
+          message: visitIds.length == 1
+              ? 'The visit request will be approved and added to the schedule.'
+              : 'All ${visitIds.length} visit requests will be approved and added to the schedule.',
+          confirmText: 'Approve all',
+          icon: Icons.done_all_rounded,
+          onCancel: () => Navigator.pop(ctx),
+          onConfirm: () async {
+            Navigator.pop(ctx);
+            setState(() => _isLoading = true);
+            try {
+              final result = await approveAllVisits(context, visitIds);
+              if (result.success) {
+                await _load();
+                if (mounted) {
+                  showDialog(
+                    context: context,
+                    builder: (_) => const EMRSuccessPopup(
+                      title: 'Approved',
+                      message: 'All visits approved successfully.',
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  "Are you sure you want to approve all the requests?",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 30),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CustomButtonTransparent(
-                      text: "Cancel",
-                      onPressed: () => Navigator.pop(ctx),
-                      height: 30,
+                  );
+                }
+              } else {
+                if (mounted) {
+                  showDialog(
+                    context: context,
+                    builder: (_) => EMRFailedPopup(
+                      title: 'Failed',
+                      message: result.message.isNotEmpty
+                          ? result.message
+                          : 'Failed to approve visits.',
                     ),
-                    const SizedBox(width: 10),
-                    CustomButton(
-                      height: 30,
-                      width: 100,
-                      borderRadius: 12,
-                      text: "Approve",
-                      isLoading: _isLoading,
-                      onPressed: () async {
-                        Navigator.pop(ctx);
-                        setState(() => _isLoading = true);
-                        try {
-                          final result = await approveAllVisits(context, visitIds);
-                          if (result.success) {
-                            await _load();
-                            if (mounted) {
-                              showDialog(
-                                context: context,
-                                builder: (_) => const EMRSuccessPopup(
-                                  title: 'Approved',
-                                  message: 'All visits approved successfully.',
-                                ),
-                              );
-                            }
-                          } else {
-                            if (mounted) {
-                              showDialog(
-                                context: context,
-                                builder: (_) => EMRFailedPopup(
-                                  title: 'Failed',
-                                  message: result.message.isNotEmpty
-                                      ? result.message
-                                      : 'Failed to approve visits.',
-                                ),
-                              );
-                            }
-                          }
-                        } catch (e) {
-                          print("Error $e");
-                          if (mounted) {
-                            showDialog(
-                              context: context,
-                              builder: (_) => const EMRFailedPopup(
-                                title: 'Failed',
-                                message: 'Something went wrong.\nPlease try again.',
-                              ),
-                            );
-                          }
-                        } finally {
-                          if (mounted) setState(() => _isLoading = false);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+                  );
+                }
+              }
+            } catch (e) {
+              print("Error $e");
+              if (mounted) {
+                showDialog(
+                  context: context,
+                  builder: (_) => EMRFailedPopup(
+                    title: "Couldn't approve",
+                    message: friendlyApiError(e),
+                  ),
+                );
+              }
+            } finally {
+              if (mounted) setState(() => _isLoading = false);
+            }
+          },
         );
       },
     );
@@ -182,9 +146,13 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
               const SizedBox(height: 15),
             ],
             if (!snapshot.hasData)
-              const SizedBox(
+              SizedBox(
                 height: 320,
-                child: Center(child: CircularProgressIndicator()),
+                child: EmrLoadSwitch(
+                  loading: true,
+                  skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 5, padding: EdgeInsets.zero),
+                  builder: (_) => const SizedBox.shrink(),
+                ),
               )
             else if (visits.isEmpty)
               SizedBox(

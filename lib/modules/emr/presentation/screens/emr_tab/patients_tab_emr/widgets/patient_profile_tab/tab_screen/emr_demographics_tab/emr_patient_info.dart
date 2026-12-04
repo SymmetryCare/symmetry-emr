@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -181,12 +182,10 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
       child: FutureBuilder<DemographicPatientDataModel>(
         future: _demographicDetailFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 100),
-              child: CircularProgressIndicator(color: ColorManager.blueprime),
-            ));
-          }
+          return EmrLoadSwitch(
+            loading: snapshot.connectionState == ConnectionState.waiting,
+            skeleton: const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: Row(children: [Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)), Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)), Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300))])),
+            builder: (context) {
           if (snapshot.hasError || !snapshot.hasData) {
             return const Center(child: Padding(
               padding: EdgeInsets.symmetric(vertical: 100),
@@ -884,6 +883,8 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
                 const SizedBox(height: AppSize.s30),
               ],
             );
+            },
+          );
         },
       ),
     );

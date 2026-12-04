@@ -159,7 +159,7 @@
 //     print("Error $e");
 //     print("Error 2 Upload Document CCVCPP Failed to add");
 //     return ApiData(
-//         statusCode: 404, success: false, message: AppString.somethingWentWrong);
+//         statusCode: 404, success: false, message: friendlyApiError(e));
 //   }
 // }
 //
@@ -197,7 +197,7 @@
 //   } catch (e) {
 //     print("Error $e");
 //     return ApiData(
-//         statusCode: 404, success: false, message: AppString.somethingWentWrong);
+//         statusCode: 404, success: false, message: friendlyApiError(e));
 //   }
 // }
 //
@@ -253,7 +253,7 @@
 //     print("Error $e");
 //     print("Error 2");
 //     return ApiData(
-//         statusCode: 404, success: false, message: AppString.somethingWentWrong);
+//         statusCode: 404, success: false, message: friendlyApiError(e));
 //   }
 // }
 //
@@ -287,15 +287,15 @@
 //     print("Error $e");
 //     print("Error 2");
 //     return ApiData(
-//         statusCode: 404, success: false, message: AppString.somethingWentWrong);
+//         statusCode: 404, success: false, message: friendlyApiError(e));
 //   }
 // }
 ///
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/establishment_data/ci_manage_button/newpopup_data.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/base64/encode_decode_base64.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
@@ -496,7 +496,7 @@ Future<ApiData> addOrgDocPPPost({
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -534,7 +534,7 @@ Future<ApiData> uploadDocumentsoffice({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -593,7 +593,7 @@ Future<ApiData> updateOrgDoc({
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -666,7 +666,7 @@ Future<ApiData> deleteOrgDoc({
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -737,7 +737,7 @@ Future<ApiData> addOtherOfficeDocPost({
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -807,6 +807,6 @@ Future<ApiData> updateOtherDoc({
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }

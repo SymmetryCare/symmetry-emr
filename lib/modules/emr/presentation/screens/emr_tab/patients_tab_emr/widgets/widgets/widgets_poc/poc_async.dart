@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
@@ -72,7 +73,10 @@ class _PocLoaderState<T> extends State<PocLoader<T>> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const PocLoadingView();
+    return EmrLoadSwitch(
+      loading: _loading,
+      skeleton: const PocLoadingView(),
+      builder: (context) {
     if (_error != null || _data is! T) {
       return PocErrorView(message: _error ?? 'No data.', onRetry: _load);
     }
@@ -83,6 +87,8 @@ class _PocLoaderState<T> extends State<PocLoader<T>> {
         if (mounted) setState(() => _data = v);
       }),
     );
+      },
+    );
   }
 }
 
@@ -90,16 +96,11 @@ class PocLoadingView extends StatelessWidget {
   const PocLoadingView({super.key});
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppPadding.p30),
-          child: SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(
-                strokeWidth: 3, color: ColorManager.blueprime),
-          ),
-        ),
+  Widget build(BuildContext context) => const EmrPanelShimmer(
+        kind: EmrSkeleton.paragraph,
+        count: 8,
+        height: 220,
+        padding: EdgeInsets.all(AppPadding.p20),
       );
 }
 
@@ -219,13 +220,11 @@ class _PocDetailsDialogState extends State<_PocDetailsDialog> {
                   future: _history,
                   builder: (context, snap) {
                     if (snap.connectionState != ConnectionState.done) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 6),
-                        child: SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2)),
-                      );
+                      return const EmrPanelShimmer(
+                          kind: EmrSkeleton.paragraph,
+                          count: 2,
+                          height: 52,
+                          padding: EdgeInsets.symmetric(vertical: 6));
                     }
                     if (snap.hasError) {
                       return Text('${snap.error}',

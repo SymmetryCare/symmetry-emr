@@ -20,6 +20,7 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_da
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/pending_forms_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/constant_widgets/dashboard_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_calender_screen.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/discharge_visit.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/miss_visit_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/recert_popup.dart';
@@ -424,13 +425,6 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -461,8 +455,13 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
 
           const SizedBox(height: 10),
 
+          // While the visit loads: skeleton + blue progress line (RIS
+          // style); the top bar stays live so Back works meanwhile.
           Expanded(
-            child: Row(
+            child: EmrLoadSwitch(
+              loading: _isLoading,
+              skeleton: const EmrVisitDetailsShimmer(),
+              builder: (context) => Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // ── LEFT PANEL ─────────────────────────────────────────────
@@ -491,12 +490,10 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                                         children: [
                                           ClipOval(
                                             child: (_patient?.imageUrl ?? '').isNotEmpty
-                                                ? Image.network(
-                                              _patient!.imageUrl,
-                                              height: 44,
-                                              width: 44,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => CircleAvatar(
+                                                ? EmrFadeInImage(
+                                              url: _patient!.imageUrl,
+                                              size: 44,
+                                              error: CircleAvatar(
                                                 radius: 22,
                                                 backgroundColor: Colors.transparent,
                                                 child: Image.asset('images/profilepic.png'),
@@ -882,11 +879,12 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                                 ),
                                 if (_mapRouteLoading)
                                   Positioned.fill(
-                                    child: Container(
-                                      color: Colors.white.withOpacity(0.6),
-                                      child: const Center(
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2),
+                                    child: Opacity(
+                                      opacity: 0.85,
+                                      child: EmrLoadSwitch(
+                                        loading: true,
+                                        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.block, padding: EdgeInsets.zero),
+                                        builder: (_) => const SizedBox(),
                                       ),
                                     ),
                                   ),
@@ -1009,6 +1007,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                 ),
               ],
             ),
+            ),
           ),
         ]),
       ),
@@ -1027,9 +1026,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
         future: visitPrefillFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(
-              child: CircularProgressIndicator(color: ColorManager.blueprime),
-            );
+            return const EmrDialogLoading(width: 400, height: 420, kind: EmrSkeleton.lines, count: 5);
           }
           if (!snapshot.hasData || snapshot.hasError) {
             return Center(

@@ -1,5 +1,7 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/profile_setting_screen_emr/pending_visit_notes_tab.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/profile_setting_screen_emr/time_off_tab.dart';
 
@@ -103,12 +105,58 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     super.dispose();
   }
 
+  Widget _buildHeader(BuildContext context) {
+    return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20,vertical: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  const SizedBox(width: 5),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    spacing: 20,
+                    children: [
+                      InkWell(
+                          splashColor: Colors.transparent,
+                          hoverColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                          onTap: () => Navigator.pop(context),
+                          child: const Icon(Icons.arrow_back_ios_outlined, size: 15)),
+                      const Text(
+                        "Profile Detail",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_profileLoading) {
-      return const Scaffold(
+      // Header stays live (Back works) while the profile loads.
+      return Scaffold(
         backgroundColor: Colors.white,
-        body: Center(child: CircularProgressIndicator()),
+        body: SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(context),
+              const Divider(thickness: 1),
+              Expanded(
+                child: EmrLoadSwitch(
+                  loading: true,
+                  skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6, padding: EdgeInsets.symmetric(horizontal: 75, vertical: 20)),
+                  builder: (_) => const SizedBox.shrink(),
+                ),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
@@ -152,34 +200,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           children: [
 
             /// ── Custom Header ──────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20,vertical: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  const SizedBox(width: 5),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    spacing: 20,
-                    children: [
-                      InkWell(
-                          splashColor: Colors.transparent,
-                          hoverColor: Colors.transparent,
-                          highlightColor: Colors.transparent,
-                          onTap: () => Navigator.pop(context),
-                          child: const Icon(Icons.arrow_back_ios_outlined, size: 15)),
-                      const Text(
-                        "Profile Detail",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            _buildHeader(context),
 
             const Divider(thickness: 1),
             const SizedBox(height: 20),
@@ -198,18 +219,16 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                         backgroundColor: Colors.transparent,
                         child: ClipOval(
                           child: imageUrl.isNotEmpty
-                              ? Image.network(
-                            imageUrl,
-                            width: 100,
-                            height: 100,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Image.asset(
-                              'images/profilepic.png',
-                              width: 100,
-                              height: 100,
-                              fit: BoxFit.cover,
-                            ),
-                          )
+                              ? EmrFadeInImage(
+                              url: imageUrl,
+                              size: 100,
+                              error: Image.asset(
+                                'images/profilepic.png',
+                                width: 100,
+                                height: 100,
+                                fit: BoxFit.cover,
+                              ),
+                            )
                               : Image.asset(
                             'images/profilepic.png',
                             width: 100,
@@ -549,138 +568,50 @@ class _LogoutConfirmPopup extends StatefulWidget {
 }
 
 class _LogoutConfirmPopupState extends State<_LogoutConfirmPopup> {
+  Future<void> _logout() async {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+
+    String fcmToken     = await TokenManager.getFcmTokenRegister();
+    String refreshToken = await TokenManager.getRefreshToken();
+
+    Future<void> goToLogin() async {
+      await TokenManager.clearSession();
+      AppSession.signedOut(navigator.context);
+    }
+
+    if (fcmToken.isEmpty) {
+      await AuthManager().logOutuserByToken(
+        refreshToken: refreshToken,
+        context: context,
+      );
+      await goToLogin();
+    } else {
+      final response = await unRegisterDevice(
+        context: context,
+        fcmToken: fcmToken,
+      );
+      if (response.statusCode == 200 ||
+          response.statusCode == 201) {
+        await AuthManager().logOutuserByToken(
+          refreshToken: refreshToken,
+          context: context,
+        );
+      }
+      await goToLogin();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: SizedBox(
-        width: 300,
-        height: 300,
-        child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 70,
-                height: 70,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.red, width: 2.5),
-                ),
-                child: const Icon(
-                  Icons.logout,
-                  color: Colors.red,
-                  size: 32,
-                ),
-              ),
-              const SizedBox(height: 25),
-              const Text(
-                'Are you sure?',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Are you sure you really want to\nlog out from your account?',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF9E9E9E),
-                  height: 1.6,
-                ),
-              ),
-              const SizedBox(height: 25),
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 40,
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: ColorManager.blueprime,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6)),
-                        ),
-                        child: const Text(
-                          'Cancel',
-                          style:  TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SizedBox(
-                      height: 40,
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          final navigator = Navigator.of(context);
-                          navigator.pop();
-
-                          String fcmToken     = await TokenManager.getFcmTokenRegister();
-                          String refreshToken = await TokenManager.getRefreshToken();
-
-                          Future<void> goToLogin() async {
-                            await TokenManager.clearSession();
-                            AppSession.signedOut(navigator.context);
-                          }
-
-                          if (fcmToken.isEmpty) {
-                            await AuthManager().logOutuserByToken(
-                              refreshToken: refreshToken,
-                              context: context,
-                            );
-                            await goToLogin();
-                          } else {
-                            final response = await unRegisterDevice(
-                              context: context,
-                              fcmToken: fcmToken,
-                            );
-                            if (response.statusCode == 200 ||
-                                response.statusCode == 201) {
-                              await AuthManager().logOutuserByToken(
-                                refreshToken: refreshToken,
-                                context: context,
-                              );
-                            }
-                            await goToLogin();
-                          }
-                        },
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.redAccent),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6)),
-                        ).copyWith(
-                          overlayColor: WidgetStateProperty.all(Colors.transparent),
-                        ),
-                        child: const Text(
-                          'Log Out',
-                          style: TextStyle(
-                            color: Colors.redAccent,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ConfirmPopup(
+      title: 'Log out?',
+      message: 'You will need to sign in again to use EMR.',
+      confirmText: 'Log out',
+      icon: Icons.logout_rounded,
+      danger: true,
+      onConfirm: _logout,
+      onCancel: () => Navigator.of(context).pop(),
     );
   }
 }

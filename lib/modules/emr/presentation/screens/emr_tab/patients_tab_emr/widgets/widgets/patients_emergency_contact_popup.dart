@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/widgets/referral_Screen_const.dart';
 
@@ -56,12 +57,10 @@ class _PatientsEmergencyContactPopupState
             future: _emergencyContactFuture,
             builder: (context, snapshot) {
               // ✅ Single loader for entire body
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSize.s150),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
+              return EmrLoadSwitch(
+                loading: snapshot.connectionState == ConnectionState.waiting,
+                skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 7, height: 420, padding: EdgeInsets.symmetric(horizontal: 25, vertical: 16)),
+                builder: (context) {
 
               if (snapshot.hasError || !snapshot.hasData) {
                 return const Center(child: Text("Failed to load contacts"));
@@ -160,6 +159,7 @@ class _PatientsEmergencyContactPopupState
                   ),
                 ],
               );
+              });
             },
           ),
         ],

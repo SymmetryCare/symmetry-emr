@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -81,13 +82,10 @@ class _ViewHistoryPopupState extends State<ViewHistoryPopup> {
                 child: FutureBuilder<List<TimeOffHistoryData>>(
                   future: _historyFuture,
                   builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return  Center(
-                        child: CircularProgressIndicator(
-                          color: ColorManager.blueprime,
-                        ),
-                      );
-                    }
+                    return EmrLoadSwitch(
+                      loading: snapshot.connectionState == ConnectionState.waiting,
+                      skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 5, padding: EdgeInsets.zero),
+                      builder: (context) {
 
                     if (snapshot.hasError) {
                       return Center(
@@ -130,6 +128,8 @@ class _ViewHistoryPopupState extends State<ViewHistoryPopup> {
                             .map((item) => _HistoryCard(item: item))
                             .toList(),
                       ),
+                    );
+                      },
                     );
                   },
                 ),

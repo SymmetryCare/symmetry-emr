@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/care_analysis_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/care_analysis_model.dart';
 
@@ -56,12 +57,10 @@ class _PatientsCareAnalysisPopupState extends State<PatientsCareAnalysisPopup> {
               child: FutureBuilder<CareAnalysisData>(
                 future: _future,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 80),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
+                  return EmrLoadSwitch(
+                    loading: snapshot.connectionState == ConnectionState.waiting,
+                    skeleton: const SizedBox(height: 360, child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 5, padding: EdgeInsets.fromLTRB(22, 26, 22, 18))),
+                    builder: (context) {
                   if (snapshot.hasError || !snapshot.hasData) {
                     return const Padding(
                       padding: EdgeInsets.symmetric(vertical: 80),
@@ -94,6 +93,7 @@ class _PatientsCareAnalysisPopupState extends State<PatientsCareAnalysisPopup> {
                       ],
                     ),
                   );
+                  });
                 },
               ),
             ),

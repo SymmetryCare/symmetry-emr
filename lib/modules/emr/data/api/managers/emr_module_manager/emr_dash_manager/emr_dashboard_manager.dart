@@ -1,4 +1,5 @@
 
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:intl/intl.dart';
@@ -49,7 +50,7 @@ required BuildContext context,
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -94,7 +95,7 @@ Future<ApiData> patchToDoReminder({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);}
+        statusCode: 404, success: false, message: friendlyApiError(e));}
 }
 
 /// delete reminder
@@ -124,7 +125,7 @@ Future<ApiData> deleteToDoReminder({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);}
+        statusCode: 404, success: false, message: friendlyApiError(e));}
 }
 
 /// get reminder list
@@ -297,7 +298,7 @@ Future<ApiData> addOrderSupply({
     // Any other unexpected error (parsing, null, etc.)
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -361,7 +362,7 @@ Future<ApiData> uploadOrderSupplyDoc({
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -525,7 +526,7 @@ Future<ApiData> patchEpisodeEnd({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -559,6 +560,6 @@ Future<ApiData> patchEpisodeEndSelf({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }

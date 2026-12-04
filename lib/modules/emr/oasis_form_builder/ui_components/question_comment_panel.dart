@@ -4,6 +4,7 @@ import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/question_comment_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/comment_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 class QuestionCommentPanel extends StatefulWidget {
   final int patientFormId;
@@ -340,9 +341,14 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
   }
 
   Widget _buildCommentList() {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-    }
+    return EmrLoadSwitch(
+      loading: _isLoading,
+      skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 4, padding: EdgeInsets.all(12)),
+      builder: (context) => _buildCommentListContent(),
+    );
+  }
+
+  Widget _buildCommentListContent() {
     final hasAny = _comments.isNotEmpty ||
         _pendingLocalComments.isNotEmpty ||
         widget.initialComments.isNotEmpty;

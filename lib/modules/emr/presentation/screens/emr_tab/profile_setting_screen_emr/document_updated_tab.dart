@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -237,16 +238,11 @@ class _DocumentUpdateScreenState extends State<DocumentUpdateScreen> {
                       const SizedBox(height: 20),
 
                       // ── Document groups from API ──────────────────
-                      if (_isLoading)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 100),
-                          child: Center(
-                              child: CircularProgressIndicator(
-                                color: ColorManager.blueprime,
-                              )),
-                        )
-                      else if (_groups.isEmpty)
-                        Padding(
+                      EmrLoadSwitch(
+                        loading: _isLoading,
+                        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 4, height: 260, padding: EdgeInsets.zero),
+                        builder: (_) => _groups.isEmpty
+                        ? Padding(
                           padding: const EdgeInsets.symmetric(vertical: 100),
                           child: Center(
                               child: Text(
@@ -254,8 +250,8 @@ class _DocumentUpdateScreenState extends State<DocumentUpdateScreen> {
                                 style: AllNoDataAvailable.customTextStyle(context),
                               )),
                         )
-                      else
-                        _buildGroupList(),
+                        : _buildGroupList(),
+                      ),
                     ],
                   ),
                 ),

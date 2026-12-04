@@ -1,10 +1,10 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 // removed in extraction: import 'package:prohealth/main.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/establishment_data/ci_manage_button/manage_insurance_data.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/establishment_manager/establishment_repository.dart';
 
@@ -44,7 +44,7 @@ Future<ApiData> addVendors(
     return ApiData(
         statusCode: 404,
         success: false,
-        message: AppString.somethingWentWrong);
+        message: friendlyApiError(e));
   }
 }
 
@@ -118,7 +118,7 @@ Future<ApiData> patchCompanyVendor(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -145,7 +145,7 @@ Future<ApiData> deleteVendor(
     print("Error $e");
     print("Error 2");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -226,7 +226,7 @@ Future<ApiData> addVendorContract(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -293,7 +293,7 @@ Future<ApiData> deleteContract(BuildContext context, int insuranceVendorContracI
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -375,6 +375,6 @@ Future<ApiData> patchCompanyContract(
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: AppString.somethingWentWrong);
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }

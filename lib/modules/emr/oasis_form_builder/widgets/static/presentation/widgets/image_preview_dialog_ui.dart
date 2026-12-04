@@ -10,6 +10,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/static_decoration.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/buttons/primary_button.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/buttons/primary_outlined_button.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 class ImagePreviewDialogUi extends StatefulWidget {
   final void Function()? onCancelOnTapAction;
@@ -94,15 +95,16 @@ class _ImagePreviewDialogUiState extends State<ImagePreviewDialogUi> {
                       child: SizedBox(
                         // width: 400.w,
                         child: widget.image != null
-                            ? isLoaded
-                                ? Image.memory(imageBytes!, fit: BoxFit.contain)
-                                : const Center(
-                                    child: CircularProgressIndicator(),
-                                  ) // Web & mobile
+                            ? EmrLoadSwitch(
+                                loading: !isLoaded,
+                                skeleton: const EmrPanelShimmer(kind: EmrSkeleton.block, height: 300, padding: EdgeInsets.zero),
+                                builder: (context) => Image.memory(imageBytes!, fit: BoxFit.contain),
+                              ) // Web & mobile
                             : (widget.imageUrl != null &&
                                     widget.imageUrl!.trim().isNotEmpty)
                                 ? CachedNetworkImage(
                                     imageUrl: widget.imageUrl!,
+                                    placeholder: (context, url) => const EmrPanelShimmer(kind: EmrSkeleton.block, height: 300, padding: EdgeInsets.zero),
                                   )
                                 : const Text('No image available'),
                       ),

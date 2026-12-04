@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -254,13 +255,16 @@ class _EditProfilePopupState extends State<EditProfilePopup> {
                       backgroundColor: _fieldFill,
                       backgroundImage: _pickedImageBytes != null
                           ? MemoryImage(_pickedImageBytes!)
-                          : (widget.avatarUrl.isNotEmpty
-                          ? NetworkImage(widget.avatarUrl)
-                          : null) as ImageProvider?,
+                          : null,
                       child: _pickedImageBytes == null &&
                           widget.avatarUrl.isEmpty
                           ? const Icon(Icons.person,
                           size: 40, color: _hintColor)
+                          : _pickedImageBytes == null
+                          ? EmrFadeInImage(
+                          url: widget.avatarUrl,
+                          size: 88,
+                          error: const SizedBox.shrink())
                           : null,
                     ),
                     if (_isUploadingPhoto)

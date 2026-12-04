@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:symmetry_emr/app/services/api/managers/auth/auth_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/mobile_constant/mobile_const.dart';
 import 'package:symmetry_emr/app/constants/app_config.dart';
@@ -24,6 +26,31 @@ class MobileUpdatePass extends StatefulWidget {
 }
 
 class _MobileUpdatePassState extends State<MobileUpdatePass> {
+
+  /// Password reset worked: say so, then go to sign in.
+  void _showPasswordUpdated() {
+    showDialog(
+      context: context,
+      builder: (_) => const StatusPopup(
+        kind: StatusKind.success,
+        title: 'Password updated',
+        message: 'Your password has been reset. Sign in with your new password.',
+        buttonText: 'Continue to sign in',
+        autoClose: Duration.zero,
+      ),
+    ).then((_) {
+      if (!mounted) return;
+      Navigator.push(context, MaterialPageRoute(builder: (context) => const LoginScreen()));
+    });
+  }
+
+  void _showPasswordError(String message) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (_) => StatusPopup.problem(message, title: "Couldn't update password"),
+    );
+  }
   final TextEditingController controllerNew = TextEditingController();
   final TextEditingController controllerConfirm = TextEditingController();
   TextEditingController newPasswordController = TextEditingController();
@@ -227,86 +254,22 @@ class _MobileUpdatePassState extends State<MobileUpdatePass> {
                         _isUpdatingPassword = true;
                       });
                       try {
-                        await AuthManager().confirmPassword(
+                        final response = await AuthManager().confirmPassword(
                             widget.email,
                             widget.otp,
                             controllerNew.text,
                             context);
                         print('${widget.email}');
-                        print('${controllerNew.text}');
-                        showDialog(
-                          context: context,
-                          builder: (BuildContext context) {
-                            return AlertDialog(
-                              backgroundColor: ColorManager.white,
-                              content: Container(
-                                padding: const EdgeInsets.only(
-                                    top: AppPadding.p25),
-                                height: AppSize.s300,
-                                width: AppSize.s400,
-                                child: Column(
-                                  mainAxisAlignment:
-                                  MainAxisAlignment.spaceEvenly,
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.center,
-                                  children: [
-                                    Image.asset(
-                                      'images/upload.png',
-                                      width: AppSize.s88,
-                                      height: AppSize.s88,
-                                    ),
-                                    Text(
-                                      AppString.successfully,
-                                      style: CustomTextStylesCommon
-                                          .commonStyle(
-                                        color:
-                                        ColorManager.mediumgrey,
-                                        fontSize: FontSize.s18,
-                                        fontWeight:
-                                        FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      AppString.resetsuccessfully,
-                                      style: CustomTextStylesCommon
-                                          .commonStyle(
-                                        color:
-                                        ColorManager.mediumgrey,
-                                        fontSize: FontSize.s10,
-                                        fontWeight:
-                                        FontWeight.w500,
-                                      ),
-                                    ),
-                                    CustomButton(
-                                      width: AppSize.s181,
-                                      height: AppSize.s35,
-                                      text: AppString.continuebutton,
-                                      style: CustomTextStylesCommon
-                                          .commonStyle(
-                                        color: ColorManager.white,
-                                        fontSize: FontSize.s10,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      borderRadius: 19.37,
-                                      onPressed: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                              builder: (context) =>
-                                                  const LoginScreen()),
-                                        );
-                                      },
-                                    )
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        );
+                        if (response.success) {
+                          _showPasswordUpdated();
+                        } else {
+                          _showPasswordError(response.message);
+                        }
                       } catch (e) {
                         print(
                             'Error occurred while confirming password: $e');
                         // Handle error
+                        _showPasswordError(friendlyApiError(e));
                       } finally {
                         setState(() {
                           _isUpdatingPassword = false;

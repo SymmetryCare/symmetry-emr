@@ -1,267 +1,106 @@
+/// "Are you sure?" popups used across EMR.
+///
+/// Same names and constructors as before; all of them now draw
+/// [ConfirmPopup] (status_popup.dart). A delete/remove is red; any other
+/// action (Archive, Move, Yes…) is amber with a blue button.
 import 'package:flutter/material.dart';
-import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/modules/emr/resources/establishment_resources/establishment_string_manager.dart';
-import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'package:symmetry_emr/presentation/shared/widgets/button_constant.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
-import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
+bool _isDestructive(String? btnText, String title) {
+  final s = '${btnText ?? 'delete'} $title'.toLowerCase();
+  return RegExp(r'\b(delet|remov|discard|revok|terminat)').hasMatch(s) || _isLogout(btnText, title);
+}
 
-class DeletePopup extends StatefulWidget {
+bool _isLogout(String? btnText, String title) =>
+    RegExp(r'\blog\s?out\b', caseSensitive: false).hasMatch('${btnText ?? ''} $title');
+
+String _sentence(String s) {
+  final t = s.trim();
+  if (t.isEmpty) return t;
+  if (RegExp(r'[.!?]$').hasMatch(t)) return t;
+  final question = RegExp(r'^(do|does|are|is|would|should|will|can|shall|want)\b', caseSensitive: false);
+  return question.hasMatch(t) ? '$t?' : '$t.';
+}
+
+class DeletePopup extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onDelete;
   final bool? loadingDuration;
   final String title;
   final String? text;
   final String? btnText;
-   const DeletePopup({super.key, required this.onCancel,
-     this.text,
-     this.btnText,
-    required this.onDelete, this.loadingDuration, required this.title});
+  const DeletePopup({
+    super.key,
+    required this.onCancel,
+    this.text,
+    this.btnText,
+    required this.onDelete,
+    this.loadingDuration,
+    required this.title,
+  });
 
-  @override
-  State<DeletePopup> createState() => _DeletePopupState();
-
-
-}
-//
-class _DeletePopupState extends State<DeletePopup> {
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s400,
-        height: AppSize.s181,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: 35,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p15),
-                    child: Text(
-                      widget.title,
-                      style: PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                  IconButton(
-                    splashColor: Colors.transparent,
-                    highlightColor: Colors.transparent,
-                    hoverColor: Colors.transparent,
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    icon: Icon(Icons.close,color: ColorManager.white,size: IconSize.I20,),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSize.s20,),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppPadding.p20,
-                horizontal: AppPadding.p20,
-              ),
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      widget.text ?? 'Do you really want to delete?',
-                      style: PopupTextConst.customTextStyle(context),
-                      softWrap: true,
-                      overflow: TextOverflow.visible,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppPadding.p24),
-                    child: SizedBox(
-                      width: AppSize.s100,
-                      child: OutlinedButton(
-                        onPressed: widget.onCancel,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          overlayColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          side: BorderSide(
-                            color: ColorManager.blueprime,
-                            width: 1,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          'Cancel',
-                          style: TransparentButtonTextConst.customTextStyle(context),
-                        ),
-                      ),
-                    )
-                ),
-                const SizedBox(width: AppSize.s20,),
-                Padding(
-                  padding: const EdgeInsets.only(
-                    bottom: AppPadding.p24,
-                    right: AppPadding.p10,
-                  ),
-                  child: CustomElevatedButton(
-                    width: AppSize.s105,
-                    height: AppSize.s30,
-                    text: widget.btnText ?? AppStringEM.delete,
-                    isLoading: widget.loadingDuration == true,
-                    onPressed: widget.onDelete,
-                  ),
-                ),]
-            ),
-            //
-          ],
-        ),
-      ),
+    final danger = _isDestructive(btnText, title);
+    final logout = _isLogout(btnText, title);
+    if (logout) {
+      return ConfirmPopup(
+        title: 'Log out?',
+        message: 'You will need to sign in again to use EMR.',
+        confirmText: 'Log out',
+        icon: Icons.logout_rounded,
+        onConfirm: onDelete,
+        onCancel: onCancel,
+        danger: true,
+        loading: loadingDuration == true,
+      );
+    }
+    return ConfirmPopup(
+      title: title,
+      message: _sentence(text ??
+          (danger
+              ? 'Are you sure you want to delete this? This cannot be undone.'
+              : 'Are you sure you want to continue?')),
+      confirmText: btnText ?? 'Delete',
+      onConfirm: onDelete,
+      onCancel: onCancel,
+      danger: danger,
+      loading: loadingDuration == true,
     );
   }
 }
 
-/// Do not allow delete
-class NotAllowDeletePopup extends StatefulWidget {
+/// Explains why something can't be deleted. One OK button.
+class NotAllowDeletePopup extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onDelete;
   final bool? loadingDuration;
   final String title;
-  const NotAllowDeletePopup({super.key, required this.onCancel,
-    required this.onDelete, this.loadingDuration, required this.title});
+  const NotAllowDeletePopup({
+    super.key,
+    required this.onCancel,
+    required this.onDelete,
+    this.loadingDuration,
+    required this.title,
+  });
 
-  @override
-  State<NotAllowDeletePopup> createState() => _NotAllowDeletePopup();
-
-
-}
-//
-class _NotAllowDeletePopup extends State<NotAllowDeletePopup> {
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s400,
-        height: AppSize.s181,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: AppSize.s35,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p15),
-                    child: Text(
-                      widget.title,
-                      style: PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    icon: Icon(Icons.close,color: ColorManager.white,size: IconSize.I20,),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSize.s20,),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppPadding.p20,
-                horizontal: AppPadding.p20,
-              ),
-              child: Row(
-                children: [
-                  Text('Not allow to delete county.',
-                    style: PopupTextConst.customTextStyle(context)
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Padding(
-                      padding: const EdgeInsets.only(bottom: AppPadding.p24),
-                      child:  SizedBox(
-                        width: AppSize.s100,
-                        child: OutlinedButton(
-                          onPressed: widget.onCancel,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            overlayColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            side: BorderSide(
-                              color: ColorManager.blueprime,
-                              width: 1,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Text(
-                            'Cancel',
-                            style: TransparentButtonTextConst.customTextStyle(context),
-                          ),
-                        ),
-                      )
-                  ),
-                  const SizedBox(width: AppSize.s20,),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppPadding.p24,right: AppPadding.p10),
-                    child: CustomElevatedButton(
-                      width: AppSize.s105,
-                      height: AppSize.s30,
-                      text: "OK",
-                      onPressed: () {
-                        widget.onDelete();
-                      },
-                    ),
-                  ),]
-            ),
-            //
-          ],
-        ),
-      ),
+    return ConfirmPopup(
+      title: title,
+      message: "This county can't be deleted because it is still in use.",
+      confirmText: 'OK',
+      onConfirm: onDelete,
+      onCancel: onCancel,
+      showCancel: false,
+      icon: Icons.block_rounded,
+      loading: loadingDuration == true,
     );
   }
 }
-class ConfirmOasisFormPopup extends StatefulWidget {
+
+/// A confirm with two actions, e.g. "Save as draft" / "Submit".
+class ConfirmOasisFormPopup extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onDelete;
   final VoidCallback onClickBtn2;
@@ -270,407 +109,93 @@ class ConfirmOasisFormPopup extends StatefulWidget {
   final String? text;
   final String? btnText;
   final String? btnText2;
-  const ConfirmOasisFormPopup({super.key, required this.onCancel,
+  const ConfirmOasisFormPopup({
+    super.key,
+    required this.onCancel,
     this.text,
     this.btnText,
-    required this.onDelete, this.loadingDuration, required this.title, this.btnText2, required this.onClickBtn2});
+    required this.onDelete,
+    this.loadingDuration,
+    required this.title,
+    this.btnText2,
+    required this.onClickBtn2,
+  });
 
-  @override
-  State<ConfirmOasisFormPopup> createState() => _ConfirmOasisFormPopupState();
-
-
-}
-//
-class _ConfirmOasisFormPopupState extends State<ConfirmOasisFormPopup> {
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s400,
-        height: AppSize.s200,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: 35,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p15),
-                    child: Text(
-                      widget.title,
-                      style: PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                  IconButton(
-                    splashColor: Colors.transparent,
-                    highlightColor: Colors.transparent,
-                    hoverColor: Colors.transparent,
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    icon: Icon(Icons.close,color: ColorManager.white,size: IconSize.I20,),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSize.s20,),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppPadding.p20,
-                horizontal: AppPadding.p20,
-              ),
-              child: Row(
-                children: [
-                  Text( widget.text ?? 'Do you really want to delete?',
-                      style: PopupTextConst.customTextStyle(context)
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Padding(
-                      padding: const EdgeInsets.only(bottom: AppPadding.p24),
-                      child:  SizedBox(
-                        width: AppSize.s100,
-                        child: OutlinedButton(
-                          onPressed: widget.onCancel,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            overlayColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            side: BorderSide(
-                              color: ColorManager.blueprime,
-                              width: 1,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Text('Cancel',
-                            style: TransparentButtonTextConst.customTextStyle(context),
-                          ),),
-                      )
-                  ),
-                  const SizedBox(width: AppSize.s20,),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppPadding.p24,right: AppPadding.p10),
-                    child: CustomElevatedButton(
-                      width: AppSize.s115,
-                      height: AppSize.s30,
-                      text: widget.btnText ?? AppStringEM.delete,
-                      isLoading: widget.loadingDuration == true,
-                      onPressed: () {
-                        widget.onDelete();
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: AppSize.s20,),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppPadding.p24,right: AppPadding.p10),
-                    child: CustomElevatedButton(
-                      width: AppSize.s110,
-                      height: AppSize.s30,
-                      text: widget.btnText2 ?? AppStringEM.delete,
-                      isLoading: widget.loadingDuration == true,
-                      onPressed: () {
-                        widget.onClickBtn2();
-                      },
-                    ),
-                  )]
-            ),
-            //
-          ],
-        ),
-      ),
+    return ConfirmPopup(
+      title: title,
+      message: _sentence(text ?? 'Are you sure you want to continue?'),
+      secondaryText: btnText ?? 'Delete',
+      onSecondary: onDelete,
+      confirmText: btnText2 ?? 'Delete',
+      onConfirm: onClickBtn2,
+      onCancel: onCancel,
+      loading: loadingDuration == true,
     );
   }
 }
 
-class ActionNeededPopup extends StatefulWidget {
+/// Something needs the user's attention before going on.
+class ActionNeededPopup extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onDelete;
   final bool? loadingDuration;
   final String title;
   final String? text;
   final String? btnText;
-  const ActionNeededPopup({super.key, required this.onCancel,
+  const ActionNeededPopup({
+    super.key,
+    required this.onCancel,
     this.text,
     this.btnText,
-    required this.onDelete, this.loadingDuration, required this.title});
+    required this.onDelete,
+    this.loadingDuration,
+    required this.title,
+  });
 
-  @override
-  State<ActionNeededPopup> createState() => _ActionNeededPopupState();
-
-
-}
-//
-class _ActionNeededPopupState extends State<ActionNeededPopup> {
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s400,
-        height: AppSize.s240,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: 35,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p15),
-                    child: Text(
-                      widget.title,
-                      style: PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                  IconButton(
-                    splashColor: Colors.transparent,
-                    highlightColor: Colors.transparent,
-                    hoverColor: Colors.transparent,
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    icon: Icon(Icons.close,color: ColorManager.white,size: IconSize.I20,),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSize.s20,),
-            Image.asset('assets/png/action_needed.png',width: AppSize.s50,height: AppSize.s50,),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppPadding.p20,
-                horizontal: AppPadding.p20,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center, // ← center in row
-                children: [
-                  Flexible(
-                    child: Text(
-                      widget.text ?? 'Do you really want to delete?',
-                      style: PopupTextConst.customTextStyle(context),
-                      textAlign: TextAlign.center,     // ← center text lines
-                      softWrap: true,
-                      overflow: TextOverflow.visible,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Padding(
-                      padding: const EdgeInsets.only(bottom: AppPadding.p24),
-                      child:  SizedBox(
-                        width: AppSize.s100,
-                        child: OutlinedButton(
-                          onPressed: widget.onCancel,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            overlayColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            side: BorderSide(
-                              color: ColorManager.blueprime,
-                              width: 1,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Text('Cancel',
-                            style: TransparentButtonTextConst.customTextStyle(context),
-                          ),),
-                      )
-                  ),
-                  const SizedBox(width: AppSize.s20,),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppPadding.p24,right: AppPadding.p10),
-                    child: CustomElevatedButton(
-                      width: AppSize.s105,
-                      height: AppSize.s30,
-                      text: widget.btnText ?? AppStringEM.yes,
-                      isLoading: widget.loadingDuration == true,
-                      onPressed: () {
-                        widget.onDelete();
-                      },
-                    ),
-                  ),]
-            ),
-            //
-          ],
-        ),
-      ),
+    return ConfirmPopup(
+      title: title,
+      message: _sentence(text ?? 'Are you sure you want to continue?'),
+      confirmText: btnText ?? 'Yes',
+      onConfirm: onDelete,
+      onCancel: onCancel,
+      icon: Icons.priority_high_rounded,
+      loading: loadingDuration == true,
     );
   }
 }
 
-
-class FormChangePopup extends StatefulWidget {
+/// Leaving a form with unsaved changes.
+class FormChangePopup extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onDelete;
   final bool? loadingDuration;
   final String title;
   final String? text;
   final String? btnText;
-  const FormChangePopup({super.key, required this.onCancel,
+  const FormChangePopup({
+    super.key,
+    required this.onCancel,
     this.text,
     this.btnText,
-    required this.onDelete, this.loadingDuration, required this.title});
+    required this.onDelete,
+    this.loadingDuration,
+    required this.title,
+  });
 
-  @override
-  State<FormChangePopup> createState() => _FormChangePopupState();
-
-
-}
-//
-class _FormChangePopupState extends State<FormChangePopup> {
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: AppSize.s370,
-        height: AppSize.s200,
-        decoration: BoxDecoration(
-          color: ColorManager.white,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: ColorManager.blueprime,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-              ),
-              height: 37,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppPadding.p15),
-                    child: Text(
-                      widget.title,
-                      style: PopupBlueBarText.customTextStyle(context),
-                    ),
-                  ),
-                  IconButton(
-                    splashColor: Colors.transparent,
-                    highlightColor: Colors.transparent,
-                    hoverColor: Colors.transparent,
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    icon: Icon(Icons.close,color: ColorManager.white,size: IconSize.I20,),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSize.s20,),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppPadding.p20,
-                horizontal: AppPadding.p20,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center, // ← center in row
-                children: [
-                  Flexible(
-                    child: Text(
-                      widget.text ?? 'Do you really want to delete?',
-                      style: PopupTextConst.customTextStyle(context),
-                      textAlign: TextAlign.center,     // ← center text lines
-                      softWrap: true,
-                      overflow: TextOverflow.visible,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Padding(
-                      padding: const EdgeInsets.only(bottom: AppPadding.p24),
-                      child:  SizedBox(
-                        width: AppSize.s100,
-                        child: OutlinedButton(
-                          onPressed: widget.onCancel,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            overlayColor: Colors.transparent,
-                            shadowColor: Colors.transparent,
-                            side: BorderSide(
-                              color: ColorManager.blueprime,
-                              width: 1,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Text('Cancel',
-                            style: TransparentButtonTextConst.customTextStyle(context),
-                          ),),
-                      )
-                  ),
-                  const SizedBox(width: AppSize.s20,),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppPadding.p24,right: AppPadding.p10),
-                    child: CustomElevatedButton(
-                      width: AppSize.s105,
-                      height: AppSize.s30,
-                      text: widget.btnText ?? AppStringEM.yes,
-                      isLoading: widget.loadingDuration == true,
-                      onPressed: () {
-                        widget.onDelete();
-                      },
-                    ),
-                  ),]
-            ),
-            //
-          ],
-        ),
-      ),
+    return ConfirmPopup(
+      title: title,
+      message: _sentence(text ?? 'You have unsaved changes. Leave without saving?'),
+      confirmText: btnText ?? 'Yes',
+      onConfirm: onDelete,
+      onCancel: onCancel,
+      icon: Icons.edit_note_rounded,
+      loading: loadingDuration == true,
     );
   }
 }
-
-

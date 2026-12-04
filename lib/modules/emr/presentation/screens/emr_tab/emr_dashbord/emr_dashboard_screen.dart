@@ -12,6 +12,7 @@ import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widg
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_left_widget_components/map_side_column_widgets.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/todays_visit_column_widget.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_right_widget_components/order_supply_column_widgets.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 class EMRDashboardScreen extends StatefulWidget {
   const EMRDashboardScreen({super.key});
@@ -239,7 +240,7 @@ class _EMRFilterDrawerState extends State<EMRFilterDrawer> {
               _searchField(_formSearchCtrl, 'Search form', _onFormSearch),
               const SizedBox(height: AppSize.s8),
               if (_formsLoading)
-                const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 5, height: 150, padding: EdgeInsets.symmetric(vertical: 8))
               else ...[
                 _selectAllRow(_allFormsSelected(), _toggleAllForms),
                 const SizedBox(height: AppSize.s4),
@@ -281,7 +282,7 @@ class _EMRFilterDrawerState extends State<EMRFilterDrawer> {
               _searchField(_insuranceSearchCtrl, 'Search insurance', _onInsuranceSearch),
               const SizedBox(height: AppSize.s8),
               if (_insurancesLoading)
-                const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 5, height: 150, padding: EdgeInsets.symmetric(vertical: 8))
               else if (_filteredInsurances.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: AppPadding.p8),

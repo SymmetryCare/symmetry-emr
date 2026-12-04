@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,6 @@ import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/communication_data/chats_data/patients_data/patients.dart';
 import 'package:symmetry_emr/modules/emr/data/models/communication_data/chats_data/patients_data/patients_chat.dart';
 import 'package:symmetry_emr/modules/emr/data/models/communication_data/chats_data/patients_data/patients_group_info.dart';
-import 'package:symmetry_emr/app/resources/const_string.dart';
 import 'package:symmetry_emr/app/services/base64/encode_decode_base64.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/communication_repo/communication_repo.dart';
@@ -264,7 +264,7 @@ Future<ApiData> sendGroupMessage(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -299,7 +299,7 @@ Future<ApiData> patchexitPatientGrop(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -334,7 +334,7 @@ Future<ApiData> clearPatientGropChatPatch(
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -397,7 +397,7 @@ Future<ApiData> uploadMediaPatientChat({
     return ApiData(
       statusCode: 404,
       success: false,
-      message: AppString.somethingWentWrong,
+      message: friendlyApiError(e),
     );
   }
 }
@@ -443,7 +443,7 @@ Future<ApiData> uploadVoicePatientChat({
   } catch (e) {
     print("Error $e");
     return ApiData(
-        statusCode: 404, success: false, message: "Something Went Wrong!");
+        statusCode: 404, success: false, message: friendlyApiError(e));
   }
 }
 
@@ -497,6 +497,6 @@ Future<ApiData> uploadVoicePatientChat({
 //   } catch (e) {
 //     print("Error $e");
 //     return ApiData(
-//         statusCode: 404, success: false, message: AppString.somethingWentWrong);
+//         statusCode: 404, success: false, message: friendlyApiError(e));
 //   }
 // }

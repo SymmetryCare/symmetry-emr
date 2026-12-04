@@ -30,6 +30,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/emr_clinical_group_chatbot_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/communication/widget_for_tab_mobile/communication_tablet/communication_tab_home_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/communication/widgets/call_screens/new_videocall_screen.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 class ClinicalGroupChatBot extends StatefulWidget {
   final int ptId;
@@ -69,6 +70,9 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
   PatientGroupChatScreenData? chatData;
 
   bool isLoadingChat  = false;
+  /// False until the first chat request has finished (ok or not); until
+  /// then the panel shows the chat skeleton.
+  bool _chatLoadAttempted = false;
   bool _groupNotFound = false;
 
   Timer? _chatTimer;
@@ -189,6 +193,7 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
     } catch (e) {
       print("ClinicalGroupChatBot loadGroupChat error: $e");
     } finally {
+      _chatLoadAttempted = true;
       if (mounted) setState(() => isLoadingChat = false);
     }
   }
@@ -455,9 +460,12 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
         ),
         border: Border.all(color: ColorManager.bordercolorcontainer),
       ),
-      child: chatData == null && isLoadingChat
-          ? const Center(child: CircularProgressIndicator())
-          : chatData == null
+      // First load: chat skeleton + blue progress line (RIS style). If the
+      // load fails the old 'Loading…' line stays until a poll succeeds.
+      child: EmrLoadSwitch(
+        loading: chatData == null && (isLoadingChat || !_chatLoadAttempted),
+        skeleton: const EmrChatShimmer(),
+        builder: (context) => chatData == null
           ? Center(
         child: Text(
           'Loading clinical group chat…',
@@ -471,6 +479,7 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
           _buildMessageList(),
           _buildInputArea(),
         ],
+      ),
       ),
     );
   }
@@ -495,11 +504,10 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
                   backgroundColor: Colors.transparent,
                   child: Image.asset('images/profilepic.png'),
                 )
-                    : Image.network(
-                  chatData!.groupInfo.groupProfileUrl,
-                  height: 55, width: 55, fit: BoxFit.cover,
-                  gaplessPlayback: true, // ✅ prevents blank-frame blink on rebuild
-                  errorBuilder: (_, __, ___) => ClipRRect(
+                    : EmrFadeInImage(
+                  url: chatData!.groupInfo.groupProfileUrl,
+                  size: 55, circle: false,
+                  error: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
                     child: Image.asset('images/profilepic.png',
                         height: 55, width: 55),
@@ -712,14 +720,10 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
                                           ? Image.asset(
                                           'images/profilepic.png',
                                           height: 19, width: 19)
-                                          : Image.network(
-                                        p.imgurl,
-                                        height: 18,
-                                        width:  18,
-                                        fit: BoxFit.cover,
-                                        gaplessPlayback: true, // ✅ no blink on rebuild
-                                        errorBuilder:
-                                            (_, __, ___) =>
+                                          : EmrFadeInImage(
+                  url: p.imgurl,
+                  size: 18, circle: true,
+                  error:
                                             Image.asset(
                                                 'images/profilepic.png',
                                                 height: 19,
@@ -843,12 +847,10 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
                       if (!isMe)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(4),
-                          child: Image.network(
-                            msg.sender.imgurl,
-                            width: 28, height: 28,
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true, // ✅ no blink on rebuild
-                            errorBuilder: (_, __, ___) => ClipRRect(
+                          child: EmrFadeInImage(
+                  url: msg.sender.imgurl,
+                  size: 28, circle: false,
+                  error: ClipRRect(
                               borderRadius:
                               BorderRadius.circular(4),
                               child: Container(
@@ -905,11 +907,9 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
                                     borderRadius:
                                     BorderRadius.circular(10),
                                   ),
-                                  child: Image.network(
-                                    url,
-                                    fit: BoxFit.contain,
-                                    gaplessPlayback: true, // ✅ no blink on rebuild
-                                    errorBuilder: (_, __, ___) =>
+                                  child: EmrFadeInImage(
+                                    url: url, circle: false, fit: BoxFit.contain,
+                                    error:
                                     const Center(
                                       child: Icon(
                                           Icons.broken_image,
@@ -1000,12 +1000,10 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
                       if (isMe)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(4),
-                          child: Image.network(
-                            msg.sender.imgurl,
-                            width: 28, height: 28,
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true, // ✅ no blink on rebuild
-                            errorBuilder: (_, __, ___) => ClipRRect(
+                          child: EmrFadeInImage(
+                  url: msg.sender.imgurl,
+                  size: 28, circle: false,
+                  error: ClipRRect(
                               borderRadius:
                               BorderRadius.circular(4),
                               child: Container(
@@ -1228,17 +1226,11 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
               ),
             ),
 
-          if (isLoadingChat && chatData != null)
-            const Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: EdgeInsets.only(top: 50),
-                child: SizedBox(
-                  width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            ),
+          // Reloading with messages on screen: thin progress line on top.
+          Positioned(
+            top: 0, left: 0, right: 0,
+            child: EmrLoadingBar(loading: isLoadingChat && chatData != null),
+          ),
         ],
       ),
     );

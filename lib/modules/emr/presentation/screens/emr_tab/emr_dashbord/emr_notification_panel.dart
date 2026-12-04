@@ -3,6 +3,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 enum _NotifType { approval, warning, rejected, authorized, correction, hha, declined, visitRequest }
 
@@ -163,9 +164,10 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
 
           // ── Body ──────────────────────────────────────────────────
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
+            child: EmrLoadSwitch(
+              loading: _isLoading,
+              skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6),
+              builder: (context) => _error != null
                 ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -201,9 +203,11 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
                   Divider(height: 1, color: Colors.grey.shade200),
               itemBuilder: (context, index) {
                 if (index == _notifications.length) {
-                  return const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Center(child: CircularProgressIndicator()),
+                  return const EmrPanelShimmer(
+                    kind: EmrSkeleton.rows,
+                    count: 1,
+                    height: 72,
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   );
                 }
                 final notif = _notifications[index];
@@ -226,6 +230,7 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
                       : ColorManager.orange,
                 );
               },
+            ),
             ),
           ),
         ],

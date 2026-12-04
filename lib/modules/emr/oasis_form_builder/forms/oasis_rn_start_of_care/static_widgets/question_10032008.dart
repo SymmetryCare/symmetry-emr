@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
@@ -39,11 +40,10 @@ class _Question10032008State extends State<Question10032008> {
 
   @override
   Widget build(BuildContext context) {
-    return isLoading
-        ? const Center(
-            child: CircularProgressIndicator(),
-          )
-        : ChangeNotifierProvider.value(
+    return EmrLoadSwitch(
+        loading: isLoading,
+        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 2, height: 70, padding: EdgeInsets.zero),
+        builder: (context) => ChangeNotifierProvider.value(
             value: widget.questionWrapper,
             child: Consumer<QuestionWrapper>(
               builder: (BuildContext context, QuestionWrapper questionWrapper,
@@ -67,7 +67,8 @@ class _Question10032008State extends State<Question10032008> {
                 );
               },
             ),
-          );
+          ),
+    );
   }
 
   Widget _getRow(BuildContext context, SubQuestionWrapper subQuestionWrapper,
