@@ -93,9 +93,30 @@ class ProfileSectonRepo {
   static String getAlertByPatient({
     required int patientId,
     required String alertType,
+    int? episodeId,
+    bool? includeResolved,
   }) {
-    return '/alert/ByPatient/$patientId/$alertType';
+    final q = <String>[
+      if (episodeId != null && episodeId > 0) 'episodeId=$episodeId',
+      if (includeResolved != null) 'includeResolved=$includeResolved',
+    ];
+    final query = q.isEmpty ? '' : '?${q.join('&')}';
+    return '/alert/ByPatient/$patientId/$alertType$query';
   }
+
+  static String alertCountsByPatient({required int patientId}) =>
+      '/alert/ByPatient/$patientId/counts';
+
+  static const String alertCategories = '/alert/categories';
+  static const String createAlert = '/alert';
+
+  static String resolveAlert({required int alertId}) => '/alert/$alertId/resolve';
+  static String reopenAlert({required int alertId}) => '/alert/$alertId/reopen';
+  static String alertAttachments({required int alertId}) =>
+      '/alert/$alertId/attachments';
+  static String alertAttachment(
+          {required int alertId, required int attachmentId}) =>
+      '/alert/$alertId/attachments/$attachmentId';
 
   static String updateAlert({required int alertId}) {
     return '/alert/$alertId';

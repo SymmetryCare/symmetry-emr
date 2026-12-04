@@ -99,8 +99,9 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
     }
   }
 
-  Future<void> _loadHeader(int patientId) async {
-    setState(() => _headerLoading = true);
+  /// [silent] refreshes the data without swapping the panel for a spinner.
+  Future<void> _loadHeader(int patientId, {bool silent = false}) async {
+    if (!silent) setState(() => _headerLoading = true);
     final data = await getPatientReferralHeader(context, patientId);
     if (!mounted) return;
     setState(() {
@@ -381,17 +382,17 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
                         child: Column(
                           children: [
                             // ── Chart / episode picker ─────────────────────
-                            // TODO(backend): pass the patient's episodes and
-                            // switch chartId/episodeId on change.
-                            const Padding(
-                              padding: EdgeInsets.only(
+                            Padding(
+                              padding: const EdgeInsets.only(
                                 left: AppPadding.p10,
                                 top: AppPadding.p5,
                                 bottom: AppPadding.p20,
                               ),
                               child: Align(
                                 alignment: Alignment.centerLeft,
-                                child: PatientChartEpisodeDropdown(),
+                                child: PatientChartEpisodeDropdown(
+                                  patientId: patient.patientId,
+                                ),
                               ),
                             ),
                             Row(
@@ -403,6 +404,9 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
                                     patient:    patient,
                                     headerData: _headerData,
                                     hasGroup:   _hasPatientGroup,
+                                    onHeaderChanged: () => _loadHeader(
+                                        patient.patientId,
+                                        silent: true),
                                   ),
                                 ),
 

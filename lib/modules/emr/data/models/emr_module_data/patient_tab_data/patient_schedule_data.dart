@@ -6,6 +6,10 @@ class EpisodeChartDropdownData {
   final String label;
   final String episodeFrom;
   final String episodeTo;
+  /// The episode in effect today.
+  final bool isCurrent;
+  /// "Ch #1 Ep #1:04/29/2025-06/27/2025".
+  final String displayLabel;
 
   EpisodeChartDropdownData({
     required this.ptEpisodeId,
@@ -14,6 +18,8 @@ class EpisodeChartDropdownData {
     required this.label,
     required this.episodeFrom,
     required this.episodeTo,
+    this.isCurrent = false,
+    this.displayLabel = '',
   });
 }
 

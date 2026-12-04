@@ -11,10 +11,6 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets/add_alert_popup.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 
-/// Turn on to show the ProHealth mockup rows instead of calling
-/// `/alert/ByPatient/{id}/{type}` (handy for demos while the backend is empty).
-const bool kUseSampleAlerts = true;
-
 /// The three tabs on the Alerts screen, in display order.
 enum PatientAlertTab {
   patient('Patient Alerts', 'patient'),
@@ -55,7 +51,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
   final Set<PatientAlertTab> _failed = {};
 
   Map<PatientAlertTab, List<ClinicianAlertData>>? get _override =>
-      widget.alertsOverride ?? (kUseSampleAlerts ? samplePatientAlerts : null);
+      widget.alertsOverride;
 
   @override
   void initState() {
@@ -730,7 +726,7 @@ class _EmptyMessage extends StatelessWidget {
   }
 }
 
-// ── Sample data (ProHealth mockup) ────────────────────────────────────────────
+// ── Sample data (tests only; the screen reads the API unless alertsOverride is set) ────────────────────────────────────────────
 final Map<PatientAlertTab, List<ClinicianAlertData>> samplePatientAlerts = {
   PatientAlertTab.patient: [
     _sample(1, 'Gate code is 012345#', 'Era Thompson', 'RN'),

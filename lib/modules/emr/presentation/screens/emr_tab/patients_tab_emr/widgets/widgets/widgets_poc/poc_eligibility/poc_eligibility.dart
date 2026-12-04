@@ -1,37 +1,67 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_async.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_eligibility/poc_eligibility_popup.dart';
 
+/// The eligibility data together with the option labels (criterion keys to text).
+class _EligibilityBundle {
+  final PocEligibilityData data;
+  final PocEligibilityOptions options;
+  const _EligibilityBundle(this.data, this.options);
+}
+
 /// Plan of Care → Eligibility: Homebound Status (with Level 1 / Level 2
-/// criteria) and Face to Face Encounter. Static sample data for now.
+/// criteria) and Face to Face Encounter.
+/// GET /plan-of-care/patient/{id}/eligibility + /plan-of-care/options/eligibility;
+/// the "+" dialog saves with PATCH on the first path.
 class PocEligibility extends StatelessWidget {
   const PocEligibility({super.key});
 
-  // TODO(backend): load the POC eligibility once an endpoint exists.
-  static const _homebound = PocDateRow(
-    'This patient is currently homebound due to weakness as determined by skilled assessment. '
-        'The patient needs standby assistance of another person to leave their place of residence '
-        'and requires the use of FWW for safety with mobility. The patient is a fall risk as '
-        'determined by scoring a 4 on the MAHC-10 standardized assessment. Additionally, the patient '
-        'has severe cognitive deficits 2/2 Alzheimer\'s Disease causing the patient to be homebound at this time.',
-    '4/12/2025',
-  );
-
-  static const _faceToFace = PocDateRow(
-    'I certify/recertify that the above-stated patient is homebound and that upon completion of the '
-        'FTF encounter, has a need/continued need for intermittent skilled nursing, physical therapy, '
-        'and/or speech or occupational therapy services in their home for their current diagnosis as '
-        'outlined in their initial plan of care. This patient is under my care, and I will periodically '
-        'review and update the plan of care as required. I further certify that this patient had a '
-        'face-to-face on 04/10/2025 that was related to the primary reason the patient requires home '
-        'health services.',
-    '4/12/2025',
-  );
-
   @override
   Widget build(BuildContext context) {
+    final ptId = PocScope.ptIdOf(context);
+    return PocLoader<_EligibilityBundle>(
+      load: (c) async {
+        final results = await Future.wait([
+          getPocEligibility(c, ptId),
+          getPocEligibilityOptions(c),
+        ]);
+        return _EligibilityBundle(
+            results[0] as PocEligibilityData, results[1] as PocEligibilityOptions);
+      },
+      builder: (context, b, ctl) => _content(context, ptId, b, ctl),
+    );
+  }
+
+  Widget _content(BuildContext context, int ptId, _EligibilityBundle b,
+      PocLoaderController<_EligibilityBundle> ctl) {
+    final d = b.data;
+    final o = b.options;
+
+    final level1 = <String>[
+      for (final k in d.criteria)
+        if (k == 'illness_devices' && d.devices.isNotEmpty)
+          '${o.level1Label(k)} ${d.devices.map(o.deviceLabel).join(', ')}'
+        else if (k == 'other' && d.otherText.isNotEmpty)
+          d.otherText
+        else
+          o.level1Label(k),
+    ];
+    final level2 = <String>[
+      if (d.hasHomebound)
+        'A normal inability to leave the home exists and leaving home requires a considerable and taxing effort: '
+            '${d.normalInability ? 'Yes' : 'No'}',
+      if (d.conditionNarrative.isNotEmpty) d.conditionNarrative,
+    ];
+
+    final f2fText = d.f2fNotRequired
+        ? 'Face-to-face encounter not required.'
+        : d.f2fText;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
           AppPadding.p16, AppPadding.p10, AppPadding.p16, AppPadding.p30),
@@ -42,36 +72,45 @@ class PocEligibility extends StatelessWidget {
             label: 'ELIGIBILITY',
             labelColor: ColorManager.red,
             compact: true,
-            onAdd: () => showDialog(
-              context: context,
-              builder: (_) => const PocEligibilityPopup(),
-            ),
+            onAdd: () async {
+              final saved = await showDialog<PocEligibilityData>(
+                context: context,
+                builder: (_) =>
+                    PocEligibilityPopup(ptId: ptId, initial: d, options: o),
+              );
+              if (saved != null) ctl.set(_EligibilityBundle(saved, o));
+            },
           ),
           const SizedBox(height: AppSize.s12),
-          const PocDateTable(
+          PocDateTable(
             title: 'Homebound Status',
-            rows: [_homebound],
+            emptyText: 'No homebound status documented yet.',
+            rows: [
+              if (d.narrative.isNotEmpty)
+                PocDateRow(d.narrative, pocDate(d.homeboundStart)),
+            ],
             footer: [
-              PocCollapsibleRow(
-                title: 'Level 1 Criteria (Assistance/Condition)',
-                children: [
-                  PocBullet('Assistance of another person in order to leave place of residence'),
-                  PocBullet('Because of illness or injury, the patient needs aid of supportive devices: Walker'),
-                ],
-              ),
-              PocCollapsibleRow(
-                title: 'Level 2 Criteria (Inability/Taxing Effort)',
-                showDivider: false,
-                children: [
-                  PocBullet('A normal inability to leave the home exists and leaving home requires a considerable and taxing effort: Yes'),
-                ],
-              ),
+              if (level1.isNotEmpty)
+                PocCollapsibleRow(
+                  title: 'Level 1 Criteria (Assistance/Condition)',
+                  showDivider: level2.isNotEmpty,
+                  children: [for (final t in level1) PocBullet(t)],
+                ),
+              if (level2.isNotEmpty)
+                PocCollapsibleRow(
+                  title: 'Level 2 Criteria (Inability/Taxing Effort)',
+                  showDivider: false,
+                  children: [for (final t in level2) PocBullet(t)],
+                ),
             ],
           ),
           const SizedBox(height: AppSize.s12),
-          const PocDateTable(
+          PocDateTable(
             title: 'Face to Face Encounter',
-            rows: [_faceToFace],
+            emptyText: 'No face-to-face encounter documented yet.',
+            rows: [
+              if (f2fText.isNotEmpty) PocDateRow(f2fText, pocDate(d.f2fStart)),
+            ],
           ),
         ],
       ),

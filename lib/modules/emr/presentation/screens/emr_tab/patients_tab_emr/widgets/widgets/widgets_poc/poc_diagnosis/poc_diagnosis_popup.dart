@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_async.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
@@ -17,17 +22,22 @@ const _kGreen = Color(0xFF008E4D);
 const _kMaroon = Color(0xFF9D1335);
 
 /// Where a diagnosis came from: shown as the small badge ($P / IQ) and its
-/// tooltip ("OASIS RN Start of Care -12/05/2025").
+/// tooltip. Unknown tags get a neutral colour; no tag shows no badge.
 class _DiagnosisSource {
   final String tag;
   final Color color;
   final String detail;
   const _DiagnosisSource(this.tag, this.color, this.detail);
-}
 
-const _kPayment = _DiagnosisSource('\$P', _kGreen, 'Payment diagnosis');
-const _kOasis =
-    _DiagnosisSource('IQ', _kMaroon, 'OASIS RN Start of Care -12/05/2025');
+  factory _DiagnosisSource.of(String tag, String detail) {
+    final color = switch (tag) {
+      '\$P' => _kGreen,
+      'IQ' => _kMaroon,
+      _ => _kSoft,
+    };
+    return _DiagnosisSource(tag, color, detail);
+  }
+}
 
 class _DiagnosisItem {
   final String description;
@@ -41,74 +51,142 @@ class _DiagnosisItem {
     required this.controlRating,
     required this.source,
   });
+
+  factory _DiagnosisItem.from(PocDiagnosisData d) => _DiagnosisItem(
+        description: d.description,
+        icdCode: d.code,
+        controlRating: d.rating,
+        source: _DiagnosisSource.of(d.sourceTag, d.sourceDetail),
+      );
 }
 
-/// Plan of Care → Diagnosis "+" dialog: ICD-10 search on the left, primary
-/// (M1021) and secondary (M1023) diagnoses on the right. Click a search
-/// result to add it as secondary; drag ☰ to reorder; ✕ removes.
-/// Static sample data; Insert has no API yet.
+/// Plan of Care → Diagnosis "+" dialog: ICD-10 search on the left
+/// (GET /diagnosis-master/search), primary (M1021) and secondary (M1023)
+/// diagnoses on the right. Click a search result to add it as secondary (or
+/// as primary when there is none); drag the handle to reorder; the cross
+/// removes. Insert saves with PATCH /plan-of-care/patient/{id}/diagnoses and
+/// pops the saved [PocDiagnoses].
 class PocDiagnosisPopup extends StatefulWidget {
-  const PocDiagnosisPopup({super.key});
+  final int ptId;
+  final PocDiagnoses initial;
+  const PocDiagnosisPopup({super.key, required this.ptId, required this.initial});
 
   @override
   State<PocDiagnosisPopup> createState() => _PocDiagnosisPopupState();
 }
 
 class _PocDiagnosisPopupState extends State<PocDiagnosisPopup> {
-  final TextEditingController _searchController =
-      TextEditingController(text: 'G20');
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
+  int _searchSeq = 0;
+  List<(String, String)> _results = const [];
+  bool _searching = false;
+  String? _searchError;
+  bool _saving = false;
 
-  // TODO(backend): replace with the ICD-10 search API.
-  static const List<(String, String)> _allResults = [
-    ("Parkinson's disease with dyskinesia, with fluctuations", 'G20.B2'),
-    ("Parkinson's disease with dyskinesia, w/o mention of fluctuations", 'G20.A1'),
-    ("Parkinson's Unspecified", 'G20.C'),
-    ("Parkinson's disease without dyskinesia, with fluctuations", 'G20.A2'),
-    ("Parkinson's disease with dyskinesia, with fluctuations", 'G20.B2'),
-    ("Parkinson's disease with dyskinesia, with fluctuations", 'G20.B2'),
-    ("Parkinson's disease with dyskinesia, with fluctuations", 'G20.B2'),
-    ("Parkinson's disease with dyskinesia, with fluctuations", 'G20.B2'),
-    ("Parkinson's disease with dyskinesia, with fluctuations", 'G20.B2'),
-    ("Parkinson's disease with dyskinesia, with fluctuations", 'G20.B2'),
-    ("Parkinson's disease with dyskinesia, with fluctuations", 'G20.B2'),
+  late _DiagnosisItem? _primary =
+      widget.initial.primary == null ? null : _DiagnosisItem.from(widget.initial.primary!);
+  late final List<_DiagnosisItem> _secondary = [
+    for (final d in widget.initial.secondary) _DiagnosisItem.from(d),
   ];
 
-  // TODO(backend): load the patient's current POC diagnoses.
-  final _DiagnosisItem _primary = _DiagnosisItem(
-    description: 'Essential (primary) hypertension',
-    icdCode: 'I10',
-    controlRating: 1,
-    source: _kPayment,
-  );
-
-  final List<_DiagnosisItem> _secondary = [
-    _DiagnosisItem(description: 'Other Chronic Pain', icdCode: 'G89.29', controlRating: 1, source: _kPayment),
-    _DiagnosisItem(description: 'Low back pain, unspecified', icdCode: 'M54.50', controlRating: 1, source: _kPayment),
-    _DiagnosisItem(description: 'Type 2 diabetes mellitus without complications', icdCode: 'E11.9', controlRating: 1, source: _kPayment),
-    _DiagnosisItem(description: 'Mild cognitive impairment of uncertain or unknown etiology', icdCode: 'G31.84', controlRating: 1, source: _kPayment),
-    _DiagnosisItem(description: 'Long-term (current) use of injectable non-insulin antidiabetic drugs', icdCode: 'Z79.85', controlRating: 1, source: _kOasis),
-  ];
-
-  List<(String, String)> get _results {
-    final q = _searchController.text.trim().toLowerCase();
-    if (q.isEmpty) return _allResults;
-    return _allResults
-        .where((r) =>
-            r.$1.toLowerCase().contains(q) || r.$2.toLowerCase().contains(q))
-        .toList();
+  void _onSearchChanged() {
+    _debounce?.cancel();
+    final q = _searchController.text.trim();
+    if (q.length < 2) {
+      _searchSeq++;
+      setState(() {
+        _results = const [];
+        _searching = false;
+        _searchError = null;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 350), () => _search(q));
   }
 
-  void _addSecondary((String, String) r) {
-    setState(() => _secondary.add(_DiagnosisItem(
-          description: r.$1,
-          icdCode: r.$2,
-          controlRating: 1,
-          source: _kPayment,
-        )));
+  Future<void> _search(String q) async {
+    final seq = ++_searchSeq;
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+    try {
+      final r = await searchPocIcd(context, q);
+      if (!mounted || seq != _searchSeq) return;
+      setState(() {
+        _results = [for (final e in r) (e.description, e.code)];
+        _searching = false;
+      });
+    } catch (e) {
+      if (!mounted || seq != _searchSeq) return;
+      setState(() {
+        _results = const [];
+        _searching = false;
+        _searchError = e.toString();
+      });
+    }
+  }
+
+  bool _has(String code) =>
+      _primary?.icdCode.toUpperCase() == code.toUpperCase() ||
+      _secondary.any((d) => d.icdCode.toUpperCase() == code.toUpperCase());
+
+  void _addDiagnosis((String, String) r) {
+    if (_has(r.$2)) {
+      showPocSnack(context, '${r.$2} is already in the list.');
+      return;
+    }
+    final item = _DiagnosisItem(
+      description: r.$1,
+      icdCode: r.$2,
+      controlRating: 0,
+      source: _DiagnosisSource.of('', ''),
+    );
+    setState(() {
+      if (_primary == null) {
+        _primary = item;
+      } else {
+        _secondary.add(item);
+      }
+    });
+  }
+
+  Future<void> _insert() async {
+    final primary = _primary;
+    if (primary == null) {
+      showPocSnack(context, 'A primary diagnosis is required.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final saved = await savePocDiagnoses(context, widget.ptId, {
+        'primary': {
+          'icd10Code': primary.icdCode,
+          'symptomControlRating': primary.controlRating,
+        },
+        'secondary': [
+          for (final d in _secondary)
+            {'icd10Code': d.icdCode, 'symptomControlRating': d.controlRating},
+        ],
+      });
+      if (mounted) Navigator.pop(context, saved);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showPocSnack(context, e.toString());
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(_onSearchChanged);
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -125,8 +203,10 @@ class _PocDiagnosisPopupState extends State<PocDiagnosisPopup> {
     final search = _SearchPanel(
       controller: _searchController,
       results: _results,
-      onChanged: () => setState(() {}),
-      onPick: _addSecondary,
+      searching: _searching,
+      error: _searchError,
+      query: _searchController.text.trim(),
+      onPick: _addDiagnosis,
     );
     final form = _DiagnosisForm(
       primary: _primary,
@@ -181,9 +261,8 @@ class _PocDiagnosisPopupState extends State<PocDiagnosisPopup> {
             ),
             const SizedBox(width: AppSize.s12),
             CustomElevatedButton(
-              text: 'Insert',
-              // TODO(backend): save the diagnosis codes once an endpoint exists.
-              onPressed: () => Navigator.pop(context),
+              text: _saving ? 'Saving...' : 'Insert',
+              onPressed: _saving ? () {} : _insert,
             ),
           ],
         ),
@@ -196,13 +275,17 @@ class _PocDiagnosisPopupState extends State<PocDiagnosisPopup> {
 class _SearchPanel extends StatelessWidget {
   final TextEditingController controller;
   final List<(String, String)> results;
-  final VoidCallback onChanged;
+  final bool searching;
+  final String? error;
+  final String query;
   final ValueChanged<(String, String)> onPick;
 
   const _SearchPanel({
     required this.controller,
     required this.results,
-    required this.onChanged,
+    required this.searching,
+    required this.error,
+    required this.query,
     required this.onPick,
   });
 
@@ -223,7 +306,6 @@ class _SearchPanel extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
-                  onChanged: (_) => onChanged(),
                   style: const TextStyle(fontSize: FontSize.s11, color: _kText),
                   decoration: const InputDecoration(
                     isDense: true,
@@ -243,10 +325,18 @@ class _SearchPanel extends StatelessWidget {
         const SizedBox(height: AppSize.s20),
         Expanded(
           child: results.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.only(left: AppPadding.p8),
-                  child: Text('No matching codes',
-                      style: TextStyle(fontSize: FontSize.s10, color: _kSoft)),
+              ? Padding(
+                  padding: const EdgeInsets.only(left: AppPadding.p8),
+                  child: Text(
+                      searching
+                          ? 'Searching...'
+                          : error ??
+                              (query.length < 2
+                                  ? 'Type at least 2 characters to search'
+                                  : 'No matching codes'),
+                      style: TextStyle(
+                          fontSize: FontSize.s10,
+                          color: error != null ? ColorManager.red : _kSoft)),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.only(left: AppPadding.p8),
@@ -289,7 +379,7 @@ const double _kRatingW = 76;
 const double _kTailW = 84; // badge + info + close
 
 class _DiagnosisForm extends StatelessWidget {
-  final _DiagnosisItem primary;
+  final _DiagnosisItem? primary;
   final List<_DiagnosisItem> secondary;
   final void Function(_DiagnosisItem, int) onRating;
   final ValueChanged<_DiagnosisItem> onRemove;
@@ -370,11 +460,18 @@ class _DiagnosisForm extends StatelessWidget {
               children: [
                 const Text('(M1021) Primary Diagnosis', style: section),
                 const SizedBox(height: AppSize.s8),
-                _DiagnosisRow(
-                  item: primary,
-                  bold: true,
-                  onRating: (v) => onRating(primary, v),
-                ),
+                if (primary == null)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: AppPadding.p8),
+                    child: Text('Pick a diagnosis from the search results.',
+                        style: TextStyle(fontSize: FontSize.s10, color: _kSoft)),
+                  )
+                else
+                  _DiagnosisRow(
+                    item: primary!,
+                    bold: true,
+                    onRating: (v) => onRating(primary!, v),
+                  ),
                 const SizedBox(height: AppSize.s16),
                 const Text('(M1023) Secondary Diagnosis', style: section),
                 const SizedBox(height: AppSize.s8),
@@ -508,6 +605,7 @@ class _DiagnosisRow extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                if (item.source.tag.isNotEmpty) ...[
                 Tooltip(
                   message: item.source.detail,
                   decoration: BoxDecoration(
@@ -537,6 +635,7 @@ class _DiagnosisRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSize.s12),
+                ],
                 InkWell(
                   customBorder: const CircleBorder(),
                   onTap: () => showPocDetailsDialog(
@@ -545,7 +644,8 @@ class _DiagnosisRow extends StatelessWidget {
                       MapEntry('Description', item.description),
                       MapEntry('ICD Code', item.icdCode),
                       MapEntry('Control Rating', '${item.controlRating}'),
-                      MapEntry('Source', '${item.source.tag} - ${item.source.detail}'),
+                      if (item.source.tag.isNotEmpty)
+                        MapEntry('Source', '${item.source.tag} - ${item.source.detail}'),
                     ],
                   ),
                   child: const Icon(Icons.info_outline,

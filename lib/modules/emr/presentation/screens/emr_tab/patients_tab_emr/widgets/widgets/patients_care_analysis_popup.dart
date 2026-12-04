@@ -1,15 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/care_analysis_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/care_analysis_model.dart';
 
 /// Care Analysis popup opened from the "Care Analysis" button in the
-/// EMR → Patients → patient details header.
-///
-/// TODO(backend): all values below are static sample data from the design.
-/// Swap them for the care-analysis API response once it exists.
-class PatientsCareAnalysisPopup extends StatelessWidget {
-  const PatientsCareAnalysisPopup({super.key});
+/// EMR -> Patients -> patient details header. Data comes from
+/// GET /care-analysis/patient/:patientId; null values show as unavailable.
+class PatientsCareAnalysisPopup extends StatefulWidget {
+  final int patientId;
+  final int? episodeId;
+  final int? chartId;
+  const PatientsCareAnalysisPopup({
+    super.key,
+    required this.patientId,
+    this.episodeId,
+    this.chartId,
+  });
 
+  @override
+  State<PatientsCareAnalysisPopup> createState() =>
+      _PatientsCareAnalysisPopupState();
+}
+
+class _PatientsCareAnalysisPopupState extends State<PatientsCareAnalysisPopup> {
   static const double _kDialogWidth = 812;
   static const double _kContentWidth = 768;
+
+  // Cached future so rebuilds do not refetch.
+  late Future<CareAnalysisData> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = getCareAnalysis(
+      context,
+      ptId: widget.patientId,
+      episodeId: widget.episodeId,
+      chartId: widget.chartId,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,20 +48,53 @@ class PatientsCareAnalysisPopup extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _kDialogWidth),
-        child: const Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _TitleBar(title: 'Care Analysis'),
+            const _TitleBar(title: 'Care Analysis'),
             Flexible(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(22, 26, 22, 18),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: _kContentWidth,
-                    child: _CareAnalysisBody(),
-                  ),
-                ),
+              child: FutureBuilder<CareAnalysisData>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 80),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  if (snapshot.hasError || !snapshot.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 80),
+                      child: Center(child: Text('Failed to load care analysis')),
+                    );
+                  }
+                  final data = snapshot.data!;
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(22, 26, 22, 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (data.statusMessage != null &&
+                            data.statusMessage!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Text(
+                              data.statusMessage!,
+                              style: const TextStyle(
+                                  fontSize: 11, color: _CaColors.text),
+                            ),
+                          ),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: SizedBox(
+                            width: _kContentWidth,
+                            child: _CareAnalysisBody(data: data),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -90,7 +151,8 @@ class _TitleBar extends StatelessWidget {
 }
 
 class _CareAnalysisBody extends StatelessWidget {
-  const _CareAnalysisBody();
+  final CareAnalysisData data;
+  const _CareAnalysisBody({required this.data});
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +160,7 @@ class _CareAnalysisBody extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── Left: PGDM / VBP / Other ──────────────────────────────────────
+          // Left: PGDM / VBP / Other
           Container(
             width: 155,
             margin: const EdgeInsets.only(right: 17),
@@ -107,25 +169,26 @@ class _CareAnalysisBody extends StatelessWidget {
                 right: BorderSide(color: _CaColors.divider, width: 1),
               ),
             ),
-            child: const _LeftPanel(),
+            child: _LeftPanel(data: data),
           ),
-          // ── Right: ADL + Outcomes, then Frequency Guidance ───────────────
-          const Expanded(
+          // Right: ADL + Outcomes, then Frequency Guidance
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(width: 347, child: _AdlSection()),
-                    SizedBox(width: 17),
-                    SizedBox(width: 229, child: _OutcomesSection()),
+                    SizedBox(width: 347, child: _AdlSection(data: data)),
+                    const SizedBox(width: 17),
+                    SizedBox(width: 229, child: _OutcomesSection(data: data)),
                   ],
                 ),
-                SizedBox(height: 22),
-                Divider(height: 1, thickness: 1, color: _CaColors.divider),
-                SizedBox(height: 10),
-                _FrequencySection(),
+                const SizedBox(height: 22),
+                const Divider(
+                    height: 1, thickness: 1, color: _CaColors.divider),
+                const SizedBox(height: 10),
+                _FrequencySection(data: data),
               ],
             ),
           ),
@@ -135,204 +198,232 @@ class _CareAnalysisBody extends StatelessWidget {
   }
 }
 
-// ── Left panel ───────────────────────────────────────────────────────────────
-class _LeftPanel extends StatelessWidget {
-  const _LeftPanel();
+const String _na = '—';
 
-  static const List<String> _period1 = [
-    'HHRG - 1IA1',
-    'LUPA - 4 visits',
-    'Community Early',
-    'MMTA - Endocrine',
-    'Functional Impairment - Low',
-    'Comorbidity Adj - None',
-  ];
-  static const List<String> _period2 = [
-    'HHRG - 3IA1',
-    'LUPA - 3 visits',
-    'Community Late',
-    'MMTA - Endocrine',
-    'Functional Impairment - Low',
-    'Comorbidity Adj - None',
-  ];
+String _cap(String? v) {
+  if (v == null || v.isEmpty) return _na;
+  return v[0].toUpperCase() + v.substring(1);
+}
+
+// -- Left panel ---------------------------------------------------------------
+class _LeftPanel extends StatelessWidget {
+  final CareAnalysisData data;
+  const _LeftPanel({required this.data});
+
+  List<String> _periodLines(CareAnalysisPeriod p) {
+    final source = (p.admissionSource == null || p.timing == null)
+        ? _na
+        : '${_cap(p.admissionSource)} ${_cap(p.timing)}';
+    final lupa = p.lupaThreshold == null ? _na : '${p.lupaThreshold} visits';
+    return [
+      'HHRG - ${p.hhrg ?? _na}',
+      'LUPA - $lupa',
+      source,
+      'MMTA - ${p.clinicalGroupLabel ?? _na}',
+      'Functional Impairment - ${_cap(p.functionalImpairment)}',
+      'Comorbidity Adj - ${_cap(p.comorbidityAdjustment)}',
+    ];
+  }
+
+  String _num(double? v) => v == null ? _na : v.toString();
 
   @override
   Widget build(BuildContext context) {
+    final periods = data.pdgmPeriods;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _SectionLabel('PGDM Details:'),
         const SizedBox(height: 14),
-        const _DetailText('Period 1'),
-        const SizedBox(height: 8),
-        ..._period1.map((t) => _DetailText(t, indent: true)),
-        const SizedBox(height: 14),
-        const _DetailText('Period 2'),
-        const SizedBox(height: 8),
-        ..._period2.map((t) => _DetailText(t, indent: true)),
-        const SizedBox(height: 16),
+        if (periods == null || periods.isEmpty)
+          const _DetailText('Not available', indent: true)
+        else
+          for (final p in periods) ...[
+            _DetailText('Period ${p.periodNumber}'),
+            const SizedBox(height: 8),
+            ..._periodLines(p).map((t) => _DetailText(t, indent: true)),
+            const SizedBox(height: 14),
+          ],
+        const SizedBox(height: 2),
         const _SectionLabel('VBP Details:'),
         const SizedBox(height: 10),
-        const _DetailText('DFS Actual - 44.0', indent: true),
-        const _DetailText('DFS Expected - 57.3', indent: true),
+        if (!data.hasVbp)
+          const _DetailText('Not available', indent: true)
+        else ...[
+          _DetailText('DFS Actual - ${_num(data.dfsActual)}', indent: true),
+          _DetailText('DFS Expected - ${_num(data.dfsExpected)}', indent: true),
+        ],
         const SizedBox(height: 16),
         const _SectionLabel('Other:'),
         const SizedBox(height: 10),
-        const _DetailText('TIOC - met', indent: true),
+        _DetailText(
+          data.tioc == null
+              ? 'TIOC - $_na'
+              : 'TIOC - ${data.tioc!.met ? 'met' : 'not met'}',
+          indent: true,
+        ),
       ],
     );
   }
 }
 
-// ── Predicted ADL Improvement ────────────────────────────────────────────────
+// -- Predicted ADL Improvement --------------------------------------------------
 class _AdlSection extends StatelessWidget {
-  const _AdlSection();
-
-  static const List<(String, String, String)> _rows = [
-    ('MB1800 Grooming', '1', 'Low'),
-    ('MB1810 UB Dressing', '2', 'High'),
-    ('MB1810 LB Dressing', '2', 'High'),
-    ('MB1810 Bathing', '3', 'High'),
-    ('MB1810 Toilet Transfer', '1', 'High'),
-    ('MB1810 Transferring', '2', 'High'),
-    ('MB1810 Ambulation', '3', 'High'),
-    ('MB1810 Oral Meds', '3', 'High'),
-  ];
+  final CareAnalysisData data;
+  const _AdlSection({required this.data});
 
   @override
   Widget build(BuildContext context) {
+    // Probabilities need the outcome model; fall back to the real starting
+    // scores (no probability) when the model has not produced rows.
+    final rows = data.adlImprovement ?? data.adlStartingScores;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _SectionLabel('Predicted ADL Improvement'),
         const SizedBox(height: 10),
-        _CaTable(
-          columnWidths: const [1.4, 0.85, 1.35],
-          headers: const [
-            _HeaderCell('OASIS Item'),
-            _HeaderCell('Starting Score', center: true),
-            _HeaderCell('Probability of Improvement', center: true),
-          ],
-          rows: [
-            for (final r in _rows)
-              [
-                _TextCell(r.$1),
-                _TextCell(r.$2, center: true, bold: true),
-                _LevelCell(r.$3),
-              ],
-          ],
-        ),
+        if (rows == null || rows.isEmpty)
+          const _DetailText('Not available')
+        else
+          _CaTable(
+            columnWidths: const [1.4, 0.85, 1.35],
+            headers: const [
+              _HeaderCell('OASIS Item'),
+              _HeaderCell('Starting Score', center: true),
+              _HeaderCell('Probability of Improvement', center: true),
+            ],
+            rows: [
+              for (final r in rows)
+                [
+                  _TextCell('${r.oasisItem} ${r.label}'.trim()),
+                  _TextCell(r.startingScore?.toString() ?? _na,
+                      center: true, bold: true),
+                  _LevelCell(_cap(r.probability)),
+                ],
+            ],
+          ),
       ],
     );
   }
 }
 
-// ── Predicted Outcomes ───────────────────────────────────────────────────────
+// -- Predicted Outcomes ---------------------------------------------------------
 class _OutcomesSection extends StatelessWidget {
-  const _OutcomesSection();
+  final CareAnalysisData data;
+  const _OutcomesSection({required this.data});
+
+  Widget _table(String header, List<CareOutcomeRow> rows) {
+    return _CaTable(
+      columnWidths: const [1, 1.05],
+      headers: [
+        _HeaderCell(header),
+        const _HeaderCell('Probability of Outcome', center: true),
+      ],
+      rows: [
+        for (final r in rows)
+          [_TextCell(r.label, bold: true), _LevelCell(_cap(r.probability))],
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    final end = data.endOfEpisode;
+    final during = data.duringEpisode;
+    final hasEnd = end != null && end.isNotEmpty;
+    final hasDuring = during != null && during.isNotEmpty;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionLabel('Predicted Outcomes'),
-        SizedBox(height: 10),
-        _CaTable(
-          columnWidths: [1, 1.05],
-          headers: [
-            _HeaderCell('End of Episode'),
-            _HeaderCell('Probability of Outcome', center: true),
-          ],
-          rows: [
-            [_TextCell('Community Discharge', bold: true), _LevelCell('Medium')],
-            [_TextCell('Recertification', bold: true), _LevelCell('Medium')],
-          ],
-        ),
-        SizedBox(height: 16),
-        _CaTable(
-          columnWidths: [1, 1.05],
-          headers: [
-            _HeaderCell('During Episode'),
-            _HeaderCell('Probability of Outcome', center: true),
-          ],
-          rows: [
-            [_TextCell('Hospitalization', bold: true), _LevelCell('High')],
-          ],
-        ),
+        const _SectionLabel('Predicted Outcomes'),
+        const SizedBox(height: 10),
+        if (!hasEnd && !hasDuring)
+          const _DetailText('Not available')
+        else ...[
+          if (hasEnd) _table('End of Episode', end),
+          if (hasEnd && hasDuring) const SizedBox(height: 16),
+          if (hasDuring) _table('During Episode', during),
+        ],
       ],
     );
   }
 }
 
-// ── Frequency Guidance ───────────────────────────────────────────────────────
+// -- Frequency Guidance ---------------------------------------------------------
 class _FrequencySection extends StatelessWidget {
-  const _FrequencySection();
-
-  static const String _losTitle = 'If LOS is 1-30 Days';
+  final CareAnalysisData data;
+  const _FrequencySection({required this.data});
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    final periods = data.frequencyGuidance;
+    if (periods == null || periods.isEmpty) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionLabel('Frequency Guidance'),
+          SizedBox(height: 10),
+          _DetailText('Not available'),
+        ],
+      );
+    }
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionLabel('Frequency Guidance'),
-        SizedBox(height: 10),
+        const _SectionLabel('Frequency Guidance'),
+        const SizedBox(height: 10),
         Padding(
-          padding: EdgeInsets.only(left: 9),
+          padding: const EdgeInsets.only(left: 9),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _FrequencyTable(title: _losTitle, rows: [
-                    ('SN', '4-6', 0),
-                    ('PT', '0-1', 0),
-                    ('OT', '0-1', 0),
-                  ]),
-                  SizedBox(width: 11),
-                  _FrequencyTable(title: _losTitle, rows: [
-                    ('ST', '', 0),
-                    ('MSW', '', 1),
-                    ('HHA', '', 0),
-                  ]),
-                ],
-              ),
-              SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _FrequencyTable(title: _losTitle, rows: [
-                    ('SN', '8-11', 0),
-                    ('PT', '0-6', 0),
-                    ('OT', '0-1', 0),
-                  ]),
-                  SizedBox(width: 11),
-                  _FrequencyTable(title: _losTitle, rows: [
-                    ('ST', '', 0),
-                    ('MSW', '', 2),
-                    ('HHA', '', 1),
-                  ]),
-                ],
-              ),
-              SizedBox(height: 10),
-              _FrequencyLegend(),
+              for (final period in periods) ...[
+                _periodRow(period),
+                const SizedBox(height: 14),
+              ],
+              const _FrequencyLegend(),
             ],
           ),
         ),
       ],
     );
   }
+
+  /// Disciplines are laid out three per table, two tables per row.
+  Widget _periodRow(CareFrequencyPeriod period) {
+    final title = 'If LOS is ${period.lengthOfStay}';
+    final tables = <Widget>[];
+    for (var i = 0; i < period.disciplines.length; i += 3) {
+      final chunk = period.disciplines.skip(i).take(3).toList();
+      if (tables.isNotEmpty) tables.add(const SizedBox(width: 11));
+      tables.add(_FrequencyTable(title: title, rows: chunk));
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: tables,
+    );
+  }
 }
 
 class _FrequencyTable extends StatelessWidget {
   final String title;
-
-  /// (discipline, visit range, check count)
-  final List<(String, String, int)> rows;
+  final List<CareDisciplineVisits> rows;
 
   const _FrequencyTable({required this.title, required this.rows});
+
+  Widget _value(CareDisciplineVisits d) {
+    if (d.predictedVisits != null && d.predictedVisits!.isNotEmpty) {
+      return _TextCell(d.predictedVisits!, center: true, bold: true);
+    }
+    switch (d.likelihood) {
+      case 'moderate':
+        return const _ChecksCell(1);
+      case 'high':
+        return const _ChecksCell(2);
+      default:
+        return const _TextCell(_na, center: true, bold: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -347,8 +438,8 @@ class _FrequencyTable extends StatelessWidget {
         rows: [
           for (final r in rows)
             [
-              _TextCell(r.$1, center: true, bold: true),
-              r.$3 > 0 ? _ChecksCell(r.$3) : _TextCell(r.$2, center: true, bold: true),
+              _TextCell(r.discipline, center: true, bold: true),
+              _value(r),
             ],
         ],
       ),

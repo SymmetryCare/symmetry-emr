@@ -22,9 +22,11 @@ Future<List<EpisodeChartDropdownData>> getEpisodeChartDropdown(
             ptEpisodeId: item['pt_episodeId'],
             episodeId:   item['episode_id'],
             chartId:     item['chart_id'],
-            label:       item['label'],
-            episodeFrom: item['episodeFrom'],
-            episodeTo:   item['episodeTo'],
+            label:       item['label'] ?? '',
+            episodeFrom: item['episodeFrom'] ?? '',
+            episodeTo:   item['episodeTo'] ?? '',
+            isCurrent:   item['is_current'] == true,
+            displayLabel: item['display_label'] ?? '',
           ),
         );
       }

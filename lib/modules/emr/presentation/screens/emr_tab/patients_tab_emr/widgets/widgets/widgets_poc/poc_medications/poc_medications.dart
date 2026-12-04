@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_allergies/poc_allergies_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_async.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/emr_theme_const.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
@@ -8,7 +12,6 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/discontinued_medication_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/drug_interaction_popup.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/edit_allergies_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/medication_tablet_popup.dart';
 
 /// Where a medication stands in this plan of care (the coloured side bar).
@@ -36,116 +39,113 @@ class MedicationItem {
   });
 }
 
+class _MedicationsBundle {
+  final PocMedicationList meds;
+  final List<PocAllergyData> allergies;
+  const _MedicationsBundle(this.meds, this.allergies);
+}
+
+MedicationItem _toItem(PocMedicationData m) => MedicationItem(
+      name: m.name,
+      dose: m.dose.isEmpty ? '-' : m.dose,
+      frequency: m.frequency.isEmpty ? '-' : m.frequency,
+      route: m.route.isEmpty ? '-' : m.route,
+      specialInstructions: m.specialInstructions.isEmpty ? 'n/a' : m.specialInstructions,
+      tag: switch (m.pocStatus) {
+        'new' => MedicationTag.new_,
+        'changed' => MedicationTag.changed,
+        'existing' => MedicationTag.existing,
+        _ => MedicationTag.none,
+      },
+      isHighRisk: m.isHighRisk,
+      isPrn: m.isPrn,
+    );
+
 /// Plan of Care → Medications. Allergies, actions, and the medication table
-/// (side status bar, PRN / High Risk pills). Static sample rows for now.
+/// (side status bar, PRN / High Risk pills).
+/// GET /patient-medications?patientId= (discontinued ones left out) and
+/// GET /patient-allergies?patientId=.
 class PocMedications extends StatelessWidget {
   const PocMedications({super.key});
 
-  // TODO(backend): load the POC medication list once an endpoint exists.
-  static const List<MedicationItem> _medications = [
-    MedicationItem(
-      name: 'Lisinopril 10 mg tablet',
-      dose: '10 mg',
-      frequency: 'Daily',
-      route: 'Oral',
-      specialInstructions: 'n/a',
-      tag: MedicationTag.new_,
-    ),
-    MedicationItem(
-      name: 'Metformin 500 mg tablet',
-      dose: '500 mg',
-      frequency: 'Twice daily with food',
-      route: 'Oral',
-      specialInstructions: 'n/a',
-      tag: MedicationTag.new_,
-    ),
-    MedicationItem(
-      name: 'Atorvastatin 20 mg tablet',
-      dose: '20 mg',
-      frequency: 'Daily at bedtime',
-      route: 'Oral',
-      specialInstructions: 'n/a',
-      tag: MedicationTag.existing,
-    ),
-    MedicationItem(
-      name: 'Insulin Glargine (Lantus) 100 units/mL',
-      dose: '20 units',
-      frequency: 'Daily at bedtime',
-      route: 'Subcutaneous',
-      specialInstructions:
-          'Rotate injection sites,check fasting blood glucose daily, report BG <70 mg/dL or >300 mg/dL',
-      tag: MedicationTag.existing,
-      isHighRisk: true,
-    ),
-    MedicationItem(
-      name: 'Apixaban (Eliquis) 5 mg tablet',
-      dose: '5 mg',
-      frequency: 'Twice Daily',
-      route: 'Oral',
-      specialInstructions:
-          'Report brushing, bleeding gums, black/tarry stools, avoid NSAIDs unless approved',
-      tag: MedicationTag.changed,
-      isHighRisk: true,
-    ),
-    MedicationItem(
-      name: 'Hydrocodone/Acetaminophen 5 mg/325 mg tablet',
-      dose: '1 tablet',
-      frequency: 'Every 6 hours as needed',
-      route: 'Oral',
-      specialInstructions:
-          'Pain >5/10, do not exceed 4000 mg acetaminophen/day',
-      tag: MedicationTag.new_,
-      isHighRisk: true,
-      isPrn: true,
-    ),
-    MedicationItem(
-      name: 'Vitamin D3 1000 IU tablet',
-      dose: '1000 IU',
-      frequency: 'Daily',
-      route: 'Oral',
-      specialInstructions: 'n/a',
-      tag: MedicationTag.existing,
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      final stacked = c.maxWidth < 720;
-      return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-            AppPadding.p16, AppPadding.p10, AppPadding.p16, AppPadding.p30),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Medications',
-                style: PatientsFormsHeadData.customTextStyle(context)
-                    .copyWith(fontStyle: FontStyle.italic)),
-            const SizedBox(height: AppSize.s4),
-            Text('Updated at 04/08/2024 | 8:55AM',
-                style: PatientsFormsSubData.customTextStyle(context)),
-            const SizedBox(height: AppSize.s20),
-            _AllergiesAndActions(stacked: stacked),
-            const SizedBox(height: AppSize.s16),
-            if (stacked)
-              _MedicationCards(medications: _medications)
-            else
-              const _MedicationsTable(medications: _medications),
-          ],
-        ),
-      );
-    });
+    final ptId = PocScope.ptIdOf(context);
+    return PocLoader<_MedicationsBundle>(
+      load: (c) async {
+        final results = await Future.wait([
+          getPocMedications(c, ptId),
+          getPocAllergies(c, ptId),
+        ]);
+        return _MedicationsBundle(
+            results[0] as PocMedicationList, results[1] as List<PocAllergyData>);
+      },
+      builder: (context, b, ctl) {
+        final medications = [
+          for (final m in b.meds.data)
+            if (m.status != 'discontinued') _toItem(m),
+        ];
+        return LayoutBuilder(builder: (context, c) {
+          final stacked = c.maxWidth < 720;
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+                AppPadding.p16, AppPadding.p10, AppPadding.p16, AppPadding.p30),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Medications',
+                    style: PatientsFormsHeadData.customTextStyle(context)
+                        .copyWith(fontStyle: FontStyle.italic)),
+                const SizedBox(height: AppSize.s4),
+                if (b.meds.updatedAt.isNotEmpty)
+                  Text('Updated at ${pocDateTime(b.meds.updatedAt)}',
+                      style: PatientsFormsSubData.customTextStyle(context)),
+                const SizedBox(height: AppSize.s20),
+                _AllergiesAndActions(
+                  stacked: stacked,
+                  allergies: b.allergies,
+                  onEditAllergies: () async {
+                    await showDialog(
+                      context: context,
+                      builder: (_) => PocAllergiesPopup(ptId: ptId),
+                    );
+                    ctl.reload();
+                  },
+                ),
+                const SizedBox(height: AppSize.s16),
+                if (medications.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(AppPadding.p16),
+                    child: Text('No active medications for this patient.',
+                        style: emrT(FontSize.s12, FontWeight.w400, EmrC.ink2)),
+                  )
+                else if (stacked)
+                  _MedicationCards(medications: medications)
+                else
+                  _MedicationsTable(medications: medications),
+              ],
+            ),
+          );
+        });
+      },
+    );
   }
 }
 
 // ── Allergies + action links + send / print / download ──────────────────────
 class _AllergiesAndActions extends StatelessWidget {
   final bool stacked;
-  const _AllergiesAndActions({required this.stacked});
+  final List<PocAllergyData> allergies;
+  final VoidCallback onEditAllergies;
+  const _AllergiesAndActions({
+    required this.stacked,
+    required this.allergies,
+    required this.onEditAllergies,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final allergies = Column(
+    final allergyColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
@@ -155,20 +155,20 @@ class _AllergiesAndActions extends StatelessWidget {
                 style: emrT(FontSize.s13, FontWeight.w600, EmrC.ink)),
             const SizedBox(width: AppSize.s8),
             InkWell(
-              onTap: () => showDialog(
-                context: context,
-                builder: (_) => const EditAllergiesPopup(),
-              ),
+              onTap: onEditAllergies,
               child: Icon(Icons.edit_outlined,
                   size: AppSize.s16, color: ColorManager.blueprime),
             ),
           ],
         ),
         const SizedBox(height: AppSize.s6),
-        for (final a in const ['Penicillin – rash', 'No known food or latex allergies'])
+        if (allergies.isEmpty)
+          Text('No allergies recorded',
+              style: emrT(FontSize.s11, FontWeight.w400, EmrC.ink2)),
+        for (final a in allergies)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSize.s2),
-            child: Text('•  $a',
+            child: Text('•  ${a.text}',
                 style: emrT(FontSize.s11, FontWeight.w400, EmrC.ink2)),
           ),
       ],
@@ -197,7 +197,8 @@ class _AllergiesAndActions extends StatelessWidget {
       ],
     );
 
-    // TODO: send / print / download have no action yet.
+    // TODO: send / print / download have no action yet (the backend only has
+    // GET /patient-medications/profile.pdf; "send" is undefined).
     final icons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -214,7 +215,7 @@ class _AllergiesAndActions extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          allergies,
+          allergyColumn,
           const SizedBox(height: AppSize.s14),
           links,
           const SizedBox(height: AppSize.s8),
@@ -225,7 +226,7 @@ class _AllergiesAndActions extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Expanded(flex: 4, child: allergies),
+        Expanded(flex: 4, child: allergyColumn),
         Expanded(flex: 7, child: links),
         const SizedBox(width: AppSize.s12),
         icons,

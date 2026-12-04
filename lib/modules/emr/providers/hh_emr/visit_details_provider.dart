@@ -98,6 +98,30 @@ class EMRNavigationController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Switches the open patient's chart to another chart/episode (the picker
+  /// above the patient header). Screens reading selectedPatient reload.
+  void selectChartEpisode({required int chartId, required int episodeId}) {
+    final p = _selectedPatient;
+    if (p == null || (p.chartId == chartId && p.episodeId == episodeId)) return;
+    _selectedPatient = EMRSelectedPatient(
+      patientId: p.patientId,
+      name: p.name,
+      initials: p.initials,
+      avatarBgValue: p.avatarBgValue,
+      avatarTextValue: p.avatarTextValue,
+      mrn: p.mrn,
+      episode: p.episode,
+      physician: p.physician,
+      diagnosis: p.diagnosis,
+      insurance: p.insurance,
+      authorization: p.authorization,
+      status: p.status,
+      chartId: chartId,
+      episodeId: episodeId,
+    );
+    notifyListeners();
+  }
+
   void closePatientDetail() {
     _isViewingPatientDetail = false;
     _selectedPatient = null;

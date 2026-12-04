@@ -1,0 +1,213 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/api/api.dart';
+import 'package:symmetry_emr/modules/emr/data/api/repository/emr_repository/emr_patient_repo/poc_repo.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+
+/// A failed Plan of Care call, with the message to show the clinician
+/// (the backend's 422 text such as "Enter a value for ...", or a generic one).
+class PocApiError implements Exception {
+  final String message;
+  final int? statusCode;
+  const PocApiError(this.message, [this.statusCode]);
+
+  @override
+  String toString() => message;
+}
+
+PocApiError _toError(Object e) {
+  if (e is PocApiError) return e;
+  if (e is DioException) {
+    final code = e.response?.statusCode;
+    final data = e.response?.data;
+    if (data is Map && data['message'] != null) {
+      final m = data['message'];
+      final text = m is List ? m.join('\n') : m.toString();
+      if (text.isNotEmpty) return PocApiError(text, code);
+    }
+    if (code == 403) {
+      return const PocApiError('You do not have access to this patient.', 403);
+    }
+    if (code == 404) {
+      return const PocApiError('Nothing found for this patient.', 404);
+    }
+    if (code == 409) {
+      return const PocApiError(
+          'This plan of care is read-only or was changed by someone else. Reload and try again.',
+          409);
+    }
+    if (e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.connectionTimeout) {
+      return const PocApiError('Could not reach the server. Check your connection.');
+    }
+    return PocApiError('Request failed${code == null ? '' : ' ($code)'}.', code);
+  }
+  return const PocApiError('Something went wrong.');
+}
+
+Future<T> _guard<T>(Future<T> Function() run) async {
+  try {
+    return await run();
+  } catch (e) {
+    print('POC api error: $e');
+    throw _toError(e);
+  }
+}
+
+// ── Checklist sections ──────────────────────────────────────────────────────
+Future<PocSectionData> getPocSection(BuildContext context, int ptId, String sectionKey) =>
+    _guard(() async {
+      final r = await Api(context)
+          .get(path: PocRepository.section(ptId: ptId, sectionKey: sectionKey));
+      return PocSectionData.fromJson(r.data);
+    });
+
+Future<PocSectionOptions> getPocSectionOptions(BuildContext context, String sectionKey) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.sectionOptions(sectionKey));
+      return PocSectionOptions.fromJson(r.data);
+    });
+
+/// [categories]: `[{categoryKey, items: [{optionId, value?} | {customText}]}]`.
+/// Returns the section as it is after the save.
+Future<PocSectionData> savePocSection(
+  BuildContext context,
+  int ptId,
+  String sectionKey,
+  List<Map<String, dynamic>> categories,
+) =>
+    _guard(() async {
+      final r = await Api(context).patch(
+        path: PocRepository.section(ptId: ptId, sectionKey: sectionKey),
+        data: {'categories': categories},
+      );
+      return PocSectionData.fromJson(r.data);
+    });
+
+// ── Eligibility ─────────────────────────────────────────────────────────────
+Future<PocEligibilityData> getPocEligibility(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.eligibility(ptId: ptId));
+      return PocEligibilityData.fromJson(r.data);
+    });
+
+Future<PocEligibilityOptions> getPocEligibilityOptions(BuildContext context) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.eligibilityOptions());
+      return PocEligibilityOptions.fromJson(r.data);
+    });
+
+Future<PocEligibilityData> savePocEligibility(
+        BuildContext context, int ptId, Map<String, dynamic> body) =>
+    _guard(() async {
+      final r = await Api(context)
+          .patch(path: PocRepository.eligibility(ptId: ptId), data: body);
+      return PocEligibilityData.fromJson(r.data);
+    });
+
+// ── Diagnoses ───────────────────────────────────────────────────────────────
+Future<PocDiagnoses> getPocDiagnoses(BuildContext context, int ptId) => _guard(() async {
+      final r = await Api(context).get(path: PocRepository.diagnoses(ptId: ptId));
+      return PocDiagnoses.fromJson(r.data);
+    });
+
+Future<PocDiagnoses> savePocDiagnoses(
+        BuildContext context, int ptId, Map<String, dynamic> body) =>
+    _guard(() async {
+      final r = await Api(context)
+          .patch(path: PocRepository.diagnoses(ptId: ptId), data: body);
+      return PocDiagnoses.fromJson(r.data);
+    });
+
+Future<List<PocIcdResult>> searchPocIcd(BuildContext context, String q) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.icdSearch(q: q));
+      final list = r.data is List ? r.data as List : const [];
+      return [
+        for (final e in list)
+          if (e is Map)
+            PocIcdResult(
+                (e['icd10Code'] ?? '').toString(), (e['description'] ?? '').toString()),
+      ];
+    });
+
+// ── Interventions / goals, frequencies ──────────────────────────────────────
+Future<PocInterventionsGoalsData> getPocInterventionsGoals(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.interventionsGoals(ptId: ptId));
+      return PocInterventionsGoalsData.fromJson(r.data);
+    });
+
+Future<PocFrequenciesData> getPocFrequencies(BuildContext context, int ptId) => _guard(() async {
+      final r = await Api(context).get(path: PocRepository.frequencies(ptId: ptId));
+      return PocFrequenciesData.fromJson(r.data);
+    });
+
+// ── Medications and allergies ───────────────────────────────────────────────
+Future<PocMedicationList> getPocMedications(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.medications(ptId: ptId));
+      return PocMedicationList.fromJson(r.data);
+    });
+
+Future<List<PocAllergyData>> getPocAllergies(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.allergies(ptId: ptId));
+      final list = r.data is List ? r.data as List : const [];
+      return [
+        for (final e in list)
+          if (e is Map) PocAllergyData.fromJson(Map<String, dynamic>.from(e)),
+      ];
+    });
+
+Future<void> createPocAllergy(
+  BuildContext context, {
+  required int ptId,
+  required String allergen,
+  required String reaction,
+  required String startDate,
+}) =>
+    _guard(() async {
+      await Api(context).post(path: PocRepository.allergiesRoot(), data: {
+        'patientId': ptId,
+        'allergen': allergen,
+        'reaction': reaction,
+        'startDate': startDate,
+      });
+    });
+
+/// Ends the allergy (it stays in history).
+Future<void> removePocAllergy(BuildContext context, int allergyId) => _guard(() async {
+      await Api(context).delete(path: PocRepository.allergy(allergyId: allergyId));
+    });
+
+/// Duplicate-therapy and allergy checks on the active medications.
+Future<List<PocInteraction>> getPocInteractions(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.interactions(ptId: ptId));
+      final list = r.data is List ? r.data as List : const [];
+      return [
+        for (final e in list)
+          if (e is Map) PocInteraction.fromJson(Map<String, dynamic>.from(e)),
+      ];
+    });
+
+// ── History and document ────────────────────────────────────────────────────
+Future<List<PocHistoryEntry>> getPocItemHistory(BuildContext context, int itemId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.itemHistory(itemId: itemId));
+      return PocHistoryEntry.listFrom(r.data);
+    });
+
+Future<List<PocHistoryEntry>> getPocDiagnosisHistory(
+        BuildContext context, int diagnosisId) =>
+    _guard(() async {
+      final r = await Api(context)
+          .get(path: PocRepository.diagnosisHistory(diagnosisId: diagnosisId));
+      return PocHistoryEntry.listFrom(r.data);
+    });
+
+Future<PocDocument> getPocDocument(BuildContext context, int ptId) => _guard(() async {
+      final r = await Api(context).get(path: PocRepository.document(ptId: ptId));
+      return PocDocument.fromJson(r.data);
+    });

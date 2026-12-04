@@ -368,7 +368,11 @@ const Color kPocHeaderBg = Color(0xFFE8F6FB);
 class PocDateRow {
   final String text;
   final String date;
-  const PocDateRow(this.text, this.date);
+
+  /// What the row stands for (a PocItem...), handed back to the table's
+  /// onInfo so the ⓘ can show its history.
+  final Object? data;
+  const PocDateRow(this.text, this.date, {this.data});
 }
 
 /// Card with a light-blue header ([title] | Start Effective Date) and one row
@@ -382,6 +386,9 @@ class PocDateTable extends StatelessWidget {
   final ValueChanged<PocDateRow>? onInfo;
   final double? maxWidth;
 
+  /// Shown under the header when [rows] is empty.
+  final String? emptyText;
+
   const PocDateTable({
     super.key,
     required this.title,
@@ -389,6 +396,7 @@ class PocDateTable extends StatelessWidget {
     this.footer = const [],
     this.onInfo,
     this.maxWidth,
+    this.emptyText,
   });
 
   static const _flexText = 6, _flexDate = 3, _flexIcon = 1;
@@ -419,6 +427,12 @@ class PocDateTable extends StatelessWidget {
                       const Spacer(flex: _flexIcon),
                     ]),
             ),
+            if (rows.isEmpty && emptyText != null)
+              Padding(
+                padding: const EdgeInsets.all(AppPadding.p14),
+                child: Text(emptyText!,
+                    style: emrT(FontSize.s12, FontWeight.w400, EmrC.ink2)),
+              ),
             for (int i = 0; i < rows.length; i++)
               _row(context, rows[i], stacked,
                   divider: i < rows.length - 1 || footer.isNotEmpty),
@@ -598,7 +612,10 @@ class PocBullet extends StatelessWidget {
 class PocTableData {
   final String title;
   final List<PocDateRow> rows;
-  const PocTableData(this.title, this.rows);
+
+  /// ⓘ handler; null keeps the plain details dialog.
+  final ValueChanged<PocDateRow>? onInfo;
+  const PocTableData(this.title, this.rows, {this.onInfo});
 }
 
 /// One Plan of Care section: red "LABEL (+)" header over one or more
@@ -611,16 +628,21 @@ class PocTableSection extends StatelessWidget {
   final VoidCallback? onAdd;
   final double maxWidth;
 
+  /// Text of an empty table.
+  final String emptyText;
+
   /// A section with a single table.
   PocTableSection({
     super.key,
     required this.label,
     required String title,
     required List<PocDateRow> rows,
+    ValueChanged<PocDateRow>? onInfo,
     this.popup,
     this.onAdd,
     this.maxWidth = 560,
-  }) : tables = [PocTableData(title, rows)];
+    this.emptyText = 'Nothing recorded yet.',
+  }) : tables = [PocTableData(title, rows, onInfo: onInfo)];
 
   /// A section with several tables under one header.
   const PocTableSection.multi({
@@ -630,6 +652,7 @@ class PocTableSection extends StatelessWidget {
     this.popup,
     this.onAdd,
     this.maxWidth = 560,
+    this.emptyText = 'Nothing recorded yet.',
   });
 
   @override
@@ -649,7 +672,13 @@ class PocTableSection extends StatelessWidget {
         ),
         for (final t in tables) ...[
           const SizedBox(height: AppSize.s12),
-          PocDateTable(title: t.title, rows: t.rows, maxWidth: maxWidth),
+          PocDateTable(
+            title: t.title,
+            rows: t.rows,
+            maxWidth: maxWidth,
+            onInfo: t.onInfo,
+            emptyText: emptyText,
+          ),
         ],
       ],
     );

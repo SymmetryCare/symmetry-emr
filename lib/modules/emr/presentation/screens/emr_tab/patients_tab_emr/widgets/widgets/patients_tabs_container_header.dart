@@ -22,10 +22,14 @@ class PatientConstantHeader extends StatelessWidget {
   final PatientReferralHeaderData? headerData;
   final bool hasGroup;
 
+  /// Reloads the header (e.g. after the rehospitalization checklist is saved).
+  final VoidCallback? onHeaderChanged;
+
   const PatientConstantHeader({
     required this.patient,
     required this.headerData,
     this.hasGroup = false,
+    this.onHeaderChanged,
     super.key,
   });
 
@@ -249,8 +253,10 @@ class PatientConstantHeader extends StatelessWidget {
                         focusColor: Colors.transparent,
                         onTap: () => showDialog(
                           context: context,
-                          builder: (_) =>
-                          const RehospitalizationRiskPopup(),
+                          builder: (_) => RehospitalizationRiskPopup(
+                            ptId: patient.patientId,
+                            onSaved: (_) => onHeaderChanged?.call(),
+                          ),
                         ),
                         borderRadius: BorderRadius.circular(4),
                         child: _detailRowHighlight(
@@ -350,7 +356,12 @@ class PatientConstantHeader extends StatelessWidget {
                             onTap: () {
                               showDialog(
                                 context: context,
-                                builder: (_) => const PatientsCareAnalysisPopup(),
+                                builder: (_) => PatientsCareAnalysisPopup(
+                                  patientId: patient.patientId,
+                                  // Chart/episode numbers from the picker above the header.
+                                  chartId: patient.chartId > 0 ? patient.chartId : null,
+                                  episodeId: patient.episodeId > 0 ? patient.episodeId : null,
+                                ),
                               );
                             },
                           ),

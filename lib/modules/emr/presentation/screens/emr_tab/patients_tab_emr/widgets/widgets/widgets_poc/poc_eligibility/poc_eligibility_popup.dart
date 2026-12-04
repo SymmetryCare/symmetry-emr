@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_async.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
@@ -20,9 +23,19 @@ const _kDivider = Color(0xFFD4D4D4);
 const _kBadge = Color(0xFFCFECF5);
 
 /// Plan of Care → Eligibility "+" dialog: Homebound Status (Level 1 / Level 2
-/// criteria) and Face-to-Face Encounter. Insert has no API yet.
+/// criteria) and Face-to-Face Encounter. Insert saves with
+/// PATCH /plan-of-care/patient/{id}/eligibility and pops the saved
+/// [PocEligibilityData].
 class PocEligibilityPopup extends StatefulWidget {
-  const PocEligibilityPopup({super.key});
+  final int ptId;
+  final PocEligibilityData initial;
+  final PocEligibilityOptions options;
+  const PocEligibilityPopup({
+    super.key,
+    required this.ptId,
+    required this.initial,
+    required this.options,
+  });
 
   @override
   State<PocEligibilityPopup> createState() => _PocEligibilityPopupState();
@@ -36,37 +49,81 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
   bool _expandedLevel2 = false;
   String? _normalAbility;
   final TextEditingController _conditionController = TextEditingController();
+  final TextEditingController _otherController = TextEditingController();
   final Map<String, bool> _checks = {};
 
   // Face to Face
   bool _f2fNotRequired = false;
-  DateTime _f2fDate = DateTime(2025, 4, 10);
+  DateTime? _f2fDate;
 
   final TextEditingController _searchController = TextEditingController();
+  bool _saving = false;
 
-  static const _level1 = [
-    ('illness_devices', 'Because of illness or injury, the patient needs aid of supportive devices.'),
-    ('special_transport', 'Use of special transportation'),
-    ('assistance', 'Assistance of another person in order to leave place of residence'),
-    ('medical_contradicted', 'Patient has a condition such that leaving home is medically contradicted'),
-    ('psychiatric', 'Psychiatric services. Refusal or inability to safely leave home unattended'),
-    ('not_homebound', 'Patient not deemed homebound'),
-    ('other', 'Other (Specify)'),
-  ];
+  List<(String, String)> get _level1 =>
+      [for (final e in widget.options.level1) (e.key, e.value)];
+  List<(String, String)> get _devices =>
+      [for (final e in widget.options.devices) (e.key, e.value)];
 
-  static const _devices = [
-    ('crutches', 'Crutches'),
-    ('wheelchair', 'Wheelchair'),
-    ('other_device', 'Other'),
-    ('cane', 'Cane'),
-    ('walker', 'Walker'),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    final d = widget.initial;
+    for (final k in [...d.criteria, ...d.devices]) {
+      _checks[k] = true;
+    }
+    _otherController.text = d.otherText;
+    _conditionController.text = d.conditionNarrative;
+    if (d.hasHomebound) _normalAbility = d.normalInability ? 'yes' : 'no';
+    _f2fNotRequired = d.f2fNotRequired;
+    _f2fDate = DateTime.tryParse(d.f2fDate);
+  }
 
   @override
   void dispose() {
     _conditionController.dispose();
+    _otherController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _insert() async {
+    final criteria = [
+      for (final (k, _) in _level1)
+        if (_isChecked(k)) k,
+    ];
+    final devices = _isChecked('illness_devices')
+        ? [
+            for (final (k, _) in _devices)
+              if (_isChecked(k)) k,
+          ]
+        : <String>[];
+    setState(() => _saving = true);
+    try {
+      final saved = await savePocEligibility(context, widget.ptId, {
+        'homebound': {
+          'level1': {
+            'criteria': criteria,
+            'devices': devices,
+            'otherText':
+                criteria.contains('other') ? _otherController.text.trim() : null,
+          },
+          'level2': {
+            'normalInabilityToLeaveHome': _normalAbility == 'yes',
+            'conditionNarrative': _conditionController.text.trim(),
+          },
+        },
+        'faceToFace': {
+          'notRequired': _f2fNotRequired,
+          if (!_f2fNotRequired && _f2fDate != null)
+            'encounterDate': DateFormat('yyyy-MM-dd').format(_f2fDate!),
+        },
+      });
+      if (mounted) Navigator.pop(context, saved);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showPocSnack(context, e.toString());
+    }
   }
 
   bool _isChecked(String key) => _checks[key] ?? false;
@@ -86,6 +143,8 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
       selected: _selected,
       onSelect: (c) => setState(() => _selected = c),
       horizontal: narrow,
+      homeboundCount: [for (final (k, _) in _level1) if (_isChecked(k)) k].length,
+      faceToFaceCount: _f2fNotRequired || _f2fDate != null ? 1 : 0,
     );
     final content = _selected == _EligibilityCategory.homeboundStatus
         ? _homebound()
@@ -135,9 +194,8 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
             ),
             const SizedBox(width: AppSize.s12),
             CustomElevatedButton(
-              text: 'Insert',
-              // TODO(backend): save the eligibility once an endpoint exists.
-              onPressed: () => Navigator.pop(context),
+              text: _saving ? 'Saving...' : 'Insert',
+              onPressed: _saving ? () {} : _insert,
             ),
           ],
         ),
@@ -222,6 +280,32 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
                           ],
                         ),
                       ),
+                    if (key == 'other' && _isChecked('other'))
+                      Padding(
+                        padding: const EdgeInsets.only(
+                            left: AppPadding.p24, top: AppPadding.p8),
+                        child: TextField(
+                          controller: _otherController,
+                          style: const TextStyle(
+                              fontSize: FontSize.s11, color: _kText),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'Specify',
+                            hintStyle: const TextStyle(
+                                fontSize: FontSize.s11, color: _kSoftText),
+                            contentPadding: const EdgeInsets.all(AppPadding.p8),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(AppSize.s6),
+                              borderSide: const BorderSide(color: _kLine),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(AppSize.s6),
+                              borderSide: BorderSide(
+                                  color: ColorManager.blueprime, width: 1.5),
+                            ),
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: AppSize.s12),
                   ],
                 ],
@@ -299,7 +383,7 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: _f2fDate,
+      initialDate: _f2fDate ?? DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
@@ -353,7 +437,10 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(DateFormat('MM/dd/yyyy').format(_f2fDate),
+                            Text(
+                                _f2fDate == null
+                                    ? 'mm/dd/yyyy'
+                                    : DateFormat('MM/dd/yyyy').format(_f2fDate!),
                                 style: const TextStyle(
                                     fontSize: FontSize.s10, color: _kText)),
                             const SizedBox(width: AppSize.s6),
@@ -383,21 +470,28 @@ class _Categories extends StatelessWidget {
   final _EligibilityCategory selected;
   final ValueChanged<_EligibilityCategory> onSelect;
   final bool horizontal;
-  const _Categories(
-      {required this.selected, required this.onSelect, this.horizontal = false});
+  final int homeboundCount;
+  final int faceToFaceCount;
+  const _Categories({
+    required this.selected,
+    required this.onSelect,
+    this.horizontal = false,
+    this.homeboundCount = 0,
+    this.faceToFaceCount = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
     final rows = [
       _CategoryRow(
         label: 'Homebound Status',
-        count: '05',
+        count: homeboundCount.toString().padLeft(2, '0'),
         selected: selected == _EligibilityCategory.homeboundStatus,
         onTap: () => onSelect(_EligibilityCategory.homeboundStatus),
       ),
       _CategoryRow(
         label: 'Face-to-Face Encounter',
-        count: '01',
+        count: faceToFaceCount.toString().padLeft(2, '0'),
         selected: selected == _EligibilityCategory.faceToFace,
         onTap: () => onSelect(_EligibilityCategory.faceToFace),
       ),

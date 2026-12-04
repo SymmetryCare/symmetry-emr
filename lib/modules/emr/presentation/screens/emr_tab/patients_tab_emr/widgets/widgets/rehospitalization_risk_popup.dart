@@ -4,9 +4,16 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_cons
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/rehospitalization_risk_manager.dart';
 
 class RehospitalizationRiskPopup extends StatefulWidget {
-  const RehospitalizationRiskPopup({super.key});
+  final int ptId;
+
+  /// Called with the new risk level ("High" / "Moderate" / "Low") after a save,
+  /// so the patient header can refresh its label.
+  final ValueChanged<String>? onSaved;
+
+  const RehospitalizationRiskPopup({super.key, required this.ptId, this.onSaved});
 
   @override
   State<RehospitalizationRiskPopup> createState() =>
@@ -15,27 +22,77 @@ class RehospitalizationRiskPopup extends StatefulWidget {
 
 class _RehospitalizationRiskPopupState
     extends State<RehospitalizationRiskPopup> {
-  // Left column checkboxes
-  final List<Map<String, dynamic>> _leftItems = [
-    {'label': 'Has had a hospital admission or emergency room visit in the last 6 months', 'checked': false},
-    {'label': 'Has primary diagnosis of Stroke, Heart Failure, CHF, COPD, Cardiac, Diabetes', 'checked': false},
-    {'label': 'Needs assistance with ADLs', 'checked': false},
-    {'label': 'Has 10 or more medications', 'checked': false},
-    {'label': 'Needs assistance with taking medications', 'checked': true},
-    {'label': 'Needs assistance with respiratory treatments', 'checked': false},
-  ];
+  /// The design's left column holds the first six items, the right the rest.
+  static const int _leftCount = 6;
 
-  // Right column checkboxes
-  final List<Map<String, dynamic>> _rightItems = [
-    {'label': 'Has confusion or problems remembering or organizing', 'checked': false},
-    {'label': 'Has learning barrier', 'checked': false},
-    {'label': 'Lives alone', 'checked': false},
-    {'label': 'Had a fall in the last year', 'checked': true},
-    {'label': 'Has a skin ulcer', 'checked': false},
-  ];
+  List<RehospitalizationRiskFactor> _factors = const [];
+  bool _loading = true;
+  String? _error;
+  bool _saving = false;
 
-  int get _score =>
-      [..._leftItems, ..._rightItems].where((e) => e['checked'] == true).length;
+  List<RehospitalizationRiskFactor> get _leftItems =>
+      _factors.take(_leftCount).toList();
+  List<RehospitalizationRiskFactor> get _rightItems =>
+      _factors.skip(_leftCount).toList();
+
+  int get _score => _factors.where((f) => f.checked).length;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await getRehospitalizationRisk(context, widget.ptId);
+      if (!mounted) return;
+      setState(() {
+        _factors = data.factors;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Failed to load the risk checklist';
+        _loading = false;
+      });
+    }
+  }
+
+  /// Ticks or unticks an item and saves the whole checklist right away.
+  Future<void> _toggle(String key, bool value) async {
+    if (_saving) return;
+    final before = _factors;
+    setState(() {
+      _saving = true;
+      _factors = [
+        for (final f in _factors) f.key == key ? f.copyWith(checked: value) : f,
+      ];
+    });
+    try {
+      final saved = await saveRehospitalizationRisk(
+        context,
+        widget.ptId,
+        [for (final f in _factors) if (f.checked) f.key],
+      );
+      if (!mounted) return;
+      setState(() => _factors = saved.factors);
+      widget.onSaved?.call(saved.risk);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _factors = before);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't save. Please try again.")),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +103,25 @@ class _RehospitalizationRiskPopupState
         height: double.infinity,
         title: "Risk for Rehospitalization / Emergency Room Visit",
         body: [
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(AppPadding.p20),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(AppPadding.p20),
+              child: Column(
+                children: [
+                  Text(_error!,
+                      style: TextStyle(
+                          fontSize: FontSize.s12, color: ColorManager.grey)),
+                  const SizedBox(height: AppSize.s10),
+                  TextButton(onPressed: _load, child: const Text('Try again')),
+                ],
+              ),
+            )
+          else
           SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,12 +152,11 @@ class _RehospitalizationRiskPopupState
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: _leftItems.asMap().entries.map((e) {
+                        children: _leftItems.map((f) {
                           return _CheckboxRow(
-                            label: e.value['label'],
-                            checked: e.value['checked'],
-                            onChanged: (val) =>
-                                setState(() => _leftItems[e.key]['checked'] = val),
+                            label: f.label,
+                            checked: f.checked,
+                            onChanged: (val) => _toggle(f.key, val),
                           );
                         }).toList(),
                       ),
@@ -94,12 +169,11 @@ class _RehospitalizationRiskPopupState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ..._rightItems.asMap().entries.map((e) {
+                          ..._rightItems.map((f) {
                             return _CheckboxRow(
-                              label: e.value['label'],
-                              checked: e.value['checked'],
-                              onChanged: (val) =>
-                                  setState(() => _rightItems[e.key]['checked'] = val),
+                              label: f.label,
+                              checked: f.checked,
+                              onChanged: (val) => _toggle(f.key, val),
                             );
                           }),
                           // Score row
