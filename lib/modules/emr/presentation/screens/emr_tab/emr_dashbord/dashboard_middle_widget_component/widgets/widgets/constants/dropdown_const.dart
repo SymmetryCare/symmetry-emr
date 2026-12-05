@@ -9,12 +9,16 @@ class CustomDropdown extends StatefulWidget {
   final List<String> items;
   final String initialValue;
   final ValueChanged<String>? onChanged;
+  /// Optional name shown before the value inside the box, e.g.
+  /// "Priority:" → "Priority: All", so the user knows what it filters.
+  final String? label;
 
   const CustomDropdown({
     super.key,
     required this.items,
     this.initialValue = 'All',
     this.onChanged,
+    this.label,
   });
 
   @override
@@ -144,9 +148,19 @@ class _CustomDropdownState extends State<CustomDropdown> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.label != null) ...[
+                Text(
+                  widget.label!,
+                  style: DocumentTypeDataStyle.customTextStyle(context)
+                      .copyWith(color: ColorManager.mediumgrey),
+                ),
+                const SizedBox(width: 4),
+              ],
               Text(
                 selected,
-                style: DocumentTypeDataStyle.customTextStyle(context),
+                style: DocumentTypeDataStyle.customTextStyle(context)
+                    .copyWith(
+                        fontWeight: widget.label != null ? FontWeight.w600 : null),
               ),
               const SizedBox(width: AppSize.s10,),
               Icon(Icons.arrow_drop_down,

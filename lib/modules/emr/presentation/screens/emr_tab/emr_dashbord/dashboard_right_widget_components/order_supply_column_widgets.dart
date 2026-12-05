@@ -18,6 +18,45 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/constants/dropdown_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_right_widget_components/widgets/order_supply_popup.dart';
 
+/// How many days the To Do list's "Week" view covers: the picked day and
+/// the 6 after it (client review 2026-12-04: "what do I have to do
+/// tomorrow and the next day…").
+const int todoWeekLength = 7;
+
+/// The days the To Do list loads: just [start] for the day view, or
+/// [start] and the next 6 days for the week view.
+List<DateTime> todoDays(DateTime start, {required bool week}) {
+  final first = DateTime(start.year, start.month, start.day);
+  if (!week) return [first];
+  return List.generate(
+    todoWeekLength,
+    (i) => DateTime(first.year, first.month, first.day + i),
+  );
+}
+
+/// Text on the date pill: "12/05/2026", or "12/05 – 12/11/2026" for a week
+/// ("12/29/2026 – 01/04/2027" when the week crosses into a new year).
+String todoRangeLabel(DateTime start, {required bool week}) {
+  final days = todoDays(start, week: week);
+  if (!week) return usDate(days.first);
+  final first = days.first, last = days.last;
+  final from = first.year == last.year
+      ? DateFormat('MM/dd').format(first)
+      : usDate(first);
+  return '$from – ${usDate(last)}';
+}
+
+/// Puts a week's reminders in day order; within a day the API's order is
+/// kept. Dates are yyyy-MM-dd here, so they sort as text.
+List<RemiderListData> sortTodosByDate(List<RemiderListData> items) {
+  final indexed = items.asMap().entries.toList()
+    ..sort((a, b) {
+      final byDate = a.value.date.compareTo(b.value.date);
+      return byDate != 0 ? byDate : a.key.compareTo(b.key);
+    });
+  return [for (final e in indexed) e.value];
+}
+
 class DashboardOrderSupplyColumnComponents extends StatefulWidget {
   @override
   State<DashboardOrderSupplyColumnComponents> createState() =>
@@ -30,6 +69,8 @@ class _DashboardOrderSupplyColumnComponentsState
   final GlobalKey _datePillKey = GlobalKey();
   DateTime _selectedDate = DateTime.now();
   String _selectedPriority = 'All';
+  /// Day view (one date) or Week view (the picked date + 6 days).
+  bool _weekView = false;
 
   List<RemiderListData> _todos = [];
   bool _isLoading = true;
@@ -43,7 +84,7 @@ class _DashboardOrderSupplyColumnComponentsState
   }
 
   String get _cacheKey =>
-      'dash:todo:${_selectedPriority == 'All' ? 'all' : _selectedPriority}:${DateFormat('yyyy-MM-dd').format(_selectedDate)}';
+      'dash:todo:${_selectedPriority == 'All' ? 'all' : _selectedPriority}:${_weekView ? 'week' : 'day'}:${DateFormat('yyyy-MM-dd').format(_selectedDate)}';
 
   @override
   void initState() {
@@ -52,9 +93,11 @@ class _DashboardOrderSupplyColumnComponentsState
   }
 
   // ── API Call ────────────────────────────────────────────────────────────────
-  /// Loads the list for the picked priority and date. What was loaded for
-  /// that filter before is shown at once; the skeleton shows only when
-  /// nothing is known yet. [quiet] never shows it (refresh after an edit).
+  /// Loads the list for the picked priority and date (or week). What was
+  /// loaded for that filter before is shown at once; the skeleton shows
+  /// only when nothing is known yet. [quiet] never shows it (refresh after
+  /// an edit). The reminder API takes one date, so the week view asks for
+  /// each of its 7 days at the same time and merges them.
   Future<void> _loadReminders({bool quiet = false}) async {
     final key = _cacheKey;
     final cached = EmrDataCache.peek<List<RemiderListData>>(key);
@@ -68,13 +111,18 @@ class _DashboardOrderSupplyColumnComponentsState
     }
     try {
       final priority = _selectedPriority == 'All' ? 'all' : _selectedPriority;
-      final date = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      final ReminderData result = await getReminderToDoList(
-        context: context,
-        priority: priority,
-        date: date,
-      );
-      final list = result.data ?? <RemiderListData>[];
+      final results = await Future.wait([
+        for (final day in todoDays(_selectedDate, week: _weekView))
+          getReminderToDoList(
+            context: context,
+            priority: priority,
+            date: DateFormat('yyyy-MM-dd').format(day),
+          ),
+      ]);
+      final merged = <RemiderListData>[
+        for (final r in results) ...r.data,
+      ];
+      final list = _weekView ? sortTodosByDate(merged) : merged;
       EmrDataCache.put(key, list);
       // The filter may have changed while this was loading.
       if (mounted && key == _cacheKey) setState(() => _todos = list);
@@ -186,9 +234,16 @@ class _DashboardOrderSupplyColumnComponentsState
           // ── Filter Row ───────────────────────────────────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppPadding.p5),
-            child: Row(
+            // Wrap: the column is narrow, so the date controls drop to a
+            // second line instead of overflowing when there is no room.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 CustomDropdown(
+                  label: 'Priority:',
                   items: const ['All', 'High', 'Medium', 'Low'],
                   initialValue: _selectedPriority,
                   onChanged: (val) {
@@ -198,8 +253,19 @@ class _DashboardOrderSupplyColumnComponentsState
                     }
                   },
                 ),
-                const Spacer(),
-                InkWell(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TodoRangeToggle(
+                      week: _weekView,
+                      onChanged: (week) {
+                        if (week == _weekView) return;
+                        setState(() => _weekView = week);
+                        _loadReminders();
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
                   splashColor: Colors.transparent,
                   highlightColor: Colors.transparent,
                   hoverColor: Colors.transparent,
@@ -215,11 +281,18 @@ class _DashboardOrderSupplyColumnComponentsState
                       _loadReminders();
                     }
                   },
-                  child: _filterBox(
-                    CalendarPickerHelper.fmt(_selectedDate),
-                    trailingIcon: Icons.calendar_today_outlined,
-                    iconSize: 14,
+                  child: Tooltip(
+                    message: _weekView
+                        ? 'Shows 7 days starting from the picked date'
+                        : 'Pick a date',
+                    child: _filterBox(
+                      todoRangeLabel(_selectedDate, week: _weekView),
+                      trailingIcon: Icons.calendar_today_outlined,
+                      iconSize: 14,
+                    ),
                   ),
+                ),
+                  ],
                 ),
               ],
             ),
@@ -240,7 +313,9 @@ class _DashboardOrderSupplyColumnComponentsState
               builder: (_) => _todos.isEmpty
                   ? Center(
                       child: Text(
-                        'No reminders found!',
+                        _weekView
+                            ? 'No reminders this week!'
+                            : 'No reminders found!',
                         style: AllNoDataAvailable.customTextStyle(context)
                       ),
                     )
@@ -248,11 +323,27 @@ class _DashboardOrderSupplyColumnComponentsState
                       padding: const EdgeInsets.symmetric(
                           horizontal: 5, vertical: 6),
                       itemCount: _todos.length,
-                      itemBuilder: (_, i) => TodoCard(
-                        item: _todos[i],
-                        onDeleted: () => _loadReminders(quiet: true),
-                        onEdited: () => _loadReminders(quiet: true),
-                      ),
+                      itemBuilder: (_, i) {
+                        final card = TodoCard(
+                          // Keyed so a card's checkbox state stays with its
+                          // reminder when the list changes.
+                          key: ValueKey(_todos[i].reminderId),
+                          item: _todos[i],
+                          onDeleted: () => _loadReminders(quiet: true),
+                          onEdited: () => _loadReminders(quiet: true),
+                        );
+                        // Week view: a day heading above each day's first task.
+                        final newDay = _weekView &&
+                            (i == 0 || _todos[i].date != _todos[i - 1].date);
+                        if (!newDay) return card;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TodoDayHeading(date: _todos[i].date),
+                            card,
+                          ],
+                        );
+                      },
                     ),
             ),
           ),
@@ -285,6 +376,94 @@ class _DashboardOrderSupplyColumnComponentsState
   }
 }
 
+// ── Day / Week toggle ────────────────────────────────────────────────────────
+/// Two-option pill next to the To Do date: "Day" shows the picked date,
+/// "Week" shows that date and the 6 days after it.
+class TodoRangeToggle extends StatelessWidget {
+  final bool week;
+  final ValueChanged<bool> onChanged;
+
+  const TodoRangeToggle({super.key, required this.week, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(String label, bool isWeek) {
+      final selected = week == isWeek;
+      return InkWell(
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => onChanged(isWeek),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected ? ColorManager.blueprime : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? Colors.white : ColorManager.mediumgrey,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [option('Day', false), option('Week', true)],
+      ),
+    );
+  }
+}
+
+// ── Day heading (week view) ──────────────────────────────────────────────────
+/// "Today · Sat, Dec 5" / "Tomorrow · Sun, Dec 6" / "Mon, Dec 7" above each
+/// day's tasks in the week view. [date] is the list's yyyy-MM-dd text.
+class TodoDayHeading extends StatelessWidget {
+  final String date;
+
+  const TodoDayHeading({super.key, required this.date});
+
+  static String label(String date, {DateTime? now}) {
+    final d = parseAnyDate(date);
+    if (d == null) return date;
+    final today = now ?? DateTime.now();
+    final t = DateTime(today.year, today.month, today.day);
+    final text = DateFormat('EEE, MMM d').format(d);
+    final diff = DateTime(d.year, d.month, d.day).difference(t).inDays;
+    if (diff == 0) return 'Today · $text';
+    if (diff == 1) return 'Tomorrow · $text';
+    return text;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 6),
+      child: Text(
+        label(date),
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: ColorManager.blueprime,
+        ),
+      ),
+    );
+  }
+}
+
 // ── _TodoCard ─────────────────────────────────────────────────────────────────
 class TodoCard extends StatefulWidget {
   final RemiderListData item;
@@ -292,6 +471,7 @@ class TodoCard extends StatefulWidget {
   final VoidCallback onEdited;
 
   const TodoCard({
+    super.key,
     required this.item,
     required this.onDeleted,
     required this.onEdited,
