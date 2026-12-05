@@ -66,6 +66,12 @@ class SummaryAuth {
   final String insurance;
   final String status;
 
+  /// Remaining authorized visits on the primary insurance.
+  final int? currentAuth;
+
+  /// Visits scheduled for the next 60 days that need the authorization.
+  final int? requestedAuth;
+
   const SummaryAuth({
     required this.patientId,
     required this.patientName,
@@ -73,6 +79,8 @@ class SummaryAuth {
     required this.imgUrl,
     required this.insurance,
     required this.status,
+    this.currentAuth,
+    this.requestedAuth,
   });
 
   factory SummaryAuth.fromJson(Map<String, dynamic> j) => SummaryAuth(
@@ -82,6 +90,8 @@ class SummaryAuth {
         imgUrl: '${j['patientImgUrl'] ?? ''}',
         insurance: '${j['insurance'] ?? ''}',
         status: '${j['authorizationStatus'] ?? ''}',
+        currentAuth: (j['currentAuth'] as num?)?.toInt(),
+        requestedAuth: (j['requestedAuth'] as num?)?.toInt(),
       );
 }
 

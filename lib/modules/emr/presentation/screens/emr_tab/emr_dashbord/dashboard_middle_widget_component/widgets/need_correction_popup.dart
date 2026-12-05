@@ -256,8 +256,14 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
             width:  double.infinity,
             height: double.maxFinite,
             title:  "Needs Correction",
-            body: [
-              Column(
+            body: const [],
+            // The list fills the dialog down to its bottom edge.
+            expandedBody: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppPadding.p18,
+                horizontal: AppPadding.p30,
+              ),
+              child: Column(
                 children: [
 
                   // ── Search & Filter ─────────────────────────────────
@@ -334,8 +340,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                   const SizedBox(height: AppSize.s10),
 
                   // ── List body ───────────────────────────────────────
-                  SizedBox(
-                    height: 400,
+                  Expanded(
                     child: EmrLoadSwitch(
                       loading: _isLoading && _items.isEmpty,
                       skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6),
@@ -403,7 +408,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
 

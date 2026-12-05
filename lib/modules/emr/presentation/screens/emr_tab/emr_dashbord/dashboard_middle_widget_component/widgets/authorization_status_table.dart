@@ -29,12 +29,11 @@ class AuthorizationStatusTable extends StatefulWidget {
 
 class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
   static const _ink = Color(0xFF686464);
-  static const _columns = [30, 15, 19, 22, 14];
+  static const _columns = [34, 20, 22, 24];
   static const _headings = [
     'Patient Name',
     'Current Auth',
     'Requested Auth',
-    'Visits without Auth',
     'Auth Status',
   ];
   final _search = TextEditingController();
@@ -200,8 +199,11 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
                     itemBuilder: (context, index) {
                       final row = rows[index];
                       final patient = patients[row.patientId];
-                      final currentAuth =
+                      final remaining =
                           patient?.authStatus?.authRemaining?.trim();
+                      final currentAuth = remaining == null || remaining.isEmpty
+                          ? row.currentAuth?.toString()
+                          : remaining;
                       return InkWell(
                         onTap: () => widget.onOpenPatient(row),
                         child: Container(
@@ -218,8 +220,10 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
                               message: 'Remaining authorized visits',
                               child: _value(currentAuth, scale),
                             ),
-                            _value(null, scale),
-                            _value(null, scale),
+                            Tooltip(
+                              message: 'Visits scheduled for the next 60 days',
+                              child: _value('${row.requestedAuth ?? 0}', scale),
+                            ),
                             _value(_status(row.status), scale),
                           ]),
                         ),

@@ -16,7 +16,6 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/new_visit_request_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/pending_documentation_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/recreate_reassessment_popup.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/roc_disc_pausePopup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/constants/dropdown_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/assitant_review_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/discharge_visit.dart';
@@ -38,7 +37,6 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/patientVisit_list_emr_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/pending_forms_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/company_identity/widgets/whitelabelling/success_popup.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/manage_hr/manage_work_schedule/work_schedule/widgets/delete_popup_const.dart';
 
 // ── Poll interval (adjust as needed) ─────────────────────────────────────────
 const Duration _kPollInterval = Duration(seconds: 15);
@@ -567,8 +565,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
       splashColor: Colors.transparent,
       hoverColor: Colors.transparent,
       highlightColor: Colors.transparent,
-      // ── Disable tap when PAUSED or MISSED ──
-      onTap: (visit.treatmentPause == "PAUSE" || visit.isVisitMissed == true)
+      // ── Disable tap when MISSED ──
+      onTap: visit.isVisitMissed == true
           ? null
           : () {
         context
@@ -645,31 +643,6 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                                             .customTextStyle(context)
                                             .copyWith(
                                           color: Colors.red,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              // ── Paused badge ──
-                              else if (visit.treatmentPause == "PAUSE")
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Container(
-                                    height: 20,
-                                    width: 120,
-                                    decoration: BoxDecoration(
-                                      color:
-                                      ColorManager.greenDark.withAlpha(70),
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        'Visit paused',
-                                        style: EMRListViewHead
-                                            .customTextStyle(context)
-                                            .copyWith(
-                                          color: ColorManager.greenDark,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -774,47 +747,25 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                               ),
                               const SizedBox(width: 16),
 
-                              // ── Start Visit (disabled when PAUSED or MISSED) ──
+                              // ── Start Visit (disabled when MISSED) ──
                               _actionItem(
                                 Icons.play_arrow,
                                 'Start Visit',
-                                (visit.treatmentPause == "PAUSE" ||
-                                    visit.isVisitMissed == true)
+                                visit.isVisitMissed == true
                                     ? Colors.grey
                                     : Colors.blue,
-                                onTap: (visit.treatmentPause == "PAUSE" ||
-                                    visit.isVisitMissed == true)
+                                onTap: visit.isVisitMissed == true
                                     ? null
                                     : () => _showStartVisit(visit),
                               ),
                               const SizedBox(width: 18),
 
-                              // ── Pause / Resume (disabled when MISSED) ──
-                              _actionItem(
-                                visit.treatmentPause == "PAUSE"
-                                    ? Icons.pause_circle_outline
-                                    : Icons.play_circle_outline,
-                                visit.treatmentPause == "PAUSE"
-                                    ? "Resume Visit"
-                                    : "Pause Visit",
-                                visit.isVisitMissed == true
-                                    ? Colors.grey
-                                    : visit.treatmentPause == "PAUSE"
-                                    ? ColorManager.yellowBright
-                                    : Colors.blue,
-                                onTap: visit.isVisitMissed == true
-                                    ? null
-                                    : () => _showPauseVisit(visit),
-                              ),
-                              const SizedBox(width: 18),
-
-                              // ── Reschedule (disabled when PAUSED or MISSED) ──
+                              // ── Reschedule (disabled when MISSED) ──
                               InkWell(
                                 highlightColor: Colors.transparent,
                                 hoverColor: Colors.transparent,
                                 splashColor: Colors.transparent,
-                                onTap: (visit.treatmentPause == "PAUSE" ||
-                                    visit.isVisitMissed == true)
+                                onTap: visit.isVisitMissed == true
                                     ? null
                                     : () => showDialog(
                                   context: context,
@@ -826,9 +777,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                                   children: [
                                     SvgPicture.asset(
                                       "images/emr_clinician/mdi_reschedule.svg",
-                                      colorFilter: (visit.treatmentPause ==
-                                          "PAUSE" ||
-                                          visit.isVisitMissed == true)
+                                      colorFilter: visit.isVisitMissed == true
                                           ? const ColorFilter.mode(
                                           Colors.grey, BlendMode.srcIn)
                                           : null,
@@ -838,9 +787,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                                       'Reschedule',
                                       style: TextStyle(
                                         fontSize: 10,
-                                        color: (visit.treatmentPause ==
-                                            "PAUSE" ||
-                                            visit.isVisitMissed == true)
+                                        color: visit.isVisitMissed == true
                                             ? Colors.grey
                                             : Colors.blue,
                                       ),
@@ -850,16 +797,14 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                               ),
                               const SizedBox(width: 18),
 
-                              // ── Miss Visit (disabled when PAUSED or MISSED) ──
+                              // ── Miss Visit (disabled when MISSED) ──
                               _actionItem(
                                 Icons.cancel_outlined,
                                 'Miss Visit',
-                                (visit.treatmentPause == "PAUSE" ||
-                                    visit.isVisitMissed == true)
+                                visit.isVisitMissed == true
                                     ? Colors.grey
                                     : Colors.red,
-                                onTap: (visit.treatmentPause == "PAUSE" ||
-                                    visit.isVisitMissed == true)
+                                onTap: visit.isVisitMissed == true
                                     ? null
                                     : () => showDialog(
                                   context: context,
@@ -954,121 +899,6 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
           );
         },
       ),
-    );
-  }
-  void _showPauseVisit(EmrPatientVisitModel visit) {
-    int? _resolveTargetVisitId(dynamic response) {
-      final lastId = response.pauseLastVisitId;
-      if (lastId != null && lastId != 0) return lastId;
-
-      final secondId = response.pauseSecoundVisitId;
-      if (secondId != null && secondId != 0) return secondId;
-
-      return null;
-    }
-
-    void _showErrorPopup(BuildContext context) {
-      showDialog(
-        context: context,
-        builder: (_) => const AddErrorPopup(
-          message: 'Something went wrong!',
-        ),
-      );
-    }
-    showDialog(
-      context: context,
-      builder: (context) =>
-          StatefulBuilder(
-            builder: (BuildContext context, void Function(void Function()) setState) {
-              return
-                DeletePopup(
-                    text: visit.treatmentPause == "PAUSE" ?
-                    "Are you sure you want to resume treatment this visit?":
-                    "Are you sure you want to pause treatment this visit?",
-                    title: visit.treatmentPause == "PAUSE" ?
-                    "Resumed treatment":
-                    "Paused treatment",
-                    btnText: "Yes",
-                    onCancel: () {
-                      Navigator.pop(context);
-                    },
-                    onDelete: () async {
-                      final isCurrentlyPaused = visit.treatmentPause == "PAUSE";
-
-                      try {
-                        final response = await patchTreatmentPauseVisit(
-                          context: context,
-                          id: visit.visitId,
-                          treatmentPause: !isCurrentlyPaused,
-                        );
-
-                        // Never touch context after an await without checking it's still mounted.
-                        if (!context.mounted) return;
-
-                        final isSuccess =
-                            response.statusCode == 200 || response.statusCode == 201;
-
-                        if (!isSuccess) {
-                          _showErrorPopup(context);
-                          return;
-                        }
-
-                        // ---- Success path ----
-                        if (response.pauseEpisodeEnd == true) {
-                          final targetVisitId = _resolveTargetVisitId(response);
-
-                          // Guard: previously `pauseSecoundVisitId!` could throw if both ids
-                          // were null/0. Now we fail gracefully instead.
-                          if (targetVisitId == null) {
-                            _showErrorPopup(context);
-                            return;
-                          }
-
-                          final needsEpisodeEnd =
-                              response.pauseEpisodeEnd == true && response.lastVisitId != 0;
-
-                          // Capture a context that survives the pop (root navigator),
-                          // otherwise showDialog after Navigator.pop uses a dead context.
-                          final rootContext = Navigator.of(context, rootNavigator: true).context;
-                          Navigator.pop(context, true); // let parent refresh
-
-                          showDialog(
-                            context: rootContext,
-                            builder: (dialogContext) => needsEpisodeEnd
-                                ? DischargePauseTreatmentTypePopup(
-                              visitId: targetVisitId,
-                              onNevigate: () {}
-                            )
-                                : DischargeMissedVisitTypePopup(
-                              visitId: targetVisitId,
-                              onNevigate: () {}
-                            ),
-                          );
-                        } else {
-                          final rootContext = Navigator.of(context, rootNavigator: true).context;
-                          Navigator.pop(context, true);
-
-                          showDialog(
-                            context: rootContext,
-                            builder: (_) => AddSuccessPopup(
-                              message: isCurrentlyPaused
-                                  ? 'Treatment Resumed Successfully.'
-                                  : 'Treatment Paused Successfully.',
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                        // Previously there was no catch — any exception escaped the handler.
-                        if (context.mounted) {
-                          _showErrorPopup(context);
-                        }
-                      } finally {
-                        _loadVisits();
-                      }
-                    }
-                );
-            },
-          ),
     );
   }
 
