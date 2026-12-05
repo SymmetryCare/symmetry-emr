@@ -449,7 +449,9 @@ class _MapViewState extends State<MapView> {
         result |= (b & 0x1F) << shift;
         shift += 5;
       } while (b >= 0x20);
-      lat += (result & 1) != 0 ? ~(result >> 1) : result >> 1;
+      // Not ~(result >> 1): on the web ~ gives an unsigned 32-bit number
+      // (~0 == 4294967295), which threw every point off the map.
+      lat += (result & 1) != 0 ? -(result >> 1) - 1 : result >> 1;
       shift = 0;
       result = 0;
       do {
@@ -457,7 +459,7 @@ class _MapViewState extends State<MapView> {
         result |= (b & 0x1F) << shift;
         shift += 5;
       } while (b >= 0x20);
-      lng += (result & 1) != 0 ? ~(result >> 1) : result >> 1;
+      lng += (result & 1) != 0 ? -(result >> 1) - 1 : result >> 1;
       points.add(LatLng(lat / 1e5, lng / 1e5));
     }
     return points;
@@ -585,7 +587,15 @@ class _MapViewState extends State<MapView> {
         for (final v in order) LatLng(v.latitude, v.longitude),
       ];
       var routePoints = await _getRoadRoute(waypoints);
-      if (routePoints.isEmpty) routePoints = waypoints;
+      // Straight lines between the stops when the road route is missing or
+      // does not start and end where the route does.
+      if (routePoints.isEmpty ||
+          _distanceKm(routePoints.first.latitude, routePoints.first.longitude,
+                  start.latitude, start.longitude) > 5 ||
+          _distanceKm(routePoints.last.latitude, routePoints.last.longitude,
+                  waypoints.last.latitude, waypoints.last.longitude) > 5) {
+        routePoints = waypoints;
+      }
 
       final routeMarkers = await _buildRouteMarkers(data, order);
 
@@ -595,7 +605,7 @@ class _MapViewState extends State<MapView> {
         _routeOrder = order;
         _routePlan = plan;
         _routeDestinationVisitId = order.first.visitId;
-        _routeBounds = _boundsOf([...routePoints, ...waypoints]);
+        _routeBounds = _boundsOf(waypoints);
         // Google-style route: a dark casing under a bright blue line.
         _polylines = {
           Polyline(
