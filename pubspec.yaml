@@ -96,6 +96,31 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # The app font, bundled with every weight the screens ask for. The theme
+  # (main.dart) and the legacy 'Fira_Sans' styles both use this family, so
+  # bold and semibold text draw real bold glyphs and no screen falls back to
+  # another font. Weights 100 and 900 are not used anywhere, so not shipped.
+  fonts:
+    - family: Fira_Sans
+      fonts:
+        - asset: assets/fonts/FiraSans-ExtraLight.ttf
+          weight: 200
+        - asset: assets/fonts/FiraSans-Light.ttf
+          weight: 300
+        - asset: assets/fonts/FiraSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/FiraSans-Italic.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/FiraSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/FiraSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/FiraSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/FiraSans-ExtraBold.ttf
+          weight: 800
+
   assets:
     - config/emr.env
     - assets/png/

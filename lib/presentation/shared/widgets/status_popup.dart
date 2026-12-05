@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 
-/// The app's font, the same one main.dart sets on the theme
-/// (`GoogleFonts.firaSans().fontFamily`), so popup text renders exactly like
-/// the rest of the app even where the popup isn't under that theme.
-final String? _appFont = GoogleFonts.firaSans().fontFamily;
+/// The app's font, the same one main.dart sets on the theme ([AppFont]), so
+/// popup text renders exactly like the rest of the app even where the popup
+/// isn't under that theme.
+const String _appFont = AppFont.family;
 
 /// What a [StatusPopup] reports. Sets the colour, icon, default title and
 /// whether it closes by itself.

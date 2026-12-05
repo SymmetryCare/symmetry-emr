@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:symmetry_emr/app/services/title/app_title.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/login_flow_app.dart';
@@ -98,7 +98,8 @@ class EmrApplication extends StatelessWidget {
     colorScheme: ColorScheme.fromSwatch().copyWith(
       primary: const Color(0xff50B5E5),
     ),
-    fontFamily: GoogleFonts.firaSans().fontFamily,
+    // Bundled Fira Sans with all weights (pubspec.yaml), see [AppFont].
+    fontFamily: AppFont.family,
     useMaterial3: false,
     visualDensity: VisualDensity.adaptivePlatformDensity,
   );

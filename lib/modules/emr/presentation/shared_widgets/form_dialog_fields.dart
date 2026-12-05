@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:symmetry_emr/app/resources/font_manager.dart';
 
 /// Opt-in styling shared by Register and Manage form dialogs.
 class FormDialogFields extends InheritedWidget {
@@ -8,11 +8,12 @@ class FormDialogFields extends InheritedWidget {
   static bool isActive(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<FormDialogFields>() != null;
 
-  static final TextStyle labelStyle = GoogleFonts.firaSans(
+  static const TextStyle labelStyle = TextStyle(
+    fontFamily: AppFont.family,
     fontSize: 10,
     height: 1.3,
     fontWeight: FontWeight.w400,
-    color: const Color(0xFF505050),
+    color: Color(0xFF505050),
     decoration: TextDecoration.none,
   );
   static final TextStyle sectionTitleStyle = labelStyle.copyWith(

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -6,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/company_identity/widgets/whitelabelling/success_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/manage_hr/manage_work_schedule/work_schedule/widgets/delete_popup_const.dart';
@@ -25,32 +23,14 @@ Future<void> _loadFonts() async {
     if (f.existsSync()) roboto.addFont(Future.value(ByteData.view(f.readAsBytesSync().buffer)));
   }
   await roboto.load();
-  // The popups use the app's font, google_fonts' Fira Sans (regular face,
-  // as main.dart sets on the theme). Serve the local
-  // .ttf files as if they were bundled assets, so no network fetch is needed.
-  GoogleFonts.config.allowRuntimeFetching = false;
-  final fira = Platform.environment['FIRA_DIR'];
-  if (fira != null) {
-    final files = <String, File>{};
-    for (final w in ['Regular']) {
-      final f = [File('$fira/FiraSans-$w.ttf'), File('$fira/FiraSans_$w.ttf')].firstWhere(
-        (f) => f.existsSync(),
-        orElse: () => File(''),
-      );
-      if (f.path.isNotEmpty) files['fonts/FiraSans-$w.ttf'] = f;
-    }
-    final manifest = const StandardMessageCodec().encodeMessage(<Object?, Object?>{
-      for (final k in files.keys) k: <Object?>[<Object?, Object?>{'asset': k}],
-    });
-    TestWidgetsFlutterBinding.ensureInitialized()
-        .defaultBinaryMessenger
-        .setMockMessageHandler('flutter/assets', (message) async {
-      final key = Uri.decodeFull(utf8.decode(message!.buffer.asUint8List(message.offsetInBytes, message.lengthInBytes)));
-      if (key == 'AssetManifest.bin') return manifest;
-      final f = files[key];
-      return f == null ? null : ByteData.view(f.readAsBytesSync().buffer);
-    });
+  // The popups use the app's font: Fira Sans bundled in assets/fonts under
+  // the 'Fira_Sans' family (pubspec.yaml), every weight. Load the same files
+  // so bold text is drawn with the real bold face, as in the app.
+  final fira = FontLoader('Fira_Sans');
+  for (final f in Directory('assets/fonts').listSync().whereType<File>()) {
+    if (f.path.endsWith('.ttf')) fira.addFont(Future.value(ByteData.view(f.readAsBytesSync().buffer)));
   }
+  await fira.load();
   final icons = File('$dir/MaterialIcons-Regular.otf');
   if (icons.existsSync()) {
     await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.view(icons.readAsBytesSync().buffer)))).load();
@@ -87,8 +67,6 @@ Future<void> _show(WidgetTester tester, Widget popup) async {
 
 Future<void> _shot(WidgetTester tester, String name) async {
   if (_shotDir == null) return;
-  await tester.runAsync(() => GoogleFonts.pendingFonts());
-  await tester.pump();
   await tester.runAsync(() async {
     final boundary = _shotKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final image = await boundary.toImage(pixelRatio: 1.5);
@@ -105,7 +83,7 @@ void main() {
     await _shot(tester, '1_success');
     expect(find.text('Success'), findsOneWidget);
     expect(find.text('Visit rescheduled successfully.'), findsOneWidget);
-    expect((tester.widget<Text>(find.text('Success'))).style!.fontFamily, 'FiraSans_regular');
+    expect((tester.widget<Text>(find.text('Success'))).style!.fontFamily, 'Fira_Sans');
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();

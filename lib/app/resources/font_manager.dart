@@ -10,6 +10,15 @@ import 'dart:ui';
 //   static const FontWeight extrabold = FontWeight.w800;
 // }
 
+/// The one font the whole app uses: Fira Sans, bundled in pubspec.yaml under
+/// this family name with every weight (200–800) and italic. The theme sets
+/// it once in main.dart; anything that names a font must use this constant,
+/// not `GoogleFonts.firaSans()` (that loads one weight only, so bold draws
+/// as regular) and not another family.
+class AppFont {
+  static const String family = 'Fira_Sans';
+}
+
 class FontSize {
   static const double s7 = 7.0;
   static const double s9 = 9.0;
