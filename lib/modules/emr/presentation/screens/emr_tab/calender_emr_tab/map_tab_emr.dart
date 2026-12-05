@@ -611,7 +611,7 @@ class _MapViewState extends State<MapView> {
       final d = _distanceKm(clinicianLatLng.latitude, clinicianLatLng.longitude,
           nearestVisit.latitude, nearestVisit.longitude);
       print(
-          'Optimised route → nearest visit: ${nearestVisit.patientName} '
+          'Optimized route → nearest visit: ${nearestVisit.patientName} '
               '(visitId: ${nearestVisit.visitId}, marker #${nearestVisit.visitNumber}) '
               '— ${d.toStringAsFixed(2)} km');
     } finally {
@@ -978,7 +978,7 @@ class _MapViewState extends State<MapView> {
                                   )
                                       : Image.asset('images/hh_emr/optimise.png',
                                       width: 14, height: 14),
-                                  label: const Text('Optimise Routes',
+                                  label: const Text('Optimize Routes',
                                       style: TextStyle(
                                           fontSize: 12,
                                           color: Colors.white,

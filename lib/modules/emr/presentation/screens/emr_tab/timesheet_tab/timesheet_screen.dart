@@ -20,6 +20,12 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_scrollbar.dart';
 
+// Clinician events (Case Conference, Team Huddle, Supervisory Check-in, …)
+// are not part of the Timesheet design, so the calendar shows visits only.
+// The events are still fetched and the Add button still creates them; flip
+// this to true to show the per-day chips and the list under the grid again.
+const bool _showTimesheetEvents = false;
+
 // ── Local UI model ────────────────────────────────────────────────────────────
 class _CalendarCell {
   final int day;
@@ -454,7 +460,7 @@ class _TimesheetScreenState extends State<TimesheetScreen> with EmrTabShown {
                                             ),
                                           ),
                                           // ── NEW: flat list of this month's events below the grid ──
-                                          if (!_isLoadingEvents && _eventsData.isNotEmpty)
+                                          if (_showTimesheetEvents && !_isLoadingEvents && _eventsData.isNotEmpty)
                                             Align(
                                               alignment: Alignment.centerLeft,
                                               child: Padding(
@@ -929,7 +935,7 @@ class _TimesheetCalendarCell extends StatelessWidget {
         ],
 
         // ── Event chip (per-day, independent of visit content) ────
-        if (data.events.isNotEmpty) ...[
+        if (_showTimesheetEvents && data.events.isNotEmpty) ...[
           const SizedBox(height: 4),
           _EventChip(events: data.events),
         ],
