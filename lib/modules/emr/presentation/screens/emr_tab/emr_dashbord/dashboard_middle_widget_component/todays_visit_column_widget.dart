@@ -16,6 +16,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/new_visit_request_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/pending_documentation_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/recreate_reassessment_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/todays_visit_alert_flip.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/constants/dropdown_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/assitant_review_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/discharge_visit.dart';
@@ -372,7 +373,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                     ),
                     Expanded(
                       child: _statCard(
-                        'Pending Documentation',
+                        "Today's Documentation",
                         _summaryCount((s) => s.pendingCount),
                         ColorManager.pink,
                         'images/emr_clinician/clock.png',
@@ -408,14 +409,17 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Title + silent-refresh indicator
-              Row(
-                children: [
-                  Text(
-                    "Today's Visits",
-                    style: SearchDropdownConst.customTextStyle(context),
-                  ),
-                ],
+              Text(
+                "Today's Visits",
+                style: SearchDropdownConst.customTextStyle(context),
+              ),
+              // Alert legend (what the row dots mean), centred between the
+              // title and the filter
+              const Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Center(child: VisitAlertLegend()),
+                ),
               ),
 
               // Refresh + filter
@@ -528,16 +532,21 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
   // ══════════════════════════════════════════════════════════════════════════
   //  VISIT CARD
   // ══════════════════════════════════════════════════════════════════════════
-  Widget _buildVisitCard(EmrPatientVisitModel visit) {
-    // Alert dot color
-    Color alertColor = Colors.green;
-    if (visit.alerts.patientAlert) {
-      alertColor = Colors.red;
-    } else if (visit.alerts.visitAlert) {
-      alertColor = Colors.orange;
-    } else if (visit.alerts.disciplineAlert) {
-      alertColor = Colors.purple;
-    }
+  /// A row that turns over to show its alerts when its alert dot is tapped
+  /// (a row tap opens Visit Details). Keyed by visit so a flipped card stays
+  /// flipped through polling and filter changes.
+  Widget _buildVisitCard(EmrPatientVisitModel visit) => VisitAlertFlipCard(
+        key: ValueKey('todays-visit-${visit.visitId}'),
+        visit: visit,
+        front: (context, flip) => _buildVisitFront(visit, flip),
+      );
+
+  Widget _buildVisitFront(EmrPatientVisitModel visit, VoidCallback flipToAlert) {
+    final alertKinds = visitAlertKinds(visit.alerts);
+    final alertsReviewed = VisitAlertReviews.visitDone(visit.visitId);
+
+    // "A" badge: authorized (green) or not (red).
+    final authColor = visit.isAuthorized ? EmrC.completed : EmrC.missed;
 
     // Left accent color by visit type
     Color cardColor = Colors.blue;
@@ -652,17 +661,13 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                               else
                                 const Offstage(),
 
-                              // Alert dot
-                              Align(
-                                alignment: Alignment.topRight,
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 5, top: 5),
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: alertColor,
-                                    shape: BoxShape.circle,
-                                  ),
+                              // Alert dots (one per alert kind); tap → flip
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4, top: 3),
+                                child: VisitAlertDots(
+                                  kinds: alertKinds,
+                                  reviewed: alertsReviewed,
+                                  onTap: alertKinds.isEmpty ? null : flipToAlert,
                                 ),
                               ),
                             ],
@@ -705,7 +710,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                               Expanded(
                                 flex: 1,
                                 child: Text(
-                                  '\$${visit.visitCharge.toStringAsFixed(1)}',
+                                  '\$${visit.visitCharge.toStringAsFixed(2)}',
                                   textAlign: TextAlign.left,
                                   style: const TextStyle(
                                     fontSize: 11,
@@ -714,20 +719,23 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                                   ),
                                 ),
                               ),
-                              // Alert badge
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: alertColor.withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  'A',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: alertColor,
+                              // Authorization badge
+                              Tooltip(
+                                message: visit.isAuthorized ? 'Authorized' : 'Not authorized',
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: authColor.withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    'A',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: authColor,
+                                    ),
                                   ),
                                 ),
                               ),

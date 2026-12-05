@@ -55,7 +55,7 @@ class _SummaryPopupState extends State<SummaryPopup> {
         SummaryKind.recerts => 'Recerts, Reassessments, Supervisory Visits',
         SummaryKind.authorization => 'Patients Waiting For Auth',
         SummaryKind.lateDocumentation => 'Late Documentation',
-        SummaryKind.pendingDocumentation => 'Pending Documentation',
+        SummaryKind.pendingDocumentation => "Today's Documentation",
       };
 
   @override

@@ -1,0 +1,116 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/alert_data/alart_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/patientVisit_list_emr_model.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/todays_visit_alert_flip.dart';
+
+EmrPatientVisitModel _visit(int id, VisitAlerts alerts) => EmrPatientVisitModel(
+      treatmentPause: '',
+      visitId: id,
+      patientId: 7,
+      patientName: 'Daniel Scott',
+      patientImgUrl: '',
+      primaryDiagnosis: 'Asthma',
+      visitTypeName: 'RECERT',
+      isAuthorized: true,
+      visiteDateTimeFrom: '',
+      visitDateTimeTo: '',
+      isVisitCompleted: false,
+      isVisitMissed: false,
+      onWay: false,
+      isRescheduled: false,
+      rescheduledAt: null,
+      visitCharge: 55,
+      alerts: alerts,
+    );
+
+ClinicianAlertData _alert(int id, String type, String body, {int? visitId}) => ClinicianAlertData(
+      alertId: id,
+      alertHeading: body,
+      alertBody: body,
+      alertType: type,
+      alertResolve: false,
+      createdAt: '',
+      clinicians: const [],
+      visitId: visitId,
+    );
+
+void main() {
+  testWidgets('legend shows the three alert kinds', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: VisitAlertLegend())));
+    expect(find.text('Patient Alert'), findsOneWidget);
+    expect(find.text('Visit Alert'), findsOneWidget);
+    expect(find.text('Discipline Alert'), findsOneWidget);
+  });
+
+  testWidgets('dot flips to the alert; Review walks through and turns back', (tester) async {
+    final visit = _visit(42, VisitAlerts(patientAlert: false, visitAlert: true, disciplineAlert: true));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VisitAlertFlipCard(
+          visit: visit,
+          loadAlerts: (k) async => switch (k) {
+            VisitAlertKind.visit => [
+                _alert(1, 'visit', 'Gate code is 156234#', visitId: 42),
+                _alert(9, 'visit', 'Other visit only', visitId: 99), // not this visit
+              ],
+            VisitAlertKind.discipline => [_alert(2, 'discipline', 'Assess 30 second sit to stand')],
+            VisitAlertKind.patient => const <ClinicianAlertData>[],
+          },
+          front: (context, flip) => SizedBox(
+            height: 80,
+            child: Row(children: [
+              const Text('Daniel Scott'),
+              VisitAlertDots(
+                kinds: visitAlertKinds(visit.alerts),
+                reviewed: VisitAlertReviews.visitDone(visit.visitId),
+                onTap: flip,
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ));
+
+    expect(find.text('Daniel Scott'), findsOneWidget);
+    await tester.tap(find.byType(VisitAlertDots));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daniel Scott'), findsNothing);
+    expect(find.text('Visit Alert'), findsOneWidget);
+    expect(find.text('Gate code is 156234#'), findsOneWidget);
+    expect(find.text('Other visit only'), findsNothing);
+    expect(find.text('1 of 2'), findsOneWidget);
+
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discipline Alert'), findsOneWidget);
+    expect(find.text('Assess 30 second sit to stand'), findsOneWidget);
+    expect(VisitAlertReviews.isReviewed(42, 1), isTrue);
+
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daniel Scott'), findsOneWidget);
+    expect(VisitAlertReviews.visitDone(42), isTrue);
+  });
+
+  testWidgets('a failed load says so and Close turns back', (tester) async {
+    final visit = _visit(43, VisitAlerts(patientAlert: true, visitAlert: false, disciplineAlert: false));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VisitAlertFlipCard(
+          visit: visit,
+          loadAlerts: (_) async => null,
+          front: (context, flip) => TextButton(onPressed: flip, child: const Text('Row')),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Row'));
+    await tester.pumpAndSettle();
+    expect(find.text('Patient Alert'), findsOneWidget);
+    expect(find.textContaining("Couldn't load"), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Row'), findsOneWidget);
+  });
+}

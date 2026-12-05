@@ -21,7 +21,7 @@ void main() {
           child: DialogueTemplateNoButtons(
             width: double.infinity,
             height: double.infinity,
-            title: 'Pending Documentation',
+            title: "Today's Documentation",
             expandedBody: expandedBody,
             body: const [SizedBox(height: 584)],
           ),
