@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -1179,6 +1180,19 @@ class EmrVisitDetailsShimmer extends StatelessWidget {
   }
 }
 
+/// The cache key of a photo URL. The backend signs S3 links again on every
+/// response (new `X-Amz-Signature`, `X-Amz-Date`...), so the same photo comes
+/// back under a new URL each time; keyed by the full URL, every reload missed
+/// the cache, downloaded the photo again and flashed the shimmer. A signed
+/// link is keyed by its address without the query; any other URL as it is.
+String emrImageCacheKey(String url) {
+  final q = url.indexOf('?');
+  if (q < 0) return url;
+  final query = url.substring(q + 1);
+  final signed = query.contains('X-Amz-Signature=') || query.contains('Signature=');
+  return signed ? url.substring(0, q) : url;
+}
+
 /// A network photo that shows a shimmering placeholder (circle by default)
 /// until its first frame is decoded, then fades the photo in over it.
 ///
@@ -1221,8 +1235,10 @@ class EmrFadeInImage extends StatelessWidget {
             borderRadius: circle ? null : BorderRadius.circular(8),
           ),
         );
-    final image = Image.network(
-      url,
+    final image = Image(
+      // Keyed by the photo's address without the signature, so a re-signed
+      // link to the same photo is a cache hit and doesn't load it again.
+      image: CachedNetworkImageProvider(url, cacheKey: emrImageCacheKey(url)),
       width: size,
       height: size,
       fit: fit,
