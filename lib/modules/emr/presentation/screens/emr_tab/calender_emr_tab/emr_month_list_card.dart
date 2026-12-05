@@ -20,7 +20,10 @@ Color apptAccent(String type) {
 class EmrMonthListCard extends StatefulWidget {
   final ClinicianCalendarVisitData visit;
   final VoidCallback? onTap;
-  const EmrMonthListCard({super.key, required this.visit, this.onTap});
+
+  /// False hides the discipline chip (the clinician's own Calendar).
+  final bool showDiscipline;
+  const EmrMonthListCard({super.key, required this.visit, this.onTap, this.showDiscipline = true});
 
   @override
   State<EmrMonthListCard> createState() => _EmrMonthListCardState();
@@ -49,7 +52,7 @@ class _EmrMonthListCardState extends State<EmrMonthListCard> {
 
     final timeText = startDt != null && endDt != null ? '${_fmt(startDt)} - ${_fmt(endDt)}' : '';
     final chips = Wrap(spacing: 5, runSpacing: 4, children: [
-      if ((v.discipline ?? '').isNotEmpty) EmrChip(v.discipline!, emrDisciplineColor(v.disciplineColor), filled: true),
+      if (widget.showDiscipline && (v.discipline ?? '').isNotEmpty) EmrChip(v.discipline!, emrDisciplineColor(v.disciplineColor), filled: true),
       if (type.isNotEmpty) EmrChip(type, apptAccent(type)),
       EmrChip(look.label, look.color),
     ]);

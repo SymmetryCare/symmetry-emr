@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/chart_patient_referral_data_model.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/patient_form_model.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/form_builder_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/side_drawer/side_drawer_provider.dart';
+
+/// Same form the dashboard's Upcoming Supervisory Visits icon opens.
+Widget _supervisoryNote() {
+  final section = PatientSubForm(
+    formID: 76,
+    subFormID: 38,
+    subFormName: 'Skilled Nursing Supervisory Visit',
+    patientFormID: -1,
+    fillStatus: false,
+    commentCount: 0,
+  );
+  return OasisFormMapper(
+    appBarString: 'Dashboard',
+    form: PatientForm(
+      formID: 76,
+      formName: 'Skilled Nursing Supervisory Visit',
+      fillStatus: '',
+      subForms: [section],
+    ),
+    subForm: section,
+    patient: ChartPatientReferral(
+      patientId: 1,
+      firstName: 'John',
+      lastName: 'Scott',
+      contactNumber: '',
+      address: '',
+      imageUrl: '',
+      gender: null,
+      dateOfBirth: DateTime(1997, 8, 3),
+      chartNo: 123456,
+      episodes: [],
+    ),
+  );
+}
+
+void main() {
+  testWidgets('Supervisory Note opens in the OASIS form screen, local only',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final onError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      final text = details.toString();
+      // Test-only: wide fallback font overflows, and google_fonts can't
+      // fetch Fira Sans offline.
+      if (text.contains('overflowed') || text.contains('google_fonts') ||
+          text.contains('GoogleFonts') || text.contains('FiraSans')) {
+        return;
+      }
+      onError?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = onError);
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => FormBuilderProvider()),
+        ChangeNotifierProvider(create: (_) => SideDrawerProvider()),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(fontFamily: 'Roboto'),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => _supervisoryNote(),
+              )),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.text('Supervisory visit for:'), findsOneWidget);
+    expect(find.text('PTA'), findsOneWidget);
+    expect(find.text('COTA'), findsOneWidget);
+    expect(find.textContaining("Honors patient's rights"), findsOneWidget);
+    // Name sits right under "Supervisory visit for", as in the Figma.
+    expect(
+      tester.getTopLeft(find.text('Name:')).dy,
+      lessThan(tester.getTopLeft(find.text('Present on this visit?')).dy),
+    );
+    expect(find.text('Submit'), findsOneWidget);
+    // No saved record to restart.
+    expect(find.text('Restart Visit'), findsNothing);
+
+    // Submit → confirm → form closes without calling the API.
+    await tester.tap(find.text('Submit'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Submit Form'), findsOneWidget);
+    await tester.tap(find.text('Submit').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Supervisory visit for:'), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+  });
+}

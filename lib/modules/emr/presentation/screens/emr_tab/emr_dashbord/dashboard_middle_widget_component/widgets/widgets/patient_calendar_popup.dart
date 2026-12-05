@@ -36,6 +36,11 @@ class PatientCalendarPopup extends StatefulWidget {
   /// sample date while the backend sends none.
   final DateTime? dueDate;
 
+  /// Widget tests turn the sample portraits off: the photo cache needs
+  /// device plugins a test run does not have.
+  @visibleForTesting
+  static bool useSamplePhotos = true;
+
   @override
   State<PatientCalendarPopup> createState() => _PatientCalendarPopupState();
 }
@@ -46,21 +51,30 @@ final _date = DateFormat('MM/dd/yyyy');
 
 /// A sample clinician of the patient's care team.
 class _Clinician {
-  const _Clinician(this.name, this.discipline, this.role, this.color);
+  const _Clinician(
+      this.name, this.discipline, this.role, this.color, this.photo);
   final String name;
   final String discipline;
   final String role;
   final String color;
 
+  /// Sample portrait (the same placeholder service the profile screen uses).
+  /// TODO(backend): the clinician's own photo URL.
+  final String photo;
+
   /// "Jackie PTA": how the dashboard names the assigned clinician.
   String get short => '${name.split(' ').first} $discipline';
 }
 
-const _pt = _Clinician('Wiley Brooks', 'PT', 'Physical Therapist', '#2f80ed');
-const _pta = _Clinician(
-    'Jackie Lopez', 'PTA', 'Physical Therapist Assistant', '#9b51e0');
-const _ot = _Clinician('Maria Chen', 'OT', 'Occupational Therapist', '#f2994a');
-const _rn = _Clinician('Jerry Price', 'RN', 'Registered Nurse', '#15a37f');
+const _portraits = 'https://randomuser.me/api/portraits';
+const _pt = _Clinician('Wiley Brooks', 'PT', 'Physical Therapist', '#2f80ed',
+    '$_portraits/men/46.jpg');
+const _pta = _Clinician('Jackie Lopez', 'PTA', 'Physical Therapist Assistant',
+    '#9b51e0', '$_portraits/women/44.jpg');
+const _ot = _Clinician('Maria Chen', 'OT', 'Occupational Therapist', '#f2994a',
+    '$_portraits/women/68.jpg');
+const _rn = _Clinician('Jerry Price', 'RN', 'Registered Nurse', '#15a37f',
+    '$_portraits/men/32.jpg');
 
 class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
   late final DateTime _today = ClinicTime.today();
@@ -97,6 +111,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
         // The patient is the same on every visit: the calendar names the
         // clinician instead.
         patientName: who.name,
+        patientImgUrl: PatientCalendarPopup.useSamplePhotos ? who.photo : '',
         primaryDiagnosis: who.role,
         visitTypeName: type,
         discipline: who.discipline,
