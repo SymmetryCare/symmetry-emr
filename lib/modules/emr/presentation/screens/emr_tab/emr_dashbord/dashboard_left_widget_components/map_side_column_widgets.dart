@@ -44,6 +44,8 @@ class _DashboardMapColumnComponentsState
   // ── Auto-scroll ─────────────────────────────────────────────────────────────
   final ScrollController _alertsScrollController = ScrollController();
   Timer? _alertsScrollTimer;
+  /// Set by the header's pause button; drag release no longer restarts it.
+  bool _autoScrollPaused = false;
 
   static const String _alertsKey = 'dash:alerts';
   static const String _mapKey = 'dash:today-map';
@@ -94,7 +96,7 @@ class _DashboardMapColumnComponentsState
 
   void _startAutoScroll() {
     _alertsScrollTimer?.cancel();
-    if (_alerts.isEmpty) return;
+    if (_alerts.isEmpty || _autoScrollPaused) return;
 
     const double scrollStep = 0.5;
     const Duration tickInterval = Duration(milliseconds: 16);
@@ -111,6 +113,15 @@ class _DashboardMapColumnComponentsState
         _alertsScrollController.jumpTo(current + scrollStep);
       }
     });
+  }
+
+  void _toggleAutoScroll() {
+    setState(() => _autoScrollPaused = !_autoScrollPaused);
+    if (_autoScrollPaused) {
+      _alertsScrollTimer?.cancel();
+    } else {
+      _startAutoScroll();
+    }
   }
 
   // ── Load alerts ─────────────────────────────────────────────────────────────
@@ -225,10 +236,23 @@ class _DashboardMapColumnComponentsState
                 topRight: Radius.circular(12),
               ),
             ),
-            child: Text(
-              'Announcements',
-              textAlign: TextAlign.center,
-              style: emrT(13, FontWeight.w600),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Text(
+                  'Announcements',
+                  textAlign: TextAlign.center,
+                  style: emrT(13, FontWeight.w600),
+                ),
+                if (!_alertsLoading && _alerts.isNotEmpty)
+                  Positioned(
+                    right: 6,
+                    child: _AutoScrollToggle(
+                      paused: _autoScrollPaused,
+                      onTap: _toggleAutoScroll,
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -377,6 +401,48 @@ class _DashboardMapColumnComponentsState
         Text(label,
             style: const TextStyle(fontSize: 10, color: Colors.grey)),
       ],
+    );
+  }
+}
+
+/// Pause / play for the scrolling announcements, so a phone number or a
+/// schedule can be read or copied down.
+class _AutoScrollToggle extends StatelessWidget {
+  const _AutoScrollToggle({required this.paused, required this.onTap});
+  final bool paused;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: paused ? 'Resume scrolling' : 'Pause scrolling',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: EmrC.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  size: 14,
+                  color: EmrC.brand,
+                ),
+                const SizedBox(width: 3),
+                Text(paused ? 'Play' : 'Pause', style: emrT(10, FontWeight.w600, EmrC.brand)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
