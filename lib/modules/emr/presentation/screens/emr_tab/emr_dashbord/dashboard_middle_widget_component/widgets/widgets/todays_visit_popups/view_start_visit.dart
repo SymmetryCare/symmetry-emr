@@ -57,8 +57,8 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
     if (widget.visitData.visiteDateTimeFrom.isEmpty) return '--';
     final dt = ClinicTime.parse(widget.visitData.visiteDateTimeFrom);
     if (dt == null) return widget.visitData.visiteDateTimeFrom;
-    return '${dt.month.toString().padLeft(2, '0')}-'
-        '${dt.day.toString().padLeft(2, '0')}-'
+    return '${dt.month.toString().padLeft(2, '0')}/'
+        '${dt.day.toString().padLeft(2, '0')}/'
         '${dt.year}';
   }
 

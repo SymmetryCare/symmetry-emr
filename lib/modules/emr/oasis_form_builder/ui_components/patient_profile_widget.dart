@@ -126,7 +126,7 @@ class PatientProfileWidget extends StatelessWidget {
                           style: FormBuilderTextStyle.normal10style,
                         ),
                         Text(
-                          "${DateFormat('MM-dd-yyyy').format(dob)} (${calculateAge(dob)})",
+                          "${DateFormat('MM/dd/yyyy').format(dob)} (${calculateAge(dob)})",
                           style: FormBuilderTextStyle.normal10style
                               .copyWith(color: Colors.black),
                         ),

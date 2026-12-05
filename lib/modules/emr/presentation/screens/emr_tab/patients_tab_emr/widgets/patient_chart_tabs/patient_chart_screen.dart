@@ -27,7 +27,8 @@ class OutstandingDoc {
   });
 
   /// "OASIS Start of Care (4/12/2025)"
-  String get label => '$formName (${date.month}/${date.day}/${date.year})';
+  String get label =>
+      '$formName (${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}/${date.year})';
 }
 
 /// Static sample rows until the API is wired.

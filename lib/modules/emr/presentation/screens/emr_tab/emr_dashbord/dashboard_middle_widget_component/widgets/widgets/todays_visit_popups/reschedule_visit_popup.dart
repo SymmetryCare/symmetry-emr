@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/visit_duration.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -71,21 +72,17 @@ class _RescheduleVisitTodaysVisitState
     if (picked != null) {
       setState(() {
         _startTime = picked;
+        // End time follows the start: start + 1 hour (user can still change it).
+        _endTime = picked.defaultEnd;
       });
     }
   }
 
-  // ── End time picker — defaults to 30 min after current time ────────────────
+  // ── End time picker — opens on start + 1 hour ─────────────────────────────
   Future<void> _pickEndTime() async {
-    final now = TimeOfDay.now();
-    final nowPlus30 = TimeOfDay(
-      hour: (now.hour + (now.minute + 30) ~/ 60) % 24,
-      minute: (now.minute + 30) % 60,
-    );
-
     final picked = await showTimePicker(
       context: context,
-      initialTime: _endTime ?? nowPlus30,
+      initialTime: _endTime ?? (_startTime ?? TimeOfDay.now()).defaultEnd,
     );
     if (picked != null) {
       setState(() {

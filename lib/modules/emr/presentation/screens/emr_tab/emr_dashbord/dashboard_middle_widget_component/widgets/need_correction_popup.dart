@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
@@ -491,7 +492,7 @@ class _CorrectionRowState extends State<_CorrectionRow> {
                           style: EMRListViewHead.customTextStyle(context)
                               .copyWith(fontWeight: FontWeight.w400),
                           overflow: TextOverflow.ellipsis),
-                      Text(item.formDate,
+                      Text(usDateFromString(item.formDate),
                           style: EMRListViewHead.customTextStyle(context)
                               .copyWith(fontWeight: FontWeight.w400),
                           overflow: TextOverflow.ellipsis),
@@ -541,7 +542,7 @@ class _CorrectionRowState extends State<_CorrectionRow> {
           Expanded(
             flex: 3,
             child: Text(
-              item.formDate,
+              usDateFromString(item.formDate),
               textAlign: TextAlign.center,
               style: EMRListViewHead.customTextStyle(context)
                   .copyWith(fontWeight: FontWeight.w400),

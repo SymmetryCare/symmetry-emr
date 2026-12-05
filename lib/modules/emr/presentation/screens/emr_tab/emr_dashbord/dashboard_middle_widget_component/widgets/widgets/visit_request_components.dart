@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/visit_duration.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -283,24 +284,20 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
     return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   }
 
-  /// Adds [minutes] to a TimeOfDay, wrapping correctly past midnight.
-  TimeOfDay _addMinutes(TimeOfDay time, int minutes) {
-    final totalMinutes = time.hour * 60 + time.minute + minutes;
-    final wrapped = totalMinutes % (24 * 60);
-    return TimeOfDay(hour: wrapped ~/ 60, minute: wrapped % 60);
-  }
-
   // ── Time pickers ─────────────────────────────────────────────────────────────
 
   Future<void> _pickStartTime() async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.now(),
+      initialTime: _startTime ?? TimeOfDay.now(),
     );
     if (picked != null) {
       setState(() {
         _startTime = picked;
         startTimeError = null;
+        // End time follows the start: start + 1 hour (user can still change it).
+        _endTime = picked.defaultEnd;
+        endTimeError = null;
       });
     }
   }
@@ -308,7 +305,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
   Future<void> _pickEndTime() async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: _endTime ?? _addMinutes(TimeOfDay.now(), 30),
+      initialTime: _endTime ?? (_startTime ?? TimeOfDay.now()).defaultEnd,
     );
     if (picked != null) {
       setState(() {

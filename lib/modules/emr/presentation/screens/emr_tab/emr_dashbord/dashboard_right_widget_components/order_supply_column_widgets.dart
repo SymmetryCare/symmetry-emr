@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
@@ -432,7 +433,7 @@ class _TodoCardState extends State<TodoCard> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${widget.item.date.replaceAll('-', '/')} | ${widget.item.startTime} - ${widget.item.endTime}',
+                    '${usDateFromString(widget.item.date)} | ${widget.item.startTime} - ${widget.item.endTime}',
                     style: TextStyle(fontSize: 9, color: Colors.grey.shade500),
                     overflow: TextOverflow.ellipsis,
                   ),

@@ -1599,7 +1599,7 @@ Future<List<PatientDocumentsData>> getReffrealsPatientDocuments({
     if (isoDate == null || isoDate.isEmpty) return '--';
     final parsed = DateTime.tryParse(isoDate);
     if (parsed == null) return '--';
-    final DateFormat dateFormat = DateFormat('yyyy/MM/dd');
+    final DateFormat dateFormat = DateFormat('MM/dd/yyyy');
     return dateFormat.format(parsed);
   }
 
@@ -1651,7 +1651,7 @@ Future<List<PatientDocumentsData>> getReffrealsPatientDocumentsByDocType({
     DateTime dateTime = DateTime.parse(isoDate).toLocal(); // toLocal() if you want local timezone
 
     // Format date and time separated by a comma
-    DateFormat dateFormat = DateFormat('yyyy/MM/dd, HH:mm:ss');
+    DateFormat dateFormat = DateFormat('MM/dd/yyyy, HH:mm:ss');
 
     // Format the datetime
     String formattedDate = dateFormat.format(dateTime);
@@ -1698,7 +1698,7 @@ Future<List<PatientDocumentsBillingData>> getReffrealsPatientDocumentsBillingAtt
     DateTime dateTime = DateTime.parse(isoDate).toLocal(); // toLocal() if you want local timezone
 
     // Format date and time separated by a comma
-    DateFormat dateFormat = DateFormat('yyyy/MM/dd, HH:mm:ss');
+    DateFormat dateFormat = DateFormat('MM/dd/yyyy, HH:mm:ss');
 
     // Format the datetime
     String formattedDate = dateFormat.format(dateTime);
@@ -1800,7 +1800,7 @@ Future<List<PatientDocumentsConsentData>> getReffrealsPatientDocumentsConsent({
     DateTime dateTime = DateTime.parse(isoDate).toLocal(); // toLocal() if you want local timezone
 
     // Format date and time separated by a comma
-    DateFormat dateFormat = DateFormat('yyyy/MM/dd, HH:mm:ss');
+    DateFormat dateFormat = DateFormat('MM/dd/yyyy, HH:mm:ss');
 
     // Format the datetime
     String formattedDate = dateFormat.format(dateTime);

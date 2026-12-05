@@ -1017,7 +1017,7 @@ class _EMRSecondaryScreenState extends State<EMRSecondaryScreen> {
                                     if (doc.isPrimary == true) {
                                       return const Offstage();
                                     }
-                                    final formattedDate = DateFormat('yyyy/MM/dd').format(doc.createdAt);
+                                    final formattedDate = DateFormat('MM/dd/yyyy').format(doc.createdAt);
                                     return Padding(
                                       padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 10),
                                       child: Container(

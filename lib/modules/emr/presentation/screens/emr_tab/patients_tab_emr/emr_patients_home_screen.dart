@@ -197,7 +197,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
   String _fmtDate(String iso) {
     try {
       final dt = DateTime.parse(iso);
-      return '${dt.year}/${dt.month}/${dt.day}';
+      return '${dt.month.toString().padLeft(2, '0')}/${dt.day.toString().padLeft(2, '0')}/${dt.year}';
     } catch (_) {
       return iso;
     }

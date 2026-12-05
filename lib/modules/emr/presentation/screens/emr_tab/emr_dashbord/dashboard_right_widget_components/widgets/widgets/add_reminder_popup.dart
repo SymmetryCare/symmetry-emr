@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/visit_duration.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
@@ -46,20 +47,18 @@ class _AddReminderPopupState extends State<AddReminderPopup> {
       setState(() {
         _selectedTime = t;
         _startTimeError = null;
+        // End time follows the start: start + 1 hour (user can still change it).
+        _selectedEndTime = t.defaultEnd;
+        _endTimeError = null;
       });
     }
   }
 
   Future<void> _pickEndTime() async {
-    final now = TimeOfDay.now();
-    final nowPlus10 = TimeOfDay(
-      hour: (now.hour + (now.minute + 10) ~/ 60) % 24,
-      minute: (now.minute + 10) % 60,
-    );
-
     final t = await showTimePicker(
       context: context,
-      initialTime: _selectedEndTime ?? nowPlus10,
+      initialTime:
+          _selectedEndTime ?? (_selectedTime ?? TimeOfDay.now()).defaultEnd,
       builder: (_, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: ColorScheme.light(primary: ColorManager.blueprime),

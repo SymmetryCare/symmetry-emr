@@ -135,7 +135,7 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
   String _formatDate(String isoDate) {
     try {
       final dt = DateTime.parse(isoDate);
-      return DateFormat('EEE dd MMM yyyy, h:mm a').format(dt);
+      return DateFormat('EEE, MMM d, yyyy, h:mm a').format(dt);
     } catch (_) {
       return isoDate;
     }

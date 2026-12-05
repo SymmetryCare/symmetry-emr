@@ -96,12 +96,12 @@ class _DocumentUpdateScreenState extends State<DocumentUpdateScreen> {
     return (docStatus ?? '').trim().toLowerCase() == 'expired';
   }
 
-  /// Formats to yyyy-MM-dd for display; returns '—' when null/empty
+  /// Formats to MM/dd/yyyy for display; returns '—' when null/empty
   String _formatDate(String? dateStr) {
     if (dateStr == null || dateStr.isEmpty) return '—';
     final date = _parseDate(dateStr);
     if (date == null) return dateStr;
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    return '${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}/${date.year}';
   }
 
   // ── build ──────────────────────────────────────────────

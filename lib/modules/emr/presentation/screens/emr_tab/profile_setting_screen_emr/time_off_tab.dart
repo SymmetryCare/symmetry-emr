@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/visit_duration.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/profile_setting_screen_emr/view_history_popup.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/setting_profile_data/time_off_data.dart';
@@ -163,7 +164,7 @@ class _TimeOffScreenState extends State<TimeOffScreen> {
       context: context,
       initialTime: isStart
           ? (_startTime ?? TimeOfDay.now())
-          : (_endTime ?? TimeOfDay.now()),
+          : (_endTime ?? (_startTime ?? TimeOfDay.now()).defaultEnd),
       builder: (_, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: ColorScheme.light(primary: Colors.blue.shade700),
@@ -176,6 +177,9 @@ class _TimeOffScreenState extends State<TimeOffScreen> {
       if (isStart) {
         _startTime                = picked;
         _startTimeController.text = _formatTime(picked);
+        // End time follows the start: start + 1 hour (user can still change it).
+        _endTime                  = picked.defaultEnd;
+        _endTimeController.text   = _formatTime(_endTime);
       } else {
         _endTime                  = picked;
         _endTimeController.text   = _formatTime(picked);

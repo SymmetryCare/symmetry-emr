@@ -355,9 +355,9 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
     final dt = DateTime.tryParse(raw);
     if (dt == null) return '--';
     final age = _patient?.age ?? (DateTime.now().year - dt.year);
-    return 'DOB: ${dt.year}-'
-        '${dt.month.toString().padLeft(2, '0')}-'
-        '${dt.day.toString().padLeft(2, '0')} · ${age}y';
+    return 'DOB: ${dt.month.toString().padLeft(2, '0')}/'
+        '${dt.day.toString().padLeft(2, '0')}/'
+        '${dt.year} · ${age}y';
   }
 
   String get _chapterEpisode {

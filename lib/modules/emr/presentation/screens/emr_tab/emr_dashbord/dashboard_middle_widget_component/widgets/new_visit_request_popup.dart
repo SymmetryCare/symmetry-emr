@@ -231,9 +231,9 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
   String _formatDate(String isoString) {
     final dt = ClinicTime.parse(isoString);
     if (dt == null) return isoString;
-    return '${dt.year}/'
-        '${dt.month.toString().padLeft(2, '0')}/'
-        '${dt.day.toString().padLeft(2, '0')}';
+    return '${dt.month.toString().padLeft(2, '0')}/'
+        '${dt.day.toString().padLeft(2, '0')}/'
+        '${dt.year}';
   }
 
   String _formatTimeframe(String from, String to) {
@@ -241,9 +241,9 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
     final t = ClinicTime.parse(to);
     if (f == null || t == null) return '';
     String fmt(DateTime d) =>
-        '${d.year}/'
-            '${d.month.toString().padLeft(2, '0')}/'
-            '${d.day.toString().padLeft(2, '0')}';
+        '${d.month.toString().padLeft(2, '0')}/'
+            '${d.day.toString().padLeft(2, '0')}/'
+            '${d.year}';
     return '${fmt(f)}-${fmt(t)}';
   }
 

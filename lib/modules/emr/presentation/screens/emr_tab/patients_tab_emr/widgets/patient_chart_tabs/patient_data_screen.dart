@@ -144,7 +144,7 @@ class _PatientDataScreenState extends State<PatientDataScreen> {
             (item) => _DocItem(
           name: item.docName,
           person: item.createdBy,
-          date: DateFormat('yyyy/MM/dd').format(item.createdAt),
+          date: DateFormat('MM/dd/yyyy').format(item.createdAt),
           url: item.docUrl,
         ),
       )
@@ -175,11 +175,11 @@ class _PatientDataScreenState extends State<PatientDataScreen> {
     if (isoDate.isEmpty) return '--';
     try {
       final dateTime = DateTime.parse(isoDate);
-      return DateFormat('yyyy/MM/dd').format(dateTime);
+      return DateFormat('MM/dd/yyyy').format(dateTime);
     } catch (_) {}
     try {
       final dateTime = DateFormat('MM/dd/yyyy').parse(isoDate);
-      return DateFormat('yyyy/MM/dd').format(dateTime);
+      return DateFormat('MM/dd/yyyy').format(dateTime);
     } catch (_) {
       return '--';
     }

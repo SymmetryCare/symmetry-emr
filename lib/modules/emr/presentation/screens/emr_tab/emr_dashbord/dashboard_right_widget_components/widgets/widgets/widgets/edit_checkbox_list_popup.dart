@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/visit_duration.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
@@ -103,6 +104,9 @@ class _EditCheckboxListPopupRightWidgetState
       setState(() {
         _selectedTime = t;
         _startTimeError = null;
+        // End time follows the start: start + 1 hour (user can still change it).
+        _selectedEndTime = t.defaultEnd;
+        _endTimeError = null;
       });
     }
   }
@@ -110,7 +114,8 @@ class _EditCheckboxListPopupRightWidgetState
   Future<void> _pickEndTime() async {
     final t = await showTimePicker(
       context: context,
-      initialTime: _selectedEndTime ?? TimeOfDay.now(),
+      initialTime:
+          _selectedEndTime ?? (_selectedTime ?? TimeOfDay.now()).defaultEnd,
       builder: (_, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: ColorScheme.light(primary: ColorManager.blueprime),

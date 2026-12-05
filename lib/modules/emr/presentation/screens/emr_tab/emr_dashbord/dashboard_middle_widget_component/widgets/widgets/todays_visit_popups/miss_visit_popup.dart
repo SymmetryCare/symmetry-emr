@@ -129,6 +129,34 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
     return list;
   }
 
+  // ── Validation ────────────────────────────────────────────────────────────
+  // Errors show only after the first Submit, then clear live as each field
+  // is fixed. Photo and Attempted Visit are optional.
+  bool _showErrors = false;
+
+  String? get _reasonError => _reasonController.text.trim().isEmpty
+      ? 'Enter the reason for the missed visit'
+      : null;
+  String? get _actionsError =>
+      _actionsTaken.isEmpty ? 'Select at least one action taken' : null;
+  String? get _dateError =>
+      _notificationDate == null ? 'Select the date of notification' : null;
+  String? get _timeError =>
+      _notificationTime == null ? 'Select the time of notification' : null;
+  String? get _individualsError =>
+      _individualsNotified.isEmpty ? 'Select who was notified' : null;
+  String? get _methodsError =>
+      _notificationMethods.isEmpty ? 'Select how they were notified' : null;
+
+  List<String> get _missingFields => [
+        if (_reasonError != null) 'Reason for missed visit',
+        if (_actionsError != null) 'Actions taken',
+        if (_dateError != null) 'Date of notification',
+        if (_timeError != null) 'Time of notification',
+        if (_individualsError != null) 'Individuals notified',
+        if (_methodsError != null) 'Method(s) of notification',
+      ];
+
   // ── Format date ───────────────────────────────────────────────────────────
   String get _formattedDate {
     if (_notificationDate == null) return '';
@@ -228,6 +256,21 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
 
   // ── Submit ────────────────────────────────────────────────────────────────
   Future<void> _submit() async {
+    if (_isLoading) return;
+    final missing = _missingFields;
+    if (missing.isNotEmpty) {
+      setState(() => _showErrors = true);
+      // OK closes only this message; the form stays open with the missing
+      // fields marked in red.
+      showDialog(
+        context: context,
+        builder: (_) => EMRFailedPopup(
+          title: 'Some details are missing',
+          message: 'Please fill in:\n${missing.join('\n')}',
+        ),
+      );
+      return;
+    }
     setState(() => _isLoading = true);
     try {
       // Step 1 — upload photo if selected
@@ -288,7 +331,9 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
         result.missVisitFormID! :
         result.dischardeFormPatientId!);
       } else {
-        Navigator.pop(context);
+        // Keep the Miss Visit popup open under the error, so OK returns the
+        // user to the form with their entries intact to fix what's missing.
+        if (!mounted) return;
         showDialog(
           context: context,
           builder: (_) => EMRFailedPopup(
@@ -312,7 +357,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
   Widget build(BuildContext context) {
     return DialogueTemplateNoButtonsColoum(
       width: 700,
-      height: 460,
+      height: 500,
       title: 'Miss Visit',
       body: [
         Column(
@@ -325,9 +370,9 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Reason for  Missed Visit',
-                        style: TextStyle(
+                      _requiredLabel(
+                        'Reason for Missed Visit',
+                        TextStyle(
                             fontSize: FontSize.s12,
                             fontWeight: FontWeight.w600,
                             color: ColorManager.mediumgrey),
@@ -337,6 +382,9 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                         height: 28,
                         child: TextField(
                           controller: _reasonController,
+                          onChanged: (_) {
+                            if (_showErrors) setState(() {});
+                          },
                           style: TextStyle(
                               fontSize: FontSize.s12,
                               color: ColorManager.mediumgrey),
@@ -355,11 +403,19 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(6),
                               borderSide:
-                              const BorderSide(color: Colors.black45),
+                              BorderSide(color: _borderFor(_reasonError)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(6),
+                              borderSide: BorderSide(
+                                  color: _showErrors && _reasonError != null
+                                      ? ColorManager.red
+                                      : ColorManager.blueprime),
                             ),
                           ),
                         ),
                       ),
+                      _fieldError(_reasonError),
                       const SizedBox(height: 30),
 
                       // Attempted Visit
@@ -435,8 +491,9 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                       const SizedBox(height: 46),
 
                       // Actions Taken
-                      Text('Actions taken',
-                          style: TextStyle(
+                      _requiredLabel(
+                          'Actions taken',
+                          TextStyle(
                               fontSize: FontSize.s12,
                               fontWeight: FontWeight.w600,
                               color: ColorManager.mediumgrey)),
@@ -465,6 +522,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                           label: 'Other',
                           onChanged: (v) =>
                               setState(() => _actionOther = v ?? false)),
+                      _fieldError(_actionsError),
                     ],
                   ),
                 ),
@@ -485,8 +543,8 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                       // Date of notification
                       Row(
                         children: [
-                          Text('Date of notification:',
-                              style: TextStyle(
+                          _requiredLabel('Date of notification:',
+                              TextStyle(
                                   fontSize: FontSize.s12,
                                   color: ColorManager.mediumgrey,
                                   fontWeight: FontWeight.w600)),
@@ -500,7 +558,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                                     horizontal: 12),
                                 decoration: BoxDecoration(
                                   border:
-                                  Border.all(color: Colors.black45),
+                                  Border.all(color: _borderFor(_dateError)),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Row(
@@ -526,13 +584,14 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                           ),
                         ],
                       ),
+                      _fieldError(_dateError),
                       const SizedBox(height: 20),
 
                       // Time of notification
                       Row(
                         children: [
-                          Text('Time of notification:',
-                              style: TextStyle(
+                          _requiredLabel('Time of notification:',
+                              TextStyle(
                                   fontSize: FontSize.s12,
                                   color: ColorManager.mediumgrey,
                                   fontWeight: FontWeight.w600)),
@@ -546,7 +605,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                                     horizontal: 12),
                                 decoration: BoxDecoration(
                                   border:
-                                  Border.all(color: Colors.black45),
+                                  Border.all(color: _borderFor(_timeError)),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Row(
@@ -570,11 +629,12 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                           ),
                         ],
                       ),
+                      _fieldError(_timeError),
                       const SizedBox(height: 20),
 
                       // Individuals notified
-                      Text('Individuals notified:',
-                          style: TextStyle(
+                      _requiredLabel('Individuals notified:',
+                          TextStyle(
                               fontSize: FontSize.s12,
                               color: ColorManager.mediumgrey)),
                       const SizedBox(height: 6),
@@ -593,11 +653,12 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                                   setState(() => _physician = v ?? false)),
                         ],
                       ),
+                      _fieldError(_individualsError),
                       const SizedBox(height: 12),
 
                       // Method of notification
-                      Text('Method(s) of notification:',
-                          style: TextStyle(
+                      _requiredLabel('Method(s) of notification:',
+                          TextStyle(
                               fontSize: FontSize.s12,
                               color: ColorManager.mediumgrey)),
                       const SizedBox(height: 6),
@@ -624,6 +685,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                           const SizedBox(width: 10),
                         ],
                       ),
+                      _fieldError(_methodsError),
                     ],
                   ),
                 ),
@@ -647,6 +709,30 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
           ],
         ),
       ],
+    );
+  }
+
+  Color _borderFor(String? error) =>
+      _showErrors && error != null ? ColorManager.red : Colors.black45;
+
+  Widget _requiredLabel(String text, TextStyle style) => Text.rich(
+        TextSpan(
+          text: text,
+          style: style,
+          children: [
+            TextSpan(text: ' *', style: style.copyWith(color: ColorManager.red)),
+          ],
+        ),
+      );
+
+  Widget _fieldError(String? error) {
+    if (!_showErrors || error == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        error,
+        style: TextStyle(fontSize: FontSize.s10, color: ColorManager.red),
+      ),
     );
   }
 

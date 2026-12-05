@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:symmetry_emr/app/router/emr_router.dart';
-import 'package:symmetry_emr/app/router/emr_routes.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/calender_map_tab_manager/calender_map_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/schedule_visit_manager.dart';
@@ -18,6 +16,7 @@ import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider
 
 import 'dashboard_summary.dart';
 import 'upcoming_dashboard_visits.dart';
+import 'widgets/patient_calendar_popup.dart';
 import 'widgets/recert_reassessment_popup.dart';
 
 const _ink = Color(0xFF686464);
@@ -171,9 +170,38 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     nav.openVisit();
   }
 
-  void _openCalendar() {
-    Navigator.of(context).pop();
-    EmrRouter.open(context, const EmrLocation(EmrPage.calendar));
+  /// Opens the patient's own calendar (all clinicians' visits for that
+  /// patient), not the clinician's Calendar page.
+  Future<void> _openPatientCalendar(
+    UpcomingVisitRow row,
+    AssignedPatientData? patient,
+    DateTime? lastAssessment,
+  ) {
+    String first(Iterable<String?> values, bool Function(String) ok) =>
+        values.whereType<String>().firstWhere(ok, orElse: () => '');
+    return showDialog<void>(
+      context: context,
+      barrierColor: Colors.black26,
+      builder: (_) => PatientCalendarPopup(
+        patientId: row.patientRecord.patientId,
+        patientName: first([
+          row.patientRecord.patientName,
+          row.visit?.patientName,
+          patient?.patientName,
+        ], (v) => v.isNotEmpty),
+        mrn: first([
+          row.patientRecord.mrn,
+          row.visit?.mrn,
+          patient?.mrn?.toString(),
+        ], (v) => v.isNotEmpty && v != '0'),
+        imgUrl: first([
+          row.patientRecord.imgUrl,
+          row.visit?.imgUrl,
+          patient?.imgUrl,
+        ], (v) => v.startsWith('http')),
+        dueDate: lastAssessment?.add(const Duration(days: 30)),
+      ),
+    );
   }
 
   Future<void> _showRecert() => showDialog<void>(
@@ -382,7 +410,8 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           dueDate,
           IconButton(
             tooltip: 'Open Calendar',
-            onPressed: _openCalendar,
+            onPressed: () =>
+                _openPatientCalendar(row, patient, lastCompleted),
             color: _blue,
             icon: Icon(Icons.date_range_outlined, size: 20 * scale),
           ),

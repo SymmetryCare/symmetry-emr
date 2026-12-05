@@ -167,7 +167,7 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                         key: UniqueKey(),
                                         initialValue: oldDate == null
                                             ? null
-                                            : DateFormat('MM-dd-yyyy')
+                                            : DateFormat('MM/dd/yyyy')
                                                 .format(oldDate),
                                         readOnly: true,
                                         decoration: InputDecoration(
@@ -336,7 +336,7 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                           key: UniqueKey(),
                                           initialValue: oldDate == null
                                               ? null
-                                              : DateFormat('MM-dd-yyyy')
+                                              : DateFormat('MM/dd/yyyy')
                                                   .format(oldDate),
                                           readOnly: true,
                                           decoration: InputDecoration(

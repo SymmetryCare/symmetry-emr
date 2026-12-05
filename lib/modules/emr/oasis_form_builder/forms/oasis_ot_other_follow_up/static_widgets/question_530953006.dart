@@ -227,7 +227,7 @@ class _ExerciseFlowsheetDialogState extends State<ExerciseFlowsheetDialog> {
                 key: UniqueKey(),
                 initialValue: DateTime.tryParse(option.value) == null
                     ? null
-                    : DateFormat('MM-dd-yyyy')
+                    : DateFormat('MM/dd/yyyy')
                         .format(DateTime.tryParse(option.value)!),
                 readOnly: true,
                 decoration: InputDecoration(

@@ -163,13 +163,13 @@ class _HistoryCard extends StatelessWidget {
     }
   }
 
-  /// Formats ISO date string "2026-04-14T00:00:00.000Z" → "14/04/2026"
+  /// Formats ISO date string "2026-04-14T00:00:00.000Z" → "04/14/2026"
   String _formatDate(String? iso) {
     if (iso == null || iso.isEmpty) return '-';
     try {
       final dt = DateTime.parse(iso).toLocal();
-      return '${dt.day.toString().padLeft(2, '0')}/'
-          '${dt.month.toString().padLeft(2, '0')}/'
+      return '${dt.month.toString().padLeft(2, '0')}/'
+          '${dt.day.toString().padLeft(2, '0')}/'
           '${dt.year}';
     } catch (_) {
       return iso;

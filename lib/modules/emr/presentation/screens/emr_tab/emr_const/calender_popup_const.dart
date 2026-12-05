@@ -95,9 +95,9 @@ class CalendarPickerHelper {
 
   /// Formats a [DateTime] as MM/DD/YYYY
   static String fmt(DateTime d) =>
-      '${d.year}/'
-          '${d.month.toString().padLeft(2, '0')}/'
-          '${d.day.toString().padLeft(2, '0')}';
+      '${d.month.toString().padLeft(2, '0')}/'
+          '${d.day.toString().padLeft(2, '0')}/'
+          '${d.year}';
 }
 
 
@@ -156,9 +156,9 @@ class CalendarDialogHelper {
 
   /// Formats a [DateTime] as MM/DD/YYYY
   static String fmt(DateTime d) =>
-      '${d.year}/'
-          '${d.month.toString().padLeft(2, '0')}/'
-          '${d.day.toString().padLeft(2, '0')}';
+      '${d.month.toString().padLeft(2, '0')}/'
+          '${d.day.toString().padLeft(2, '0')}/'
+          '${d.year}';
 }
 
 

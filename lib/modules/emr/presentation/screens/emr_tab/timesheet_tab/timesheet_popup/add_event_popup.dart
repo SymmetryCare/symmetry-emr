@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/visit_duration.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 
@@ -80,6 +81,11 @@ class _AddEventPopupState extends State<AddEventPopup> {
         _selectedStartTime = t;
         _startTimeCtrl.text =
         '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+        // End time follows the start: start + 1 hour (user can still change it).
+        final end = t.defaultEnd;
+        _selectedEndTime = end;
+        _endTimeCtrl.text =
+        '${end.hour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';
       });
     }
   }
@@ -87,7 +93,8 @@ class _AddEventPopupState extends State<AddEventPopup> {
   Future<void> _pickEndTime() async {
     final t = await showTimePicker(
       context: context,
-      initialTime: _selectedEndTime ?? TimeOfDay.now(),
+      initialTime: _selectedEndTime ??
+          (_selectedStartTime ?? TimeOfDay.now()).defaultEnd,
       builder: (_, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: ColorScheme.light(primary: Colors.blue.shade700),

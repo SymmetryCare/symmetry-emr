@@ -13,7 +13,7 @@ Future<PatientByPtIdFormModel> getPatientFormByPatientID(BuildContext context,
     if (isoDate == null || isoDate.isEmpty) return '';
     try {
       DateTime dateTime = DateTime.parse(isoDate);
-      return DateFormat('dd.MM.yy').format(dateTime);
+      return DateFormat('MM/dd/yyyy').format(dateTime);
     } catch (_) {
       return '';
     }

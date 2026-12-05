@@ -996,7 +996,7 @@ class _EmailScreenCommunicationState extends State<EmailScreenCommunication>
     }
 
     if (dt == null) return rawDate;
-    return DateFormat('yyyy-MM-dd | hh:mma').format(dt).toLowerCase();
+    return DateFormat('MM/dd/yyyy | hh:mma').format(dt).toLowerCase();
   }
 
 

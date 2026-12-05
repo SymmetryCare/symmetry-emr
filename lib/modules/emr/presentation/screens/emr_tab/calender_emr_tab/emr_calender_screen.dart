@@ -8,6 +8,8 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_ma
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/calender_tab_emr.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/map_tab_emr.dart';
 
+export 'emr_month_list_card.dart' show apptAccent;
+
 // ── Color Helpers ─────────────────────────────────────────────────────────────
 Color apptBg(String type) {
   switch (type) {
@@ -19,15 +21,6 @@ Color apptBg(String type) {
   }
 }
 
-Color apptAccent(String type) {
-  switch (type) {
-    case 'SOC':    return const Color(0xFF00796B);
-    case 'RECERT': return const Color(0xFFF9A825);
-    case 'PRN':    return const Color(0xFF558B2F);
-    case 'ROC':    return const Color(0xFFBF360C);
-    default:       return Colors.grey;
-  }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN SCREEN

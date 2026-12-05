@@ -37,6 +37,8 @@ Future<ApiData> markVisitMissed(
       required String notificationTime,
       required List<String> individualsNotified,
       required List<String> notificationMethods,
+      String? actionsTakenOther,
+      String? notificationMethodOther,
     }) async {
   try {
     var response = await Api(context).patch(
@@ -50,6 +52,11 @@ Future<ApiData> markVisitMissed(
         "notificationTime":    notificationTime,
         "individualsNotified": individualsNotified,
         "notificationMethods": notificationMethods,
+        // Text for a ticked "Other". TODO(backend): MarkMissedVisitDto has no
+        // such fields yet; its whitelist pipe drops them until they're added.
+        if (actionsTakenOther != null) "actionsTakenOther": actionsTakenOther,
+        if (notificationMethodOther != null)
+          "notificationMethodOther": notificationMethodOther,
       },
     );
     print(response);

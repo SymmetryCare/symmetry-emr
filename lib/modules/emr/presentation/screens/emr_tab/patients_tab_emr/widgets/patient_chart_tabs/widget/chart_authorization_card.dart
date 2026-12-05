@@ -34,7 +34,8 @@ class ChartAuthorization {
   String get effectiveLabel =>
       'Effective: ${_fmt(effectiveStart)} - ${_fmt(effectiveEnd)}';
 
-  static String _fmt(DateTime d) => '${d.month}/${d.day}/${d.year}';
+  static String _fmt(DateTime d) =>
+      '${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}/${d.year}';
 }
 
 /// Static sample data until the API is wired.

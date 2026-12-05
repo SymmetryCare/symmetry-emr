@@ -14,12 +14,12 @@ List<Map<String, dynamic>> _ml(dynamic v) =>
     v is List ? [for (final e in v) _m(e)] : <Map<String, dynamic>>[];
 List<String> _sl(dynamic v) => v is List ? [for (final e in v) e.toString()] : <String>[];
 
-/// "2025-04-12" (or an ISO timestamp) to "4/12/2025"; '' when empty.
+/// "2025-04-12" (or an ISO timestamp) to "04/12/2025"; '' when empty.
 String pocDate(String? raw) {
   if (raw == null || raw.isEmpty) return '';
   final d = DateTime.tryParse(raw);
   if (d == null) return raw;
-  return DateFormat('M/d/yyyy').format(d.isUtc ? d.toLocal() : d);
+  return DateFormat('MM/dd/yyyy').format(d.isUtc ? d.toLocal() : d);
 }
 
 /// ISO timestamp to "04/08/2024 | 8:55AM"; '' when empty.

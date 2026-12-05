@@ -1398,7 +1398,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                           return const Offstage();
                                         }
                                         final formattedDate =
-                                        DateFormat('yyyy/MM/dd')
+                                        DateFormat('MM/dd/yyyy')
                                             .format(doc.createdAt);
                                         return Padding(
                                           padding: const EdgeInsets.symmetric(

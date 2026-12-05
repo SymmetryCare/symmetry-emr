@@ -102,6 +102,10 @@ class EmrVisitCalendar extends StatefulWidget {
   final VoidCallback? onRefresh;
   final bool loading;
 
+  /// False hides the refresh button (a calendar of sample data has nothing
+  /// to reload).
+  final bool showRefresh;
+
   const EmrVisitCalendar({
     super.key,
     required this.visits,
@@ -112,6 +116,7 @@ class EmrVisitCalendar extends StatefulWidget {
     required this.onOpenVisit,
     this.onRefresh,
     this.loading = false,
+    this.showRefresh = true,
   });
 
   @override
@@ -229,6 +234,7 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
             count: count,
             day: day,
             onRefresh: widget.loading ? null : widget.onRefresh,
+            showRefresh: widget.showRefresh,
             narrow: box.maxWidth < 1000,
           ),
           Expanded(
@@ -422,6 +428,7 @@ class _Toolbar extends StatelessWidget {
   final int count;
   final bool day;
   final VoidCallback? onRefresh;
+  final bool showRefresh;
   final bool narrow;
   const _Toolbar({
     required this.view,
@@ -430,6 +437,7 @@ class _Toolbar extends StatelessWidget {
     required this.count,
     required this.day,
     required this.onRefresh,
+    required this.showRefresh,
     required this.narrow,
   });
 
@@ -438,12 +446,13 @@ class _Toolbar extends StatelessWidget {
     final controls = Row(mainAxisSize: MainAxisSize.min, children: [
       Text('$count visit${count == 1 ? '' : 's'} ${day ? 'today' : 'this week'}', style: _t(12, FontWeight.w500, EmrC.ink3)),
       const SizedBox(width: 4),
-      IconButton(
-        tooltip: 'Refresh visits',
-        onPressed: onRefresh,
-        visualDensity: VisualDensity.compact,
-        icon: const Icon(Icons.refresh, size: 18, color: EmrC.ink2),
-      ),
+      if (showRefresh)
+        IconButton(
+          tooltip: 'Refresh visits',
+          onPressed: onRefresh,
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.refresh, size: 18, color: EmrC.ink2),
+        ),
       const SizedBox(width: 4),
       EmrTodayButton(onPressed: onToday),
       const SizedBox(width: 8),

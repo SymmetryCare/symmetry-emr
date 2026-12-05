@@ -642,7 +642,7 @@ class _VisitListHeader extends StatelessWidget {
     final d = selectedDate ?? DateTime.now();
     final mm = d.month.toString().padLeft(2, '0');
     final dd = d.day.toString().padLeft(2, '0');
-    return '${d.year}/$mm/$dd';
+    return '$mm/$dd/${d.year}';
   }
 
   @override

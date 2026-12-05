@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -188,9 +189,9 @@ class _PayrollPeriodDropdownState extends State<PayrollPeriodDropdown> {
     if (period.isCurrent == true) {
       // Strip any existing "(Current)" from the API label to avoid duplication
       final baseLabel = (period.label ?? '').replaceAll(RegExp(r'\s*\(Current\)', caseSensitive: false), '').trim();
-      return '$baseLabel ${period.startDate} – ${period.endDate} (Current)';
+      return '$baseLabel ${usDateFromString(period.startDate)} – ${usDateFromString(period.endDate)} (Current)';
     }
-    return '${period.label}: ${period.startDate} – ${period.endDate}';
+    return '${period.label}: ${usDateFromString(period.startDate)} – ${usDateFromString(period.endDate)}';
   }
 
   void _showDropdownDialog() async {

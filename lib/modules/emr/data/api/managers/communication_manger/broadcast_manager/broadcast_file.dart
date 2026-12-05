@@ -50,7 +50,7 @@ required int pageNo,required int rows, required String searchText}) async {
     if (isoDate == null || isoDate.isEmpty) return '';
     try {
       DateTime dateTime = DateTime.parse(isoDate);
-      return DateFormat('dd.MM.yy').format(dateTime);
+      return DateFormat('MM/dd/yyyy').format(dateTime);
     } catch (_) {
       return '';
     }
@@ -176,7 +176,7 @@ required String searchText}) async {
     if (isoDate == null || isoDate.isEmpty) return '';
     try {
       DateTime dateTime = DateTime.parse(isoDate);
-      return DateFormat('dd.MM.yy').format(dateTime);
+      return DateFormat('MM/dd/yyyy').format(dateTime);
     } catch (_) {
       return '';
     }

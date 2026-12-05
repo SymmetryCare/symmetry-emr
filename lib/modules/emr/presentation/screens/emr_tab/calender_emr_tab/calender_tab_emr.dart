@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_month_list_card.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_visit_calendar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
@@ -640,7 +641,7 @@ class _CalendarViewState extends State<CalendarView> {
                   padding: const EdgeInsets.only(left: 10, bottom: 8),
                   children: [
                     for (final v in dayVisits)
-                      _MonthListCard(visit: v, onTap: () => _openVisitDetails(v.visitId ?? 0)),
+                      EmrMonthListCard(visit: v, onTap: () => _openVisitDetails(v.visitId ?? 0)),
                   ],
                 ),
               ),
@@ -889,134 +890,6 @@ class _MonthGridCellState extends State<_MonthGridCell> {
           ),
         ],
       ],
-    );
-  }
-}
-
-// ── Week Appointment Card ────────────────────────────────────────────────────
-///
-/// Redesigned so that even very short visits ALWAYS render a real card with
-/// the visit type ("SOC") and — as height allows — the patient name and
-/// remaining details stacked underneath, instead of collapsing into a blank
-/// colored bar with no readable text.
-// ── Month List Card ──────────────────────────────────────────────────────────
-class _MonthListCard extends StatefulWidget {
-  final ClinicianCalendarVisitData visit;
-  final VoidCallback? onTap;
-  const _MonthListCard({required this.visit, this.onTap});
-
-  @override
-  State<_MonthListCard> createState() => _MonthListCardState();
-}
-
-class _MonthListCardState extends State<_MonthListCard> {
-  bool _showNote = false;
-
-  String _fmt(DateTime dt) {
-    final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-    final m = dt.minute.toString().padLeft(2, '0');
-    final ampm = dt.hour < 12 ? 'AM' : 'PM';
-    return '$h:$m $ampm';
-  }
-
-  String _initials(String name) {
-    final parts =
-    name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    if (parts.isNotEmpty) return parts[0][0].toUpperCase();
-    return '?';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final v = widget.visit;
-    final type = v.visitTypeName ?? '';
-    final name = v.patientName ?? '';
-    final look = emrStatusLook(emrVisitStatus(
-        completed: v.isVisitCompleted == true, missed: v.isVisitMissed == true, onWay: v.onWay == true));
-    final startDt = ClinicTime.parse(v.visiteDateTimeFrom);
-    final endDt = ClinicTime.parse(v.visitDateTimeTo);
-    final date = startDt == null
-        ? '--'
-        : '${startDt.month.toString().padLeft(2, '0')}-${startDt.day.toString().padLeft(2, '0')}-${startDt.year}';
-
-    return InkWell(
-      onTap: widget.onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: emrRowCardDecoration(),
-      clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(width: 4, color: look.color),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-            child: Center(child: EmrAvatar(url: v.patientImgUrl, name: name, radius: 20, color: look.color)),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(13, FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text(v.primaryDiagnosis ?? '--',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(11.5, FontWeight.w400, EmrC.ink3)),
-                  if ((v.distance ?? '').isNotEmpty)
-                    Text(v.distance!, maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(11.5, FontWeight.w400, EmrC.ink3)),
-                  const SizedBox(height: 4),
-                  Row(children: [
-                    if ((v.discipline ?? '').isNotEmpty) EmrChip(v.discipline!, emrDisciplineColor(v.disciplineColor), filled: true),
-                    if ((v.discipline ?? '').isNotEmpty) const SizedBox(width: 5),
-                    if (type.isNotEmpty) EmrChip(type, apptAccent(type)),
-                    if (type.isNotEmpty) const SizedBox(width: 5),
-                    EmrChip(look.label, look.color),
-                  ]),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 10, 10, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(date, style: emrT(12, FontWeight.w600, EmrC.brand)),
-                const SizedBox(height: 6),
-                if (startDt != null && endDt != null)
-                  Text('${_fmt(startDt)} - ${_fmt(endDt)}', style: emrT(11.5, FontWeight.w500, EmrC.ink2)),
-              ],
-            ),
-          ),
-        ]),
-      ),
-    ),
-    );
-  }
-
-  Widget _buildNoteView(Color accent) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('Note :',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFBF360C))),
-          ]),
-          const SizedBox(height: 6),
-          Text('No Note here!',
-              style: AllNoDataAvailable.customTextStyle(context)),
-        ],
-      ),
     );
   }
 }

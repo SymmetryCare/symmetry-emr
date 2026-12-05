@@ -163,7 +163,11 @@ class _DischargePopupState extends State<DischargePopup> {
             style: _labelStyle,
           ),
           const SizedBox(height: 12),
-          const Text('Select Discharge Visit', style: _labelStyle),
+          // Old label (visit-based discharge) — restore this line to revert:
+          // const Text('Select Discharge Visit', style: _labelStyle),
+          // Text only for now; the date-based flow will be built later by the
+          // backend team (backend + frontend). The visit picker below is unchanged.
+          const Text('Select Discharge Date', style: _labelStyle),
           const SizedBox(height: 6),
           OutlinedButton(
             onPressed: _loading ? null : _pickVisit,
@@ -182,7 +186,8 @@ class _DischargePopupState extends State<DischargePopup> {
                 Expanded(
                   child: Text(
                     visit == null
-                        ? 'Select a visit'
+                        // Old placeholder (visit-based): 'Select a visit'
+                        ? 'Select a date'
                         : '${_calendarDate.format(_pickedDate!)} · ${_visitLabel(visit)}',
                     style: _inputStyle,
                   ),

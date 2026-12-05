@@ -252,7 +252,7 @@ Future<CallHistoryResponseLog> getEmpDetailCommunication({
     if (isoDate == null || isoDate.isEmpty) return '';
     try {
       DateTime dateTime = DateTime.parse(isoDate);
-      return DateFormat('d MMM, hh:mma').format(dateTime);
+      return DateFormat('MMM d, hh:mma').format(dateTime);
     } catch (_) {
       return '';
     }

@@ -70,7 +70,7 @@ class _CoderClinicalInfoPopupState extends State<CoderClinicalInfoPopup> {
     final dt = DateTime.tryParse(isoDate);
     if (dt == null) return isoDate;
     final age = DateTime.now().year - dt.year;
-    final fmt = DateFormat('MM-dd-yyyy');
+    final fmt = DateFormat('MM/dd/yyyy');
     return '${fmt.format(dt)} [$age]';
   }
 
