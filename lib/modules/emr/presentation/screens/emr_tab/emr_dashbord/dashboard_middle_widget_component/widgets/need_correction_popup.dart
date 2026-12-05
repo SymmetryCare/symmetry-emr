@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
@@ -6,8 +8,6 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_cons
 import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
-import 'package:symmetry_emr/app/resources/common_resources/emr_theme_const.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/clinical_manager_manager/my_task_order_tab_manager.dart';
@@ -19,8 +19,22 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.da
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/widgets/referral_Screen_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_dashboard_screen.dart';
+
+// Same type scale, colours and row look as the Late / Today's Documentation
+// popups (late_documentation_view.dart), so the dashboard popups read alike.
+const _ink = Color(0xFF686464);
+const _headerFill = Color(0xFFE8F4F8);
+const _rule = Color(0xFFE8E8E8);
+
+TextStyle _label(double size,
+        {FontWeight weight = FontWeight.w400, Color color = _ink}) =>
+    TextStyle(
+        fontSize: size,
+        height: 1.4,
+        fontWeight: weight,
+        color: color,
+        decoration: TextDecoration.none);
 
 class NeedCorrectionPopup extends StatefulWidget {
   const NeedCorrectionPopup({super.key});
@@ -41,6 +55,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
   static const int _limit = 20;
 
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _search = TextEditingController();
 
   // ✅ tracks the last insurance filter selection sent to the server, so we
   // only re-fetch when it actually changes rather than on every rebuild.
@@ -59,6 +74,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -224,10 +240,18 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
       List<PhysicianOrderData> items,
       FilterDrawerProvider provider,
       ) {
+    final terms = _search.text.toLowerCase().split(' ')
+      ..removeWhere((t) => t.isEmpty);
     return items.where((item) {
       final formMatch = provider.savedFormNames.isEmpty ||
           provider.savedFormNames.contains(item.formType);
-      return formMatch;
+      final text = [
+        item.patient.name,
+        'mrn: ${item.patient.mrn}',
+        item.formType,
+        item.patient.primaryInsurance ?? '',
+      ].join(' ').toLowerCase();
+      return formMatch && terms.every(text.contains);
     }).toList();
   }
 
@@ -258,86 +282,100 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
             title:  "Needs Correction",
             body: const [],
             // The list fills the dialog down to its bottom edge.
-            expandedBody: Padding(
-              padding: const EdgeInsets.symmetric(
+            expandedBody: LayoutBuilder(builder: (context, constraints) {
+            // Same scaling as Today's Documentation, so text sizes match.
+            final scale = math
+                .min(constraints.maxWidth / 810, constraints.maxHeight / 555)
+                .clamp(.8, 1.35)
+                .toDouble();
+            return Padding(
+              padding: EdgeInsets.symmetric(
                 vertical: AppPadding.p18,
-                horizontal: AppPadding.p30,
+                horizontal: 18 * scale,
               ),
               child: Column(
                 children: [
 
                   // ── Search & Filter ─────────────────────────────────
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
                     children: [
-                      CustomSearchFieldSM(onPressed: () {}),
-                      const SizedBox(width: 20),
-                      IconButton(
-                        highlightColor: Colors.transparent,
-                        splashColor:    Colors.transparent,
-                        hoverColor:     Colors.transparent,
-                        focusColor:     Colors.transparent,
-                        onPressed: () =>
-                            context.read<FilterDrawerProvider>().toggleFilter(),
-                        icon: Image.asset(
-                          "images/sm/sm_refferal/filter_icon.png",
-                          height: AppSize.s18,
-                          width:  AppSize.s16,
+                      Expanded(
+                        flex: 5,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _search,
+                                onChanged: (_) => setState(() {}),
+                                style: _label(10 * scale),
+                                decoration: InputDecoration(
+                                  hintText: 'Search',
+                                  hintStyle: _label(10 * scale),
+                                  prefixIcon: Icon(Icons.search,
+                                      size: 16 * scale, color: _ink),
+                                  prefixIconConstraints:
+                                      BoxConstraints(minWidth: 36 * scale),
+                                  suffixIcon: _search.text.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          tooltip: 'Clear search',
+                                          icon: const Icon(Icons.close, size: 16),
+                                          onPressed: () =>
+                                              setState(_search.clear),
+                                        ),
+                                  suffixIconConstraints: BoxConstraints.tightFor(
+                                      width: 32 * scale, height: 30 * scale),
+                                  isDense: true,
+                                  filled: true,
+                                  fillColor: const Color(0xFFF6F6F6),
+                                  contentPadding:
+                                      EdgeInsets.symmetric(vertical: 8 * scale),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: const BorderSide(color: _rule),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: 12 * scale),
+                            IconButton(
+                              tooltip: 'Filter needs correction',
+                              icon: Icon(Icons.filter_alt, size: 24 * scale),
+                              color: _ink,
+                              onPressed: () => context
+                                  .read<FilterDrawerProvider>()
+                                  .toggleFilter(),
+                            ),
+                          ],
                         ),
                       ),
+                      const Spacer(flex: 5),
                     ],
                   ),
-                  const SizedBox(height: AppSize.s10),
+                  SizedBox(height: 18 * scale),
 
                   // ── Table header ────────────────────────────────────
                   Container(
-                    height: AppSize.s33,
+                    constraints: BoxConstraints(minHeight: 33 * scale),
                     decoration: BoxDecoration(
-                      color: ColorManager.SMFBlue,
+                      color: _headerFill,
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    padding: const EdgeInsets.only(left: AppPadding.p40, right: AppPadding.p50),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 4,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: AppPadding.p10),
-                            child: Text("Patient Name",
-                                style: EMRListViewHead.customTextStyle(context)),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 4,
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: AppPadding.p25),
-                            child: Text("Form Name",
-                                textAlign: TextAlign.center,
-                                style: EMRListViewHead.customTextStyle(context)),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: AppPadding.p30),
-                            child: Text("Form Date",
-                                textAlign: TextAlign.center,
-                                style: EMRListViewHead.customTextStyle(context)),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 15),
-                            child: Text("Insurance         ",
-                                textAlign: TextAlign.end,
-                                style: EMRListViewHead.customTextStyle(context)),
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: _CorrectionColumns(cells: [
+                      for (final heading in const [
+                        'Patient Name',
+                        'Form Name',
+                        'Form Date',
+                        'Insurance',
+                      ])
+                        Text(heading,
+                            textAlign: TextAlign.center,
+                            style: _label(10 * scale, weight: FontWeight.w600)),
+                    ]),
                   ),
-                  const SizedBox(height: AppSize.s10),
+                  SizedBox(height: 18 * scale),
 
                   // ── List body ───────────────────────────────────────
                   Expanded(
@@ -368,11 +406,9 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                         _applyFilters(_items, filterProvider);
 
                         if (filtered.isEmpty) {
-                          return Center(
-                            child: Text(
-                              'No need correction data found!',
-                              style: AllNoDataAvailable.customTextStyle(context),
-                            ),
+                          return const EmrEmptyState(
+                            'No need correction data found!',
+                            icon: Icons.description_outlined,
                           );
                         }
 
@@ -392,6 +428,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                             final item = filtered[index];
                             return _CorrectionRow(
                               item: item,
+                              scale: scale,
                               opening: _openingFormId == item.patientFormId,
                               onTap: () => _onTap(
                                 patientFormId:
@@ -408,7 +445,8 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                   ),
                 ],
               ),
-            ),
+            );
+            }),
           ),
         ),
 
@@ -439,138 +477,109 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
   }
 }
 
-// ─── Single row widget ────────────────────────────────────────────────────────
-// NOTE: Outer padding here (left: p40, right: p50) mirrors the header
-// Container's padding, and the inner column paddings mirror the header's
-// inner paddings, so columns line up pixel-for-pixel with the header.
+// ─── Columns + single row ────────────────────────────────────────────────────
+// Header and rows share [_CorrectionColumns], so the columns line up.
 
-class _CorrectionRow extends StatefulWidget {
+class _CorrectionColumns extends StatelessWidget {
+  const _CorrectionColumns({required this.cells});
+  final List<Widget> cells;
+  static const _flex = [30, 26, 22, 22];
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          for (var i = 0; i < _flex.length; i++)
+            Expanded(flex: _flex[i], child: Center(child: cells[i])),
+        ],
+      );
+}
+
+class _CorrectionRow extends StatelessWidget {
   final PhysicianOrderData item;
+  final double scale;
   final bool opening;
   final void Function() onTap;
   const _CorrectionRow({
     required this.item,
+    required this.scale,
     required this.opening,
     required this.onTap,
   });
 
-  @override
-  State<_CorrectionRow> createState() => _CorrectionRowState();
-}
-
-class _CorrectionRowState extends State<_CorrectionRow> {
-
+  Widget _text(String text) => Text(
+        text.isEmpty ? '—' : text,
+        textAlign: TextAlign.center,
+        overflow: TextOverflow.ellipsis,
+        maxLines: 2,
+        style: _label(9 * scale, weight: FontWeight.w600),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final item = widget.item;
-
-    return Padding(
-      padding: const EdgeInsets.only(
-        left:   AppPadding.p20,
-        right:  AppPadding.p70,
-        bottom: AppSize.s10,
-      ),
-      child: Row(
-        children: [
-
-          // Patient Name + MRN + Form Date + Diagnosis
-          Expanded(
-            flex: 4,
-            child: Row(
-              children: [
-                EmrAvatar(
-                  url: item.patient.ptImgUrl,
-                  name: item.patient.name,
-                  radius: 20,
-                ),
-                const SizedBox(width: AppSize.s10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.patient.name,
-                          style: EMRListViewHead.customTextStyle(context),
-                          overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: AppSize.s2),
-                      Text("MRN: ${item.patient.mrn}",
-                          style: EMRListViewHead.customTextStyle(context)
-                              .copyWith(fontWeight: FontWeight.w400),
-                          overflow: TextOverflow.ellipsis),
-                      Text(usDateFromString(item.formDate),
-                          style: EMRListViewHead.customTextStyle(context)
-                              .copyWith(fontWeight: FontWeight.w400),
-                          overflow: TextOverflow.ellipsis),
-                      Text(item.patient.primaryDiagnosis?.dgnName ?? '-',
-                          style: EMRListViewHead.customTextStyle(context)
-                              .copyWith(fontWeight: FontWeight.w400),
-                          overflow: TextOverflow.ellipsis),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Form Name
-          Expanded(
-            flex: 4,
-            child: Padding(
-              padding: const EdgeInsets.only(right: AppPadding.p10),
-              child: InkWell(
-                splashColor:    Colors.transparent,
-                highlightColor: Colors.transparent,
-                hoverColor:     Colors.transparent,
-                onTap: widget.opening ? null : widget.onTap,
-                child: widget.opening
-                    ? const Center(
-                        child: SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      )
-                    : Text(
-                          item.formType,
-                          textAlign: TextAlign.center,
-                          style: EMRListViewHead.customTextStyle(context).copyWith(
-                            fontWeight: FontWeight.w400,
-                            color: ColorManager.blueprime,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 2,
-                        ),
+    final diagnosis = item.patient.primaryDiagnosis?.dgnName ?? '';
+    return Container(
+      constraints: BoxConstraints(minHeight: 89 * scale),
+      decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: _rule))),
+      child: _CorrectionColumns(cells: [
+        // Patient Name + MRN + Diagnosis
+        Padding(
+          padding:
+              EdgeInsets.symmetric(horizontal: 17 * scale, vertical: 8 * scale),
+          child: Row(
+            children: [
+              EmrAvatar(
+                url: item.patient.ptImgUrl,
+                name: item.patient.name,
+                radius: 20 * scale,
               ),
-            ),
+              SizedBox(width: 14 * scale),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(item.patient.name,
+                        style: _label(10 * scale, weight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis),
+                    Text('MRN: ${item.patient.mrn}',
+                        style: _label(9 * scale),
+                        overflow: TextOverflow.ellipsis),
+                    if (diagnosis.isNotEmpty && diagnosis != '-')
+                      Text(diagnosis,
+                          style: _label(9 * scale, weight: FontWeight.w300),
+                          overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
+            ],
           ),
+        ),
 
-          // Form Date
-          Expanded(
-            flex: 3,
-            child: Text(
-              usDateFromString(item.formDate),
-              textAlign: TextAlign.center,
-              style: EMRListViewHead.customTextStyle(context)
-                  .copyWith(fontWeight: FontWeight.w400),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+        // Form Name — opens the form with its corrections.
+        opening
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : InkWell(
+                splashColor: Colors.transparent,
+                highlightColor: Colors.transparent,
+                hoverColor: Colors.transparent,
+                onTap: onTap,
+                child: Text(
+                  item.formType.isEmpty ? '—' : item.formType,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                  style: _label(9 * scale,
+                      weight: FontWeight.w600, color: ColorManager.blueprime),
+                ),
+              ),
 
-          // Insurance
-          // ✅ patient is a non-nullable required field on PhysicianOrderData,
-          // so this direct access (no `?.`) is correct and matches the rest
-          // of this row's field access style
-          Expanded(
-            flex: 3,
-            child: Text(
-              item.patient.primaryInsurance ?? '-',
-              textAlign: TextAlign.end,
-              style: EMRListViewHead.customTextStyle(context)
-                  .copyWith(fontWeight: FontWeight.w400),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
+        _text(usDateFromString(item.formDate)),
+        _text(item.patient.primaryInsurance ?? ''),
+      ]),
     );
   }
 }
