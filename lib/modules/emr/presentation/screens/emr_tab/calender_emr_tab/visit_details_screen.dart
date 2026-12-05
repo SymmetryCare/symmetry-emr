@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_details_alerts_section.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:convert';
 import 'dart:math';
@@ -840,6 +841,11 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                             ]),
 
                             const SizedBox(height: 16),
+                            Divider(color: Colors.grey.shade200, height: 1),
+                            const SizedBox(height: 12),
+
+                            // ── Alerts + Add Alert (static for now) ───────
+                            VisitDetailsAlertsSection(visitId: widget.visitId),
                             Divider(color: Colors.grey.shade200, height: 1),
                             const SizedBox(height: 12),
 
