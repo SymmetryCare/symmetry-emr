@@ -53,12 +53,15 @@ Future<PatientvisitListEmrModel> getEmrPatientVisitList({
       itemsData = PatientvisitListEmrModel(visits: listData);
     } else {
       debugPrint("patient visit list error: ${response.statusCode}");
+      throw Exception('patient visit list: ${response.statusCode}');
     }
 
     return itemsData ?? PatientvisitListEmrModel(visits: []);
   } catch (e) {
+    // The dashboard shows an error with Retry (and retries once on its own)
+    // instead of "No visits found!" when the list could not be loaded.
     debugPrint("get patient visit error: $e");
-    return PatientvisitListEmrModel(visits: []);
+    rethrow;
   }
 }
 

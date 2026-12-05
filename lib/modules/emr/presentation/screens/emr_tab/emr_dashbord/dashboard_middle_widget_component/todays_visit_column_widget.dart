@@ -165,11 +165,21 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
       _safeSetState(() => _isRefreshing = true);
     }
 
-    await Future.wait([
-      _loadVisits(),
+    final ok = await Future.wait([
+      _loadVisits(last: false),
       _loadStatCounts(),
-      _loadSummary(),
+      _loadSummary(last: false),
     ]);
+    // One quiet retry of whatever failed (a dropped or timed-out request),
+    // before showing an error or '-'.
+    if (ok.contains(false) && mounted && !_disposed) {
+      await Future.delayed(const Duration(milliseconds: 1500));
+      await Future.wait([
+        if (!ok[0]) _loadVisits(),
+        if (!ok[1]) _loadStatCounts(),
+        if (!ok[2]) _loadSummary(),
+      ]);
+    }
 
     _safeSetState(() {
       _isLoading = false;
@@ -178,7 +188,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
   }
 
   // ── Load today's visits (all from API, filter client-side) ─────────────────
-  Future<void> _loadVisits() async {
+  /// True when loaded. [last] false: a failure is retried, so no error yet.
+  Future<bool> _loadVisits({bool last = true}) async {
     try {
       // Always fetch 'all' from API; filtering is applied client-side so
       // switching the dropdown never triggers a new network call.
@@ -191,48 +202,59 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
         _allVisits = result.visits;
         _errorMessage = null;
       });
+      return true;
     } catch (e) {
-      _safeSetState(() =>
-      _errorMessage = 'Failed to load visits. Tap refresh to retry.');
+      if (last) {
+        _safeSetState(() =>
+        _errorMessage = 'Failed to load visits. Tap refresh to retry.');
+      }
       debugPrint('Error loading visits: $e');
+      return false;
     }
   }
 
   // ── Load stat-card counts ──────────────────────────────────────────────────
-  Future<void> _loadStatCounts() async {
+  Future<bool> _loadStatCounts() async {
     try {
       final clinicianId = await TokenManager.getEmployeeId();
-      final visitData = await getRequestVisitList(
-        context,
-        clinicianId: clinicianId,
-        visitStatus: 'pending',
-        patientName: 'all',
-      );
-      final taskData = await getMyTasksList(
-        context,
-        tab: 'needs_correction',
-        page: 1,
-        limit: 99999,
-      );
-      final counts = [visitData?.visits.length ?? 0, taskData.data?.length ?? 0];
+      // Both at once; the correction count is the list's total, so one row
+      // is enough (it used to load every task just to count them).
+      final (visitData, taskData) = await (
+        getRequestVisitList(
+          context,
+          clinicianId: clinicianId,
+          visitStatus: 'pending',
+          patientName: 'all',
+        ),
+        getMyTasksList(
+          context,
+          tab: 'needs_correction',
+          page: 1,
+          limit: 1,
+        ),
+      ).wait;
+      final counts = [visitData.visits.length, taskData.total];
       EmrDataCache.put(_kCountsKey, counts);
       _safeSetState(() {
         _newVisitRequestCount = counts[0];
         _needCorrectionCount = counts[1];
         _countsLoaded = true;
       });
+      return true;
     } catch (e) {
       debugPrint('Error loading stat counts: $e');
+      return false;
     }
   }
 
   // ── Recerts / authorization / documentation counts ────────────────────────
-  Future<void> _loadSummary() async {
+  Future<bool> _loadSummary({bool last = true}) async {
     final s = await getDashboardSummary(context);
     _safeSetState(() {
-      _summaryDone = true;
+      if (s != null || last) _summaryDone = true;
       if (s != null) _summary = s;
     });
+    return s != null;
   }
 
   /// The count shown on a summary card: '-' only if it never loaded.
