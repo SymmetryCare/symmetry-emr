@@ -108,8 +108,8 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
       ));
     }
 
-    DateTime at(int dayOffset, int hour, [int minute = 0]) => DateTime(
-        start.year, start.month, start.day + dayOffset, hour, minute);
+    DateTime at(int dayOffset, int hour, [int minute = 0]) =>
+        DateTime(start.year, start.month, start.day + dayOffset, hour, minute);
 
     add(_pt, at(0, 9), 'Evaluation');
     for (var day = 2; day <= 52; day++) {
@@ -313,10 +313,10 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
         final controls = Row(mainAxisSize: MainAxisSize.min, children: [
           EmrDateNav(
             label: DateFormat('MMMM yyyy').format(_day),
-            onPrev: () => setState(
-                () => _day = DateTime(_day.year, _day.month - 1, 1)),
-            onNext: () => setState(
-                () => _day = DateTime(_day.year, _day.month + 1, 1)),
+            onPrev: () =>
+                setState(() => _day = DateTime(_day.year, _day.month - 1, 1)),
+            onNext: () =>
+                setState(() => _day = DateTime(_day.year, _day.month + 1, 1)),
             width: 160,
           ),
           const SizedBox(width: 10),
@@ -387,8 +387,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
             ),
           ),
           const SizedBox(width: 4),
-          Text('Reassessment due',
-              style: emrT(12, FontWeight.w500, EmrC.ink2)),
+          Text('Reassessment due', style: emrT(12, FontWeight.w500, EmrC.ink2)),
         ],
       );
 
@@ -506,8 +505,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                       '${day.day}',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight:
-                            isToday ? FontWeight.w700 : FontWeight.w600,
+                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
                         color: isToday ? Colors.white : Colors.grey.shade700,
                       ),
                     ),
@@ -517,22 +515,24 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                     Text('+$hidden',
                         style: emrT(10.5, FontWeight.w700, EmrC.brand)),
                   ],
-                  if (isDue) ...[
-                    const Spacer(),
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: EmrC.missed.withValues(alpha: .1),
-                          borderRadius: BorderRadius.circular(4),
+                  if (isDue)
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: EmrC.missed.withValues(alpha: .1),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text('Due',
+                              maxLines: 1,
+                              overflow: TextOverflow.clip,
+                              style: emrT(10, FontWeight.w700, EmrC.missed)),
                         ),
-                        child: Text('Due',
-                            overflow: TextOverflow.ellipsis,
-                            style: emrT(10, FontWeight.w700, EmrC.missed)),
                       ),
                     ),
-                  ],
                 ]),
                 if (shown > 0 || moreLine) const SizedBox(height: 4),
                 for (final v in visits.take(shown)) _cellVisit(v),

@@ -22,7 +22,8 @@ Future<void> _loadFonts() async {
   final icons = File('$dir/MaterialIcons-Regular.otf');
   if (icons.existsSync()) {
     await (FontLoader('MaterialIcons')
-          ..addFont(Future.value(ByteData.view(icons.readAsBytesSync().buffer))))
+          ..addFont(
+              Future.value(ByteData.view(icons.readAsBytesSync().buffer))))
         .load();
   }
 }
@@ -36,7 +37,8 @@ Future<void> _pump(WidgetTester tester, Size size) async {
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(fontFamily: 'Roboto', splashFactory: InkRipple.splashFactory),
+    theme:
+        ThemeData(fontFamily: 'Roboto', splashFactory: InkRipple.splashFactory),
     home: RepaintBoundary(
       key: _shot,
       child: Scaffold(
