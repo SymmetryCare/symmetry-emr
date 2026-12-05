@@ -15,6 +15,11 @@ class SummaryVisit {
   final DateTime? dueAt;
   final int? completionPercentage;
 
+  /// Recert rows only: the episode end and its recert window.
+  final DateTime? episodeTo;
+  final DateTime? recertWindowFrom;
+  final DateTime? recertWindowTo;
+
   const SummaryVisit({
     required this.visitId,
     required this.patientId,
@@ -26,6 +31,9 @@ class SummaryVisit {
     required this.to,
     required this.dueAt,
     this.completionPercentage,
+    this.episodeTo,
+    this.recertWindowFrom,
+    this.recertWindowTo,
   });
 
   factory SummaryVisit.fromJson(Map<String, dynamic> j) => SummaryVisit(
@@ -43,6 +51,9 @@ class SummaryVisit {
           final String value => int.tryParse(value),
           _ => null,
         },
+        episodeTo: ClinicTime.parse(j['episodeTo'] as String?),
+        recertWindowFrom: ClinicTime.parse(j['recertWindowFrom'] as String?),
+        recertWindowTo: ClinicTime.parse(j['recertWindowTo'] as String?),
       );
 }
 
@@ -97,8 +108,10 @@ class DashboardSummary {
 
   factory DashboardSummary.fromJson(Map<String, dynamic> j) {
     final counts = (j['counts'] as Map?)?.cast<String, dynamic>() ?? const {};
-    List<T> list<T>(String key, T Function(Map<String, dynamic>) f) =>
-        [for (final e in (j[key] as List? ?? const [])) f((e as Map).cast<String, dynamic>())];
+    List<T> list<T>(String key, T Function(Map<String, dynamic>) f) => [
+          for (final e in (j[key] as List? ?? const []))
+            f((e as Map).cast<String, dynamic>())
+        ];
     final recerts = list('recerts', SummaryVisit.fromJson);
     final auth = list('authorization', SummaryAuth.fromJson);
     final late = list('lateDocumentation', SummaryVisit.fromJson);
@@ -116,4 +129,3 @@ class DashboardSummary {
     );
   }
 }
-

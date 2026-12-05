@@ -373,18 +373,37 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       color: scheduled == null ? const Color(0xFFBF1010) : _ink,
     );
     final unavailable = _value('—', scale);
-    final dueDate = Tooltip(
-      message: 'Clinical due date unavailable',
-      child: unavailable,
-    );
+    // Due by: the last one + 30 days; with none on record yet, the visit
+    // scheduled to do it.
+    Widget dueBy(DateTime? last, int days) {
+      final due = last?.add(Duration(days: days)) ?? scheduled;
+      return _value(
+        due == null ? 'Not Available' : _dateFormat.format(due),
+        scale,
+        color: due != null && due.isBefore(_today)
+            ? const Color(0xFFBF1010)
+            : _ink,
+      );
+    }
+
     switch (tab) {
       case _VisitTab.decisions:
+        final episodeEnd =
+            ClinicTime.parse(patient?.currentEpisode?.episodeTo) ??
+                row.patientRecord.episodeTo;
+        final windowTo = row.patientRecord.recertWindowTo ?? episodeEnd;
+        final windowFrom = row.patientRecord.recertWindowFrom ??
+            windowTo?.subtract(const Duration(days: _recertWindowLeadDays));
         return [
           patientCell,
+          _value(_formatDate(episodeEnd), scale),
           _value(
-              _formatDate(ClinicTime.parse(patient?.currentEpisode?.episodeTo)),
-              scale),
-          unavailable,
+            windowFrom == null || windowTo == null
+                ? 'Not Available'
+                : '${_dateFormat.format(windowFrom)} - ${_dateFormat.format(windowTo)}',
+            scale,
+            color: windowFrom == null ? const Color(0xFFBF1010) : _ink,
+          ),
           Wrap(
             alignment: WrapAlignment.center,
             spacing: 29 * scale,
@@ -407,24 +426,26 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           patientCell,
           _value(_formatDate(lastCompleted), scale),
           closest,
-          dueDate,
+          dueBy(lastCompleted, 30),
           IconButton(
             tooltip: 'Open Calendar',
-            onPressed: () =>
-                _openPatientCalendar(row, patient, lastCompleted),
+            onPressed: () => _openPatientCalendar(row, patient, lastCompleted),
             color: _blue,
             icon: Icon(Icons.date_range_outlined, size: 20 * scale),
           ),
         ];
       case _VisitTab.supervisory:
-        return [
-          patientCell,
-          if (visitId > 0)
-            FutureBuilder<VisitDetailsData?>(
-              future: _visitDetails.putIfAbsent(
+        final details = visitId > 0
+            ? _visitDetails.putIfAbsent(
                 visitId,
                 () => getVisitDetails(context, visitId),
-              ),
+              )
+            : null;
+        return [
+          patientCell,
+          if (details != null)
+            FutureBuilder<VisitDetailsData?>(
+              future: details,
               builder: (_, snapshot) => _ClinicianCell(
                 clinicians: snapshot.data?.clinicians ?? const [],
                 scale: scale,
@@ -433,7 +454,20 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           else
             unavailable,
           _value(_formatDate(lastCompleted), scale),
-          dueDate,
+          // Aides are supervised every 14 days (HHA), assistants every 30
+          // (PTA / LVN / COTA).
+          if (details != null)
+            FutureBuilder<VisitDetailsData?>(
+              future: details,
+              builder: (_, snapshot) => dueBy(
+                lastCompleted,
+                _supervisesAide(snapshot.data?.clinicians ?? const [])
+                    ? 14
+                    : 30,
+              ),
+            )
+          else
+            dueBy(lastCompleted, 30),
           closest,
           IconButton(
             onPressed: () {},
@@ -774,6 +808,12 @@ class _DecisionButton extends StatelessWidget {
         ),
       );
 }
+
+/// Days before the episode end its recert window opens (backend RECERT_WINDOW_LEAD_DAYS).
+const _recertWindowLeadDays = 4;
+
+bool _supervisesAide(List<VisitClinicianData> clinicians) => clinicians
+    .any((c) => c.employeeTypeAbbreviation.trim().toUpperCase() == 'HHA');
 
 String _formatDate(DateTime? date) =>
     date == null ? '—' : _dateFormat.format(date);
