@@ -490,8 +490,9 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
           ),
           padding: const EdgeInsets.all(6),
           child: LayoutBuilder(builder: (context, c) {
-            // Day row 22 + gap 4; a visit row 16; the "+N more" line 16.
-            const rowHeight = 16.0, moreHeight = 16.0;
+            // Day row 22 + gap 4; a visit row 22 (with the clinician's
+            // photo); the "+N more" line 16.
+            const rowHeight = 22.0, moreHeight = 16.0;
             final space = c.maxHeight - 26;
             final fitsAll = visits.length * rowHeight <= space;
             final shown = fitsAll
@@ -564,37 +565,43 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
     );
   }
 
-  /// One visit in a month cell: discipline badge, time and status dot.
+  /// One visit in a month cell: the clinician's photo and name, discipline
+  /// badge, time and status dot.
   Widget _cellVisit(ClinicianCalendarVisitData v) {
     final start = _startOf(v)!;
     final look = emrStatusLook(emrVisitStatus(
         completed: v.isVisitCompleted == true,
         missed: v.isVisitMissed == true));
+    final name = v.patientName ?? '';
     return Tooltip(
-      message: '${v.discipline} · ${v.patientName}\n'
+      message: '$name · ${v.discipline ?? ''}'
+          '${(v.primaryDiagnosis ?? '').isEmpty ? '' : ' (${v.primaryDiagnosis})'}\n'
           '${v.visitTypeName} · ${DateFormat('h:mm a').format(start)} · ${look.label}',
       waitDuration: const Duration(milliseconds: 400),
       child: SizedBox(
-        height: 16,
+        height: 22,
         child: Row(children: [
+          EmrAvatar(url: v.patientImgUrl, name: name, radius: 9),
+          const SizedBox(width: 4),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
               color: emrDisciplineColor(v.disciplineColor),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(v.discipline ?? '',
-                style: emrT(10, FontWeight.w700, Colors.white)),
+                style: emrT(9.5, FontWeight.w700, Colors.white)),
           ),
           const SizedBox(width: 4),
           Expanded(
             child: Text(
-              DateFormat('h:mm a').format(start),
+              '${name.split(' ').first} · ${DateFormat('h:mm a').format(start)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: emrT(10.5, FontWeight.w500, EmrC.ink2),
             ),
           ),
+          const SizedBox(width: 2),
           Container(
             width: 7,
             height: 7,
