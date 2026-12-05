@@ -15,6 +15,13 @@ class SummaryVisit {
   final DateTime? dueAt;
   final int? completionPercentage;
 
+  /// Late / Pending Documentation rows: the visit's note, shown when the row
+  /// is flipped.
+  ///
+  /// TODO(backend): dashboard-summary does not send a note for these items
+  /// yet; read here as `visitNote` (or `note`). Empty → "No Note here".
+  final String visitNote;
+
   /// Recert rows only: the episode end and its recert window.
   final DateTime? episodeTo;
   final DateTime? recertWindowFrom;
@@ -31,6 +38,7 @@ class SummaryVisit {
     required this.to,
     required this.dueAt,
     this.completionPercentage,
+    this.visitNote = '',
     this.episodeTo,
     this.recertWindowFrom,
     this.recertWindowTo,
@@ -51,6 +59,7 @@ class SummaryVisit {
           final String value => int.tryParse(value),
           _ => null,
         },
+        visitNote: '${j['visitNote'] ?? j['note'] ?? ''}'.trim(),
         episodeTo: ClinicTime.parse(j['episodeTo'] as String?),
         recertWindowFrom: ClinicTime.parse(j['recertWindowFrom'] as String?),
         recertWindowTo: ClinicTime.parse(j['recertWindowTo'] as String?),

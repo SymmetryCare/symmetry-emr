@@ -60,7 +60,6 @@ void main() {
           if (id == 1) 'completionPercentage': 37.0,
         });
 
-    final opened = <int>[];
     final requestedDates = <String>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -84,7 +83,6 @@ void main() {
               requestedDates.add(date);
               return PendingVisitsPopupData(date: date, visits: []);
             },
-            onOpenVisit: opened.add,
             dueLabel: (_) => null,
           ),
         ),
@@ -96,8 +94,14 @@ void main() {
     expect(find.text('Recorded diagnosis'), findsOneWidget);
     expect(find.text('37%'), findsOneWidget);
     expect(find.byTooltip('Completion unavailable'), findsOneWidget);
+    // Tap flips the row to its note (none from the backend yet).
     await tester.tap(find.text('Patient One'));
-    expect(opened, [1]);
+    await tester.pumpAndSettle();
+    expect(find.text('Note :'), findsOneWidget);
+    expect(find.text('No Note here'), findsOneWidget);
+    await tester.tap(find.text('No Note here'));
+    await tester.pumpAndSettle();
+    expect(find.text('Patient One'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '1002');
     await tester.pumpAndSettle();
@@ -120,7 +124,11 @@ void main() {
     expect(find.text('Pending Visits 1').hitTestable(), findsOneWidget);
     expect(find.text('SOC').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Patient One').hitTestable());
-    expect(opened, [1, 1]);
+    await tester.pumpAndSettle();
+    expect(find.text('No Note here').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Close note'));
+    await tester.pumpAndSettle();
+    expect(find.text('Patient One').hitTestable(), findsOneWidget);
     expect(requestedDates.where((date) => date == '2026-11-05'), hasLength(1));
 
     await tester.tap(find.byTooltip('Previous month'));

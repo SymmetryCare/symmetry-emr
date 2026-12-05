@@ -7,7 +7,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 
 void main() {
   SummaryVisit visit(int id, String name, String date, String type,
-          {int? patientId}) =>
+          {int? patientId, String? note}) =>
       SummaryVisit.fromJson({
         'visitId': id,
         'patientId': patientId ?? id,
@@ -16,6 +16,7 @@ void main() {
         'visitType': type,
         'visitDateTimeFrom': '${date}T09:00:00Z',
         'visitDateTimeTo': '${date}T11:00:00Z',
+        if (note != null) 'visitNote': note,
       });
 
   PendingVisitItemData pending(int id, int patientId, int? percent) =>
@@ -39,7 +40,6 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final requests = <String>[];
-    final opened = <int>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SizedBox(
@@ -48,7 +48,7 @@ void main() {
           child: LateDocumentationView(
             visits: [
               visit(11, 'Case One', '2026-11-05', 'Skilled Nursing',
-                  patientId: 111),
+                  patientId: 111, note: 'Gate code 1234'),
               visit(12, 'Case Two', '2026-11-05', 'Start of Care'),
               visit(13, 'Earlier Case', '2026-10-15', 'Skilled Nursing'),
             ],
@@ -74,7 +74,6 @@ void main() {
               );
             },
             dueLabel: (_) => null,
-            onOpenVisit: opened.add,
           ),
         ),
       ),
@@ -87,8 +86,16 @@ void main() {
     expect(find.textContaining('01/04/1970'), findsOneWidget);
     expect(find.text('Medicare'), findsOneWidget);
     expect(requests.where((day) => day == '2026-11-05'), hasLength(1));
+    // Tap flips the row to its note; tap again flips it back.
     await tester.tap(find.text('Case One'));
-    expect(opened, [11]);
+    await tester.pumpAndSettle();
+    expect(find.text('Note :'), findsOneWidget);
+    expect(find.text('Gate code 1234'), findsOneWidget);
+    expect(find.text('Case One'), findsNothing);
+    await tester.tap(find.text('Gate code 1234'));
+    await tester.pumpAndSettle();
+    expect(find.text('Note :'), findsNothing);
+    expect(find.text('Case One'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'CASE 1011');
     await tester.pumpAndSettle();
@@ -115,7 +122,12 @@ void main() {
     expect(find.text('Case One').hitTestable(), findsOneWidget);
     expect(find.text('Case Two').hitTestable(), findsNothing);
     await tester.tap(find.text('Case One').hitTestable());
-    expect(opened, [11, 11]);
+    await tester.pumpAndSettle();
+    expect(find.text('Gate code 1234').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Close note'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gate code 1234'), findsNothing);
+    expect(find.text('Case One').hitTestable(), findsOneWidget);
 
     await tester.tap(find.byTooltip('Previous month'));
     await tester.pumpAndSettle();
@@ -149,7 +161,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    int? opened;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SizedBox(
@@ -164,7 +175,6 @@ void main() {
             ],
             patients: const [],
             loadPendingVisits: (_) async => null,
-            onOpenVisit: (id) => opened = id,
             dueLabel: (_) => null,
           ),
         ),
@@ -186,7 +196,9 @@ void main() {
     expect(find.text('Day case 18').hitTestable(), findsOneWidget);
     expect(find.text('Other day case').hitTestable(), findsNothing);
     await tester.tap(find.text('Day case 18').hitTestable());
-    expect(opened, 18);
+    await tester.pumpAndSettle();
+    // No note from the backend yet.
+    expect(find.text('No Note here').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

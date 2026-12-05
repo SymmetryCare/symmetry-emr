@@ -6,7 +6,6 @@ class _LateList extends StatelessWidget {
     required this.scale,
     required this.controller,
     required this.details,
-    required this.onOpenVisit,
     required this.pending,
     required this.dueLabel,
     required this.empty,
@@ -25,10 +24,11 @@ class _LateList extends StatelessWidget {
   final double scale;
   final ScrollController controller;
   final _LoadDetails details;
-  final ValueChanged<int> onOpenVisit;
   final bool pending;
   final String? Function(DateTime?) dueLabel;
   final String empty;
+
+  String get _kindKey => pending ? 'pending' : 'late';
 
   Widget _columns(List<Widget> cells) => Row(
         children: [
@@ -88,6 +88,7 @@ class _LateList extends StatelessWidget {
                             final visit = row.visit;
                             return FutureBuilder<
                                 Map<int, PendingVisitItemData>>(
+                              key: ValueKey('$_kindKey-row-${visit.visitId}'),
                               future: details(visit),
                               builder: (_, snapshot) {
                                 final detail = row.matchDetails(snapshot.data);
@@ -118,12 +119,11 @@ class _LateList extends StatelessWidget {
                                     ),
                                   ]),
                                 );
-                                return InkWell(
-                                  onTap: visit.visitId > 0
-                                      ? () => onOpenVisit(visit.visitId)
-                                      : null,
-                                  hoverColor: _selectedFill,
-                                  focusColor: _selectedFill,
+                                // Tap flips the row to the visit's note.
+                                return _NoteFlip(
+                                  note: visit.visitNote,
+                                  scale: scale,
+                                  minHeight: (pending ? 89 : 88) * scale,
                                   child: tile,
                                 );
                               },

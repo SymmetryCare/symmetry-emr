@@ -6,7 +6,6 @@ class _LateCalendar extends StatefulWidget {
     required this.allVisits,
     required this.scale,
     required this.details,
-    required this.onOpen,
     required this.dueLabel,
     required this.pending,
   });
@@ -15,7 +14,6 @@ class _LateCalendar extends StatefulWidget {
   final List<SummaryVisit> allVisits;
   final double scale;
   final _LoadDetails details;
-  final ValueChanged<int> onOpen;
   final String? Function(DateTime?) dueLabel;
   final bool pending;
 
@@ -429,6 +427,7 @@ class _LateCalendarState extends State<_LateCalendar>
         : '${ClinicTime.time12(from)}${to == null ? '' : '–${ClinicTime.time12(to)}'}';
     final due = widget.dueLabel(visit.dueAt);
     return FutureBuilder<Map<int, PendingVisitItemData>>(
+      key: ValueKey('${widget.pending ? 'pending' : 'late'}-tile-${visit.visitId}'),
       future: widget.details(visit),
       builder: (_, snapshot) {
         final detail = row.matchDetails(snapshot.data);
@@ -437,8 +436,6 @@ class _LateCalendarState extends State<_LateCalendar>
             : row.diagnosis;
         final type = detail?.recordTypeName ?? visit.visitType;
         final (badge, badgeColor) = _badge(type);
-        final VoidCallback? open =
-            visit.visitId > 0 ? () => widget.onOpen(visit.visitId) : null;
         final progress = _LateProgress(
           percent: visit.completionPercentage ??
               detail?.reportedCompletionPercentage,
@@ -489,8 +486,13 @@ class _LateCalendarState extends State<_LateCalendar>
             ],
           ),
         );
-        final content =
-            InkWell(onTap: open, hoverColor: _selectedFill, child: tile);
+        // Tap flips the tile to the visit's note.
+        final content = _NoteFlip(
+          note: visit.visitNote,
+          scale: scale,
+          minHeight: 48 * scale,
+          child: tile,
+        );
         return due == null ? content : Tooltip(message: due, child: content);
       },
     );

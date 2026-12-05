@@ -31,7 +31,6 @@ class LateDocumentationView extends StatefulWidget {
     required this.visits,
     required this.patients,
     required this.loadPendingVisits,
-    required this.onOpenVisit,
     required this.dueLabel,
   }) : pending = false;
 
@@ -40,7 +39,6 @@ class LateDocumentationView extends StatefulWidget {
     required this.visits,
     required this.patients,
     required this.loadPendingVisits,
-    required this.onOpenVisit,
     required this.dueLabel,
   }) : pending = true;
 
@@ -48,7 +46,6 @@ class LateDocumentationView extends StatefulWidget {
   final List<SummaryVisit> visits;
   final List<AssignedPatientData> patients;
   final Future<PendingVisitsPopupData?> Function(String date) loadPendingVisits;
-  final ValueChanged<int> onOpenVisit;
   final String? Function(DateTime? dueAt) dueLabel;
   final bool pending;
 
@@ -271,7 +268,6 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                       scale: scale,
                       controller: _listScroll,
                       details: _details,
-                      onOpenVisit: widget.onOpenVisit,
                       pending: widget.pending,
                       dueLabel: widget.dueLabel,
                       empty: rows.isEmpty
@@ -283,7 +279,6 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                       allVisits: widget.visits,
                       scale: scale,
                       details: _details,
-                      onOpen: widget.onOpenVisit,
                       dueLabel: widget.dueLabel,
                       pending: widget.pending,
                     ),
@@ -328,6 +323,89 @@ class _LateRow {
       return null;
     }
     return detail;
+  }
+}
+
+/// A row that flips to the visit's note when tapped, like the New Visit
+/// Request list. Tap again, or the X, to flip back.
+class _NoteFlip extends StatefulWidget {
+  const _NoteFlip({
+    required this.note,
+    required this.scale,
+    required this.minHeight,
+    required this.child,
+  });
+  final String note;
+  final double scale;
+  final double minHeight;
+  final Widget child;
+
+  @override
+  State<_NoteFlip> createState() => _NoteFlipState();
+}
+
+class _NoteFlipState extends State<_NoteFlip> {
+  bool _showNote = false;
+
+  void _toggle() => setState(() => _showNote = !_showNote);
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = widget.scale;
+    final hasNote = widget.note.isNotEmpty;
+    final note = Container(
+      key: const ValueKey('note'),
+      width: double.infinity,
+      constraints: BoxConstraints(minHeight: widget.minHeight),
+      padding:
+          EdgeInsets.symmetric(horizontal: 17 * scale, vertical: 10 * scale),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: _rule)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Note :',
+                    style: _label(10 * scale,
+                        weight: FontWeight.w700,
+                        color: const Color(0xFFBF360C))),
+              ),
+              Tooltip(
+                message: 'Close note',
+                child: InkWell(
+                  onTap: _toggle,
+                  customBorder: const CircleBorder(),
+                  child: Icon(Icons.close,
+                      size: 18 * scale, color: Colors.black45),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 6 * scale),
+          Text(
+            hasNote ? widget.note : 'No Note here',
+            style: _label(9 * scale, color: const Color(0xFF616161)).copyWith(
+                fontStyle: hasNote ? FontStyle.normal : FontStyle.italic),
+          ),
+        ],
+      ),
+    );
+    return InkWell(
+      onTap: _toggle,
+      hoverColor: _selectedFill,
+      focusColor: _selectedFill,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        child: _showNote
+            ? note
+            : KeyedSubtree(key: const ValueKey('card'), child: widget.child),
+      ),
+    );
   }
 }
 
