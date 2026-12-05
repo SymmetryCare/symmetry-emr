@@ -10,7 +10,8 @@ Future<List<ClinicianCalendarVisitData>?> getClinicianCalendarVisits({
   required String dateTo,
 }) async {
   try {
-    print("getClinicianCalendarVisits called >> dateFrom: $dateFrom | dateTo: $dateTo");
+    print(
+        "getClinicianCalendarVisits called >> dateFrom: $dateFrom | dateTo: $dateTo");
 
     final response = await Api(context).get(
       path: ProfileSectonRepo.getClinicianCalendar(
@@ -50,13 +51,14 @@ Future<List<ClinicianCalendarVisitData>?> getClinicianCalendarVisits({
           isVisitMissed: visit['isVisitMissed'] ?? false,
           isRescheduled: visit['isRescheduled'] ?? false,
           onWay: visit['onWay'] ?? false,
-          holidayList:holidays,
+          holidayList: holidays,
           discipline: visit['discipline']?.toString(),
           disciplineColor: visit['disciplineColor']?.toString(),
         );
       }).toList();
     } else {
-      print("getClinicianCalendarVisits error statusCode >> ${response.statusCode}");
+      print(
+          "getClinicianCalendarVisits error statusCode >> ${response.statusCode}");
       debugPrint("Clinician calendar error: ${response.statusCode}");
       return null;
     }
@@ -65,4 +67,73 @@ Future<List<ClinicianCalendarVisitData>?> getClinicianCalendarVisits({
     debugPrint("getClinicianCalendarVisits error: $e");
     return null;
   }
+}
+
+/// Every visit of one patient between [dateFrom] and [dateTo] (YYYY-MM-DD),
+/// all clinicians and disciplines, for the Patient Calendar. The patient is
+/// the same on every visit, so each one is named after its clinician:
+/// [ClinicianCalendarVisitData.patientName] is the clinician's name,
+/// [ClinicianCalendarVisitData.patientImgUrl] their photo and
+/// [ClinicianCalendarVisitData.primaryDiagnosis] their role.
+Future<List<ClinicianCalendarVisitData>?> getPatientCalendarVisits({
+  required BuildContext context,
+  required int patientId,
+  required String dateFrom,
+  required String dateTo,
+}) async {
+  try {
+    final response = await Api(context).get(
+      path: ProfileSectonRepo.getPatientCalendar(
+        patientId: patientId,
+        dateFrom: dateFrom,
+        dateTo: dateTo,
+      ),
+    );
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      debugPrint('Patient calendar error: ${response.statusCode}');
+      return null;
+    }
+    final data = response.data;
+    final List<dynamic> rows = data is List ? data : (data?['visits'] ?? []);
+    return [
+      for (final raw in rows)
+        if (raw is Map)
+          patientCalendarVisitFromJson(raw.cast<String, dynamic>()),
+    ];
+  } catch (e) {
+    debugPrint('getPatientCalendarVisits error: $e');
+    return null;
+  }
+}
+
+/// One `calendar-by-patient` row as a calendar visit named after its clinician.
+ClinicianCalendarVisitData patientCalendarVisitFromJson(
+    Map<String, dynamic> v) {
+  final employee = v['employee'] is Map
+      ? (v['employee'] as Map).cast<String, dynamic>()
+      : const <String, dynamic>{};
+  final type = v['employeeType'] is Map
+      ? (v['employeeType'] as Map).cast<String, dynamic>()
+      : const <String, dynamic>{};
+  final name = [employee['firstName'], employee['lastName']]
+      .whereType<String>()
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .join(' ');
+  return ClinicianCalendarVisitData(
+    visitId: (v['visitId'] as num?)?.toInt() ?? 0,
+    patientId: (v['pt_id'] as num?)?.toInt() ?? 0,
+    patientName: name.isEmpty ? 'Unassigned' : name,
+    patientImgUrl: '${employee['imgurl'] ?? ''}',
+    primaryDiagnosis: '${type['employeeType'] ?? ''}',
+    visitTypeName: '${v['typeOfVisitName'] ?? ''}',
+    visiteDateTimeFrom: '${v['visiteDateTimeFrom'] ?? ''}',
+    visitDateTimeTo: '${v['visitDateTimeTo'] ?? ''}',
+    isVisitCompleted: v['isVisitCompleted'] == true,
+    isVisitMissed: v['isVisitMissed'] == true,
+    isRescheduled: v['isRescheduled'] == true,
+    onWay: v['onWay'] == true,
+    discipline: type['abbreviation']?.toString(),
+    disciplineColor: type['color']?.toString(),
+  );
 }

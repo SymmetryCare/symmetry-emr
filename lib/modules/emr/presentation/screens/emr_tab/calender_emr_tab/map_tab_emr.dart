@@ -1,4 +1,5 @@
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_map_marker.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_route_planner.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
@@ -93,6 +94,15 @@ class _MapViewState extends State<MapView> {
   // Cleared whenever map data reloads (new date selected, etc.) so a stale
   // highlight never survives past its own route.
   int? _routeDestinationVisitId;
+
+  // "Optimise Routes": the day's visits still to do in the order A* found
+  // shortest from the clinician's start, and that plan. Empty until tapped;
+  // cleared on every reload.
+  List<VisitMapData> _routeOrder = const [];
+  RoutePlan? _routePlan;
+
+  /// The optimised route's extent; the map zooms to it when it is drawn.
+  LatLngBounds? _routeBounds;
 
   // google_maps_flutter_web doesn't reliably repaint polylines added AFTER
   // the map is first built (markers update fine, polylines don't) — so we
@@ -263,6 +273,9 @@ class _MapViewState extends State<MapView> {
         _showEmbeddedRoute = false;
         _embedLoading = false;
         _routeDestinationVisitId = null;
+        _routeOrder = const [];
+        _routePlan = null;
+        _routeBounds = null;
         _loadingMap = false;
       });
     } else {
@@ -345,6 +358,9 @@ class _MapViewState extends State<MapView> {
         _showEmbeddedRoute = false; // back to native map + highlighted pins on every reload
         _embedLoading = false;
         _routeDestinationVisitId = null; // clear stale nearest-stop highlight on reload
+        _routeOrder = const [];
+        _routePlan = null;
+        _routeBounds = null;
       });
 
       _mapController?.animateCamera(
@@ -433,7 +449,9 @@ class _MapViewState extends State<MapView> {
         result |= (b & 0x1F) << shift;
         shift += 5;
       } while (b >= 0x20);
-      lat += (result & 1) != 0 ? ~(result >> 1) : result >> 1;
+      // Not ~(result >> 1): on the web ~ gives an unsigned 32-bit number
+      // (~0 == 4294967295), which threw every point off the map.
+      lat += (result & 1) != 0 ? -(result >> 1) - 1 : result >> 1;
       shift = 0;
       result = 0;
       do {
@@ -441,7 +459,7 @@ class _MapViewState extends State<MapView> {
         result |= (b & 0x1F) << shift;
         shift += 5;
       } while (b >= 0x20);
-      lng += (result & 1) != 0 ? ~(result >> 1) : result >> 1;
+      lng += (result & 1) != 0 ? -(result >> 1) - 1 : result >> 1;
       points.add(LatLng(lat / 1e5, lng / 1e5));
     }
     return points;
@@ -505,12 +523,17 @@ class _MapViewState extends State<MapView> {
     final nearestVisit = _nearestVisit(data);
 
     final origin = '${data.clinician.latitude},${data.clinician.longitude}';
-    final destination = _routeLocationFor(nearestVisit);
+    // The optimised route when there is one, else the nearest visit.
+    final stops = _routeOrder.isNotEmpty ? _routeOrder : [nearestVisit];
+    final destination = _routeLocationFor(stops.last);
+    final waypoints =
+        stops.sublist(0, stops.length - 1).map(_routeLocationFor).join('|');
 
     final uri = Uri.parse(
       'https://www.google.com/maps/dir/?api=1'
-          '&origin=$origin'
-          '&destination=$destination'
+          '&origin=${Uri.encodeComponent(origin)}'
+          '&destination=${Uri.encodeComponent(destination)}'
+          '${waypoints.isEmpty ? '' : '&waypoints=${Uri.encodeComponent(waypoints)}'}'
           '&travelmode=driving',
     );
 
@@ -528,92 +551,91 @@ class _MapViewState extends State<MapView> {
     }
   }
 
-  // ── Optimise Routes: find the SINGLE nearest visit from the clinician's
-  // current location (from the API) and draw the actual driving route
-  // (not a straight line) from the clinician to that one stop only. This
-  // does NOT touch each visit's `visitNumber` — the numbered pins stay
-  // exactly as originally assigned. The nearest visit's marker is also
-  // redrawn highlighted so it's obvious which stop is being routed to.
+  // ── Optimise Routes: the shortest order to drive ALL of the day's visits,
+  // from the clinician's start, found with A* (emr_route_planner.dart).
+  // The blue road route is drawn on the map with every patient on it, in
+  // route order (photo, stop number, name, visit number and time).
   Future<void> _optimiseRoutes() async {
     if (_mapData == null || _mapData!.visits.isEmpty) return;
     setState(() => _optimising = true);
     try {
       final data = _mapData!;
-      final clinicianLatLng =
-      LatLng(data.clinician.latitude, data.clinician.longitude);
-
-      print('_optimiseRoutes: clinician at (${clinicianLatLng.latitude}, ${clinicianLatLng.longitude})');
-
-      // FIX: fail loudly instead of silently drawing nothing — if the
-      // clinician's coordinates are 0,0 (missing/bad API data), any route
-      // built from them will be meaningless (likely pointing at the Gulf
-      // of Guinea, the "null island" lat/lng default), so stop here rather
-      // than showing a confusing blank/incorrect route.
-      if (clinicianLatLng.latitude == 0 && clinicianLatLng.longitude == 0) {
-        print('_optimiseRoutes ABORTED: clinician coordinates are 0,0 — bad/missing data from API.');
+      final start = LatLng(data.clinician.latitude, data.clinician.longitude);
+      if (start.latitude == 0 && start.longitude == 0) {
+        debugPrint('_optimiseRoutes: clinician coordinates are 0,0; nothing to route from.');
         return;
       }
+      final candidates =
+          data.visits.where((v) => v.latitude != 0 || v.longitude != 0).toList();
+      if (candidates.isEmpty) return;
 
-      // Single nearest visit only — no multi-stop chain.
-      final nearestVisit = _nearestVisit(data);
-      final nearestLatLng =
-      LatLng(nearestVisit.latitude, nearestVisit.longitude);
+      final plan = planRoute(
+        fromLat: start.latitude,
+        fromLng: start.longitude,
+        stops: [
+          for (final v in candidates)
+            RouteStop(id: v.visitId, lat: v.latitude, lng: v.longitude),
+        ],
+      );
+      final byId = {for (final v in candidates) v.visitId: v};
+      final order = [for (final id in plan.order) byId[id]!];
 
-      print('_optimiseRoutes: routing to visitId=${nearestVisit.visitId} at (${nearestLatLng.latitude}, ${nearestLatLng.longitude})');
-
-      // Real driving route: clinician → nearest visit only.
-      var routePoints =
-      await _getRoadRoute([clinicianLatLng, nearestLatLng]);
-
-      print('_optimiseRoutes: OSRM returned ${routePoints.length} route points');
-
-      // Fallback to a straight line only if the routing call fails/returns
-      // nothing (e.g. no connectivity), so the route never just disappears.
-      if (routePoints.isEmpty) {
-        print('Road route unavailable — using straight-line fallback.');
-        routePoints = [clinicianLatLng, nearestLatLng];
-      } else {
-        print('Road route loaded: ${routePoints.length} points.');
+      // Road geometry for the native map's polyline (straight lines if the
+      // router is unreachable).
+      final waypoints = [
+        start,
+        for (final v in order) LatLng(v.latitude, v.longitude),
+      ];
+      var routePoints = await _getRoadRoute(waypoints);
+      // Straight lines between the stops when the road route is missing or
+      // does not start and end where the route does.
+      if (routePoints.isEmpty ||
+          _distanceKm(routePoints.first.latitude, routePoints.first.longitude,
+                  start.latitude, start.longitude) > 5 ||
+          _distanceKm(routePoints.last.latitude, routePoints.last.longitude,
+                  waypoints.last.latitude, waypoints.last.longitude) > 5) {
+        routePoints = waypoints;
       }
 
-      // Rebuild markers so the nearest-visit pin is visually highlighted
-      // (bigger pin + gold ring — see _buildNumberedMarker).
-      final highlightedMarkers = await _buildMarkers(
-        data,
-        highlightVisitId: nearestVisit.visitId,
-      );
+      final routeMarkers = await _buildRouteMarkers(data, order);
 
       if (!mounted) return;
       setState(() {
-        _markers = highlightedMarkers;
-        _routeDestinationVisitId = nearestVisit.visitId;
+        _markers = routeMarkers;
+        _routeOrder = order;
+        _routePlan = plan;
+        _routeDestinationVisitId = order.first.visitId;
+        _routeBounds = _boundsOf(waypoints);
+        // Google-style route: a dark casing under a bright blue line.
         _polylines = {
+          Polyline(
+            polylineId: const PolylineId('optimised_route_casing'),
+            points: routePoints,
+            color: const Color(0xFF0B57D0),
+            width: 9,
+            zIndex: 1,
+            geodesic: false,
+          ),
           Polyline(
             polylineId: const PolylineId('optimised_route'),
             points: routePoints,
-            color: const Color(0xFFE53935),
+            color: EmrMapMarkers.routeBlue,
             width: 6,
-            visible: true,
-            zIndex: 1,
+            zIndex: 2,
             geodesic: false,
           ),
         };
         _routeVersion++;
-        // Switch to the embedded Directions view now — this is the one
-        // guaranteed-to-render road route (see _buildEmbeddedDirections()).
-        _showEmbeddedRoute = true;
-        _embedLoading = true; // cleared once the iframe's onLoad fires below
+        // The route is drawn on the native map itself, with every patient
+        // on it (photo, stop number, name and time), not in Google's
+        // embedded Directions view, which cannot show them.
+        _showEmbeddedRoute = false;
+        _embedLoading = false;
       });
-
-      // Camera intentionally left as-is here — keep the canonical
-      // clinician-centered position set in _loadMapData(), no re-animate.
-
-      final d = _distanceKm(clinicianLatLng.latitude, clinicianLatLng.longitude,
-          nearestVisit.latitude, nearestVisit.longitude);
-      print(
-          'Optimized route → nearest visit: ${nearestVisit.patientName} '
-              '(visitId: ${nearestVisit.visitId}, marker #${nearestVisit.visitNumber}) '
-              '— ${d.toStringAsFixed(2)} km');
+      debugPrint('Optimised route (${plan.optimal ? 'A*' : '2-opt'}, '
+          '${plan.expanded} states): '
+          '${order.map((v) => '#${v.visitNumber}').join(' → ')} '
+          '— ${plan.miles.toStringAsFixed(1)} mi');
     } finally {
       if (mounted) setState(() => _optimising = false);
     }
@@ -625,10 +647,13 @@ class _MapViewState extends State<MapView> {
     if (!_showEmbeddedRoute) return null;
     if (_mapData == null || _mapData!.visits.isEmpty) return null;
     final data = _mapData!;
-    final nearestVisit = _nearestVisit(data);
+    final stops = _routeOrder.isNotEmpty ? _routeOrder : [_nearestVisit(data)];
 
     final origin = '${data.clinician.latitude},${data.clinician.longitude}';
-    final destination = _routeLocationFor(nearestVisit);
+    final destination = _routeLocationFor(stops.last);
+    // Every stop before the last, in the optimised order.
+    final waypoints =
+        stops.sublist(0, stops.length - 1).map(_routeLocationFor).join('|');
 
     final viewId = 'route_embed_$_routeVersion';
 
@@ -641,6 +666,7 @@ class _MapViewState extends State<MapView> {
           'key': AppConfig.googleApiKey,
           'origin': origin,
           'destination': destination,
+          if (waypoints.isNotEmpty) 'waypoints': waypoints,
           'mode': 'driving',
         },
       ).toString();
@@ -751,9 +777,109 @@ class _MapViewState extends State<MapView> {
     return markers;
   }
 
+  /// The optimised route's markers: the clinician's start ("S") and every
+  /// patient in route order (1, 2, 3 …), each with photo, name and visit
+  /// time drawn next to it on the map. Tapping a patient opens the visit.
+  Future<Set<Marker>> _buildRouteMarkers(
+      ClinicianVisitsMapData data, List<VisitMapData> order) async {
+    final clinician = data.clinician;
+    final start = await EmrMapMarkers.routeStopIcon(
+      photoUrl: clinician.imageUrl,
+      name: clinician.name,
+      detail: 'Start',
+      order: 0,
+      ring: EmrMapMarkers.routeBlue,
+    );
+    final markers = <Marker>{
+      Marker(
+        markerId: const MarkerId('clinician'),
+        position: LatLng(clinician.latitude, clinician.longitude),
+        icon: start.icon,
+        anchor: start.anchor,
+        zIndexInt: 3,
+      ),
+    };
+    final seen = <String, int>{};
+    for (var i = 0; i < order.length; i++) {
+      final v = order[i];
+      final posKey = '${v.latitude},${v.longitude}';
+      final index = seen[posKey] ?? 0;
+      seen[posKey] = index + 1;
+      final stop = await EmrMapMarkers.routeStopIcon(
+        photoUrl: v.patientImageUrl,
+        name: v.patientName,
+        detail: 'Visit #${v.visitNumber} · ${_fmtTime(v.visitDateTimeFrom)}',
+        order: i + 1,
+        ring: _statusColor(v.visitStatus),
+      );
+      markers.add(Marker(
+        markerId: MarkerId('visit_${v.visitId}'),
+        position: EmrMapMarkers.fanOut(v.latitude, v.longitude, index),
+        icon: stop.icon,
+        anchor: stop.anchor,
+        zIndexInt: 4 + order.length - i,
+        infoWindow:
+            InfoWindow(title: '${i + 1}. ${v.patientName}', snippet: v.address),
+        onTap: () => _openVisitDetails(v.visitId),
+      ));
+    }
+    return markers;
+  }
+
+  LatLngBounds? _boundsOf(List<LatLng> points) {
+    final ok =
+        points.where((p) => p.latitude != 0 || p.longitude != 0).toList();
+    if (ok.isEmpty) return null;
+    var s = ok.first.latitude, n = s, w = ok.first.longitude, e = w;
+    for (final p in ok) {
+      s = Math.min(s, p.latitude);
+      n = Math.max(n, p.latitude);
+      w = Math.min(w, p.longitude);
+      e = Math.max(e, p.longitude);
+    }
+    return LatLngBounds(southwest: LatLng(s, w), northeast: LatLng(n, e));
+  }
+
   // Draws a numbered circular marker. When `isHighlighted` is true (the
   // nearest-visit destination for "Optimise Routes"), the marker is drawn
   // larger with an outer gold ring so it stands out from the rest.
+
+  /// "Today's best route · 8 patients · 22.4 mi": the route itself, with
+  /// every patient on it, is drawn on the map (see _buildRouteMarkers).
+  Widget _routeSummary() {
+    final plan = _routePlan!;
+    return Tooltip(
+      message: plan.optimal
+          ? "Shortest order for all of today's visits (A* search, straight-line distance)"
+          : 'Near-shortest order (nearest stop + 2-opt) for a long day',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18), blurRadius: 6),
+          ],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.alt_route, size: 16, color: EmrMapMarkers.routeBlue),
+          const SizedBox(width: 6),
+          const Text("Today's best route",
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: EmrMapMarkers.routeBlue)),
+          const SizedBox(width: 8),
+          Text(
+            '${_routeOrder.length} patient${_routeOrder.length == 1 ? '' : 's'}'
+            ' · ${plan.miles.toStringAsFixed(1)} mi',
+            style: const TextStyle(fontSize: 11.5, color: Colors.black54),
+          ),
+        ]),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -1046,7 +1172,15 @@ class _MapViewState extends State<MapView> {
                                             initialCameraPosition: camInit,
                                             onMapCreated: (ctrl) {
                                               _mapController = ctrl;
-                                              if (_mapData != null) {
+                                              final bounds = _routeBounds;
+                                              if (bounds != null) {
+                                                // Let the map lay out first.
+                                                Future.delayed(
+                                                    const Duration(milliseconds: 300),
+                                                    () => ctrl.animateCamera(
+                                                        CameraUpdate.newLatLngBounds(
+                                                            bounds, 70)));
+                                              } else if (_mapData != null) {
                                                 ctrl.animateCamera(
                                                     CameraUpdate.newCameraPosition(
                                                         camInit));
@@ -1075,6 +1209,14 @@ class _MapViewState extends State<MapView> {
                                                 kind: EmrSkeleton.block,
                                                 padding: EdgeInsets.zero),
                                           ),
+                                        ),
+                                      if (_routeOrder.isNotEmpty &&
+                                          _routePlan != null &&
+                                          !_embedLoading)
+                                        Positioned(
+                                          top: 12,
+                                          left: 12,
+                                          child: _routeSummary(),
                                         ),
                                       if (_hasRoutableVisits)
                                         Positioned(
