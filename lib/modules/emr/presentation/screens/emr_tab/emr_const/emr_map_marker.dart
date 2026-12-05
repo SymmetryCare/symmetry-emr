@@ -180,6 +180,154 @@ class EmrMapMarkers {
     return BitmapDescriptor.defaultMarker;
   }
 
+  static final Map<String, ({BitmapDescriptor icon, Offset anchor})>
+      _stopIcons = {};
+
+  /// A stop of the optimised route, drawn on the map itself: the photo with
+  /// its status ring, the stop's place in the route ([order], 1 = first; 0
+  /// = the clinician's start, shown as "S") in a blue badge, and a white card
+  /// to its right with [name] and [detail] ("Visit #2 · 8:04 AM"). [anchor]
+  /// is the photo's centre, so the photo sits exactly on the route.
+  static Future<({BitmapDescriptor icon, Offset anchor})> routeStopIcon({
+    required String? photoUrl,
+    required String name,
+    required String detail,
+    required int order,
+    required Color ring,
+  }) async {
+    final key =
+        '${photoUrl == null ? '' : _photoKey(photoUrl)}|$name|$detail|$order|${ring.toARGB32()}';
+    final cached = _stopIcons[key];
+    if (cached != null) return cached;
+    final bytes = await _photo(photoUrl);
+    return _stopIcons[key] = await _drawStop(bytes, name, detail, order, ring);
+  }
+
+  static const Color routeBlue = Color(0xFF1A73E8);
+
+  static Future<({BitmapDescriptor icon, Offset anchor})> _drawStop(
+      Uint8List? photo,
+      String name,
+      String detail,
+      int order,
+      Color ring) async {
+    const double d = 46, r = d / 2, margin = 8, gap = 6, padX = 9, padY = 6;
+    TextPainter text(String s, double size, FontWeight weight, Color color) =>
+        TextPainter(
+          text: TextSpan(
+              text: s,
+              style: TextStyle(
+                  fontSize: size,
+                  fontWeight: weight,
+                  color: color,
+                  height: 1.15)),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          ellipsis: '…',
+        )..layout(maxWidth: 150);
+    final title = text(name, 13, FontWeight.w700, const Color(0xFF1F2937));
+    final sub = text(detail, 11, FontWeight.w500, const Color(0xFF6B7280));
+    final cardW = math.max(title.width, sub.width) + padX * 2;
+    final cardH = title.height + sub.height + padY * 2;
+    const center = Offset(margin + r, margin + r);
+    final cardLeft = center.dx + r + gap;
+    final w = (cardLeft + cardW + margin).ceilToDouble();
+    final h = (math.max(d, cardH) + margin * 2).ceilToDouble();
+    final anchor = Offset(center.dx / w, center.dy / h);
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      final shadow = Paint()
+        ..color = Colors.black.withValues(alpha: 0.3)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
+
+      // name card
+      final card = RRect.fromRectAndRadius(
+          Rect.fromLTWH(cardLeft, center.dy - cardH / 2, cardW, cardH),
+          const Radius.circular(8));
+      canvas.drawRRect(card.shift(const Offset(0, 1.5)), shadow);
+      canvas.drawRRect(card, Paint()..color = Colors.white);
+      canvas.drawRRect(
+          RRect.fromRectAndCorners(
+              Rect.fromLTWH(card.left, card.top, 3.5, cardH),
+              topLeft: const Radius.circular(8),
+              bottomLeft: const Radius.circular(8)),
+          Paint()..color = ring);
+      title.paint(canvas, Offset(card.left + padX, card.top + padY));
+      sub.paint(
+          canvas, Offset(card.left + padX, card.top + padY + title.height));
+
+      // photo
+      canvas.drawCircle(center.translate(0, 2), r - 1, shadow);
+      final circle = Rect.fromCircle(center: center, radius: r - 2);
+      canvas.save();
+      canvas.clipPath(Path()..addOval(circle));
+      ui.Image? image;
+      if (photo != null) {
+        try {
+          final codec = await ui.instantiateImageCodec(photo,
+              targetWidth: d.toInt(), targetHeight: d.toInt());
+          image = (await codec.getNextFrame()).image;
+        } catch (_) {}
+      }
+      if (image != null) {
+        paintImage(
+            canvas: canvas, rect: circle, image: image, fit: BoxFit.cover);
+      } else {
+        canvas.drawRect(circle, Paint()..color = Colors.white);
+        canvas.drawRect(circle, Paint()..color = ring.withValues(alpha: 0.18));
+        final tp = TextPainter(
+          text: TextSpan(
+              text: _initials(name),
+              style: TextStyle(
+                  color: ring,
+                  fontSize: d * 0.34,
+                  fontWeight: FontWeight.w700)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas,
+            Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
+      }
+      canvas.restore();
+      canvas.drawCircle(
+          center,
+          r - 2,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = ring);
+
+      // route order badge (top-left of the photo)
+      const double br = 10;
+      final badge = Offset(center.dx - r * 0.72, center.dy - r * 0.72);
+      canvas.drawCircle(badge, br + 2, Paint()..color = Colors.white);
+      canvas.drawCircle(badge, br, Paint()..color = routeBlue);
+      final num = TextPainter(
+        text: TextSpan(
+            text: order == 0 ? 'S' : '$order',
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                height: 1.0)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      num.paint(
+          canvas, Offset(badge.dx - num.width / 2, badge.dy - num.height / 2));
+
+      final img = await recorder.endRecording().toImage(w.toInt(), h.toInt());
+      final png = await img.toByteData(format: ui.ImageByteFormat.png);
+      if (png != null)
+        return (
+          icon: BitmapDescriptor.bytes(png.buffer.asUint8List()),
+          anchor: anchor
+        );
+    } catch (e) {
+      debugPrint('EMR route stop icon failed: $e');
+    }
+    return (icon: BitmapDescriptor.defaultMarker, anchor: const Offset(0.5, 1));
+  }
+
   /// Visits at the same address would hide each other; this fans them out in a
   /// small spiral (about 25 m a step), as RIS Live View does with its jitter.
   /// Returns the position to draw the n-th visit at [lat],[lng].

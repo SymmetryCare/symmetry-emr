@@ -101,6 +101,9 @@ class _MapViewState extends State<MapView> {
   List<VisitMapData> _routeOrder = const [];
   RoutePlan? _routePlan;
 
+  /// The optimised route's extent; the map zooms to it when it is drawn.
+  LatLngBounds? _routeBounds;
+
   // google_maps_flutter_web doesn't reliably repaint polylines added AFTER
   // the map is first built (markers update fine, polylines don't) — so we
   // force a full GoogleMap remount whenever the route changes by bumping
@@ -272,6 +275,7 @@ class _MapViewState extends State<MapView> {
         _routeDestinationVisitId = null;
         _routeOrder = const [];
         _routePlan = null;
+        _routeBounds = null;
         _loadingMap = false;
       });
     } else {
@@ -356,6 +360,7 @@ class _MapViewState extends State<MapView> {
         _routeDestinationVisitId = null; // clear stale nearest-stop highlight on reload
         _routeOrder = const [];
         _routePlan = null;
+        _routeBounds = null;
       });
 
       _mapController?.animateCamera(
@@ -546,9 +551,8 @@ class _MapViewState extends State<MapView> {
 
   // ── Optimise Routes: the shortest order to drive ALL of the day's visits,
   // from the clinician's start, found with A* (emr_route_planner.dart).
-  // The pins keep their visit numbers; the first stop is highlighted and
-  // the whole chain (Start → patient → patient …, with photos) is shown
-  // over the map ("Today's best route").
+  // The blue road route is drawn on the map with every patient on it, in
+  // route order (photo, stop number, name, visit number and time).
   Future<void> _optimiseRoutes() async {
     if (_mapData == null || _mapData!.visits.isEmpty) return;
     setState(() => _optimising = true);
@@ -583,33 +587,40 @@ class _MapViewState extends State<MapView> {
       var routePoints = await _getRoadRoute(waypoints);
       if (routePoints.isEmpty) routePoints = waypoints;
 
-      final highlightedMarkers = await _buildMarkers(
-        data,
-        highlightVisitId: order.first.visitId,
-      );
+      final routeMarkers = await _buildRouteMarkers(data, order);
 
       if (!mounted) return;
       setState(() {
-        _markers = highlightedMarkers;
+        _markers = routeMarkers;
         _routeOrder = order;
         _routePlan = plan;
         _routeDestinationVisitId = order.first.visitId;
+        _routeBounds = _boundsOf([...routePoints, ...waypoints]);
+        // Google-style route: a dark casing under a bright blue line.
         _polylines = {
+          Polyline(
+            polylineId: const PolylineId('optimised_route_casing'),
+            points: routePoints,
+            color: const Color(0xFF0B57D0),
+            width: 9,
+            zIndex: 1,
+            geodesic: false,
+          ),
           Polyline(
             polylineId: const PolylineId('optimised_route'),
             points: routePoints,
-            color: const Color(0xFFE53935),
+            color: EmrMapMarkers.routeBlue,
             width: 6,
-            visible: true,
-            zIndex: 1,
+            zIndex: 2,
             geodesic: false,
           ),
         };
         _routeVersion++;
-        // The embedded Directions view draws the real road route through
-        // every stop in this order (see _buildEmbeddedDirections()).
-        _showEmbeddedRoute = true;
-        _embedLoading = true; // cleared once the iframe's onLoad fires
+        // The route is drawn on the native map itself, with every patient
+        // on it (photo, stop number, name and time), not in Google's
+        // embedded Directions view, which cannot show them.
+        _showEmbeddedRoute = false;
+        _embedLoading = false;
       });
       debugPrint('Optimised route (${plan.optimal ? 'A*' : '2-opt'}, '
           '${plan.expanded} states): '
@@ -756,134 +767,109 @@ class _MapViewState extends State<MapView> {
     return markers;
   }
 
+  /// The optimised route's markers: the clinician's start ("S") and every
+  /// patient in route order (1, 2, 3 …), each with photo, name and visit
+  /// time drawn next to it on the map. Tapping a patient opens the visit.
+  Future<Set<Marker>> _buildRouteMarkers(
+      ClinicianVisitsMapData data, List<VisitMapData> order) async {
+    final clinician = data.clinician;
+    final start = await EmrMapMarkers.routeStopIcon(
+      photoUrl: clinician.imageUrl,
+      name: clinician.name,
+      detail: 'Start',
+      order: 0,
+      ring: EmrMapMarkers.routeBlue,
+    );
+    final markers = <Marker>{
+      Marker(
+        markerId: const MarkerId('clinician'),
+        position: LatLng(clinician.latitude, clinician.longitude),
+        icon: start.icon,
+        anchor: start.anchor,
+        zIndexInt: 3,
+      ),
+    };
+    final seen = <String, int>{};
+    for (var i = 0; i < order.length; i++) {
+      final v = order[i];
+      final posKey = '${v.latitude},${v.longitude}';
+      final index = seen[posKey] ?? 0;
+      seen[posKey] = index + 1;
+      final stop = await EmrMapMarkers.routeStopIcon(
+        photoUrl: v.patientImageUrl,
+        name: v.patientName,
+        detail: 'Visit #${v.visitNumber} · ${_fmtTime(v.visitDateTimeFrom)}',
+        order: i + 1,
+        ring: _statusColor(v.visitStatus),
+      );
+      markers.add(Marker(
+        markerId: MarkerId('visit_${v.visitId}'),
+        position: EmrMapMarkers.fanOut(v.latitude, v.longitude, index),
+        icon: stop.icon,
+        anchor: stop.anchor,
+        zIndexInt: 4 + order.length - i,
+        infoWindow:
+            InfoWindow(title: '${i + 1}. ${v.patientName}', snippet: v.address),
+        onTap: () => _openVisitDetails(v.visitId),
+      ));
+    }
+    return markers;
+  }
+
+  LatLngBounds? _boundsOf(List<LatLng> points) {
+    final ok =
+        points.where((p) => p.latitude != 0 || p.longitude != 0).toList();
+    if (ok.isEmpty) return null;
+    var s = ok.first.latitude, n = s, w = ok.first.longitude, e = w;
+    for (final p in ok) {
+      s = Math.min(s, p.latitude);
+      n = Math.max(n, p.latitude);
+      w = Math.min(w, p.longitude);
+      e = Math.max(e, p.longitude);
+    }
+    return LatLngBounds(southwest: LatLng(s, w), northeast: LatLng(n, e));
+  }
+
   // Draws a numbered circular marker. When `isHighlighted` is true (the
   // nearest-visit destination for "Optimise Routes"), the marker is drawn
   // larger with an outer gold ring so it stands out from the rest.
 
-  /// "Today's best route": the whole day as one chain, Start (the
-  /// clinician) → patient → patient …, each with photo, name, visit number
-  /// and time, and the route's length. A patient opens their visit.
+  /// "Today's best route · 8 patients · 22.4 mi": the route itself, with
+  /// every patient on it, is drawn on the map (see _buildRouteMarkers).
   Widget _routeSummary() {
     final plan = _routePlan!;
-    final clinician = _mapData?.clinician;
-    final arrow = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Icon(Icons.arrow_forward_rounded,
-          size: 18, color: ColorManager.blueprime),
-    );
-    return Container(
-      constraints: const BoxConstraints(maxHeight: 190),
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.96),
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 8),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Icon(Icons.alt_route, size: 16, color: ColorManager.blueprime),
-            const SizedBox(width: 6),
-            Text("Today's best route",
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: ColorManager.blueprime)),
-            const SizedBox(width: 10),
-            Tooltip(
-              message: plan.optimal
-                  ? 'Shortest order for all of today\'s visits (A* search, straight-line distance)'
-                  : 'Near-shortest order (nearest stop + 2-opt) for a long day',
-              child: Text(
-                '${_routeOrder.length} patient${_routeOrder.length == 1 ? '' : 's'}'
-                ' · ${plan.miles.toStringAsFixed(1)} mi',
-                style: const TextStyle(fontSize: 11.5, color: Colors.black54),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 8),
-          Flexible(
-            child: SingleChildScrollView(
-              child: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: 8,
-                children: [
-                  _routeStop(
-                    photo: clinician?.imageUrl,
-                    name: clinician?.name ?? 'Start',
-                    detail: 'Start',
-                    ring: Colors.grey.shade500,
-                  ),
-                  for (final v in _routeOrder) ...[
-                    arrow,
-                    _routeStop(
-                      photo: v.patientImageUrl,
-                      name: v.patientName,
-                      detail:
-                          'Visit #${v.visitNumber} · ${_fmtTime(v.visitDateTimeFrom)}',
-                      ring: _statusColor(v.visitStatus),
-                      onTap: () => _openVisitDetails(v.visitId),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+    return Tooltip(
+      message: plan.optimal
+          ? "Shortest order for all of today's visits (A* search, straight-line distance)"
+          : 'Near-shortest order (nearest stop + 2-opt) for a long day',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18), blurRadius: 6),
+          ],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.alt_route, size: 16, color: EmrMapMarkers.routeBlue),
+          const SizedBox(width: 6),
+          const Text("Today's best route",
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: EmrMapMarkers.routeBlue)),
+          const SizedBox(width: 8),
+          Text(
+            '${_routeOrder.length} patient${_routeOrder.length == 1 ? '' : 's'}'
+            ' · ${plan.miles.toStringAsFixed(1)} mi',
+            style: const TextStyle(fontSize: 11.5, color: Colors.black54),
           ),
-        ],
+        ]),
       ),
     );
   }
-
-  /// One stop of the chain: photo (ring in the visit's status colour),
-  /// name and visit number / time.
-  Widget _routeStop({
-    required String? photo,
-    required String name,
-    required String detail,
-    required Color ring,
-    VoidCallback? onTap,
-  }) =>
-      InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ring, width: 2),
-              ),
-              child: EmrAvatar(url: photo, name: name, radius: 15),
-            ),
-            const SizedBox(width: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 130),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w600)),
-                  Text(detail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          const TextStyle(fontSize: 10.5, color: Colors.black54)),
-                ],
-              ),
-            ),
-          ]),
-        ),
-      );
 
   @override
   void dispose() {
@@ -1176,7 +1162,15 @@ class _MapViewState extends State<MapView> {
                                             initialCameraPosition: camInit,
                                             onMapCreated: (ctrl) {
                                               _mapController = ctrl;
-                                              if (_mapData != null) {
+                                              final bounds = _routeBounds;
+                                              if (bounds != null) {
+                                                // Let the map lay out first.
+                                                Future.delayed(
+                                                    const Duration(milliseconds: 300),
+                                                    () => ctrl.animateCamera(
+                                                        CameraUpdate.newLatLngBounds(
+                                                            bounds, 70)));
+                                              } else if (_mapData != null) {
                                                 ctrl.animateCamera(
                                                     CameraUpdate.newCameraPosition(
                                                         camInit));
@@ -1212,7 +1206,6 @@ class _MapViewState extends State<MapView> {
                                         Positioned(
                                           top: 12,
                                           left: 12,
-                                          right: 12,
                                           child: _routeSummary(),
                                         ),
                                       if (_hasRoutableVisits)
