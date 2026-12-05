@@ -42,7 +42,7 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
         _selectedTime = TimeOfDay(hour: dt.hour, minute: dt.minute);
         final dd = dt.day.toString().padLeft(2, '0');
         final mm = dt.month.toString().padLeft(2, '0');
-        _dateCtrl.text = '$dd/$mm/${dt.year}';
+        _dateCtrl.text = '$mm/$dd/${dt.year}';
       } catch (_) {}
     }
   }
@@ -152,7 +152,7 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
         _selectedDate = d;
         final dd = d.day.toString().padLeft(2, '0');
         final mm = d.month.toString().padLeft(2, '0');
-        _dateCtrl.text = '$dd/$mm/${d.year}';
+        _dateCtrl.text = '$mm/$dd/${d.year}';
       });
     }
   }
@@ -271,7 +271,7 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
                   child: Text(
                     _dateCtrl.text.isNotEmpty
                         ? _dateCtrl.text
-                        : '02/12/2026',
+                        : '12/02/2026',
                     style: TextStyle(
                       fontSize: 13,
                       color: _dateCtrl.text.isNotEmpty
@@ -298,34 +298,9 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
         FutureBuilder<List<VisitListData>>(
           future: _visitListFuture,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return Container(
-                width: double.infinity,
-                height: 35,
-                padding:
-                const EdgeInsets.only(bottom: 3, top: 5, left: 12),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _selectedVisitType ??
-                          widget.visit.visitTypeName ??
-                          'Select',
-                      style: const TextStyle(
-                          fontSize: 13, color: Colors.black87),
-                    ),
-                    const Icon(Icons.arrow_drop_down_sharp,
-                        color: Colors.grey),
-                  ],
-                ),
-              );
-            }
-            final List<VisitListData> list = snapshot.data ?? [];
-            if (list.isEmpty) {
+            final List<VisitListData> list = snapshot.data ?? const [];
+            if (list.isEmpty &&
+                snapshot.connectionState != ConnectionState.waiting) {
               return const SizedBox(
                 height: 35,
                 child: Center(

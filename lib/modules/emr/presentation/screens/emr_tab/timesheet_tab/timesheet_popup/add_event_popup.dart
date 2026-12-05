@@ -258,7 +258,7 @@ class _AddEventPopupState extends State<AddEventPopup> {
                           child: EmrTextField(
                             height: 35,
                             controller: _dateCtrl,
-                            hintText: 'yyyy/mm/dd',
+                            hintText: 'MM/DD/YYYY',
                             suffixIcon: Icon(
                               Icons.calendar_month_outlined,
                               size: 16,
