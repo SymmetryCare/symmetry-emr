@@ -13,6 +13,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_cons
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 
 import 'authorization_status_table.dart';
+import 'late_doc_visit_note.dart';
 import 'late_documentation_view.dart';
 
 export 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
@@ -83,6 +84,15 @@ class _SummaryPopupState extends State<SummaryPopup> {
     final nav = context.read<EMRNavigationController>();
     nav.passVisitId(id: id);
     nav.openVisit();
+  }
+
+  /// Late / Pending Documentation row: opens the visit note over this popup,
+  /// so Back returns to the list.
+  void _openLateNote(int id, List<SummaryVisit> visits, List<AssignedPatientData>? patients) {
+    final visit = visits.where((v) => v.visitId == id).firstOrNull;
+    if (visit == null) return;
+    final patient = patients?.where((p) => p.patientId == visit.patientId).firstOrNull;
+    openLateDocumentationNote(context, visit: visit, patient: patient);
   }
 
   /// Opens the patient the way the Patients tab does (needs the patient's
@@ -181,7 +191,9 @@ class _SummaryPopupState extends State<SummaryPopup> {
             visits: s.late,
             patients: snapshot.data ?? const [],
             loadPendingVisits: (date) => getPendingVisitsPopup(context, date),
-            onOpenVisit: _openVisit,
+            // Opens the visit note, not Visit Details (static form for now,
+            // see TODO(backend) in late_doc_visit_note.dart).
+            onOpenVisit: (id) => _openLateNote(id, s.late, snapshot.data),
             dueLabel: _dueText,
           ),
         );
@@ -192,7 +204,8 @@ class _SummaryPopupState extends State<SummaryPopup> {
             visits: s.pending,
             patients: snapshot.data ?? const [],
             loadPendingVisits: (date) => getPendingVisitsPopup(context, date),
-            onOpenVisit: _openVisit,
+            // Same as Late Documentation: the visit note, not Visit Details.
+            onOpenVisit: (id) => _openLateNote(id, s.pending, snapshot.data),
             dueLabel: _dueText,
           ),
         );
