@@ -74,7 +74,10 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    PatientCalendarPopup.useSamplePhotos = false;
+    await _loadFonts();
+  });
 
   testWidgets('opens on Month; Week and Day show each visit discipline',
       (tester) async {

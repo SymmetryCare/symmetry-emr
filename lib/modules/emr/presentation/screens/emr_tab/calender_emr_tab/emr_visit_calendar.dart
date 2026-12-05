@@ -41,8 +41,9 @@ class EmrCalVisit {
   EmrCalVisit._(this.raw, this.visitId, this.patientName, this.photoUrl, this.type, this.discipline, this.disciplineColor, this.diagnosis, this.start, this.end,
       this.status);
 
-  /// Null when the visit has no readable start.
-  static EmrCalVisit? from(ClinicianCalendarVisitData v) {
+  /// Null when the visit has no readable start. [withDiscipline] false
+  /// leaves the discipline out (no badge is drawn for it).
+  static EmrCalVisit? from(ClinicianCalendarVisitData v, {bool withDiscipline = true}) {
     final start = ClinicTime.parse(v.visiteDateTimeFrom);
     if (start == null) return null;
     var end = ClinicTime.parse(v.visitDateTimeTo) ?? start.add(const Duration(hours: 1));
@@ -53,7 +54,7 @@ class EmrCalVisit {
       v.patientName ?? '',
       v.patientImgUrl ?? '',
       v.visitTypeName ?? '',
-      (v.discipline ?? '').trim(),
+      withDiscipline ? (v.discipline ?? '').trim() : '',
       emrDisciplineColor(v.disciplineColor),
       v.primaryDiagnosis ?? '',
       start,
@@ -106,6 +107,15 @@ class EmrVisitCalendar extends StatefulWidget {
   /// to reload).
   final bool showRefresh;
 
+  /// False hides the discipline badges: the clinician's own Calendar, where
+  /// every visit is the clinician's discipline.
+  final bool showDiscipline;
+
+  /// Grid height of a minute: 1.6 (1 hour = 96 px) by default; the Calendar
+  /// tab uses 2.0 so its one-hour cards fit the photo, three lines and the
+  /// visit type.
+  final double heightPerMinute;
+
   const EmrVisitCalendar({
     super.key,
     required this.visits,
@@ -117,6 +127,8 @@ class EmrVisitCalendar extends StatefulWidget {
     this.onRefresh,
     this.loading = false,
     this.showRefresh = true,
+    this.showDiscipline = true,
+    this.heightPerMinute = 1.6,
   });
 
   @override
@@ -133,7 +145,7 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
   late DateTime _day = widget.day;
   double? _anchor;
 
-  static const double _perMinute = 1.6;
+  double get _perMinute => widget.heightPerMinute;
 
   @override
   void initState() {
@@ -144,7 +156,7 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
   @override
   void didUpdateWidget(covariant EmrVisitCalendar old) {
     super.didUpdateWidget(old);
-    if (!identical(old.visits, widget.visits)) _load();
+    if (!identical(old.visits, widget.visits) || old.showDiscipline != widget.showDiscipline) _load();
     final d = DateTime(widget.day.year, widget.day.month, widget.day.day);
     if (d != _day) {
       _day = d;
@@ -155,7 +167,7 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
   void _load() {
     final list = [
       for (final v in widget.visits)
-        if (EmrCalVisit.from(v) case final c?) c
+        if (EmrCalVisit.from(v, withDiscipline: widget.showDiscipline) case final c?) c
     ]..sort((a, b) => a.start.compareTo(b.start));
     final sig = list.map(_signatureOf).join(';');
     if (sig == _signature) return; // the same visits: nothing to redraw
@@ -509,39 +521,53 @@ class _SlotCard extends StatelessWidget {
   }
 
   Widget _singleContent(EmrCalVisit v) {
-    final roomy = height >= 56;
-    // Short slots (e.g. 15-min visits) only have room for the name line:
-    // drop the vertical padding and centre it so the Column can't overflow.
-    final tiny = height < 32;
+    final tooltip = '${v.patientName} · ${_range(v)}${v.type.isNotEmpty ? ' · ${v.type}' : ''}';
+    if (height < 48) return _compactContent(v, tooltip);
+    // Lines are added only while they fit: the card's height less its
+    // margin, border and padding (2 + 2 + 6 + 4), then name 18 and time 16
+    // (always), diagnosis 3 + 16, visit type 5 + 16.
+    var room = height - 14 - 18 - 16;
+    bool fits(double h) {
+      if (room < h) return false;
+      room -= h;
+      return true;
+    }
+
+    final showDiagnosis = fits(19);
+    final showType = showDiagnosis && v.type.isNotEmpty && fits(21);
+    final photo = width >= 110;
     return Tooltip(
-      message: '${v.patientName} · ${_range(v)}${v.type.isNotEmpty ? ' · ${v.type}' : ''}',
+      message: tooltip,
       waitDuration: const Duration(milliseconds: 400),
       child: _Tap(
         onTap: () => onOpen(v),
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(width: 4, color: v.color),
+          if (photo)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(7, 7, 0, 0),
+              child: Align(
+                alignment: Alignment.topCenter,
+                // A little smaller in narrow columns, so the time fits.
+                child: EmrAvatar(url: v.photoUrl, name: v.patientName, radius: width < 180 ? 12 : 15, color: v.color),
+              ),
+            ),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(6, tiny ? 0 : 4, 6, tiny ? 0 : 4),
-              child: Column(
-                  mainAxisAlignment: tiny ? MainAxisAlignment.center : MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+              padding: EdgeInsets.fromLTRB(photo ? 7 : 6, 6, 6, 4),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  if (v.discipline.isNotEmpty && !roomy) ...[_Badge(v.discipline, v.disciplineColor), const SizedBox(width: 4)],
+                  if (v.discipline.isNotEmpty && !showDiagnosis) ...[_Badge(v.discipline, v.disciplineColor), const SizedBox(width: 4)],
                   Expanded(
                     child: Text(v.patientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12.5, FontWeight.w700)),
                   ),
-                  if (width > 170) ...[
-                    const SizedBox(width: 4),
-                    Text(emrCompactRange(v.start, v.end), maxLines: 1, style: _t(10.5, FontWeight.w500, EmrC.ink3)),
-                  ],
                   const SizedBox(width: 5),
                   _Dot(8, v.color),
                 ]),
-                if ((roomy || height >= 36) && width <= 170)
-                  Text(_range(v), maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11, FontWeight.w500, EmrC.ink3)),
-                if (roomy) ...[
+                // Compact ("10:30–11:30 AM") so it fits narrow columns too.
+                Text(emrCompactRange(v.start, v.end),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11, FontWeight.w500, EmrC.ink3)),
+                if (showDiagnosis) ...[
                   const SizedBox(height: 3),
                   Row(children: [
                     if (v.discipline.isNotEmpty) _Badge(v.discipline, v.disciplineColor),
@@ -552,6 +578,10 @@ class _SlotCard extends StatelessWidget {
                     ),
                   ]),
                 ],
+                if (showType) ...[
+                  const SizedBox(height: 5),
+                  _TypeTag(v.type, v.tagColor),
+                ],
               ]),
             ),
           ),
@@ -559,6 +589,65 @@ class _SlotCard extends StatelessWidget {
       ),
     );
   }
+
+  /// A short card (e.g. a 15-min visit): small photo, then the name with the
+  /// time under it, both tight so they fit 26 px. Shorter still (under 28 px
+  /// of slot), one line: the name with the start time after it.
+  Widget _compactContent(EmrCalVisit v, String tooltip) {
+    final twoLines = height >= 28;
+    final name = _t(12, FontWeight.w700).copyWith(height: 1.15);
+    final time = _t(10, FontWeight.w500, EmrC.ink3).copyWith(height: 1.15);
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 400),
+      child: _Tap(
+        onTap: () => onOpen(v),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(width: 4, color: v.color),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(children: [
+                // One line holds name, time and maybe a badge: the photo
+                // only with room to spare, so the name stays readable.
+                if (twoLines ? width >= 90 : width >= 240) ...[
+                  EmrAvatar(url: v.photoUrl, name: v.patientName, radius: height >= 40 ? 13 : 11, color: v.color),
+                  const SizedBox(width: 5),
+                ],
+                if (v.discipline.isNotEmpty) ...[_Badge(v.discipline, v.disciplineColor), const SizedBox(width: 4)],
+                Expanded(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(v.patientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: name),
+                    if (twoLines) Text(emrCompactRange(v.start, v.end), maxLines: 1, overflow: TextOverflow.ellipsis, style: time),
+                  ]),
+                ),
+                if (!twoLines) ...[
+                  const SizedBox(width: 4),
+                  Text(_time(v.start), maxLines: 1, style: time),
+                ],
+                const SizedBox(width: 5),
+                _Dot(8, v.color),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The visit type ("Revisit", "SOC"...) as a soft tag.
+class _TypeTag extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _TypeTag(this.text, this.color);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(color: color.withValues(alpha: .1), borderRadius: BorderRadius.circular(4)),
+        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(10, FontWeight.w700, color)),
+      );
 }
 
 class _Dot extends StatelessWidget {
@@ -601,7 +690,11 @@ class _ManyVisits extends StatefulWidget {
       {required this.visits, required this.height, required this.width, required this.onOpen, required this.onOpenSlot});
 
   static const double header = 22;
-  static const double row = 22;
+
+  /// A row with the name and the time under it; a one-line row (name, start
+  /// time after it) when the card is too short for every visit in two lines.
+  static const double row = 30;
+  static const double oneLineRow = 22;
   static const int rowsPerGroup = 8;
 
   @override
@@ -614,14 +707,17 @@ class _ManyVisitsState extends State<_ManyVisits> {
 
   List<EmrCalVisit> get _visits => widget.visits;
 
+  bool get _twoLines => _ManyVisits.header + 4 + _visits.length * _ManyVisits.row <= widget.height;
+  double get _rowH => _twoLines ? _ManyVisits.row : _ManyVisits.oneLineRow;
+
   int get _shown {
-    final room = ((widget.height - _ManyVisits.header - 4) / _ManyVisits.row).floor().clamp(0, _visits.length);
+    final room = ((widget.height - _ManyVisits.header - 4) / _rowH).floor().clamp(0, _visits.length);
     return room >= _visits.length ? _visits.length : (room - 1).clamp(0, _visits.length);
   }
 
   int? _rowAt(double dy) {
     if (dy < _ManyVisits.header) return null;
-    final i = ((dy - _ManyVisits.header) / _ManyVisits.row).floor();
+    final i = ((dy - _ManyVisits.header) / _rowH).floor();
     return i >= 0 && i < _shown ? i : null;
   }
 
@@ -641,19 +737,32 @@ class _ManyVisitsState extends State<_ManyVisits> {
 
   Widget _row(EmrCalVisit v, bool hovered) {
     final row = SizedBox(
-      height: _ManyVisits.row,
+      height: _rowH,
       child: ColoredBox(
         color: hovered ? const Color(0xfff1f7fc) : Colors.transparent,
         child: Row(children: [
           Container(width: 3, color: v.color),
           const SizedBox(width: 5),
+          if (widget.width > 90) ...[
+            EmrAvatar(url: v.photoUrl, name: v.patientName, radius: 10, color: v.color),
+            const SizedBox(width: 5),
+          ],
           if (v.discipline.isNotEmpty && widget.width > 110) ...[_Badge(v.discipline, v.disciplineColor), const SizedBox(width: 4)],
+          // Every row shows its time: under the name, or after it.
           Expanded(
-            child: Text(v.patientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11.5, FontWeight.w600)),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(v.patientName,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(11.5, FontWeight.w600).copyWith(height: 1.15)),
+              if (_twoLines)
+                Text(emrCompactRange(v.start, v.end),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _t(10, FontWeight.w500, EmrC.ink3).copyWith(height: 1.15)),
+            ]),
           ),
-          if (widget.width > 170) ...[
+          if (!_twoLines) ...[
             const SizedBox(width: 4),
-            Text(emrCompactRange(v.start, v.end), maxLines: 1, style: _t(10.5, FontWeight.w500, EmrC.ink3)),
+            Text(_time(v.start), maxLines: 1, style: _t(10, FontWeight.w500, EmrC.ink3)),
           ],
           const SizedBox(width: 5),
           _Dot(7, v.color),
@@ -706,9 +815,9 @@ class _ManyVisitsState extends State<_ManyVisits> {
           for (var g = 0; g < shown; g += _ManyVisits.rowsPerGroup)
             _Deferred(
               key: ValueKey('${_visits.skip(g).take((shown - g).clamp(0, _ManyVisits.rowsPerGroup)).map(_signatureOf).join(';')}'
-                  '|${widget.width > 110}'),
+                  '|${widget.width > 110}|${widget.width > 90}|$_twoLines'),
               placeholder: SizedBox(
-                height: _ManyVisits.row * (shown - g).clamp(0, _ManyVisits.rowsPerGroup),
+                height: _rowH * (shown - g).clamp(0, _ManyVisits.rowsPerGroup),
                 child: const Padding(
                   padding: EdgeInsets.fromLTRB(8, 6, 24, 6),
                   child: ColoredBox(color: Color(0xfff3f6f9)),

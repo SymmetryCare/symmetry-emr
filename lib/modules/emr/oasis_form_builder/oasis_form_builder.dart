@@ -170,6 +170,12 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     });
   }
 
+  /// patientFormID -1 = the form's built-in questions with no saved record
+  /// behind it (e.g. the dashboard's Supervisory Visit Note). Nothing can be
+  /// saved to the server for it yet, so Save/Submit/Restart skip the API.
+  /// TODO(backend): give these forms a real patient form id.
+  bool get _isLocalForm => widget.patientFormID == -1;
+
   Color? _unresolvedColor(QuestionDataModel question) {
     final hasUnresolved = question.preloadedComments
         .any((c) => c['resolution_status'] == false);
@@ -731,6 +737,17 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                               Navigator.pop(context);
                                             },
                                             onDelete: () async {
+                                              if (_isLocalForm) {
+                                                Navigator.pop(context); // confirm dialog
+                                                Navigator.pop(outerContext, true); // form screen
+                                                showDialog(
+                                                  context: outerContext,
+                                                  builder: (ctx) => const AddSuccessPopup(
+                                                    message: 'Form Submitted Successfully.',
+                                                  ),
+                                                );
+                                                return;
+                                              }
                                               // Save form data before submitting
                                               // ─── Main submit logic ───────────────────────────────────────────────────────
 
@@ -943,6 +960,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                         // const SizedBox(
                         //   width: 20,
                         // ),
+                        if (!_isLocalForm)
                         InkWell(
                           onTap: () async {
                             await showDialog(
@@ -1124,6 +1142,12 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                               ),
                               InkWell(
                                 onTap: () async {
+                                  if (_isLocalForm) {
+                                    LocalNotificationManager.showSuccessNotification(
+                                        context, 'Saved!',
+                                        subtitle: 'Your answers stay on this screen until you submit.');
+                                    return;
+                                  }
                                   final formProvider =
                                       Provider.of<FormBuilderProvider>(context,
                                           listen: false);
@@ -1268,7 +1292,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                   });
                                   print('Pending Comments: $_pendingComments');
                                 });
-                                if (!context.mounted) return;
+                                if (!context.mounted || _isLocalForm) return;
                                 final formProvider = Provider.of<FormBuilderProvider>(
                                     context, listen: false);
                                 await uploadAllImages(context,

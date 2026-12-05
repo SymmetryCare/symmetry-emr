@@ -279,6 +279,10 @@ class _CalendarViewState extends State<CalendarView> {
         onDayChanged: (d) => setState(() => _currentDate = d),
         onOpenVisit: _openVisitDetails,
         onRefresh: widget.onRefresh,
+        // The clinician's own visits: all one discipline, so no badge.
+        showDiscipline: false,
+        // Taller cards: room for the patient photo and visit type.
+        heightPerMinute: 2.0,
       );
     }
 
@@ -641,7 +645,11 @@ class _CalendarViewState extends State<CalendarView> {
                   padding: const EdgeInsets.only(left: 10, bottom: 8),
                   children: [
                     for (final v in dayVisits)
-                      EmrMonthListCard(visit: v, onTap: () => _openVisitDetails(v.visitId ?? 0)),
+                      EmrMonthListCard(
+                        visit: v,
+                        onTap: () => _openVisitDetails(v.visitId ?? 0),
+                        showDiscipline: false,
+                      ),
                   ],
                 ),
               ),

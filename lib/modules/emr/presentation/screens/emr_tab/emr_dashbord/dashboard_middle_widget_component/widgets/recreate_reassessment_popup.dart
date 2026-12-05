@@ -13,6 +13,10 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
+import 'package:symmetry_emr/app/services/token/token_manager.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/chart_patient_referral_data_model.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/patient_form_model.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.dart';
 
 import 'dashboard_summary.dart';
 import 'upcoming_dashboard_visits.dart';
@@ -25,6 +29,10 @@ const _blue = Color(0xFF4BB3DB);
 const _headerFill = Color(0xFFE8F4F8);
 const _divider = Color(0xFFE8E8E8);
 const _assignedPatientsCacheKey = 'pat:assigned:all';
+
+/// Supervisory Note in the OASIS form builder (FormDataSupervisoryNote).
+const kSupervisoryNoteFormId = 76;
+const kSupervisoryNoteSubFormId = 38;
 final _dateFormat = DateFormat('MM/dd/yyyy');
 
 enum _VisitTab {
@@ -202,6 +210,70 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         dueDate: lastAssessment?.add(const Duration(days: 30)),
       ),
     );
+  }
+
+  /// Document icon in Upcoming Supervisory Visits: opens the Supervisory
+  /// Note (form 76) in the OASIS form screen, like every other chart form.
+  ///
+  /// TODO(backend): there is no patient form record for a freestanding
+  /// supervisory note yet, so it opens the form's built-in questions
+  /// (patientFormID -1) and the form screen does not save to the server.
+  Future<void> _openSupervisoryNote(
+    UpcomingVisitRow row,
+    AssignedPatientData? patient,
+  ) async {
+    String first(Iterable<String?> values, bool Function(String) ok) =>
+        values.whereType<String>().firstWhere(ok, orElse: () => '');
+    final name = first([
+      row.patientRecord.patientName,
+      row.visit?.patientName,
+      patient?.patientName,
+    ], (v) => v.isNotEmpty).trim();
+    final space = name.indexOf(' ');
+    final mrn = first([
+      row.patientRecord.mrn,
+      row.visit?.mrn,
+      patient?.mrn?.toString(),
+    ], (v) => v.isNotEmpty && v != '0');
+    final section = PatientSubForm(
+      formID: kSupervisoryNoteFormId,
+      subFormID: kSupervisoryNoteSubFormId,
+      subFormName: 'Skilled Nursing Supervisory Visit',
+      patientFormID: -1,
+      fillStatus: false,
+      commentCount: 0,
+    );
+    final role = await TokenManager.getRole();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => OasisFormMapper(
+        appBarString: 'Dashboard',
+        userRole: role,
+        form: PatientForm(
+          formID: kSupervisoryNoteFormId,
+          formName: 'Skilled Nursing Supervisory Visit',
+          fillStatus: '',
+          subForms: [section],
+        ),
+        subForm: section,
+        patient: ChartPatientReferral(
+          patientId: row.patientRecord.patientId,
+          firstName: space < 0 ? name : name.substring(0, space),
+          lastName: space < 0 ? '' : name.substring(space + 1),
+          contactNumber: '',
+          address: '',
+          imageUrl: first([
+            row.patientRecord.imgUrl,
+            row.visit?.imgUrl,
+            patient?.imgUrl,
+          ], (v) => v.startsWith('http')),
+          gender: null,
+          dateOfBirth: ClinicTime.parse(patient?.dob) ?? DateTime.now(),
+          chartNo: patient?.mrn ?? int.tryParse(mrn) ?? 0,
+          episodes: [],
+        ),
+      ),
+    ));
   }
 
   Future<void> _showRecert() => showDialog<void>(
@@ -436,7 +508,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           dueDate,
           closest,
           IconButton(
-            onPressed: () {},
+            tooltip: 'Supervisory Visit Note',
+            onPressed: row.patientRecord.patientId > 0
+                ? () => _openSupervisoryNote(row, patient)
+                : null,
             color: _blue,
             icon: Icon(
               Icons.file_copy_outlined,

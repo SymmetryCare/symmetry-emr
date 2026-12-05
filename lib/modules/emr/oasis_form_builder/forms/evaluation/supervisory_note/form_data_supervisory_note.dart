@@ -9,7 +9,7 @@ class FormDataSupervisoryNote {
   static Map<String,dynamic> supervision = {
     "template_name": "Supervisory Note",
     "cols": 1,
-    "title": "Supervision",
+    "title": "Skilled Nursing Supervisory Visit",
     "formId": 76,
     "subFormId": 1146,
     'questions': [
@@ -36,8 +36,22 @@ class FormDataSupervisoryNote {
             "options_alignment": "HORIZONTAL",
             "scroll_axis": "HORIZONTAL",
             "title": "Supervisory visit for:",
+            // PTA and COTA added after LVN/HHA so existing option indexes
+            // (LVN 0, HHA 1) keep their meaning.
             "options": generateOptions(
-              ['LVN', 'HHA'],
+              ['LVN', 'HHA', 'PTA', 'COTA'],
+            ),
+          },
+          // Name of the assistant, right under "Supervisory visit for" as in
+          // the Figma. Keeps question_id 13 so saved answers still match.
+          {
+            'question_id': 13,
+            "type": "TEXTFIELD",
+            "options_alignment": "HORIZONTAL",
+            "scroll_axis": "HORIZONTAL",
+            "title": "Name:",
+            "options": generateOptions(
+              [''],
             ),
           },
           {
@@ -139,16 +153,6 @@ class FormDataSupervisoryNote {
             "scroll_axis": "HORIZONTAL",
             "title":
             "Indicate details of any follow up actions and additional instructions given to caregiver as applicable",
-            "options": generateOptions(
-              [''],
-            ),
-          },
-          {
-            'question_id': 13,
-            "type": "TEXTFIELD",
-            "options_alignment": "HORIZONTAL",
-            "scroll_axis": "HORIZONTAL",
-            "title": "Name:",
             "options": generateOptions(
               [''],
             ),
