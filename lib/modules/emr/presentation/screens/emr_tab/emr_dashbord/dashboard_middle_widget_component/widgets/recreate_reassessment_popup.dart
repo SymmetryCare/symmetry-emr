@@ -207,7 +207,15 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           row.visit?.imgUrl,
           patient?.imgUrl,
         ], (v) => v.startsWith('http')),
-        dueDate: lastAssessment?.add(const Duration(days: 30)),
+        // Same as the Due By column: last + 30 days, else the visit booked.
+        dueDate:
+            lastAssessment?.add(const Duration(days: 30)) ?? row.visit?.from,
+        loadVisits: (context, from, to) => getPatientCalendarVisits(
+          context: context,
+          patientId: row.patientRecord.patientId,
+          dateFrom: ClinicTime.ymd(from),
+          dateTo: ClinicTime.ymd(to),
+        ),
       ),
     );
   }

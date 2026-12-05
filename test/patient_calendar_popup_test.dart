@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/patient_calendar_popup.dart';
 
 Future<void> _loadFonts() async {
@@ -30,6 +32,49 @@ Future<void> _loadFonts() async {
 
 final _shot = GlobalKey();
 
+/// The patient's care team as the API names it: a PTA twice a week and an
+/// OT once a week around the due date.
+Future<List<ClinicianCalendarVisitData>?> _fakeVisits(
+    BuildContext context, DateTime from, DateTime to) async {
+  final visits = <ClinicianCalendarVisitData>[];
+  for (var d = from; !d.isAfter(to); d = d.add(const Duration(days: 1))) {
+    final (name, abbr, role, color, hour) = switch (d.weekday) {
+      DateTime.monday || DateTime.thursday => (
+          'Jackie Lopez',
+          'PTA',
+          'Physical Therapist Assistant',
+          '#9b51e0',
+          10
+        ),
+      DateTime.wednesday => (
+          'Maria Chen',
+          'OT',
+          'Occupational Therapist',
+          '#f2994a',
+          13
+        ),
+      _ => ('', '', '', '', 0),
+    };
+    if (name.isEmpty) continue;
+    final at = DateTime(d.year, d.month, d.day, hour, 30);
+    visits.add(ClinicianCalendarVisitData(
+      visitId: at.millisecondsSinceEpoch ~/ 60000,
+      patientId: 1045503,
+      patientName: name,
+      patientImgUrl: '',
+      primaryDiagnosis: role,
+      visitTypeName: 'Revisit',
+      discipline: abbr,
+      disciplineColor: color,
+      visiteDateTimeFrom: ClinicTime.toWire(at),
+      visitDateTimeTo: ClinicTime.toWire(at.add(const Duration(hours: 1))),
+      isVisitCompleted: false,
+      isVisitMissed: false,
+    ));
+  }
+  return visits;
+}
+
 Future<void> _pump(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -48,6 +93,7 @@ Future<void> _pump(WidgetTester tester, Size size) async {
           patientName: 'Aaron Wang',
           mrn: '1045503',
           dueDate: DateTime.now().add(const Duration(days: 3)),
+          loadVisits: _fakeVisits,
         ),
       ),
     ),
@@ -75,7 +121,6 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   setUpAll(() async {
-    PatientCalendarPopup.useSamplePhotos = false;
     await _loadFonts();
   });
 
@@ -85,7 +130,8 @@ void main() {
     await _settle(tester);
     expect(find.text('Patient Calendar'), findsOneWidget);
     expect(find.text('Aaron Wang'), findsOneWidget);
-    expect(find.textContaining('(Jackie PTA)'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\((Jackie PTA|Maria OT)\)')),
+        findsOneWidget);
     // Month first: the due date is picked and flagged.
     expect(find.text('Reassessment due on this day'), findsOneWidget);
     expect(find.text('Due'), findsOneWidget);

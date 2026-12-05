@@ -14,9 +14,10 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 /// Day / Week are the Calendar tab's own calendar ([EmrVisitCalendar]); Month
 /// is drawn like the Calendar tab's month grid and day list.
 ///
-/// TODO(backend): visits are static sample data. Replace [_sampleVisits] with
-/// the patient's scheduled + completed visits (all disciplines) once the
-/// backend exposes a patient-calendar API, and open visit details on tap.
+/// Visits come from [PatientCalendarPopup.loadVisits]
+/// (`GET /patient-visits/calendar-by-patient`), a month at a time as the
+/// calendar moves; each is named after its clinician (name,
+/// photo, role) with the discipline badge (RN, PT, OT ...).
 class PatientCalendarPopup extends StatefulWidget {
   const PatientCalendarPopup({
     super.key,
@@ -25,6 +26,7 @@ class PatientCalendarPopup extends StatefulWidget {
     this.mrn = '',
     this.imgUrl = '',
     this.dueDate,
+    required this.loadVisits,
   });
 
   final int patientId;
@@ -32,14 +34,14 @@ class PatientCalendarPopup extends StatefulWidget {
   final String mrn;
   final String imgUrl;
 
-  /// The reassessment due date, highlighted on the calendar. Falls back to a
-  /// sample date while the backend sends none.
+  /// The reassessment due date, highlighted on the calendar (today when
+  /// none is known).
   final DateTime? dueDate;
 
-  /// Widget tests turn the sample portraits off: the photo cache needs
-  /// device plugins a test run does not have.
-  @visibleForTesting
-  static bool useSamplePhotos = true;
+  /// Loads the patient's visits from one day to another (both included),
+  /// e.g. `getPatientCalendarVisits`; null when the load failed.
+  final Future<List<ClinicianCalendarVisitData>?> Function(
+      BuildContext context, DateTime from, DateTime to) loadVisits;
 
   @override
   State<PatientCalendarPopup> createState() => _PatientCalendarPopupState();
@@ -49,37 +51,9 @@ const _teal = Color(0xFF0089B3);
 const _visitDayBg = Color(0xFFEEF7EE); // Calendar tab: a day with visits
 final _date = DateFormat('MM/dd/yyyy');
 
-/// A sample clinician of the patient's care team.
-class _Clinician {
-  const _Clinician(
-      this.name, this.discipline, this.role, this.color, this.photo);
-  final String name;
-  final String discipline;
-  final String role;
-  final String color;
-
-  /// Sample portrait (the same placeholder service the profile screen uses).
-  /// TODO(backend): the clinician's own photo URL.
-  final String photo;
-
-  /// "Jackie PTA": how the dashboard names the assigned clinician.
-  String get short => '${name.split(' ').first} $discipline';
-}
-
-const _portraits = 'https://randomuser.me/api/portraits';
-const _pt = _Clinician('Wiley Brooks', 'PT', 'Physical Therapist', '#2f80ed',
-    '$_portraits/men/46.jpg');
-const _pta = _Clinician('Jackie Lopez', 'PTA', 'Physical Therapist Assistant',
-    '#9b51e0', '$_portraits/women/44.jpg');
-const _ot = _Clinician('Maria Chen', 'OT', 'Occupational Therapist', '#f2994a',
-    '$_portraits/women/68.jpg');
-const _rn = _Clinician('Jerry Price', 'RN', 'Registered Nurse', '#15a37f',
-    '$_portraits/men/32.jpg');
-
 class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
   late final DateTime _today = ClinicTime.today();
-  late final DateTime _due = _dayOnly(
-      widget.dueDate ?? _today.add(Duration(days: 2 + widget.patientId % 5)));
+  late final DateTime _due = _dayOnly(widget.dueDate ?? _today);
 
   /// 'Day', 'Week' or 'Month'; opens on Month for the overview around the
   /// due date.
@@ -88,61 +62,74 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
   /// The day on screen (Day / Week) and the day picked in Month.
   late DateTime _day = _due;
 
-  late final List<ClinicianCalendarVisitData> _visits = _sampleVisits();
-  final _clinicianOf = <int, _Clinician>{};
+  final _visitsById = <int, ClinicianCalendarVisitData>{};
+  List<ClinicianCalendarVisitData> get _visits => _visitsById.values.toList();
+
+  /// Months already loaded ("2026-12"), and whether a load is running / failed.
+  final _loadedMonths = <String>{};
+  int _loading = 0;
+  bool _failed = false;
 
   static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+  static String _monthKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}';
 
-  /// A believable plan of care: PT evaluation, then a PTA twice a week, OT
-  /// once a week and a nurse every other week, around the due date.
-  List<ClinicianCalendarVisitData> _sampleVisits() {
-    final seed = widget.patientId.abs();
-    final start = _due.subtract(Duration(days: 34 + seed % 3));
-    final visits = <ClinicianCalendarVisitData>[];
-
-    void add(_Clinician who, DateTime at, String type) {
-      final id = visits.length + 1;
-      final past = at.isBefore(_today);
-      final missed = past && (id + seed) % 9 == 4;
-      _clinicianOf[id] = who;
-      visits.add(ClinicianCalendarVisitData(
-        visitId: id,
-        patientId: widget.patientId,
-        // The patient is the same on every visit: the calendar names the
-        // clinician instead.
-        patientName: who.name,
-        patientImgUrl: PatientCalendarPopup.useSamplePhotos ? who.photo : '',
-        primaryDiagnosis: who.role,
-        visitTypeName: type,
-        discipline: who.discipline,
-        disciplineColor: who.color,
-        visiteDateTimeFrom: ClinicTime.toWire(at),
-        visitDateTimeTo: ClinicTime.toWire(at.add(const Duration(hours: 1))),
-        isVisitCompleted: past && !missed,
-        isVisitMissed: missed,
-      ));
-    }
-
-    DateTime at(int dayOffset, int hour, [int minute = 0]) =>
-        DateTime(start.year, start.month, start.day + dayOffset, hour, minute);
-
-    add(_pt, at(0, 9), 'Evaluation');
-    for (var day = 2; day <= 52; day++) {
-      final d = at(day, 0);
-      switch (d.weekday) {
-        case DateTime.monday || DateTime.thursday:
-          add(_pta, at(day, 10 + (seed + day) % 4, (day % 2) * 30), 'Revisit');
-        case DateTime.wednesday:
-          add(_ot, at(day, 13, 30), 'Revisit');
-        // Kept off the due date's week so the sample shows the meeting's
-        // case: the PTA is the closest visit to the due date.
-        case DateTime.tuesday
-            when day % 14 < 7 && d.difference(_due).inDays.abs() > 3:
-          add(_rn, at(day, 8, 30), 'Revisit');
-      }
-    }
-    return visits;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // The weeks either side of today and the due date in one request.
+      final first = _today.isBefore(_due) ? _today : _due;
+      final last = _today.isBefore(_due) ? _due : _today;
+      _load(DateTime(first.year, first.month - 1, 1),
+          DateTime(last.year, last.month + 2, 0));
+    });
   }
+
+  /// Loads the month [day] is in (its grid's leading / trailing days too)
+  /// unless it is already on screen.
+  void _ensureMonth(DateTime day) {
+    if (_loadedMonths.contains(_monthKey(day))) return;
+    _load(DateTime(day.year, day.month, -6),
+        DateTime(day.year, day.month + 1, 7));
+  }
+
+  Future<void> _load(DateTime from, DateTime to) async {
+    final months = <String>[
+      for (var m = DateTime(from.year, from.month);
+          !m.isAfter(to);
+          m = DateTime(m.year, m.month + 1))
+        if (!DateTime(m.year, m.month + 1, 0).isAfter(to) && !m.isBefore(from))
+          _monthKey(m),
+    ];
+    setState(() {
+      _loading++;
+      _failed = false;
+    });
+    final visits = await widget.loadVisits(context, from, to);
+    if (!mounted) return;
+    setState(() {
+      _loading--;
+      if (visits == null) {
+        _failed = true;
+        return;
+      }
+      for (final v in visits) {
+        if (v.visitId case final id? when id > 0) _visitsById[id] = v;
+      }
+      _loadedMonths.addAll(months);
+    });
+  }
+
+  void _retry() => _load(DateTime(_day.year, _day.month, -6),
+      DateTime(_day.year, _day.month + 1, 7));
+
+  /// "Jackie PTA": the clinician's first name and discipline.
+  static String _short(ClinicianCalendarVisitData v) => [
+        (v.patientName ?? '').split(' ').first,
+        v.discipline ?? '',
+      ].where((s) => s.isNotEmpty).join(' ');
 
   DateTime? _startOf(ClinicianCalendarVisitData v) =>
       ClinicTime.parse(v.visiteDateTimeFrom);
@@ -171,6 +158,11 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
 
   void _setView(String view) => setState(() => _view = view);
 
+  void _goTo(DateTime day) {
+    setState(() => _day = day);
+    _ensureMonth(day);
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -196,7 +188,12 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
               ),
             ),
             const Divider(height: 1, color: EmrC.line),
-            const SizedBox(height: 6),
+            SizedBox(
+              height: 6,
+              child: _loading > 0
+                  ? const LinearProgressIndicator(minHeight: 2)
+                  : null,
+            ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
@@ -207,8 +204,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                         view: _view,
                         onView: _setView,
                         day: _day,
-                        onDayChanged: (d) => setState(() => _day = d),
-                        // TODO(backend): open the visit's details.
+                        onDayChanged: _goTo,
                         onOpenVisit: (_) {},
                         showRefresh: false,
                       ),
@@ -284,9 +280,14 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
           label: 'Closest Scheduled Visit',
           value: closest == null || closestStart == null
               ? 'Not Available'
-              : '${_date.format(closestStart)} '
-                  '(${_clinicianOf[closest.visitId]?.short ?? closest.patientName})',
+              : '${_date.format(closestStart)} (${_short(closest)})',
         ),
+        if (_failed)
+          TextButton.icon(
+            onPressed: _retry,
+            icon: const Icon(Icons.refresh, size: 16),
+            label: const Text('Could not load visits. Retry'),
+          ),
       ],
     );
   }
@@ -328,14 +329,12 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
         final controls = Row(mainAxisSize: MainAxisSize.min, children: [
           EmrDateNav(
             label: DateFormat('MMMM yyyy').format(_day),
-            onPrev: () =>
-                setState(() => _day = DateTime(_day.year, _day.month - 1, 1)),
-            onNext: () =>
-                setState(() => _day = DateTime(_day.year, _day.month + 1, 1)),
+            onPrev: () => _goTo(DateTime(_day.year, _day.month - 1, 1)),
+            onNext: () => _goTo(DateTime(_day.year, _day.month + 1, 1)),
             width: 160,
           ),
           const SizedBox(width: 10),
-          EmrTodayButton(onPressed: () => setState(() => _day = _today)),
+          EmrTodayButton(onPressed: () => _goTo(_today)),
         ]);
         final switcher = EmrSegmented(
           options: const ['Day', 'Week', 'Month'],

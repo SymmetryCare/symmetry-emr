@@ -79,6 +79,15 @@ class ProfileSectonRepo {
     return "$patientVisits/clinician/calendar/$dateFrom/$dateTo";
   }
 
+  /// Every visit of one patient (all clinicians and disciplines).
+  static String getPatientCalendar({
+    required int patientId,
+    required String dateFrom,
+    required String dateTo,
+  }) {
+    return "$patientVisits/calendar-by-patient/$dateFrom/$dateTo/$patientId";
+  }
+
 
 
   static String getAssignedPatients({
