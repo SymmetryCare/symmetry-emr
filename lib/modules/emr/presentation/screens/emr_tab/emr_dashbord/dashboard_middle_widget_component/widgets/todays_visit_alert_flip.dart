@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/alert_manager/alert_manager.dart';
@@ -243,45 +242,11 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 450),
-      switchInCurve: Curves.easeInOut,
-      switchOutCurve: Curves.easeInOut,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topCenter,
-        children: [...previous, if (current != null) current],
-      ),
-      transitionBuilder: _flipTransition,
-      child: _flipped
-          ? KeyedSubtree(key: const ValueKey('back'), child: _back())
-          : KeyedSubtree(key: const ValueKey('front'), child: widget.front(context, _flip)),
-    );
-  }
-
-  /// Card turn: the old face rotates 0° → 90° in the first half, the new face
-  /// −90° → 0° in the second half.
-  Widget _flipTransition(Widget child, Animation<double> anim) {
-    return AnimatedBuilder(
-      animation: anim,
-      child: child,
-      builder: (_, child) {
-        // The incoming face's value runs 0 → 1, the outgoing face's 1 → 0,
-        // so each face is on screen only while its value is above 0.5.
-        final incoming = child!.key == ValueKey(_flipped ? 'back' : 'front');
-        final t = anim.value;
-        final angle = (1 - t) * math.pi; // 0 at rest, 90° at the switch
-        return Visibility.maintain(
-          visible: t >= 0.5,
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0012)
-              ..rotateY(incoming ? -angle : angle),
-            child: child,
-          ),
-        );
-      },
-    );
+    // Swaps faces instantly: the Y-axis card-turn animation was removed on
+    // request (2026-12-07).
+    return _flipped
+        ? KeyedSubtree(key: const ValueKey('back'), child: _back())
+        : KeyedSubtree(key: const ValueKey('front'), child: widget.front(context, _flip));
   }
 
   Widget _back() {
