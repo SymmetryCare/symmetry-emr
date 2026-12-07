@@ -9,6 +9,8 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 
 import 'dashboard_summary_model.dart';
+import 'doc_filter_panel.dart';
+import 'emr_note_flip.dart';
 import 'widgets/constants/progress_circular_const.dart';
 
 part 'widgets/list_screen_late_doc.dart';
@@ -18,7 +20,6 @@ const _blue = Color(0xFF0089B3);
 const _ink = Color(0xFF686464);
 const _headerFill = Color(0xFFE8F4F8);
 const _rule = Color(0xFFE8E8E8);
-const _selectedFill = Color(0xFFFFEFEF);
 final _dateFormat = DateFormat('MM/dd/yyyy');
 
 TextStyle _label(double size,
@@ -57,7 +58,7 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
   final _search = TextEditingController();
   final _listScroll = ScrollController();
   final _dayDetails = <String, Future<Map<int, PendingVisitItemData>>>{};
-  (String?, String?) _filters = (null, null);
+  DocFilterSelection _filters = const DocFilterSelection();
 
   String get _kind => widget.pending ? 'pending' : 'late';
 
@@ -94,65 +95,20 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
     return _dayDetails.putIfAbsent(day, () => _loadDay(day));
   }
 
-  Future<void> _showFilters(List<_LateRow> rows) async {
-    final forms = {
-      for (final row in rows)
-        if (row.visit.visitType.isNotEmpty) row.visit.visitType
-    }.toList()
-      ..sort();
-    final insurances = {
-      for (final row in rows)
-        if (row.insurance.isNotEmpty) row.insurance
-    }.toList()
-      ..sort();
-    var (form, insurance) = _filters;
-    final selection = await showDialog<(String?, String?)>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (_, update) => AlertDialog(
-          title: Text('Filter $_kind documentation'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButton<String>(
-                isExpanded: true,
-                value: forms.contains(form) ? form : null,
-                hint: const Text('All forms'),
-                items: [
-                  const DropdownMenuItem(child: Text('All forms')),
-                  for (final value in forms)
-                    DropdownMenuItem(value: value, child: Text(value)),
-                ],
-                onChanged: (value) => update(() => form = value),
-              ),
-              DropdownButton<String>(
-                isExpanded: true,
-                value: insurances.contains(insurance) ? insurance : null,
-                hint: const Text('All insurance'),
-                items: [
-                  const DropdownMenuItem(child: Text('All insurance')),
-                  for (final value in insurances)
-                    DropdownMenuItem(value: value, child: Text(value)),
-                ],
-                onChanged: (value) => update(() => insurance = value),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop((null, null)),
-                child: const Text('Clear')),
-            TextButton(
-                onPressed: () =>
-                    Navigator.of(dialogContext).pop((form, insurance)),
-                child: const Text('Apply')),
-          ],
-        ),
-      ),
+  Future<void> _showFilters(List<_LateRow> rows) {
+    List<String> distinct(Iterable<String> values) =>
+        {...values.where((v) => v.isNotEmpty)}.toList()..sort();
+    return showDocFilterPanel(
+      context,
+      forms: distinct(rows.map((row) => row.visit.visitType)),
+      insurances: distinct(rows.map((row) => row.insurance)),
+      selection: _filters,
+      onChanged: (selection) {
+        if (!mounted) return;
+        _filters = selection;
+        _refreshList();
+      },
     );
-    if (!mounted || selection == null) return;
-    _filters = selection;
-    _refreshList();
   }
 
   @override
@@ -166,9 +122,8 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
     ];
     final terms = _search.text.trim().toLowerCase().split(RegExp(r'\s+'));
     final filtered = rows.where((row) {
-      final (form, insurance) = _filters;
-      return (form == null || row.visit.visitType == form) &&
-          (insurance == null || row.insurance == insurance) &&
+      return _filters.matches(
+              form: row.visit.visitType, insurance: row.insurance) &&
           terms.every(row.searchText.contains);
     }).toList();
     return LayoutBuilder(
@@ -233,7 +188,7 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                           IconButton(
                             tooltip: 'Filter $_kind documentation',
                             icon: Icon(Icons.filter_alt, size: 24 * scale),
-                            color: _filters == (null, null) ? _ink : _blue,
+                            color: _filters.isEmpty ? _ink : _blue,
                             onPressed: () => _showFilters(rows),
                           ),
                         ],
@@ -323,89 +278,6 @@ class _LateRow {
       return null;
     }
     return detail;
-  }
-}
-
-/// A row that flips to the visit's note when tapped, like the New Visit
-/// Request list. Tap again, or the X, to flip back.
-class _NoteFlip extends StatefulWidget {
-  const _NoteFlip({
-    required this.note,
-    required this.scale,
-    required this.minHeight,
-    required this.child,
-  });
-  final String note;
-  final double scale;
-  final double minHeight;
-  final Widget child;
-
-  @override
-  State<_NoteFlip> createState() => _NoteFlipState();
-}
-
-class _NoteFlipState extends State<_NoteFlip> {
-  bool _showNote = false;
-
-  void _toggle() => setState(() => _showNote = !_showNote);
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = widget.scale;
-    final hasNote = widget.note.isNotEmpty;
-    final note = Container(
-      key: const ValueKey('note'),
-      width: double.infinity,
-      constraints: BoxConstraints(minHeight: widget.minHeight),
-      padding:
-          EdgeInsets.symmetric(horizontal: 17 * scale, vertical: 10 * scale),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: _rule)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text('Note :',
-                    style: _label(10 * scale,
-                        weight: FontWeight.w700,
-                        color: const Color(0xFFBF360C))),
-              ),
-              Tooltip(
-                message: 'Close note',
-                child: InkWell(
-                  onTap: _toggle,
-                  customBorder: const CircleBorder(),
-                  child: Icon(Icons.close,
-                      size: 18 * scale, color: Colors.black45),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 6 * scale),
-          Text(
-            hasNote ? widget.note : 'No Note here',
-            style: _label(9 * scale, color: const Color(0xFF616161)).copyWith(
-                fontStyle: hasNote ? FontStyle.normal : FontStyle.italic),
-          ),
-        ],
-      ),
-    );
-    return InkWell(
-      onTap: _toggle,
-      hoverColor: _selectedFill,
-      focusColor: _selectedFill,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200),
-        child: _showNote
-            ? note
-            : KeyedSubtree(key: const ValueKey('card'), child: widget.child),
-      ),
-    );
   }
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/doc_filter_panel.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_tab_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
@@ -111,12 +112,18 @@ void main() {
 
     await tester.tap(find.byTooltip('Filter pending documentation'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('All insurance').hitTestable());
+    Finder inPanel(String text) => find.descendant(
+        of: find.byType(DocFilterPanel), matching: find.text(text));
+    expect(inPanel('Filters'), findsOneWidget);
+    expect(inPanel('Form Name'), findsOneWidget);
+    await tester.tap(inPanel('Insurance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Medicare').hitTestable().last);
+    await tester.tap(inPanel('Medicare'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply'));
+    expect(inPanel('Insurance (1)'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close filters'));
     await tester.pumpAndSettle();
+    expect(find.byType(DocFilterPanel), findsNothing);
     expect(find.text('Patient Two').hitTestable(), findsNothing);
 
     await tester.tap(find.text('Calendar'));

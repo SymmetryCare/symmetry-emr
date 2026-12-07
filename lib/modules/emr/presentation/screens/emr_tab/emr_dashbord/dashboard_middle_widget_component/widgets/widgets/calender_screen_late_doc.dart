@@ -487,7 +487,7 @@ class _LateCalendarState extends State<_LateCalendar>
           ),
         );
         // Tap flips the tile to the visit's note.
-        final content = _NoteFlip(
+        final content = EmrNoteFlip(
           note: visit.visitNote,
           scale: scale,
           minHeight: 48 * scale,

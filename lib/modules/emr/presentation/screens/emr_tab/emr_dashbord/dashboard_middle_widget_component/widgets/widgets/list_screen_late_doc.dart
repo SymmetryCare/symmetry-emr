@@ -120,7 +120,7 @@ class _LateList extends StatelessWidget {
                                   ]),
                                 );
                                 // Tap flips the row to the visit's note.
-                                return _NoteFlip(
+                                return EmrNoteFlip(
                                   note: visit.visitNote,
                                   scale: scale,
                                   minHeight: (pending ? 89 : 88) * scale,

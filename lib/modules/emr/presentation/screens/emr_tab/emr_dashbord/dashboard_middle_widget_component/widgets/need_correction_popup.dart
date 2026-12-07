@@ -21,6 +21,8 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/manager
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_dashboard_screen.dart';
 
+import 'emr_note_flip.dart';
+
 // Same type scale, colours and row look as the Late / Today's Documentation
 // popups (late_documentation_view.dart), so the dashboard popups read alike.
 const _ink = Color(0xFF686464);
@@ -426,15 +428,25 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                               );
                             }
                             final item = filtered[index];
-                            return _CorrectionRow(
-                              item: item,
+                            // Tapping the row flips it to the correction
+                            // note, like Late / Today's Documentation. The
+                            // Form Name link still opens the form.
+                            return EmrNoteFlip(
+                              key: ValueKey(
+                                  '${item.patientFormId}-${item.supplyOrderId}'),
+                              note: correctionNote(item),
                               scale: scale,
-                              opening: _openingFormId == item.patientFormId,
-                              onTap: () => _onTap(
-                                patientFormId:
-                                item.patientFormId,
-                                chartNo: item.patient.chartNo,
-                                patientID: item.patient.ptId,
+                              minHeight: 89 * scale,
+                              child: _CorrectionRow(
+                                item: item,
+                                scale: scale,
+                                opening:
+                                    _openingFormId == item.patientFormId,
+                                onTap: () => _onTap(
+                                  patientFormId: item.patientFormId,
+                                  chartNo: item.patient.chartNo,
+                                  patientID: item.patient.ptId,
+                                ),
                               ),
                             );
                           },
@@ -475,6 +487,21 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
       ],
     );
   }
+}
+
+/// The note QA left when sending the form back for correction: the newest
+/// status-history note on a move into a correction status, else the newest
+/// note at all. Empty when there is none (the row then says "No Note here").
+String correctionNote(PhysicianOrderData item) {
+  final withNote = item.statusHistory
+      .where((h) => (h.note ?? '').trim().isNotEmpty)
+      .toList()
+    ..sort((a, b) => (DateTime.tryParse(b.changedAt) ?? DateTime(0))
+        .compareTo(DateTime.tryParse(a.changedAt) ?? DateTime(0)));
+  for (final h in withNote) {
+    if (h.toStatus.toLowerCase().contains('correction')) return h.note!.trim();
+  }
+  return withNote.isEmpty ? '' : withNote.first.note!.trim();
 }
 
 // ─── Columns + single row ────────────────────────────────────────────────────
