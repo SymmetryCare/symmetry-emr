@@ -34,6 +34,7 @@ Future<PatientVisitCalenderDetailsData?> getPatientVisitCalenderDetails(
       print("Response:::::: ${response}");
 
       return PatientVisitCalenderDetailsData(
+        missedVisit: MissedVisitInfo.fromJson(item['missedVisit']),
         patient: PatientCalenderDetailsData(
           ptId: patient['ptId'] ?? 0,
           name: patient['name'] ?? '',

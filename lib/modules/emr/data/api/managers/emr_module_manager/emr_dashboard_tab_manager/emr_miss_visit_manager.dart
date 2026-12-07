@@ -52,8 +52,8 @@ Future<ApiData> markVisitMissed(
         "notificationTime":    notificationTime,
         "individualsNotified": individualsNotified,
         "notificationMethods": notificationMethods,
-        // Text for a ticked "Other". TODO(backend): MarkMissedVisitDto has no
-        // such fields yet; its whitelist pipe drops them until they're added.
+        // Text for a ticked "Other" (MissedVisit.actionsTakenOther /
+        // notificationMethodOther).
         if (actionsTakenOther != null) "actionsTakenOther": actionsTakenOther,
         if (notificationMethodOther != null)
           "notificationMethodOther": notificationMethodOther,

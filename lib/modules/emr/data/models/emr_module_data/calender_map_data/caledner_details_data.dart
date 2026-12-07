@@ -1,11 +1,17 @@
 // caledner_details_data.dart
 
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/missed_visit_info.dart';
+
+export 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/missed_visit_info.dart';
+
 class PatientVisitCalenderDetailsData {
   final PatientCalenderDetailsData patient;
   final VisitCalenderDetailsData visit;
   final EpisodeCalenderDetailsData episode;
   final List<ClinicianCalenderDetailsData> clinicians;
   final AlertsCalenderDetailsData alerts;
+  /// What was filled in on Miss Visit; null unless the visit was missed.
+  final MissedVisitInfo? missedVisit;
 
   PatientVisitCalenderDetailsData({
     required this.patient,
@@ -13,6 +19,7 @@ class PatientVisitCalenderDetailsData {
     required this.episode,
     required this.clinicians,
     required this.alerts,
+    this.missedVisit,
   });
 }
 

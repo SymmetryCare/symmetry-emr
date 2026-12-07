@@ -56,6 +56,7 @@ Future<VisitDetailsData?> getVisitDetails(
       print("Response:::::: $response");
 
       return VisitDetailsData(
+        missedVisit: MissedVisitInfo.fromJson(d['missedVisit']),
         patient: VisitPatientData(
           ptId:          patient['ptId'] ?? 0,
           name:          patient['name'] ?? '',

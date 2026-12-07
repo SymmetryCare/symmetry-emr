@@ -40,9 +40,8 @@ class MissVisitFormPopup extends StatefulWidget {
 
 class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
   final TextEditingController _reasonController = TextEditingController();
-  // "Other" descriptions. UI only for now: markVisitMissed has no field for
-  // them yet. TODO(backend): send _actionOtherController.text and
-  // _methodOtherController.text with the missed-visit request.
+  // "Other" descriptions: sent as actionsTakenOther / notificationMethodOther
+  // and shown on Visit Details once the visit is missed.
   final TextEditingController _actionOtherController = TextEditingController();
   final TextEditingController _methodOtherController = TextEditingController();
   bool _attemptedVisit = false;
@@ -323,6 +322,10 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
         notificationTime: _formattedTime,
         individualsNotified: _individualsNotified,
         notificationMethods: _notificationMethods,
+        actionsTakenOther:
+            _actionOther ? _actionOtherController.text.trim() : null,
+        notificationMethodOther:
+            _other ? _methodOtherController.text.trim() : null,
       );
 
       if (result.success) {

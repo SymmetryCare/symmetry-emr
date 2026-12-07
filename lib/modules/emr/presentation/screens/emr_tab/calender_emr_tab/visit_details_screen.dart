@@ -1,4 +1,5 @@
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/request_clinician_dialog.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/missed_visit_summary.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_details_alerts_section.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:convert';
@@ -802,6 +803,11 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                                     child: SizedBox(),
                                   ),
                                 ]),
+
+                            if (_visitData?.missedVisit case final MissedVisitInfo missed) ...[
+                              const SizedBox(height: 16),
+                              MissedVisitSummary(info: missed),
+                            ],
 
                             const SizedBox(height: 16),
 

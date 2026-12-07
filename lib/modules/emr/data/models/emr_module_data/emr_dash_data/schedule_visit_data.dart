@@ -1,9 +1,15 @@
+import 'missed_visit_info.dart';
+
+export 'missed_visit_info.dart';
+
 class VisitDetailsData {
   final VisitPatientData patient;
   final VisitInfoData visit;
   final VisitEpisodeData episode;
   final List<VisitClinicianData> clinicians;
   final VisitAlertsData alerts;
+  /// What was filled in on Miss Visit; null unless the visit was missed.
+  final MissedVisitInfo? missedVisit;
 
   VisitDetailsData({
     required this.patient,
@@ -11,6 +17,7 @@ class VisitDetailsData {
     required this.episode,
     required this.clinicians,
     required this.alerts,
+    this.missedVisit,
   });
 }
 
