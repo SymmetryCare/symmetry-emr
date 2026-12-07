@@ -118,7 +118,18 @@ class SummaryFollowUp {
   final DateTime? lastReassessmentAt;
   final DateTime? lastSupervisoryAt;
 
-  const SummaryFollowUp({required this.patientId, this.lastReassessmentAt, this.lastSupervisoryAt});
+  /// The patient's next reassessment / supervisory visit, whoever it is
+  /// booked with ("Closest Scheduled Visit"); null when none is booked.
+  final SummaryNextVisit? nextReassessment;
+  final SummaryNextVisit? nextSupervisory;
+
+  const SummaryFollowUp({
+    required this.patientId,
+    this.lastReassessmentAt,
+    this.lastSupervisoryAt,
+    this.nextReassessment,
+    this.nextSupervisory,
+  });
 
   // Wall-clock dates: only the calendar day matters.
   static DateTime? _day(Object? v) {
@@ -130,7 +141,47 @@ class SummaryFollowUp {
         patientId: (j['patientId'] as num?)?.toInt() ?? 0,
         lastReassessmentAt: _day(j['lastReassessmentAt']) ?? _day(j['episodeFrom']),
         lastSupervisoryAt: _day(j['lastSupervisoryAt']) ?? _day(j['episodeFrom']),
+        nextReassessment: SummaryNextVisit.fromJson(j['nextReassessment']),
+        nextSupervisory: SummaryNextVisit.fromJson(j['nextSupervisory']),
       );
+}
+
+/// A booked visit and the clinician it is booked with.
+class SummaryNextVisit {
+  final int visitId;
+  final DateTime at;
+  final int employeeId;
+  final String clinicianName;
+  final String clinicianImgUrl;
+  final String employeeTypeAbbreviation;
+  final String employeeTypeColor;
+
+  const SummaryNextVisit({
+    required this.visitId,
+    required this.at,
+    this.employeeId = 0,
+    this.clinicianName = '',
+    this.clinicianImgUrl = '',
+    this.employeeTypeAbbreviation = '',
+    this.employeeTypeColor = '',
+  });
+
+  /// Null when [v] is not a visit with a date.
+  static SummaryNextVisit? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final at = SummaryFollowUp._day(v['at']);
+    if (at == null) return null;
+    String s(Object? x) => (x ?? '').toString().trim();
+    return SummaryNextVisit(
+      visitId: (v['visitId'] as num?)?.toInt() ?? 0,
+      at: at,
+      employeeId: (v['employeeId'] as num?)?.toInt() ?? 0,
+      clinicianName: s(v['clinicianName']),
+      clinicianImgUrl: s(v['clinicianImgUrl']),
+      employeeTypeAbbreviation: s(v['employeeTypeAbbreviation']),
+      employeeTypeColor: s(v['employeeTypeColor']),
+    );
+  }
 }
 
 class DashboardSummary {

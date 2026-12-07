@@ -1,19 +1,19 @@
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/schedule_visit_data.dart';
 
-/// Disciplines a supervisory visit supervises: home health aides and the
-/// PT / OT / nursing assistants.
-const kSupervisedDisciplines = {'HHA', 'PTA', 'LVN', 'COTA'};
+bool _isAide(VisitClinicianData c) =>
+    c.employeeTypeAbbreviation.trim().toUpperCase() == 'HHA';
 
-/// The patient's care team members a supervisory visit supervises.
-List<VisitClinicianData> supervisedStaff(List<VisitClinicianData> careTeam) =>
-    careTeam
-        .where((c) => kSupervisedDisciplines
-            .contains(c.employeeTypeAbbreviation.trim().toUpperCase()))
-        .toList();
+/// Clinician Name of Upcoming Supervisory Visits: with a home health aide on
+/// the patient's care team, only the aide (the one being supervised);
+/// otherwise the whole care team.
+List<VisitClinicianData> supervisoryClinicians(
+  List<VisitClinicianData> careTeam,
+) {
+  final aides = careTeam.where(_isAide).toList();
+  return aides.isNotEmpty ? aides : careTeam;
+}
 
-/// Days from the last supervisory visit to the next one due: 14 when a home
-/// health aide is supervised, else 30 (PTA / LVN / COTA).
-int supervisionIntervalDays(List<VisitClinicianData> supervised) =>
-    supervised.any((c) => c.employeeTypeAbbreviation.trim().toUpperCase() == 'HHA')
-        ? 14
-        : 30;
+/// Days from the last supervisory visit to the next one due: 14 with a home
+/// health aide on the care team, else 30 (PTA / LVN / COTA).
+int supervisionIntervalDays(List<VisitClinicianData> careTeam) =>
+    careTeam.any(_isAide) ? 14 : 30;

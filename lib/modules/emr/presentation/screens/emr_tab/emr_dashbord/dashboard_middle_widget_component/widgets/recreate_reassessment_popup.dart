@@ -510,9 +510,31 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       onPressed: visitId > 0 ? () => _openVisit(visitId) : null,
     );
     final kind = tab.upcomingKind;
-    final scheduled = kind == null || visit == null
+    // The patient's next one, whoever it is booked with (from the server);
+    // else the one on this clinician's own calendar.
+    final history = _summary?.followUps[row.patientRecord.patientId];
+    final next = switch (kind) {
+      UpcomingVisitKind.reassessment => history?.nextReassessment,
+      UpcomingVisitKind.supervisory => history?.nextSupervisory,
+      null => null,
+    };
+    final scheduled = kind == null
         ? null
-        : _calendar?.closestScheduled(kind, visit) ?? visit.from;
+        : next?.at ??
+            (visit == null
+                ? null
+                : _calendar?.closestScheduled(kind, visit) ?? visit.from);
+    final nextClinician = next == null || next.clinicianName.isEmpty
+        ? null
+        : VisitClinicianData(
+            employeeId: next.employeeId,
+            name: next.clinicianName,
+            imageUrl: next.clinicianImgUrl,
+            phone: '',
+            employeeTypeId: 0,
+            employeeTypeAbbreviation: next.employeeTypeAbbreviation,
+            employeeTypeColor: next.employeeTypeColor,
+          );
     final lastCompleted = kind == null ? null : _lastDone(kind, row, patient);
     final closest = _value(
       scheduled == null ? 'Not Available' : _dateFormat.format(scheduled),
@@ -573,7 +595,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       case _VisitTab.reassessments:
         // The clinician assigned to the closest visit, above its date (same
         // look as the Supervisory tab's Clinician Name column).
-        final details = scheduled != null && visitId > 0
+        final details = nextClinician == null && scheduled != null && visitId > 0
             ? _visitDetails.putIfAbsent(
                 visitId,
                 () => getVisitDetails(context, visitId),
@@ -582,7 +604,20 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         return [
           patientCell,
           _value(_formatDate(lastCompleted), scale),
-          if (details != null)
+          if (nextClinician != null)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ClinicianCell(
+                  clinicians: [nextClinician],
+                  scale: scale,
+                  centered: true,
+                ),
+                SizedBox(height: 2 * scale),
+                closest,
+              ],
+            )
+          else if (details != null)
             FutureBuilder<VisitDetailsData?>(
               future: details,
               builder: (_, snapshot) {
@@ -630,30 +665,29 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
             : null;
         return [
           patientCell,
-          // Only the staff this visit supervises: aides and assistants.
+          // A home health aide on the team: only the aide; else the team.
           if (details != null)
             FutureBuilder<VisitDetailsData?>(
               future: details,
               builder: (_, snapshot) {
-                final supervised =
-                    supervisedStaff(snapshot.data?.clinicians ?? const []);
-                return supervised.isEmpty
+                final shown =
+                    supervisoryClinicians(snapshot.data?.clinicians ?? const []);
+                return shown.isEmpty
                     ? unavailable
-                    : _ClinicianCell(clinicians: supervised, scale: scale);
+                    : _ClinicianCell(clinicians: shown, scale: scale);
               },
             )
           else
             unavailable,
           _value(_formatDate(lastCompleted), scale),
-          // Due by: the last one + 14 days for a home health aide, + 30 for
-          // an assistant (PTA / LVN / COTA).
+          // Due by: the last one + 14 days with a home health aide, else + 30
+          // (PTA / LVN / COTA).
           if (details != null)
             FutureBuilder<VisitDetailsData?>(
               future: details,
               builder: (_, snapshot) => dueBy(
                 lastCompleted,
-                supervisionIntervalDays(
-                    supervisedStaff(snapshot.data?.clinicians ?? const [])),
+                supervisionIntervalDays(snapshot.data?.clinicians ?? const []),
               ),
             )
           else
