@@ -39,6 +39,14 @@ extension VisitAlertKindLook on VisitAlertKind {
       };
 }
 
+/// Whether an alert of the patient shows on this visit: open (not resolved),
+/// and a visit alert only on the visit it is about (one with no visit, on
+/// all). Patient and discipline alerts show on every visit.
+bool alertShownOnVisit(VisitAlertKind kind, ClinicianAlertData a, int? visitId) {
+  if (a.alertResolve) return false;
+  return kind != VisitAlertKind.visit || a.visitId == null || a.visitId == visitId;
+}
+
 /// The alert kinds a visit row is flagged with.
 List<VisitAlertKind> visitAlertKinds(VisitAlerts a) => [
       if (a.patientAlert) VisitAlertKind.patient,
@@ -186,10 +194,7 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
         continue;
       }
       for (final a in list) {
-        if (a.alertResolve) continue;
-        // A visit alert belongs to one visit; others apply to every visit.
-        if (kinds[i] == VisitAlertKind.visit && a.visitId != null && a.visitId != _visit.visitId) continue;
-        shown.add(_ShownAlert(kinds[i], a));
+        if (alertShownOnVisit(kinds[i], a, _visit.visitId)) shown.add(_ShownAlert(kinds[i], a));
       }
     }
     // Not yet reviewed first, so Review walks through the new ones.

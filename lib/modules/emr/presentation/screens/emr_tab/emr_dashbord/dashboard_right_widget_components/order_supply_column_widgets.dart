@@ -57,6 +57,18 @@ List<RemiderListData> sortTodosByDate(List<RemiderListData> items) {
   return [for (final e in indexed) e.value];
 }
 
+/// The reminders of the picked priority ('All', 'High', 'Medium', 'Low'),
+/// whatever case the priority was saved in.
+List<RemiderListData> filterTodosByPriority(
+    List<RemiderListData> items, String priority) {
+  if (priority.toLowerCase() == 'all') return items;
+  final want = priority.trim().toLowerCase();
+  return [
+    for (final t in items)
+      if (t.priority.trim().toLowerCase() == want) t
+  ];
+}
+
 class DashboardOrderSupplyColumnComponents extends StatefulWidget {
   @override
   State<DashboardOrderSupplyColumnComponents> createState() =>
@@ -83,8 +95,13 @@ class _DashboardOrderSupplyColumnComponentsState
     if (EmrDataCache.needsRefresh(_cacheKey)) _loadReminders(quiet: true);
   }
 
+  /// The day's (or week's) reminders of every priority; the Priority filter
+  /// is applied on screen, so switching it is instant.
   String get _cacheKey =>
-      'dash:todo:${_selectedPriority == 'All' ? 'all' : _selectedPriority}:${_weekView ? 'week' : 'day'}:${DateFormat('yyyy-MM-dd').format(_selectedDate)}';
+      'dash:todo:${_weekView ? 'week' : 'day'}:${DateFormat('yyyy-MM-dd').format(_selectedDate)}';
+
+  List<RemiderListData> get _shownTodos =>
+      filterTodosByPriority(_todos, _selectedPriority);
 
   @override
   void initState() {
@@ -93,11 +110,11 @@ class _DashboardOrderSupplyColumnComponentsState
   }
 
   // ── API Call ────────────────────────────────────────────────────────────────
-  /// Loads the list for the picked priority and date (or week). What was
-  /// loaded for that filter before is shown at once; the skeleton shows
-  /// only when nothing is known yet. [quiet] never shows it (refresh after
-  /// an edit). The reminder API takes one date, so the week view asks for
-  /// each of its 7 days at the same time and merges them.
+  /// Loads the list for the picked date (or week). What was loaded for it
+  /// before is shown at once; the skeleton shows only when nothing is known
+  /// yet. [quiet] never shows it (refresh after an edit). The reminder API
+  /// takes one date, so the week view asks for each of its 7 days at the
+  /// same time and merges them.
   Future<void> _loadReminders({bool quiet = false}) async {
     final key = _cacheKey;
     final cached = EmrDataCache.peek<List<RemiderListData>>(key);
@@ -110,12 +127,11 @@ class _DashboardOrderSupplyColumnComponentsState
       setState(() => _isLoading = true);
     }
     try {
-      final priority = _selectedPriority == 'All' ? 'all' : _selectedPriority;
       final results = await Future.wait([
         for (final day in todoDays(_selectedDate, week: _weekView))
           getReminderToDoList(
             context: context,
-            priority: priority,
+            priority: 'all',
             date: DateFormat('yyyy-MM-dd').format(day),
           ),
       ]);
@@ -247,9 +263,8 @@ class _DashboardOrderSupplyColumnComponentsState
                   items: const ['All', 'High', 'Medium', 'Low'],
                   initialValue: _selectedPriority,
                   onChanged: (val) {
-                    if (val != null && val != _selectedPriority) {
+                    if (val != _selectedPriority) {
                       setState(() => _selectedPriority = val);
-                      _loadReminders();
                     }
                   },
                 ),
@@ -310,41 +325,46 @@ class _DashboardOrderSupplyColumnComponentsState
             child: EmrLoadSwitch(
               loading: _isLoading,
               skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6),
-              builder: (_) => _todos.isEmpty
-                  ? Center(
-                      child: Text(
-                        _weekView
-                            ? 'No reminders this week!'
-                            : 'No reminders found!',
-                        style: AllNoDataAvailable.customTextStyle(context)
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 5, vertical: 6),
-                      itemCount: _todos.length,
-                      itemBuilder: (_, i) {
-                        final card = TodoCard(
-                          // Keyed so a card's checkbox state stays with its
-                          // reminder when the list changes.
-                          key: ValueKey(_todos[i].reminderId),
-                          item: _todos[i],
-                          onDeleted: () => _loadReminders(quiet: true),
-                          onEdited: () => _loadReminders(quiet: true),
-                        );
-                        // Week view: a day heading above each day's first task.
-                        final newDay = _weekView &&
-                            (i == 0 || _todos[i].date != _todos[i - 1].date);
-                        if (!newDay) return card;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TodoDayHeading(date: _todos[i].date),
-                            card,
-                          ],
-                        );
-                      },
+              builder: (_) {
+                final todos = _shownTodos;
+                if (todos.isEmpty) {
+                  final what = _selectedPriority == 'All'
+                      ? 'reminders'
+                      : '$_selectedPriority priority reminders';
+                  return Center(
+                    child: Text(
+                      _weekView ? 'No $what this week!' : 'No $what found!',
+                      style: AllNoDataAvailable.customTextStyle(context),
                     ),
+                  );
+                }
+                return ListView.builder(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+                  itemCount: todos.length,
+                  itemBuilder: (_, i) {
+                    final card = TodoCard(
+                      // Keyed so a card's checkbox state stays with its
+                      // reminder when the list changes.
+                      key: ValueKey(todos[i].reminderId),
+                      item: todos[i],
+                      onDeleted: () => _loadReminders(quiet: true),
+                      onEdited: () => _loadReminders(quiet: true),
+                    );
+                    // Week view: a day heading above each day's first task.
+                    final newDay = _weekView &&
+                        (i == 0 || todos[i].date != todos[i - 1].date);
+                    if (!newDay) return card;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TodoDayHeading(date: todos[i].date),
+                        card,
+                      ],
+                    );
+                  },
+                );
+              },
             ),
           ),
         ],

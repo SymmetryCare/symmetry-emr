@@ -814,8 +814,16 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
                             Divider(color: Colors.grey.shade200, height: 1),
                             const SizedBox(height: 12),
 
-                            // ── Alerts + Add Alert (static for now) ───────
-                            VisitDetailsAlertsSection(visitId: widget.visitId),
+                            // ── Alerts + Add Alert ────────────────────────
+                            VisitDetailsAlertsSection(
+                              visitId: widget.visitId,
+                              patientId: _visitData?.patient.ptId,
+                              episodeId: _visitData?.episode.episodeId,
+                              disciplineIds: [
+                                for (final c in _visitData?.clinicians ?? const <VisitClinicianData>[])
+                                  c.employeeTypeId,
+                              ],
+                            ),
                             Divider(color: Colors.grey.shade200, height: 1),
                             const SizedBox(height: 12),
                           ]),
