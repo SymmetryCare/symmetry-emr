@@ -40,6 +40,9 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
   final _scroll = ScrollController();
   final _horizontal = ScrollController();
 
+  /// Auth Status filter; null = all statuses.
+  String? _statusFilter;
+
   @override
   void dispose() {
     _search.dispose();
@@ -59,7 +62,13 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
       for (final patient in widget.patients) patient.patientId: patient,
     };
     final terms = _search.text.trim().toLowerCase().split(RegExp(r'\s+'));
+    final statuses = _statusOptions(widget.rows);
+    final statusFilter =
+        statuses.contains(_statusFilter) ? _statusFilter : null;
     final rows = widget.rows.where((row) {
+      if (statusFilter != null && _status(row.status) != statusFilter) {
+        return false;
+      }
       final patient = patients[row.patientId];
       final haystack = [
         row.patientName,
@@ -86,46 +95,74 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: math.min(329 * scale, constraints.maxWidth),
-              child: TextField(
-                controller: _search,
-                onChanged: (_) => _filter(),
-                style: TextStyle(color: _ink, fontSize: 11 * scale),
-                decoration: InputDecoration(
-                  hintText: 'Search',
-                  hintStyle: TextStyle(color: _ink, fontSize: 10 * scale),
-                  prefixIcon: Icon(Icons.search, size: 17 * scale, color: _ink),
-                  prefixIconConstraints: BoxConstraints(minWidth: 38 * scale),
-                  suffixIcon: _search.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear search',
-                          iconSize: 15 * scale,
-                          onPressed: () {
-                            _search.clear();
-                            _filter();
-                          },
-                          icon: const Icon(Icons.close),
+            // Search on the left, Status filter on the right (lined up with
+            // the table's right edge, which leaves a gutter for the scrollbar).
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: 329 * scale),
+                      child: TextField(
+                        controller: _search,
+                        onChanged: (_) => _filter(),
+                        style: TextStyle(color: _ink, fontSize: 11 * scale),
+                        decoration: InputDecoration(
+                          hintText: 'Search',
+                          hintStyle:
+                              TextStyle(color: _ink, fontSize: 10 * scale),
+                          prefixIcon:
+                              Icon(Icons.search, size: 17 * scale, color: _ink),
+                          prefixIconConstraints:
+                              BoxConstraints(minWidth: 38 * scale),
+                          suffixIcon: _search.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  iconSize: 15 * scale,
+                                  onPressed: () {
+                                    _search.clear();
+                                    _filter();
+                                  },
+                                  icon: const Icon(Icons.close),
+                                ),
+                          suffixIconConstraints: BoxConstraints.tightFor(
+                            width: 36 * scale,
+                            height: 30 * scale,
+                          ),
+                          isDense: true,
+                          filled: true,
+                          fillColor: const Color(0xFFF6F6F6),
+                          contentPadding:
+                              EdgeInsets.symmetric(vertical: 9 * scale),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide:
+                                const BorderSide(color: Color(0xFFE8E8E8)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide:
+                                const BorderSide(color: Color(0xFFE8E8E8)),
+                          ),
                         ),
-                  suffixIconConstraints: BoxConstraints.tightFor(
-                    width: 36 * scale,
-                    height: 30 * scale,
-                  ),
-                  isDense: true,
-                  filled: true,
-                  fillColor: const Color(0xFFF6F6F6),
-                  contentPadding: EdgeInsets.symmetric(vertical: 9 * scale),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE8E8E8)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE8E8E8)),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                SizedBox(width: 12 * scale),
+                _AuthStatusFilter(
+                  options: statuses,
+                  value: statusFilter,
+                  scale: scale,
+                  onChanged: (value) {
+                    _statusFilter = value;
+                    _filter();
+                  },
+                ),
+                SizedBox(width: 27 * scale),
+              ],
             ),
             SizedBox(height: 17 * scale),
             Expanded(
@@ -180,9 +217,9 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
         Expanded(
           child: rows.isEmpty
               ? EmrEmptyState(
-                  _search.text.trim().isEmpty
-                      ? 'No patients waiting for authorization.'
-                      : 'No matching patients.',
+                  _search.text.trim().isNotEmpty || _statusFilter != null
+                      ? 'No matching patients.'
+                      : 'No patients waiting for authorization.',
                   icon: Icons.search,
                 )
               : RawScrollbar(
@@ -224,7 +261,7 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
                               message: 'Visits scheduled for the next 60 days',
                               child: _value('${row.requestedAuth ?? 0}', scale),
                             ),
-                            _value(_status(row.status), scale),
+                            AuthStatusText(_status(row.status), scale: scale),
                           ]),
                         ),
                       );
@@ -252,9 +289,184 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
         style: TextStyle(color: _ink, fontSize: 9 * scale),
       );
 
+  /// The statuses in [rows], in a fixed reading order (not submitted first,
+  /// approved last); unknown ones go at the end alphabetically.
+  List<String> _statusOptions(List<SummaryAuth> rows) {
+    const order = [
+      AuthStatusText.notSubmitted,
+      AuthStatusText.submitted,
+      AuthStatusText.pending,
+      AuthStatusText.partial,
+      AuthStatusText.rejected,
+      AuthStatusText.approved,
+    ];
+    final found = {
+      for (final row in rows)
+        if (_status(row.status).isNotEmpty) _status(row.status),
+    }.toList()
+      ..sort((a, b) {
+        final byColor = order
+            .indexOf(AuthStatusText.colorFor(a))
+            .compareTo(order.indexOf(AuthStatusText.colorFor(b)));
+        return byColor != 0 ? byColor : a.compareTo(b);
+      });
+    return found;
+  }
+
   String _status(String raw) {
     final value = raw.trim().replaceAll('_', ' ');
     return value.isEmpty ? '' : value[0].toUpperCase() + value.substring(1);
+  }
+}
+
+/// Auth Status as coloured text (no pill or fill), so the state reads at a
+/// glance:
+/// approved green, partially approved amber, pending orange, submitted blue,
+/// rejected/denied red, not submitted (and anything unknown) grey.
+class AuthStatusText extends StatelessWidget {
+  const AuthStatusText(this.label, {super.key, this.scale = 1});
+
+  final String label;
+  final double scale;
+
+  static const approved = Color(0xFF15A37F);
+  static const partial = Color(0xFFC98A00);
+  static const pending = Color(0xFFE0812B);
+  static const submitted = Color(0xFF1F8FD0);
+  static const rejected = Color(0xFFD64545);
+  static const notSubmitted = Color(0xFF8A94A3);
+
+  static Color colorFor(String status) {
+    final value = status.toLowerCase().replaceAll(RegExp(r'[_-]'), ' ').trim();
+    if (value.contains('partial')) return partial;
+    if (value.contains('not submitted') || value.contains('unsubmitted')) {
+      return notSubmitted;
+    }
+    if (value.contains('reject') ||
+        value.contains('denied') ||
+        value.contains('declin')) {
+      return rejected;
+    }
+    if (value.contains('approv') || value.contains('authoriz')) return approved;
+    if (value.contains('pending') ||
+        value.contains('review') ||
+        value.contains('waiting')) {
+      return pending;
+    }
+    if (value.contains('submit')) return submitted;
+    return notSubmitted;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (label.isEmpty) {
+      return Text('—',
+          style:
+              TextStyle(color: const Color(0xFF686464), fontSize: 9 * scale));
+    }
+    return Text(
+      label,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: colorFor(label),
+        fontSize: 9 * scale,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+}
+
+/// "Status: All ▾" dropdown that filters by Auth Status.
+class _AuthStatusFilter extends StatelessWidget {
+  const _AuthStatusFilter({
+    required this.options,
+    required this.value,
+    required this.scale,
+    required this.onChanged,
+  });
+
+  final List<String> options;
+  final String? value;
+  final double scale;
+  final ValueChanged<String?> onChanged;
+
+  static const _ink = Color(0xFF686464);
+  // PopupMenuButton can't return null as a choice, so "All" uses this.
+  static const _all = '\u0000all';
+
+  @override
+  Widget build(BuildContext context) {
+    Widget dot(String status) => Container(
+          width: 7 * scale,
+          height: 7 * scale,
+          decoration: BoxDecoration(
+            color: AuthStatusText.colorFor(status),
+            shape: BoxShape.circle,
+          ),
+        );
+
+    PopupMenuItem<String> item(String key, String label, Widget? leading) {
+      final selected = (value ?? _all) == key;
+      return PopupMenuItem<String>(
+        value: key,
+        height: 34,
+        child: Row(children: [
+          SizedBox(
+            width: 18,
+            child: selected
+                ? const Icon(Icons.check,
+                    size: 14, color: AuthorizationStatusTable.headerColor)
+                : null,
+          ),
+          if (leading != null) ...[leading, const SizedBox(width: 8)],
+          Text(label,
+              style: TextStyle(
+                color: _ink,
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              )),
+        ]),
+      );
+    }
+
+    return PopupMenuButton<String>(
+      tooltip: 'Filter by auth status',
+      position: PopupMenuPosition.under,
+      color: Colors.white,
+      onSelected: (key) => onChanged(key == _all ? null : key),
+      itemBuilder: (_) => [
+        item(_all, 'All statuses', null),
+        for (final status in options) item(status, status, dot(status)),
+      ],
+      child: Container(
+        padding:
+            EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 7 * scale),
+        decoration: BoxDecoration(
+          color:
+              value == null ? const Color(0xFFF6F6F6) : const Color(0xFFE8F4F8),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: value == null
+                ? const Color(0xFFE8E8E8)
+                : AuthorizationStatusTable.headerColor,
+          ),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.filter_list, size: 14 * scale, color: _ink),
+          SizedBox(width: 6 * scale),
+          if (value != null) ...[dot(value!), SizedBox(width: 5 * scale)],
+          Text(
+            'Status: ${value ?? 'All'}',
+            style: TextStyle(
+              color: _ink,
+              fontSize: 10 * scale,
+              fontWeight: value == null ? FontWeight.w500 : FontWeight.w600,
+            ),
+          ),
+          Icon(Icons.arrow_drop_down, size: 16 * scale, color: _ink),
+        ]),
+      ),
+    );
   }
 }
 
