@@ -605,7 +605,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
 
     // Left strip: the visit type's short code (SOC, RECERT, PRN …) on its
     // colour, the full name in the tooltip.
-    final typeCode = visitTypeCode(visit.visitTypeName);
+    final typeCode = todayVisitStripCode(visit.visitTypeName);
     final typeColors = visitTypeColors(typeCode);
     final cardColor = typeColors.text;
     final order = _visitOrder[visit.visitId];

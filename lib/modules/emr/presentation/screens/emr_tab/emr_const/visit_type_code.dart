@@ -30,6 +30,16 @@ String visitTypeCode(String? typeOfVisit) {
   return t.split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).map((w) => w[0]).join().toUpperCase();
 }
 
+/// The code on the Today's Visits strip, one of three as in the ProHealth
+/// design: SOC (start or resumption of care, a discipline's first
+/// evaluation), RECERT (recertification and reassessments / re-evaluations)
+/// and PRN (every other visit). The full visit type stays in the tooltip.
+String todayVisitStripCode(String? typeOfVisit) => switch (visitTypeCode(typeOfVisit)) {
+      'SOC' || 'ROC' || 'EVAL' => 'SOC',
+      'RECERT' || 'REEVAL' => 'RECERT',
+      _ => 'PRN',
+    };
+
 /// Strip colours of a visit type code (pastel strip, dark text), as in the
 /// ProHealth Today's Visits design: SOC salmon, RECERT peach, PRN green.
 ({Color strip, Color text}) visitTypeColors(String code) => switch (code) {
