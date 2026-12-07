@@ -232,7 +232,7 @@ class _DashboardMapColumnComponentsState
             padding: const EdgeInsets.symmetric(vertical: 7),
             width: double.infinity,
             decoration: const BoxDecoration(
-              color: EmrC.cardHeader,
+              color: Color(0x5C50B5E5),
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(12),
                 topRight: Radius.circular(12),

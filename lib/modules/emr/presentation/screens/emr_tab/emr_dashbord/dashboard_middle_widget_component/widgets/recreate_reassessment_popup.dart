@@ -592,10 +592,15 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                 ? () => _openSupervisoryNote(row, patient)
                 : null,
             color: _blue,
-            icon: Icon(
-              Icons.file_copy_outlined,
-              size: 22 * scale,
-              semanticLabel: 'Supervisory visit document',
+            icon: Builder(
+              builder: (context) => Image.asset(
+                'assets/png/Vector.png',
+                width: 22 * scale,
+                height: 22 * scale,
+                fit: BoxFit.contain,
+                color: IconTheme.of(context).color,
+                semanticLabel: 'Supervisory visit document',
+              ),
             ),
           ),
         ];

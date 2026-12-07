@@ -179,8 +179,9 @@ class _DashboardOrderSupplyColumnComponentsState
               'Order Supplies',
               textAlign: TextAlign.center,
               style: TextStyle(
+                fontFamily: AppFont.family,
                 color: ColorManager.white,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 fontSize: 13,
               ),
             ),
@@ -234,10 +235,10 @@ class _DashboardOrderSupplyColumnComponentsState
                       const SizedBox(width: 6),
                       Text(
                         'Add reminder',
-                        style: TextStyle(
-                          color: ColorManager.blueprime,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
+                        style: emrT(
+                          FontSize.s10,
+                          FontWeight.w600,
+                          ColorManager.blueprime,
                         ),
                       ),
                     ],
@@ -262,6 +263,10 @@ class _DashboardOrderSupplyColumnComponentsState
                   label: 'Priority:',
                   items: const ['All', 'High', 'Medium', 'Low'],
                   initialValue: _selectedPriority,
+                  textStyle: const TextStyle(
+                    fontSize: FontSize.s11,
+                    fontWeight: FontWeight.w500,
+                  ),
                   onChanged: (val) {
                     if (val != _selectedPriority) {
                       setState(() => _selectedPriority = val);
@@ -348,6 +353,10 @@ class _DashboardOrderSupplyColumnComponentsState
                       // reminder when the list changes.
                       key: ValueKey(todos[i].reminderId),
                       item: todos[i],
+                      scheduleStyle: const TextStyle(
+                        fontSize: FontSize.s10,
+                        fontWeight: FontWeight.w400,
+                      ),
                       onDeleted: () => _loadReminders(quiet: true),
                       onEdited: () => _loadReminders(quiet: true),
                     );
@@ -384,8 +393,14 @@ class _DashboardOrderSupplyColumnComponentsState
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label,
-              style: TextStyle(fontSize: 12, color: ColorManager.mediumgrey)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: FontSize.s13,
+              fontWeight: FontWeight.w400,
+              color: ColorManager.mediumgrey,
+            ),
+          ),
           if (trailingIcon != null) ...[
             const SizedBox(width: 20),
             Icon(trailingIcon, size: iconSize, color: ColorManager.mediumgrey),
@@ -425,7 +440,7 @@ class TodoRangeToggle extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: FontSize.s11,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: selected ? Colors.white : ColorManager.mediumgrey,
             ),
@@ -475,7 +490,7 @@ class TodoDayHeading extends StatelessWidget {
       child: Text(
         label(date),
         style: TextStyle(
-          fontSize: 11,
+          fontSize: FontSize.s11,
           fontWeight: FontWeight.w600,
           color: ColorManager.blueprime,
         ),
@@ -489,12 +504,14 @@ class TodoCard extends StatefulWidget {
   final RemiderListData item;
   final VoidCallback onDeleted;
   final VoidCallback onEdited;
+  final TextStyle? scheduleStyle;
 
   const TodoCard({
     super.key,
     required this.item,
     required this.onDeleted,
     required this.onEdited,
+    this.scheduleStyle,
   });
 
   @override
@@ -634,7 +651,8 @@ class _TodoCardState extends State<TodoCard> {
                   const SizedBox(height: 2),
                   Text(
                     '${usDateFromString(widget.item.date)} | ${widget.item.startTime} - ${widget.item.endTime}',
-                    style: TextStyle(fontSize: 9, color: Colors.grey.shade500),
+                    style: TextStyle(fontSize: 9, color: Colors.grey.shade500)
+                        .merge(widget.scheduleStyle),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

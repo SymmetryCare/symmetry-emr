@@ -143,6 +143,17 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                 constraints.maxHeight / 555)
             .clamp(.8, 1.35)
             .toDouble();
+        const searchFontSize = 13.0;
+        final searchStyle = _label(searchFontSize);
+        final textScaler = MediaQuery.textScalerOf(context);
+        // Keep the field height while giving the larger text its full line height.
+        final searchPadding = math.max(
+          0.0,
+          8 * scale -
+              (textScaler.scale(searchFontSize) - textScaler.scale(10 * scale)) *
+                  searchStyle.height! /
+                  2,
+        );
         return DefaultTabController(
           length: 2,
           child: Column(
@@ -160,10 +171,10 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                             child: TextField(
                               controller: _search,
                               onChanged: (_) => _refreshList(),
-                              style: _label(10 * scale),
+                              style: searchStyle,
                               decoration: InputDecoration(
                                 hintText: 'Search',
-                                hintStyle: _label(10 * scale),
+                                hintStyle: searchStyle,
                                 prefixIcon: Icon(Icons.search,
                                     size: 16 * scale, color: _ink),
                                 prefixIconConstraints:
@@ -184,7 +195,7 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                                 filled: true,
                                 fillColor: const Color(0xFFF6F6F6),
                                 contentPadding:
-                                    EdgeInsets.symmetric(vertical: 8 * scale),
+                                    EdgeInsets.symmetric(vertical: searchPadding),
                                 border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(8)),
                                 enabledBorder: OutlineInputBorder(
