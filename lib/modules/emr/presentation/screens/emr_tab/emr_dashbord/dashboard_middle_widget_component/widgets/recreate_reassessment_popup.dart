@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -330,7 +331,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     final dialogHeight = size.height * .878;
     final scale = math
         .min(dialogWidth / 972, dialogHeight / 615)
-        .clamp(.9, 1.3)
+        .clamp(.9, kEmrDialogMaxScale)
         .toDouble();
     final compact = dialogHeight < 460;
     return Dialog(
@@ -360,7 +361,8 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                           'Recerts, Reassessments, Supervisory Visits',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: _text(13 * scale, color: Colors.white),
+                          // Same title as every other dashboard dialog (DialogueTemplateNoButtons).
+                          style: PopupBlueBarText.customTextStyle(context),
                         ),
                       ),
                       SizedBox(
@@ -387,7 +389,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                   dividerColor: Colors.transparent,
                   labelColor: _teal,
                   unselectedLabelColor: _ink,
-                  labelStyle: _text(11 * scale),
+                  labelStyle: EmrDialogText.tab(scale),
                   labelPadding: const EdgeInsets.symmetric(horizontal: 3),
                   tabs: [
                     for (final tab in _VisitTab.values)
@@ -785,7 +787,7 @@ class _VisitTableState extends State<_VisitTable> {
                     Text(
                       heading,
                       textAlign: TextAlign.center,
-                      style: _text(11 * scale),
+                      style: EmrDialogText.header(scale),
                     ),
                 ]),
               ),
@@ -912,21 +914,21 @@ class _PatientCell extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(name, style: _text(11 * scale)),
+                  Text(name, style: EmrDialogText.name(scale)),
                   if (mrn.isNotEmpty)
                     Text('MRN: $mrn',
-                        style: _text(10 * scale, weight: FontWeight.w400)),
+                        style: EmrDialogText.detail(scale)),
                   if (dob != null)
                     Text(
                       '${_formatDate(dob)}${age == null ? '' : ' | ${age}y'}',
-                      style: _text(10 * scale, weight: FontWeight.w400),
+                      style: EmrDialogText.detail(scale),
                     ),
                   if (diagnosis.isNotEmpty)
                     Text(
                       diagnosis,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: _text(10 * scale, weight: FontWeight.w300),
+                      style: EmrDialogText.diagnosis(scale),
                     ),
                 ],
               ),
@@ -1004,13 +1006,13 @@ class _ClinicianCell extends StatelessWidget {
                   Flexible(
                     child: Text(
                       clinician.name,
-                      style: _text(10 * scale),
+                      style: EmrDialogText.cell(scale),
                       overflow: TextOverflow.ellipsis,
                     ),
                   )
                 else
                   Expanded(
-                      child: Text(clinician.name, style: _text(10 * scale))),
+                      child: Text(clinician.name, style: EmrDialogText.cell(scale))),
               ],
             ),
           ),
@@ -1069,7 +1071,12 @@ String _formatDate(DateTime? date) =>
     date == null ? '—' : _dateFormat.format(date);
 
 Widget _value(String value, double scale, {Color color = _ink}) => Text(value,
-    textAlign: TextAlign.center, style: _text(9 * scale, color: color));
+    textAlign: TextAlign.center,
+    // Plain values are regular; coloured ones (e.g. red "Not Available") are
+    // semibold, like the coloured statuses in the auth dialog.
+    style: EmrDialogText.cell(scale,
+        color: color,
+        weight: color == _ink ? FontWeight.w400 : FontWeight.w600));
 
 TextStyle _text(double size,
         {Color color = _ink, FontWeight weight = FontWeight.w600}) =>

@@ -36,10 +36,8 @@ class _DashboardMapColumnComponentsState
   bool _alertsLoading = true;
   ClinicianVisitsMapData? _mapData;
   Set<Marker> _markers = {};
-  CameraPosition _initialPosition = const CameraPosition(
-    target: LatLng(34.0522, -118.2437),
-    zoom: 12,
-  );
+  // Always opens on Sacramento, then fits the patients once they load.
+  static const CameraPosition _initialPosition = EmrMapMarkers.defaultCamera;
 
   // ── Auto-scroll ─────────────────────────────────────────────────────────────
   final ScrollController _alertsScrollController = ScrollController();
@@ -75,10 +73,6 @@ class _DashboardMapColumnComponentsState
     if (cachedMap != null) {
       _mapData = cachedMap.data;
       _markers = cachedMap.markers;
-      _initialPosition = CameraPosition(
-        target: LatLng(cachedMap.data.clinician.latitude, cachedMap.data.clinician.longitude),
-        zoom: 12,
-      );
     }
     if (cachedAlerts == null || EmrDataCache.needsRefresh(_alertsKey)) _loadAlerts();
     if (cachedMap == null || EmrDataCache.needsRefresh(_mapKey)) _loadMapData();
@@ -159,10 +153,6 @@ class _DashboardMapColumnComponentsState
       setState(() {
         _mapData = data;
         _markers = markers;
-        _initialPosition = CameraPosition(
-          target: LatLng(data.clinician.latitude, data.clinician.longitude),
-          zoom: 12,
-        );
       });
       // Show every patient, not just the area round the clinician.
       EmrMapMarkers.fitPatientsLater(_todaysMapController, markers, padding: 36);

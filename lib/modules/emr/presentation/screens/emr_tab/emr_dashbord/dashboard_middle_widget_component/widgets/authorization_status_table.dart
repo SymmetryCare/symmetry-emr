@@ -85,7 +85,7 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
       builder: (context, constraints) {
         final scale = math
             .min(constraints.maxWidth / 570, constraints.maxHeight / 480)
-            .clamp(.85, 1.5)
+            .clamp(.85, kEmrDialogMaxScale)
             .toDouble();
         final tableWidth = math.max(constraints.maxWidth, 550 * scale);
         final table = SizedBox(
@@ -107,11 +107,10 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
                       child: TextField(
                         controller: _search,
                         onChanged: (_) => _filter(),
-                        style: TextStyle(color: _ink, fontSize: 11 * scale),
+                        style: EmrDialogText.search(scale),
                         decoration: InputDecoration(
                           hintText: 'Search',
-                          hintStyle:
-                              TextStyle(color: _ink, fontSize: 10 * scale),
+                          hintStyle: EmrDialogText.search(scale),
                           prefixIcon:
                               Icon(Icons.search, size: 17 * scale, color: _ink),
                           prefixIconConstraints:
@@ -205,11 +204,7 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
                 Text(
                   heading,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: _ink,
-                    fontSize: 10 * scale,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: EmrDialogText.header(scale),
                 ),
             ]),
           ),
@@ -286,7 +281,7 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
   Widget _value(String? value, double scale) => Text(
         value == null || value.isEmpty ? '—' : value,
         textAlign: TextAlign.center,
-        style: TextStyle(color: _ink, fontSize: 9 * scale),
+        style: EmrDialogText.cell(scale),
       );
 
   /// The statuses in [rows], in a fixed reading order (not submitted first,
@@ -361,17 +356,13 @@ class AuthStatusText extends StatelessWidget {
   Widget build(BuildContext context) {
     if (label.isEmpty) {
       return Text('—',
-          style:
-              TextStyle(color: const Color(0xFF686464), fontSize: 9 * scale));
+          style: EmrDialogText.cell(scale));
     }
     return Text(
       label,
       textAlign: TextAlign.center,
-      style: TextStyle(
-        color: colorFor(label),
-        fontSize: 9 * scale,
-        fontWeight: FontWeight.w600,
-      ),
+      style: EmrDialogText.cell(scale,
+          color: colorFor(label), weight: FontWeight.w600),
     );
   }
 }
@@ -495,11 +486,6 @@ class _PatientDetails extends StatelessWidget {
         : today.year -
             dob.year -
             (DateTime(today.year, dob.month, dob.day).isAfter(today) ? 1 : 0);
-    final style = TextStyle(
-      color: const Color(0xFF686464),
-      fontSize: 10 * scale,
-      height: 1.45,
-    );
     return Padding(
       padding:
           EdgeInsets.symmetric(horizontal: 17 * scale, vertical: 8 * scale),
@@ -518,17 +504,17 @@ class _PatientDetails extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(name, style: style.copyWith(fontWeight: FontWeight.w600)),
+                Text(name, style: EmrDialogText.name(scale)),
                 if (mrn.isNotEmpty && mrn != '0')
-                  Text('MRN: $mrn', style: style),
+                  Text('MRN: $mrn', style: EmrDialogText.detail(scale)),
                 if (dob != null)
                   Text(
                     '${_dateFormat.format(dob)}${age == null ? '' : ' | ${age}y'}',
-                    style: style,
+                    style: EmrDialogText.detail(scale),
                   ),
                 if (diagnosis.isNotEmpty)
                   Text(diagnosis,
-                      style: style.copyWith(fontWeight: FontWeight.w300)),
+                      style: EmrDialogText.diagnosis(scale)),
               ],
             ),
           ),

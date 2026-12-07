@@ -343,6 +343,13 @@ class EmrMapMarkers {
   /// real location (0,0) and the clinician's own pin are left out. One spot
   /// (or several at one address) gets a street-level zoom instead of bounds.
   /// Null when there is no patient to show.
+  /// Where the dashboard maps open (Sacramento, CA) before they move to
+  /// frame the day's patients. With no patients they stay here.
+  static const CameraPosition defaultCamera = CameraPosition(
+    target: LatLng(38.5816, -121.4944),
+    zoom: 12,
+  );
+
   static CameraUpdate? fitPatients(Iterable<Marker> markers,
       {double padding = 48, double singleZoom = 15}) {
     return fitPoints(

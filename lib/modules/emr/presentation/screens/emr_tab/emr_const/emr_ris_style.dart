@@ -24,6 +24,44 @@ class EmrC {
 TextStyle emrT(double size, [FontWeight weight = FontWeight.w400, Color color = EmrC.ink]) =>
     TextStyle(fontSize: size, fontWeight: weight, color: color, decoration: TextDecoration.none);
 
+/// One type scale for the dialogs that open from the dashboard cards
+/// (New Visit Requests, Recerts/Reassessments/Supervisory, Waiting for Auth,
+/// Late and Today's Documentation, Needs Correction), so every table in them
+/// reads the same. Sizes are design px times the dialog's `scale`; clamp that
+/// scale with [kEmrDialogMaxScale] so text stops growing at the same size in
+/// every dialog. Font: the app theme's Fira Sans.
+class EmrDialogText {
+  static const ink = Color(0xFF686464);
+
+  /// Grey column headings in the light-blue header row.
+  static TextStyle header(double scale) => _t(9 * scale, FontWeight.w600);
+
+  /// Tab labels (Recert/DC, Reassessments, ...).
+  static TextStyle tab(double scale) => _t(10 * scale, FontWeight.w600);
+
+  /// Patient name in the first column.
+  static TextStyle name(double scale) => _t(10 * scale, FontWeight.w600);
+
+  /// MRN, date of birth/age and other lines under the name.
+  static TextStyle detail(double scale) => _t(9 * scale);
+
+  /// Diagnosis under the patient (light).
+  static TextStyle diagnosis(double scale) => _t(9 * scale, FontWeight.w300);
+
+  /// Values in the other columns.
+  static TextStyle cell(double scale, {Color color = ink, FontWeight weight = FontWeight.w400}) =>
+      _t(9 * scale, weight, color);
+
+  /// Search box text.
+  static TextStyle search(double scale) => _t(10 * scale);
+
+  static TextStyle _t(double size, [FontWeight weight = FontWeight.w400, Color color = ink]) =>
+      TextStyle(fontSize: size, height: 1.4, fontWeight: weight, color: color, decoration: TextDecoration.none);
+}
+
+/// Largest text/layout scale for dashboard card dialogs (see [EmrDialogText]).
+const double kEmrDialogMaxScale = 1.35;
+
 /// Where a visit stands, for its colour and label (RIS `CalendarVisitStatus`).
 enum EmrVisitStatus { completed, onTheWay, missed, scheduled }
 

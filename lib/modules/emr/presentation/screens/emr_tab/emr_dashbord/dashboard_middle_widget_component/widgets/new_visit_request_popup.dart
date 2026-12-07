@@ -12,7 +12,6 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 // removed in extraction: import 'package:prohealth/modules/hr/presentation/screens/onboarding/widgets/widgets/banking_tab_constant.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
-import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/new_visit_request_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/new_visit_request_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_request_address_map_popup.dart';
@@ -204,6 +203,10 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
   }
 }
 
+/// Text scale for this fixed-width (950 px) dialog, on the shared dashboard
+/// dialog type scale ([EmrDialogText]).
+const double _kScale = 1.2;
+
 // ─── Row Widget ───────────────────────────────────────────────────────────────
 
 class _VisitRequestRow extends StatefulWidget {
@@ -339,10 +342,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
                           child: Text(v.patientName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: FontSize.s12,
-                                  color: ColorManager.mediumgrey,
-                                  fontWeight: FontWeight.w600)),
+                              style: EmrDialogText.name(_kScale)),
                         ),
                         const SizedBox(width: 4),
                         _aiSummaryButton(v),
@@ -352,24 +352,17 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
                     Text('MRN: ${v.mrn}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: FontSize.s11,
-                            color: ColorManager.mediumgrey,
-                            fontWeight: FontWeight.w400)),
+                        style: EmrDialogText.detail(_kScale)),
                     const SizedBox(height: 3),
                     Text('${v.patientAge}y | ${v.genderName}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: FontSize.s11,
-                            color: ColorManager.mediumgrey,
-                            fontWeight: FontWeight.w600)),
+                        style: EmrDialogText.detail(_kScale)),
                     const SizedBox(height: 3),
                     Text(v.primaryDiagnosisName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 10, color: Color(0xFF795548))),
+                        style: EmrDialogText.diagnosis(_kScale)),
                   ],
                 ),
               ),
@@ -410,16 +403,15 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
                                 v.patientAddress.isNotEmpty
                                     ? v.patientAddress
                                     : 'Address not available',
-                                style: TextStyle(
-                                    fontSize: FontSize.s11,
-                                    color: _addressHover
-                                        ? ColorManager.blueprime
-                                        : ColorManager.faintGrey,
-                                    decoration: _addressHover
-                                        ? TextDecoration.underline
-                                        : TextDecoration.none,
-                                    decorationColor: ColorManager.blueprime,
-                                    fontWeight: FontWeight.w600),
+                                style: EmrDialogText.cell(_kScale,
+                                        color: _addressHover
+                                            ? ColorManager.blueprime
+                                            : EmrDialogText.ink)
+                                    .copyWith(
+                                        decoration: _addressHover
+                                            ? TextDecoration.underline
+                                            : TextDecoration.none,
+                                        decorationColor: ColorManager.blueprime),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -502,11 +494,11 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Note :',
-                  style: TextStyle(
-                      fontSize: 12,
+              // As the note card in the documentation dialogs (EmrNoteFlip).
+              Text('Note :',
+                  style: EmrDialogText.name(_kScale).copyWith(
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFFBF360C))),
+                      color: const Color(0xFFBF360C))),
               GestureDetector(
                 onTap: () => setState(() => _showNote = false),
                 child: const Icon(Icons.close, size: 20, color: Colors.black45),
@@ -516,11 +508,9 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
           const SizedBox(height: 7),
           Text(
             hasNote ? noteText : 'No Note here',
-            style: TextStyle(
-              fontSize: 10,
-              color: Colors.grey.shade700,
-              fontStyle: hasNote ? FontStyle.normal : FontStyle.italic,
-            ),
+            style: EmrDialogText.cell(_kScale, color: const Color(0xFF616161))
+                .copyWith(
+                    fontStyle: hasNote ? FontStyle.normal : FontStyle.italic),
           ),
         ],
       ),
@@ -537,16 +527,10 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
           Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: FontSize.s12,
-                  color: ColorManager.mediumgrey,
-                  fontWeight: FontWeight.w600)),
+              style: EmrDialogText.header(_kScale)),
           const SizedBox(height: 2),
           Text(value,
-              style: TextStyle(
-                  fontSize: FontSize.s11,
-                  color: ColorManager.faintGrey,
-                  fontWeight: FontWeight.w600),
+              style: EmrDialogText.cell(_kScale),
               maxLines: 2,
               overflow: TextOverflow.ellipsis),
         ],

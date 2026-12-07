@@ -353,10 +353,6 @@ class _DashboardOrderSupplyColumnComponentsState
                       // reminder when the list changes.
                       key: ValueKey(todos[i].reminderId),
                       item: todos[i],
-                      scheduleStyle: const TextStyle(
-                        fontSize: FontSize.s10,
-                        fontWeight: FontWeight.w400,
-                      ),
                       onDeleted: () => _loadReminders(quiet: true),
                       onEdited: () => _loadReminders(quiet: true),
                     );
@@ -500,6 +496,11 @@ class TodoDayHeading extends StatelessWidget {
 }
 
 // ── _TodoCard ─────────────────────────────────────────────────────────────────
+// To Do card text colours, from the design (Figma).
+const Color _kTodoNameText = Color(0xFF858585);
+const Color _kTodoScheduleText = Color(0xFF9E9E9E);
+const Color _kTodoDoneText = Color(0xFFBDBDBD);
+
 class TodoCard extends StatefulWidget {
   final RemiderListData item;
   final VoidCallback onDeleted;
@@ -633,26 +634,42 @@ class _TodoCardState extends State<TodoCard> {
                 children: [
                   Text(
                     widget.item.title,
+                    // Design: Fira Sans Medium 10 px, app text grey.
                     style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 11,
-                      color: _isChecked ? Colors.grey : Colors.black87,
+                      fontWeight: FontWeight.w500,
+                      fontSize: FontSize.s10,
+                      height: 1.2,
+                      color: _isChecked
+                          ? _kTodoDoneText
+                          : ColorManager.textPrimaryColor,
                       decoration:
-                      _isChecked ? TextDecoration.lineThrough : null,
+                          _isChecked ? TextDecoration.lineThrough : null,
+                      decorationColor: _kTodoDoneText,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     widget.item.clinicianName,
-                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                    // Design: Fira Sans Medium 10 px, #858585.
+                    style: TextStyle(
+                      fontWeight: FontWeight.w500,
+                      fontSize: FontSize.s10,
+                      height: 1.2,
+                      color: _isChecked ? _kTodoDoneText : _kTodoNameText,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${usDateFromString(widget.item.date)} | ${widget.item.startTime} - ${widget.item.endTime}',
-                    style: TextStyle(fontSize: 9, color: Colors.grey.shade500)
-                        .merge(widget.scheduleStyle),
+                    // Design: Fira Sans Light 10 px, #9E9E9E.
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w300,
+                      fontSize: FontSize.s10,
+                      height: 1.2,
+                      color: _kTodoScheduleText,
+                    ).merge(widget.scheduleStyle),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

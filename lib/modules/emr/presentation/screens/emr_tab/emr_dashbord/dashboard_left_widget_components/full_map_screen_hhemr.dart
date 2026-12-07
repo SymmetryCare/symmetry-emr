@@ -22,10 +22,8 @@ class _TodaysVisitsMapScreenState extends State<TodaysVisitsMapScreen> {
   GoogleMapController? _mapController;
   ClinicianVisitsMapData? _mapData;
   Set<Marker> _markers = {};
-  CameraPosition _initialPosition = const CameraPosition(
-    target: LatLng(34.0522, -118.2437),
-    zoom: 12,
-  );
+  // Always opens on Sacramento, then fits the patients once they load.
+  static const CameraPosition _initialPosition = EmrMapMarkers.defaultCamera;
 
   // This screen is "Today's Visits" specifically — it always shows today,
   // with no date navigation (unlike the date-navigable MapView screen).
@@ -55,12 +53,8 @@ class _TodaysVisitsMapScreenState extends State<TodaysVisitsMapScreen> {
       setState(() {
         _mapData = data;
         _markers = markers;
-        _initialPosition = CameraPosition(
-          target: LatLng(data.clinician.latitude, data.clinician.longitude),
-          zoom: 12,
-        );
       });
-      // Frame every patient once the map is ready (clinician spot if none).
+      // Frame every patient once the map is ready (Sacramento if none).
       _fitCamera();
     } catch (e) {
       print("Error loading map data $e");
