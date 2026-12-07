@@ -1,6 +1,7 @@
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary.dart';
+import 'package:symmetry_emr/app/services/api/emr_data_version.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
@@ -119,6 +120,19 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
     }
     // Start polling
     _startPolling();
+    // Something saved (e.g. an alert added in Visit Details): reload now,
+    // not at the next poll, so a new alert dot shows straight away.
+    EmrDataVersion.notifier.addListener(_onDataChanged);
+  }
+
+  Timer? _changeDebounce;
+
+  void _onDataChanged() {
+    _changeDebounce?.cancel();
+    // Several saves in a row (alert + its discipline links) → one reload.
+    _changeDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted && !_disposed && EmrActiveTab.notifier.value == tabIndex) _loadAll();
+    });
   }
 
   @override
@@ -133,6 +147,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
   void dispose() {
     _disposed = true;
     _stopPolling();
+    _changeDebounce?.cancel();
+    EmrDataVersion.notifier.removeListener(_onDataChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -581,9 +597,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
         front: (context, flip) => _buildVisitFront(visit, flip),
       );
 
-  Widget _buildVisitFront(EmrPatientVisitModel visit, VoidCallback flipToAlert) {
+  Widget _buildVisitFront(EmrPatientVisitModel visit, ValueChanged<VisitAlertKind> flipToAlert) {
     final alertKinds = visitAlertKinds(visit.alerts);
-    final alertsReviewed = VisitAlertReviews.visitDone(visit.visitId);
 
     // "A" badge: authorized (green) or not (red).
     final authColor = visit.isAuthorized ? EmrC.completed : EmrC.missed;
@@ -703,12 +718,13 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                               else
                                 const Offstage(),
 
-                              // Alert dots (one per alert kind); tap → flip
+                              // Alert dots (one per alert kind); tap a dot →
+                              // flip to that kind's alerts
                               Padding(
                                 padding: const EdgeInsets.only(right: 4, top: 3),
                                 child: VisitAlertDots(
                                   kinds: alertKinds,
-                                  reviewed: alertsReviewed,
+                                  reviewed: (k) => VisitAlertReviews.kindDone(visit.visitId, k),
                                   onTap: alertKinds.isEmpty ? null : flipToAlert,
                                 ),
                               ),

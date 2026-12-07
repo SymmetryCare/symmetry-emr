@@ -318,6 +318,8 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
       });
       return;
     }
+    // The new alert isn't reviewed: its dot on Today's Visits fills again.
+    VisitAlertReviews.reopen(_kind);
     Navigator.of(context).pop(true);
   }
 
