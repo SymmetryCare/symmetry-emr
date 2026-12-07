@@ -8,9 +8,15 @@ TextStyle _label(double size,
         {FontWeight weight = FontWeight.w400, Color color = _ink}) =>
     TextStyle(fontSize: size, height: 1.4, fontWeight: weight, color: color);
 
+/// Background of a row that has a note to read (ProHealth design).
+const kEmrNoteRowFill = Color(0xFFFCE9E9);
+
 /// A dashboard popup row that flips in place to a "Note :" card when tapped,
 /// like the New Visit Request list. Tap again, or the X, to flip back.
 /// Used by Late / Today's Documentation and Needs Correction.
+///
+/// With [onOpen], a row with a note is tinted [kEmrNoteRowFill] and flips,
+/// and a row without one calls [onOpen] instead (opens the patient).
 class EmrNoteFlip extends StatefulWidget {
   const EmrNoteFlip({
     super.key,
@@ -18,11 +24,13 @@ class EmrNoteFlip extends StatefulWidget {
     required this.scale,
     required this.minHeight,
     required this.child,
+    this.onOpen,
   });
   final String note;
   final double scale;
   final double minHeight;
   final Widget child;
+  final VoidCallback? onOpen;
 
   @override
   State<EmrNoteFlip> createState() => _EmrNoteFlipState();
@@ -79,16 +87,29 @@ class _EmrNoteFlipState extends State<EmrNoteFlip> {
         ],
       ),
     );
-    return InkWell(
-      onTap: _toggle,
+    final opens = widget.onOpen != null && !hasNote;
+    final tinted = widget.onOpen != null && hasNote;
+    final row = InkWell(
+      onTap: opens ? widget.onOpen : _toggle,
       hoverColor: _selectedFill,
       focusColor: _selectedFill,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
         child: _showNote
             ? note
-            : KeyedSubtree(key: const ValueKey('card'), child: widget.child),
+            : KeyedSubtree(
+                key: const ValueKey('card'),
+                child: tinted
+                    ? ColoredBox(color: kEmrNoteRowFill, child: widget.child)
+                    : widget.child,
+              ),
       ),
+    );
+    if (_showNote || widget.onOpen == null) return row;
+    return Tooltip(
+      message: opens ? 'Open patient' : 'Show note',
+      waitDuration: const Duration(milliseconds: 600),
+      child: row,
     );
   }
 }

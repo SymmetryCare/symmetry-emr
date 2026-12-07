@@ -216,6 +216,9 @@ class _VisitRequestRow extends StatefulWidget {
   State<_VisitRequestRow> createState() => _VisitRequestRowState();
 }
 
+/// Background of a visit request that has a note to read.
+const kVisitRequestNoteFill = Color(0xFFFFF7E6);
+
 class _VisitRequestRowState extends State<_VisitRequestRow> {
   bool _showNote = false;
   bool _isApproving = false;
@@ -252,15 +255,17 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
   Widget build(BuildContext context) {
     final v = widget.visit;
     final initials = _initials(v.patientName);
+    // Only a request with a note is tinted and flips to it (ProHealth design).
+    final hasNote = v.visitNote.trim().isNotEmpty;
 
     return GestureDetector(
-      onTap: () => setState(() => _showNote = !_showNote),
+      onTap: hasNote ? () => setState(() => _showNote = !_showNote) : null,
       child: Column(
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(
-              color: _showNote ? Colors.white : ColorManager.listTileColor,
+              color: _showNote || !hasNote ? Colors.white : kVisitRequestNoteFill,
               border: Border(
                   bottom: BorderSide(color: Colors.grey.shade400, width: 1)),
             ),
@@ -421,7 +426,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
   }
 
   Widget _buildNoteView(RequestVisitData v) {
-    final noteText = v.visitNote;
+    final noteText = v.visitNote.trim();
     final hasNote = noteText.isNotEmpty;
     return SizedBox(
       height: 61,
