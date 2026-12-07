@@ -20,6 +20,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.da
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 import 'dashboard_summary.dart';
+import 'supervision_rules.dart';
 import 'upcoming_dashboard_visits.dart';
 import 'widgets/patient_calendar_popup.dart';
 import 'widgets/recert_reassessment_popup.dart';
@@ -616,35 +617,43 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           ),
         ];
       case _VisitTab.supervisory:
-        final details = visitId > 0
+        // The patient's care team comes with any of their visits: the
+        // supervisory one, else (nothing booked yet) the recert that lists
+        // the patient.
+        final teamVisitId =
+            visitId > 0 ? visitId : row.patientRecord.visitId;
+        final details = teamVisitId > 0
             ? _visitDetails.putIfAbsent(
-                visitId,
-                () => getVisitDetails(context, visitId),
+                teamVisitId,
+                () => getVisitDetails(context, teamVisitId),
               )
             : null;
         return [
           patientCell,
+          // Only the staff this visit supervises: aides and assistants.
           if (details != null)
             FutureBuilder<VisitDetailsData?>(
               future: details,
-              builder: (_, snapshot) => _ClinicianCell(
-                clinicians: snapshot.data?.clinicians ?? const [],
-                scale: scale,
-              ),
+              builder: (_, snapshot) {
+                final supervised =
+                    supervisedStaff(snapshot.data?.clinicians ?? const []);
+                return supervised.isEmpty
+                    ? unavailable
+                    : _ClinicianCell(clinicians: supervised, scale: scale);
+              },
             )
           else
             unavailable,
           _value(_formatDate(lastCompleted), scale),
-          // Aides are supervised every 14 days (HHA), assistants every 30
-          // (PTA / LVN / COTA).
+          // Due by: the last one + 14 days for a home health aide, + 30 for
+          // an assistant (PTA / LVN / COTA).
           if (details != null)
             FutureBuilder<VisitDetailsData?>(
               future: details,
               builder: (_, snapshot) => dueBy(
                 lastCompleted,
-                _supervisesAide(snapshot.data?.clinicians ?? const [])
-                    ? 14
-                    : 30,
+                supervisionIntervalDays(
+                    supervisedStaff(snapshot.data?.clinicians ?? const [])),
               ),
             )
           else
@@ -1016,8 +1025,6 @@ class _DecisionButton extends StatelessWidget {
 /// Days before the episode end its recert window opens (backend RECERT_WINDOW_LEAD_DAYS).
 const _recertWindowLeadDays = 4;
 
-bool _supervisesAide(List<VisitClinicianData> clinicians) => clinicians
-    .any((c) => c.employeeTypeAbbreviation.trim().toUpperCase() == 'HHA');
 
 String _formatDate(DateTime? date) =>
     date == null ? '—' : _dateFormat.format(date);
