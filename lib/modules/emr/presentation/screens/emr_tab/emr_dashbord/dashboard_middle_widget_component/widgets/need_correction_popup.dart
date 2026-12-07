@@ -21,7 +21,10 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/manager
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_dashboard_screen.dart';
 
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_tab_data.dart';
+
 import 'emr_note_flip.dart';
+import 'open_emr_patient.dart';
 
 // Same type scale, colours and row look as the Late / Today's Documentation
 // popups (late_documentation_view.dart), so the dashboard popups read alike.
@@ -49,6 +52,8 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
 
   bool _isLoading = true;
   int? _openingFormId;
+  /// The Patients list, looked up once to open a patient from a row.
+  Future<List<AssignedPatientData>?>? _patients;
   String? _error;
   List<PhysicianOrderData> _items = [];
 
@@ -428,15 +433,22 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                               );
                             }
                             final item = filtered[index];
-                            // Tapping the row flips it to the correction
-                            // note, like Late / Today's Documentation. The
-                            // Form Name link still opens the form.
+                            // As Late / Today's Documentation: a row with a
+                            // correction note is highlighted and flips to it;
+                            // one without opens the patient. The Form Name
+                            // link opens the form either way.
                             return EmrNoteFlip(
                               key: ValueKey(
                                   '${item.patientFormId}-${item.supplyOrderId}'),
                               note: correctionNote(item),
                               scale: scale,
                               minHeight: 89 * scale,
+                              onOpen: () => openEmrPatient(
+                                context,
+                                item.patient.ptId,
+                                patients: _patients ??=
+                                    loadAssignedPatientsForOpen(context),
+                              ),
                               child: _CorrectionRow(
                                 item: item,
                                 scale: scale,

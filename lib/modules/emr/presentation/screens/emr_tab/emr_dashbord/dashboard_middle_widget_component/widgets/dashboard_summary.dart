@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
-import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_tab_data.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/timesheet_tab_manager/timesheet_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
@@ -14,6 +13,7 @@ import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider
 
 import 'authorization_status_table.dart';
 import 'late_documentation_view.dart';
+import 'open_emr_patient.dart';
 import 'open_visit_form.dart';
 
 export 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
@@ -74,10 +74,7 @@ class _SummaryPopupState extends State<SummaryPopup> {
     });
   }
 
-  Future<List<AssignedPatientData>?> _loadAssignedPatients() async {
-    final cached = EmrDataCache.peek<List<AssignedPatientData>>('pat:assigned:all');
-    return cached ?? await getAssignedPatients(context: context, statusFilter: 'all');
-  }
+  Future<List<AssignedPatientData>?> _loadAssignedPatients() => loadAssignedPatientsForOpen(context);
 
   void _openVisit(int id) {
     Navigator.of(context).pop();
@@ -97,54 +94,8 @@ class _SummaryPopupState extends State<SummaryPopup> {
 
   /// Opens the patient the way the Patients tab does (needs the patient's
   /// chart and episode, which the Patients list has).
-  Future<void> _openPatient(int patientId) async {
-    final nav = context.read<EMRNavigationController>();
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    var patients = await (_assignedPatients ??= _loadAssignedPatients());
-    if (!mounted) return;
-    if (patients == null) {
-      patients = await (_assignedPatients = _loadAssignedPatients());
-      if (!mounted) return;
-    }
-    AssignedPatientData? p;
-    for (final x in patients ?? const <AssignedPatientData>[]) {
-      if (x.patientId == patientId) p = x;
-    }
-    final ep = p?.currentEpisode;
-    if (p == null || ep?.chartId == null || ep?.episodeId == null) {
-      messenger?.showSnackBar(const SnackBar(content: Text('This patient is not in your Patients list.')));
-      return;
-    }
-    if (!mounted) return;
-    Navigator.of(context).pop();
-    final pairs = [
-      [const Color(0xFFF3E5F5), const Color(0xFF6A1B9A)],
-      [const Color(0xFFE3F2FD), const Color(0xFF1565C0)],
-      [const Color(0xFFE8F5E9), const Color(0xFF2E7D32)],
-      [const Color(0xFFFFF3E0), const Color(0xFFE65100)],
-      [const Color(0xFFFCE4EC), const Color(0xFFC62828)],
-    ];
-    final pair = pairs[(p.patientId ?? 0) % pairs.length];
-    final physician = p.physician;
-    nav.openPatientDetail(EMRSelectedPatient(
-      patientId: p.patientId ?? 0,
-      name: p.patientName ?? '',
-      initials: EmrAvatar.initialsOf(p.patientName ?? ''),
-      avatarBgValue: pair[0].toARGB32(),
-      avatarTextValue: pair[1].toARGB32(),
-      mrn: p.mrn?.toString() ?? '—',
-      episode: 'Ch ${ep!.chartId} Ep ${ep.episodeId}',
-      physician: (physician?.name?.isNotEmpty == true && physician?.contact?.isNotEmpty == true)
-          ? '${physician!.name} | ${physician.contact}'
-          : '--',
-      diagnosis: p.primaryDiagnosis ?? '',
-      insurance: p.insurance ?? '',
-      authorization: (p.authStatus?.isAuthorized ?? false) ? 'A' : 'N',
-      status: p.patientStatus ?? '',
-      chartId: ep.chartId!,
-      episodeId: ep.episodeId!,
-    ));
-  }
+  Future<void> _openPatient(int patientId) =>
+      openEmrPatient(context, patientId, patients: _assignedPatients ??= _loadAssignedPatients());
 
   @override
   Widget build(BuildContext context) {
