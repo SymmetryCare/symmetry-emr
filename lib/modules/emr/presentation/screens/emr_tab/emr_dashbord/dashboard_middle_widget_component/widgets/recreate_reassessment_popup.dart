@@ -116,9 +116,16 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   bool _loadFailed = false;
   bool _calendarFailed = false;
 
+  /// The signed-in clinician. These rows come from their own calendar, so
+  /// they are the one assigned to the closest scheduled visit.
+  int _employeeId = 0;
+
   @override
   void initState() {
     super.initState();
+    TokenManager.getEmployeeId().then((id) {
+      if (mounted && id != _employeeId) setState(() => _employeeId = id);
+    });
     final cached =
         EmrDataCache.peek<List<AssignedPatientData>>(_assignedPatientsCacheKey);
     if (cached != null) _indexPatients(cached);
@@ -468,6 +475,28 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         ClinicTime.parse(patient?.currentEpisode?.episodeFrom);
   }
 
+  /// Visit details list the patient's whole care team; only the clinician on
+  /// this visit is wanted: the signed-in clinician, else the one whose
+  /// discipline matches the visit's. Null (nothing shown) when neither fits.
+  VisitClinicianData? _visitClinician(
+    List<VisitClinicianData> careTeam,
+    String? discipline,
+  ) {
+    for (final clinician in careTeam) {
+      if (_employeeId > 0 && clinician.employeeId == _employeeId) {
+        return clinician;
+      }
+    }
+    final wanted = discipline?.trim().toUpperCase() ?? '';
+    if (wanted.isEmpty) return null;
+    for (final clinician in careTeam) {
+      if (clinician.employeeTypeAbbreviation.trim().toUpperCase() == wanted) {
+        return clinician;
+      }
+    }
+    return null;
+  }
+
   List<Widget> _cells(_VisitTab tab, UpcomingVisitRow row, double scale) {
     final visit = row.visit;
     final visitId = visit?.visitId ?? 0;
@@ -511,13 +540,15 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         final windowTo = row.patientRecord.recertWindowTo ?? episodeEnd;
         final windowFrom = row.patientRecord.recertWindowFrom ??
             windowTo?.subtract(const Duration(days: _recertWindowLeadDays));
+        // Only the date the window opens is shown, not the whole range.
+        // Was: '${_dateFormat.format(windowFrom)} - ${_dateFormat.format(windowTo)}'
         return [
           patientCell,
           _value(_formatDate(episodeEnd), scale),
           _value(
-            windowFrom == null || windowTo == null
+            windowFrom == null
                 ? 'Not Available'
-                : '${_dateFormat.format(windowFrom)} - ${_dateFormat.format(windowTo)}',
+                : _dateFormat.format(windowFrom),
             scale,
             color: windowFrom == null ? const Color(0xFFBF1010) : _ink,
           ),
@@ -539,10 +570,43 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           ),
         ];
       case _VisitTab.reassessments:
+        // The clinician assigned to the closest visit, above its date (same
+        // look as the Supervisory tab's Clinician Name column).
+        final details = scheduled != null && visitId > 0
+            ? _visitDetails.putIfAbsent(
+                visitId,
+                () => getVisitDetails(context, visitId),
+              )
+            : null;
         return [
           patientCell,
           _value(_formatDate(lastCompleted), scale),
-          closest,
+          if (details != null)
+            FutureBuilder<VisitDetailsData?>(
+              future: details,
+              builder: (_, snapshot) {
+                final assigned = _visitClinician(
+                  snapshot.data?.clinicians ?? const [],
+                  visit == null ? null : _calendar?.discipline(visit),
+                );
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (assigned != null) ...[
+                      _ClinicianCell(
+                        clinicians: [assigned],
+                        scale: scale,
+                        centered: true,
+                      ),
+                      SizedBox(height: 2 * scale),
+                    ],
+                    closest,
+                  ],
+                );
+              },
+            )
+          else
+            closest,
           dueBy(lastCompleted, 30),
           IconButton(
             tooltip: 'Open Calendar',
@@ -827,10 +891,18 @@ class _PatientCell extends StatelessWidget {
 }
 
 class _ClinicianCell extends StatelessWidget {
-  const _ClinicianCell({required this.clinicians, required this.scale});
+  const _ClinicianCell({
+    required this.clinicians,
+    required this.scale,
+    this.centered = false,
+  });
 
   final List<VisitClinicianData> clinicians;
   final double scale;
+
+  /// Centre avatar + name in the column (Reassessments' Closest Scheduled
+  /// Visit) instead of filling it from the left.
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
@@ -842,6 +914,8 @@ class _ClinicianCell extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Row(
+              mainAxisAlignment:
+                  centered ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: [
                 Stack(
                   clipBehavior: Clip.none,
@@ -849,7 +923,7 @@ class _ClinicianCell extends StatelessWidget {
                     EmrAvatar(
                       url: clinician.imageUrl,
                       name: clinician.name,
-                      radius: 13 * scale,
+                      radius: (centered ? 10 : 13) * scale,
                     ),
                     if (clinician.employeeTypeAbbreviation.isNotEmpty)
                       Positioned(
@@ -871,14 +945,24 @@ class _ClinicianCell extends StatelessWidget {
                           ),
                           child: Text(
                             clinician.employeeTypeAbbreviation,
-                            style: _text(7 * scale, color: Colors.white),
+                            style: _text((centered ? 6 : 7) * scale, color: Colors.white),
                           ),
                         ),
                       ),
                   ],
                 ),
                 SizedBox(width: 8 * scale),
-                Expanded(child: Text(clinician.name, style: _text(10 * scale))),
+                if (centered)
+                  Flexible(
+                    child: Text(
+                      clinician.name,
+                      style: _text(10 * scale),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  )
+                else
+                  Expanded(
+                      child: Text(clinician.name, style: _text(10 * scale))),
               ],
             ),
           ),

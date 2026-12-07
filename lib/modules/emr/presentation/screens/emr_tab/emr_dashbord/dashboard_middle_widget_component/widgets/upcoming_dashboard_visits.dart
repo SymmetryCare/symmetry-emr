@@ -142,6 +142,9 @@ class UpcomingDashboardVisits {
   String? diagnosis(SummaryVisit visit) =>
       _byId[visit.visitId]?.primaryDiagnosis;
 
+  /// The assigned clinician's discipline for this visit (RN, PT, PTA, ...).
+  String? discipline(SummaryVisit visit) => _byId[visit.visitId]?.discipline;
+
   DateTime? _scheduledDate(SummaryVisit visit) =>
       ClinicTime.parse(_byId[visit.visitId]?.visiteDateTimeFrom) ?? visit.from;
 }
