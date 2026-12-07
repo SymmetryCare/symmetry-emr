@@ -6,6 +6,12 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/late_documentation_view.dart';
 
+/// A point in a calendar tile's blank space, right of the patient's name.
+Offset _besideName(WidgetTester tester, String name) {
+  final text = tester.getRect(find.text(name).hitTestable());
+  return text.centerRight + const Offset(20, 0);
+}
+
 void main() {
   SummaryVisit visit(int id, String name, String date, String type,
           {int? patientId, String? note}) =>
@@ -41,12 +47,14 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final requests = <String>[];
+    final openedPatients = <int>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SizedBox(
           width: 880,
           height: 560,
           child: LateDocumentationView(
+            onOpenPatient: (v) => openedPatients.add(v.patientId),
             visits: [
               visit(11, 'Case One', '2026-11-05', 'Skilled Nursing',
                   patientId: 111, note: 'Gate code 1234'),
@@ -87,8 +95,13 @@ void main() {
     expect(find.textContaining('01/04/1970'), findsOneWidget);
     expect(find.text('Medicare'), findsOneWidget);
     expect(requests.where((day) => day == '2026-11-05'), hasLength(1));
-    // Tap flips the row to its note; tap again flips it back.
+    // The patient cell opens the chart, not the note.
     await tester.tap(find.text('Case One'));
+    await tester.pumpAndSettle();
+    expect(openedPatients, [111]);
+    expect(find.text('Note :'), findsNothing);
+    // The rest of a row with a note flips to it; tap again flips it back.
+    await tester.tap(find.text('Medicare'));
     await tester.pumpAndSettle();
     expect(find.text('Note :'), findsOneWidget);
     expect(find.text('Gate code 1234'), findsOneWidget);
@@ -128,7 +141,13 @@ void main() {
     expect(find.text('Late Visits 1').hitTestable(), findsOneWidget);
     expect(find.text('Case One').hitTestable(), findsOneWidget);
     expect(find.text('Case Two').hitTestable(), findsNothing);
+    // Calendar tile: the patient opens the chart; the space beside it
+    // flips to the note.
     await tester.tap(find.text('Case One').hitTestable());
+    await tester.pumpAndSettle();
+    expect(openedPatients, [111, 111]);
+    expect(find.text('Gate code 1234'), findsNothing);
+    await tester.tapAt(_besideName(tester, 'Case One'));
     await tester.pumpAndSettle();
     expect(find.text('Gate code 1234').hitTestable(), findsOneWidget);
     await tester.tap(find.byTooltip('Close note'));
@@ -202,10 +221,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Day case 18').hitTestable(), findsOneWidget);
     expect(find.text('Other day case').hitTestable(), findsNothing);
-    await tester.tap(find.text('Day case 18').hitTestable());
+    // No note from the backend: the rest of the tile does nothing.
+    await tester.tapAt(_besideName(tester, 'Day case 18'));
     await tester.pumpAndSettle();
-    // No note from the backend yet.
-    expect(find.text('No Note here').hitTestable(), findsOneWidget);
+    expect(find.text('Note :'), findsNothing);
+    expect(find.text('No Note here'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

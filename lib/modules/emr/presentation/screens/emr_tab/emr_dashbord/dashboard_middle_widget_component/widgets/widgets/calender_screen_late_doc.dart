@@ -440,6 +440,9 @@ class _LateCalendarState extends State<_LateCalendar>
             : row.diagnosis;
         final type = detail?.recordTypeName ?? visit.visitType;
         final (badge, badgeColor) = _badge(type);
+        final openPatient = widget.onOpenPatient == null
+            ? null
+            : () => widget.onOpenPatient!(visit);
         final progress = _LateProgress(
           percent: visit.completionPercentage ??
               detail?.reportedCompletionPercentage,
@@ -470,7 +473,13 @@ class _LateCalendarState extends State<_LateCalendar>
                 ),
               ),
               SizedBox(width: 7 * scale),
-              _LateAvatar(name: row.name, url: row.imgUrl, radius: 13 * scale),
+              // The photo and the name open the patient's chart; the rest
+              // of the tile flips to the note.
+              EmrPatientLink(
+                onTap: openPatient,
+                child: _LateAvatar(
+                    name: row.name, url: row.imgUrl, radius: 13 * scale),
+              ),
               SizedBox(width: 8 * scale),
               Expanded(
                 child: Padding(
@@ -479,8 +488,11 @@ class _LateCalendarState extends State<_LateCalendar>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(row.name,
-                          style: _label(9 * scale, weight: FontWeight.w600)),
+                      EmrPatientLink(
+                        onTap: openPatient,
+                        child: Text(row.name,
+                            style: _label(9 * scale, weight: FontWeight.w600)),
+                      ),
                       if (diagnosis.isNotEmpty)
                         Text(diagnosis, style: _label(8 * scale)),
                       Text(time, style: _label(8 * scale)),
@@ -493,15 +505,13 @@ class _LateCalendarState extends State<_LateCalendar>
             ],
           ),
         );
-        // A tile with a note is tinted and flips to it; one without opens
-        // the patient.
+        // The patient opens the chart, the % ring opens the form, and the
+        // rest of a tile with a note flips to it.
         final content = EmrNoteFlip(
           note: visit.visitNote,
           scale: scale,
           minHeight: 48 * scale,
-          onOpen: widget.onOpenPatient == null
-              ? null
-              : () => widget.onOpenPatient!(visit),
+          noteRowsOnly: true,
           child: tile,
         );
         return due == null ? content : Tooltip(message: due, child: content);

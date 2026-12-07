@@ -100,8 +100,16 @@ class _LateList extends StatelessWidget {
                                 final date = _text(visit.from == null
                                     ? ''
                                     : _dateFormat.format(visit.from!));
-                                final patient = _LatePatient(
-                                    row: row, detail: detail, scale: scale);
+                                // The patient cell opens the chart; the %
+                                // ring opens the form; the rest flips to
+                                // the note when there is one.
+                                final patient = EmrPatientLink(
+                                  onTap: onOpenPatient == null
+                                      ? null
+                                      : () => onOpenPatient!(visit),
+                                  child: _LatePatient(
+                                      row: row, detail: detail, scale: scale),
+                                );
                                 final tile = Container(
                                   constraints: BoxConstraints(
                                       minHeight: (pending ? 89 : 88) * scale),
@@ -126,15 +134,11 @@ class _LateList extends StatelessWidget {
                                     ),
                                   ]),
                                 );
-                                // A row with a note is tinted and flips to
-                                // it; one without opens the patient.
                                 return EmrNoteFlip(
                                   note: visit.visitNote,
                                   scale: scale,
                                   minHeight: (pending ? 89 : 88) * scale,
-                                  onOpen: onOpenPatient == null
-                                      ? null
-                                      : () => onOpenPatient!(visit),
+                                  noteRowsOnly: true,
                                   child: tile,
                                 );
                               },

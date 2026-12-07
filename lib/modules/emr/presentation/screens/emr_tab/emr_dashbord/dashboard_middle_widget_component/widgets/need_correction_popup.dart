@@ -433,25 +433,26 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                               );
                             }
                             final item = filtered[index];
-                            // As Late / Today's Documentation: a row with a
-                            // correction note is highlighted and flips to it;
-                            // one without opens the patient. The Form Name
-                            // link opens the form either way.
+                            // As Late / Today's Documentation: the patient
+                            // cell opens the chart, Form Name opens the form,
+                            // and the rest of a row with a correction note
+                            // (highlighted) flips to it.
                             return EmrNoteFlip(
                               key: ValueKey(
                                   '${item.patientFormId}-${item.supplyOrderId}'),
                               note: correctionNote(item),
                               scale: scale,
                               minHeight: 89 * scale,
-                              onOpen: () => openEmrPatient(
-                                context,
-                                item.patient.ptId,
-                                patients: _patients ??=
-                                    loadAssignedPatientsForOpen(context),
-                              ),
+                              noteRowsOnly: true,
                               child: _CorrectionRow(
                                 item: item,
                                 scale: scale,
+                                onOpenPatient: () => openEmrPatient(
+                                  context,
+                                  item.patient.ptId,
+                                  patients: _patients ??=
+                                      loadAssignedPatientsForOpen(context),
+                                ),
                                 opening:
                                     _openingFormId == item.patientFormId,
                                 onTap: () => _onTap(
@@ -538,11 +539,13 @@ class _CorrectionRow extends StatelessWidget {
   final double scale;
   final bool opening;
   final void Function() onTap;
+  final VoidCallback onOpenPatient;
   const _CorrectionRow({
     required this.item,
     required this.scale,
     required this.opening,
     required this.onTap,
+    required this.onOpenPatient,
   });
 
   Widget _text(String text) => Text(
@@ -561,8 +564,10 @@ class _CorrectionRow extends StatelessWidget {
       decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: _rule))),
       child: _CorrectionColumns(cells: [
-        // Patient Name + MRN + Diagnosis
-        Padding(
+        // Patient Name + MRN + Diagnosis — opens the patient's chart.
+        EmrPatientLink(
+          onTap: onOpenPatient,
+          child: Padding(
           padding:
               EdgeInsets.symmetric(horizontal: 17 * scale, vertical: 8 * scale),
           child: Row(
@@ -592,6 +597,7 @@ class _CorrectionRow extends StatelessWidget {
                 ),
               ),
             ],
+          ),
           ),
         ),
 

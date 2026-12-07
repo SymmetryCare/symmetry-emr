@@ -62,12 +62,14 @@ void main() {
         });
 
     final requestedDates = <String>[];
+    final openedPatients = <int>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SizedBox(
           width: 810,
           height: 555,
           child: LateDocumentationView.pending(
+            onOpenPatient: (v) => openedPatients.add(v.patientId),
             visits: [
               visit(1, 'Patient One', '2026-11-05', 'Start of Care'),
               visit(2, 'Patient Two', '2026-10-16', 'Skilled Nursing'),
@@ -95,13 +97,14 @@ void main() {
     expect(find.text('Recorded diagnosis'), findsOneWidget);
     expect(find.text('37%'), findsOneWidget);
     expect(find.byTooltip('Completion unavailable'), findsOneWidget);
-    // Tap flips the row to its note (none from the backend yet).
+    // The patient cell opens the chart. With no note (none from the
+    // backend yet) the rest of the row does nothing.
     await tester.tap(find.text('Patient One'));
     await tester.pumpAndSettle();
-    expect(find.text('Note :'), findsOneWidget);
-    expect(find.text('No Note here'), findsOneWidget);
-    await tester.tap(find.text('No Note here'));
+    expect(openedPatients, [1]);
+    await tester.tap(find.text('Start of Care'));
     await tester.pumpAndSettle();
+    expect(find.text('Note :'), findsNothing);
     expect(find.text('Patient One'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '1002');
@@ -132,9 +135,8 @@ void main() {
     expect(find.text('SOC').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Patient One').hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text('No Note here').hitTestable(), findsOneWidget);
-    await tester.tap(find.byTooltip('Close note'));
-    await tester.pumpAndSettle();
+    expect(openedPatients, [1, 1]);
+    expect(find.text('Note :'), findsNothing);
     expect(find.text('Patient One').hitTestable(), findsOneWidget);
     expect(requestedDates.where((date) => date == '2026-11-05'), hasLength(1));
 

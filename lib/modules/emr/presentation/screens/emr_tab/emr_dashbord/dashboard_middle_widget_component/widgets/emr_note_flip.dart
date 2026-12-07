@@ -15,8 +15,9 @@ const kEmrNoteRowFill = Color(0xFFFCE9E9);
 /// like the New Visit Request list. Tap again, or the X, to flip back.
 /// Used by Late / Today's Documentation and Needs Correction.
 ///
-/// With [onOpen], a row with a note is tinted [kEmrNoteRowFill] and flips,
-/// and a row without one calls [onOpen] instead (opens the patient).
+/// With [noteRowsOnly], a row with a note is tinted [kEmrNoteRowFill] and
+/// flips, and a row without one does nothing on tap. Its patient cell
+/// ([EmrPatientLink]) and other links inside [child] keep their own taps.
 class EmrNoteFlip extends StatefulWidget {
   const EmrNoteFlip({
     super.key,
@@ -24,13 +25,13 @@ class EmrNoteFlip extends StatefulWidget {
     required this.scale,
     required this.minHeight,
     required this.child,
-    this.onOpen,
+    this.noteRowsOnly = false,
   });
   final String note;
   final double scale;
   final double minHeight;
   final Widget child;
-  final VoidCallback? onOpen;
+  final bool noteRowsOnly;
 
   @override
   State<EmrNoteFlip> createState() => _EmrNoteFlipState();
@@ -87,10 +88,10 @@ class _EmrNoteFlipState extends State<EmrNoteFlip> {
         ],
       ),
     );
-    final opens = widget.onOpen != null && !hasNote;
-    final tinted = widget.onOpen != null && hasNote;
-    final row = InkWell(
-      onTap: opens ? widget.onOpen : _toggle,
+    final flips = hasNote || !widget.noteRowsOnly;
+    final tinted = widget.noteRowsOnly && hasNote;
+    return InkWell(
+      onTap: flips ? _toggle : null,
       hoverColor: _selectedFill,
       focusColor: _selectedFill,
       child: AnimatedSwitcher(
@@ -105,11 +106,28 @@ class _EmrNoteFlipState extends State<EmrNoteFlip> {
               ),
       ),
     );
-    if (_showNote || widget.onOpen == null) return row;
+  }
+}
+
+/// The patient cell of a dashboard row: its own tap target, so a tap on the
+/// patient opens their chart and never flips the row ([EmrNoteFlip]).
+class EmrPatientLink extends StatelessWidget {
+  const EmrPatientLink({super.key, required this.onTap, required this.child});
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onTap == null) return child;
     return Tooltip(
-      message: opens ? 'Open patient' : 'Show note',
+      message: 'Open patient chart',
       waitDuration: const Duration(milliseconds: 600),
-      child: row,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        hoverColor: Colors.black.withValues(alpha: 0.04),
+        child: child,
+      ),
     );
   }
 }
