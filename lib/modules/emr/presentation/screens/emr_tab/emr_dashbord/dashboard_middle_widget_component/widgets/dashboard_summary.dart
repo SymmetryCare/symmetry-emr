@@ -14,6 +14,7 @@ import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider
 
 import 'authorization_status_table.dart';
 import 'late_documentation_view.dart';
+import 'open_visit_form.dart';
 
 export 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
 
@@ -83,6 +84,15 @@ class _SummaryPopupState extends State<SummaryPopup> {
     final nav = context.read<EMRNavigationController>();
     nav.passVisitId(id: id);
     nav.openVisit();
+  }
+
+  /// The % complete of a Late / Today's Documentation row: the visit's note.
+  /// Back from the form, the list reloads with its new %.
+  Future<void> _openForm(SummaryVisit v) async {
+    await openVisitForm(context, patientFormId: v.patientFormId, patientId: v.patientId);
+    if (!mounted) return;
+    final s = await getDashboardSummary(context);
+    if (mounted && s != null) setState(() => _summary = s);
   }
 
   /// Opens the patient the way the Patients tab does (needs the patient's
@@ -182,6 +192,8 @@ class _SummaryPopupState extends State<SummaryPopup> {
             patients: snapshot.data ?? const [],
             loadPendingVisits: (date) => getPendingVisitsPopup(context, date),
             dueLabel: _dueText,
+            onOpenPatient: (v) => _openPatient(v.patientId),
+            onOpenForm: _openForm,
           ),
         );
       case SummaryKind.pendingDocumentation:
@@ -192,6 +204,8 @@ class _SummaryPopupState extends State<SummaryPopup> {
             patients: snapshot.data ?? const [],
             loadPendingVisits: (date) => getPendingVisitsPopup(context, date),
             dueLabel: _dueText,
+            onOpenPatient: (v) => _openPatient(v.patientId),
+            onOpenForm: _openForm,
           ),
         );
       case SummaryKind.authorization:

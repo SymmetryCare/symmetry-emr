@@ -33,6 +33,8 @@ class LateDocumentationView extends StatefulWidget {
     required this.patients,
     required this.loadPendingVisits,
     required this.dueLabel,
+    this.onOpenPatient,
+    this.onOpenForm,
   }) : pending = false;
 
   const LateDocumentationView.pending({
@@ -41,6 +43,8 @@ class LateDocumentationView extends StatefulWidget {
     required this.patients,
     required this.loadPendingVisits,
     required this.dueLabel,
+    this.onOpenPatient,
+    this.onOpenForm,
   }) : pending = true;
 
   static const headerColor = _blue;
@@ -49,6 +53,12 @@ class LateDocumentationView extends StatefulWidget {
   final Future<PendingVisitsPopupData?> Function(String date) loadPendingVisits;
   final String? Function(DateTime? dueAt) dueLabel;
   final bool pending;
+
+  /// A row without a note: opens the patient's chart.
+  final ValueChanged<SummaryVisit>? onOpenPatient;
+
+  /// The % complete: opens the visit's note (form).
+  final ValueChanged<SummaryVisit>? onOpenForm;
 
   @override
   State<LateDocumentationView> createState() => _LateDocumentationViewState();
@@ -225,6 +235,8 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                       details: _details,
                       pending: widget.pending,
                       dueLabel: widget.dueLabel,
+                      onOpenPatient: widget.onOpenPatient,
+                      onOpenForm: widget.onOpenForm,
                       empty: rows.isEmpty
                           ? 'No $_kind documentation.'
                           : 'No matching $_kind documentation.',
@@ -236,6 +248,8 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                       details: _details,
                       dueLabel: widget.dueLabel,
                       pending: widget.pending,
+                      onOpenPatient: widget.onOpenPatient,
+                      onOpenForm: widget.onOpenForm,
                     ),
                   ],
                 ),
@@ -294,12 +308,36 @@ class _LateAvatar extends StatelessWidget {
 
 class _LateProgress extends StatelessWidget {
   const _LateProgress(
-      {required this.percent, required this.size, this.pending = false});
+      {required this.percent,
+      required this.size,
+      this.pending = false,
+      this.onTap});
   final int? percent;
   final double size;
   final bool pending;
+
+  /// Opens the visit's note.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
+    final ring = _ring();
+    if (onTap == null) return ring;
+    // Its own tap target, so the row's tap (note / patient) doesn't fire.
+    return Tooltip(
+      message: 'Open form',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ring,
+        ),
+      ),
+    );
+  }
+
+  Widget _ring() {
     final value = percent;
     if (value == null || value < 0 || value > 100) {
       return Tooltip(

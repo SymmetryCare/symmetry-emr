@@ -9,6 +9,8 @@ class _LateList extends StatelessWidget {
     required this.pending,
     required this.dueLabel,
     required this.empty,
+    this.onOpenPatient,
+    this.onOpenForm,
   });
 
   List<int> get _flex =>
@@ -27,6 +29,8 @@ class _LateList extends StatelessWidget {
   final bool pending;
   final String? Function(DateTime?) dueLabel;
   final String empty;
+  final ValueChanged<SummaryVisit>? onOpenPatient;
+  final ValueChanged<SummaryVisit>? onOpenForm;
 
   String get _kindKey => pending ? 'pending' : 'late';
 
@@ -116,14 +120,21 @@ class _LateList extends StatelessWidget {
                                           detail?.reportedCompletionPercentage,
                                       size: (pending ? 51 : 47) * scale,
                                       pending: pending,
+                                      onTap: onOpenForm == null
+                                          ? null
+                                          : () => onOpenForm!(visit),
                                     ),
                                   ]),
                                 );
-                                // Tap flips the row to the visit's note.
+                                // A row with a note is tinted and flips to
+                                // it; one without opens the patient.
                                 return EmrNoteFlip(
                                   note: visit.visitNote,
                                   scale: scale,
                                   minHeight: (pending ? 89 : 88) * scale,
+                                  onOpen: onOpenPatient == null
+                                      ? null
+                                      : () => onOpenPatient!(visit),
                                   child: tile,
                                 );
                               },

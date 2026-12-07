@@ -8,6 +8,8 @@ class _LateCalendar extends StatefulWidget {
     required this.details,
     required this.dueLabel,
     required this.pending,
+    this.onOpenPatient,
+    this.onOpenForm,
   });
 
   final List<_LateRow> rows;
@@ -16,6 +18,8 @@ class _LateCalendar extends StatefulWidget {
   final _LoadDetails details;
   final String? Function(DateTime?) dueLabel;
   final bool pending;
+  final ValueChanged<SummaryVisit>? onOpenPatient;
+  final ValueChanged<SummaryVisit>? onOpenForm;
 
   @override
   State<_LateCalendar> createState() => _LateCalendarState();
@@ -441,6 +445,9 @@ class _LateCalendarState extends State<_LateCalendar>
               detail?.reportedCompletionPercentage,
           size: 34 * scale,
           pending: widget.pending,
+          onTap: widget.onOpenForm == null
+              ? null
+              : () => widget.onOpenForm!(visit),
         );
         final tile = Container(
           constraints: BoxConstraints(minHeight: 48 * scale),
@@ -486,11 +493,15 @@ class _LateCalendarState extends State<_LateCalendar>
             ],
           ),
         );
-        // Tap flips the tile to the visit's note.
+        // A tile with a note is tinted and flips to it; one without opens
+        // the patient.
         final content = EmrNoteFlip(
           note: visit.visitNote,
           scale: scale,
           minHeight: 48 * scale,
+          onOpen: widget.onOpenPatient == null
+              ? null
+              : () => widget.onOpenPatient!(visit),
           child: tile,
         );
         return due == null ? content : Tooltip(message: due, child: content);
