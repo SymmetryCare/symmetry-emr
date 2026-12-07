@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/request_clinician_dialog.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_details_alerts_section.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
@@ -808,6 +809,11 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
                                 Text('No clinician assigned!',
                                     style:AllNoDataAvailable.customTextStyle(context)),
                               const Spacer(),
+                              RequestClinicianButton(
+                                discipline: _visitData?.clinicians.isNotEmpty == true
+                                    ? _visitData!.clinicians.first.employeeTypeAbbreviation
+                                    : null,
+                              ),
                             ]),
 
                             const SizedBox(height: 16),
