@@ -377,7 +377,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
   Widget build(BuildContext context) {
     return DialogueTemplateNoButtonsColoum(
       width: 700,
-      height: 570,
+      height: 580,
       title: 'Miss Visit',
       body: [
         Column(
@@ -544,7 +544,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                               setState(() => _actionOther = v ?? false)),
                       _fieldError(_actionsError),
                       if (_actionOther) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 14),
                         _otherBox(
                           controller: _actionOtherController,
                           hint: 'Describe other action',
@@ -716,7 +716,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                       ),
                       _fieldError(_methodsError),
                       if (_other) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 14),
                         _otherBox(
                           controller: _methodOtherController,
                           hint: 'Describe other method',
