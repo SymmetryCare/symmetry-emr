@@ -407,7 +407,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                       child: _statCard(
                         'Late Documentation',
                         _summaryCount((s) => s.lateCount),
-                        Colors.red,
+                        Colors.redAccent,
                         'images/emr_clinician/clock_alert.png',
                             () => showDialog(
                           context: context,
@@ -866,11 +866,13 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
 
                               // ── Miss Visit (disabled when MISSED) ──
                               _actionItem(
-                                Icons.cancel_outlined,
+                                null,
                                 'Miss Visit',
                                 visit.isVisitMissed == true
                                     ? Colors.grey
                                     : Colors.red,
+                                iconAsset: 'assets/png/cancel.png',
+                                labelWeight: FontWeight.w600,
                                 onTap: visit.isVisitMissed == true
                                     ? null
                                     : () => showDialog(
@@ -1050,8 +1052,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
     );
   }
 
-  Widget _actionItem(IconData icon, String label, Color color,
-      {VoidCallback? onTap}) {
+  Widget _actionItem(IconData? icon, String label, Color color,
+      {String? iconAsset, FontWeight? labelWeight, VoidCallback? onTap}) {
     return InkWell(
       highlightColor: Colors.transparent,
       hoverColor: Colors.transparent,
@@ -1059,9 +1061,22 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
       onTap: onTap,
       child: Column(
         children: [
-          Icon(icon, size: 18, color: color),
+          if (iconAsset == null)
+            Icon(icon, size: 18, color: color)
+          else
+            Image.asset(
+              iconAsset,
+              width: 18,
+              height: 18,
+              fit: BoxFit.contain,
+              color: onTap == null ? color : null,
+              excludeFromSemantics: true,
+            ),
           const SizedBox(height: 4),
-          Text(label, style: TextStyle(fontSize: 10, color: color)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 10, color: color, fontWeight: labelWeight),
+          ),
         ],
       ),
     );
