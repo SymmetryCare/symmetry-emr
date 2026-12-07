@@ -110,6 +110,29 @@ class SummaryAuth {
       );
 }
 
+/// A patient's last reassessment / supervisory visit (any clinician). With
+/// none on record the server sends the start of care instead, so the
+/// "Last … Date" columns always have a date.
+class SummaryFollowUp {
+  final int patientId;
+  final DateTime? lastReassessmentAt;
+  final DateTime? lastSupervisoryAt;
+
+  const SummaryFollowUp({required this.patientId, this.lastReassessmentAt, this.lastSupervisoryAt});
+
+  // Wall-clock dates: only the calendar day matters.
+  static DateTime? _day(Object? v) {
+    final d = DateTime.tryParse('${v ?? ''}');
+    return d == null ? null : DateTime(d.year, d.month, d.day);
+  }
+
+  factory SummaryFollowUp.fromJson(Map<String, dynamic> j) => SummaryFollowUp(
+        patientId: (j['patientId'] as num?)?.toInt() ?? 0,
+        lastReassessmentAt: _day(j['lastReassessmentAt']) ?? _day(j['episodeFrom']),
+        lastSupervisoryAt: _day(j['lastSupervisoryAt']) ?? _day(j['episodeFrom']),
+      );
+}
+
 class DashboardSummary {
   final int recertsCount;
   final int authorizationCount;
@@ -119,6 +142,7 @@ class DashboardSummary {
   final List<SummaryAuth> authorization;
   final List<SummaryVisit> late;
   final List<SummaryVisit> pending;
+  final Map<int, SummaryFollowUp> followUps;
 
   const DashboardSummary({
     required this.recertsCount,
@@ -129,6 +153,7 @@ class DashboardSummary {
     required this.authorization,
     required this.late,
     required this.pending,
+    this.followUps = const {},
   });
 
   factory DashboardSummary.fromJson(Map<String, dynamic> j) {
@@ -151,6 +176,10 @@ class DashboardSummary {
       authorization: auth,
       late: late,
       pending: pending,
+      followUps: {
+        for (final f in list('followUpHistory', SummaryFollowUp.fromJson))
+          if (f.patientId > 0) f.patientId: f,
+      },
     );
   }
 }

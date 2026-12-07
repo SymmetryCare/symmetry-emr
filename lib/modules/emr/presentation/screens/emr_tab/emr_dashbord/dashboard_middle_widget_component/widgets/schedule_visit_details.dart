@@ -810,6 +810,7 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
                                     style:AllNoDataAvailable.customTextStyle(context)),
                               const Spacer(),
                               RequestClinicianButton(
+                                visitId: widget.visitId,
                                 discipline: _visitData?.clinicians.isNotEmpty == true
                                     ? _visitData!.clinicians.first.employeeTypeAbbreviation
                                     : null,

@@ -1,33 +1,109 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
-/// Disciplines offered in "Select Discipline".
-const List<String> kRequestDisciplines = ['RN', 'LVN', 'PT', 'PTA', 'OT', 'COTA', 'ST', 'HHA', 'MSW'];
+// ── Data: GET /scheduling-requests/clinician-options?visitId= ───────────────
 
-/// Sample clinicians per discipline until the backend is wired.
-///
-/// TODO(backend): load the clinicians of the chosen discipline (and office)
-/// and send the request (visit, clinician, discipline, this visit only /
-/// all future visits, reason). There is no API for it yet, so Save only
-/// shows the "Request Sent" popup.
-const Map<String, List<String>> kSampleRequestClinicians = {
-  'RN': ['John Bark', 'Jerry Price', 'Sarah Lee'],
-  'LVN': ['Maria Gomez', 'Kevin Brown'],
-  'PT': ['Wiley Carter', 'Emma Davis', 'Noah Wilson'],
-  'PTA': ['Jackie Ross', 'Liam Moore'],
-  'OT': ['Olivia Taylor', 'Mason Clark'],
-  'COTA': ['Ava Lewis'],
-  'ST': ['Sophia Walker', 'Ethan Hall'],
-  'HHA': ['Isabella Young', 'Lucas King'],
-  'MSW': ['Mia Wright'],
-};
+class RequestDiscipline {
+  final int employeeTypeId;
+  final String abbreviation;
+  const RequestDiscipline(this.employeeTypeId, this.abbreviation);
+}
+
+class RequestClinician {
+  final int employeeId;
+  final String name;
+  final int employeeTypeId;
+  const RequestClinician(this.employeeId, this.name, this.employeeTypeId);
+}
+
+/// Who can take a visit, and the request already waiting on the office (if any).
+class ClinicianRequestOptions {
+  final int? employeeTypeId; // the visit's discipline
+  final List<RequestDiscipline> disciplines;
+  final List<RequestClinician> clinicians;
+  final String? openRequestFor; // clinician named in an open request
+
+  const ClinicianRequestOptions({
+    required this.employeeTypeId,
+    required this.disciplines,
+    required this.clinicians,
+    this.openRequestFor,
+  });
+
+  static int? _int(Object? v) => v is int ? v : int.tryParse('${v ?? ''}');
+
+  factory ClinicianRequestOptions.fromJson(Map<String, dynamic> j) {
+    final open = j['openRequest'];
+    return ClinicianRequestOptions(
+      employeeTypeId: _int(j['employeeTypeId']),
+      disciplines: [
+        for (final d in (j['disciplines'] as List? ?? const []))
+          if (d is Map && _int(d['employeeTypeId']) != null)
+            RequestDiscipline(_int(d['employeeTypeId'])!, '${d['abbreviation'] ?? ''}'),
+      ],
+      clinicians: [
+        for (final c in (j['clinicians'] as List? ?? const []))
+          if (c is Map && _int(c['employeeId']) != null && _int(c['employeeTypeId']) != null)
+            RequestClinician(_int(c['employeeId'])!, '${c['name'] ?? ''}', _int(c['employeeTypeId'])!),
+      ],
+      openRequestFor: open is Map ? open['requestedClinicianName']?.toString() : null,
+    );
+  }
+}
+
+/// The server's message for a failed call, else [fallback].
+String _messageOf(Object error, String fallback) {
+  if (error is DioException) {
+    final data = error.response?.data;
+    final m = data is Map ? data['message'] : null;
+    if (m is String && m.trim().isNotEmpty) return m;
+    if (m is List && m.isNotEmpty) return m.join('\n');
+  }
+  return fallback;
+}
+
+Future<ClinicianRequestOptions> getClinicianRequestOptions(BuildContext context, int visitId) async {
+  final res = await Api(context).get(path: '/scheduling-requests/clinician-options?visitId=$visitId');
+  if (res.statusCode == 200 && res.data is Map) {
+    return ClinicianRequestOptions.fromJson((res.data as Map).cast<String, dynamic>());
+  }
+  throw StateError('Could not load clinicians (${res.statusCode}).');
+}
+
+/// Sends the request to RIS → Requests. Throws with the server's message.
+Future<void> sendClinicianRequest(
+  BuildContext context, {
+  required int visitId,
+  required int employeeTypeId,
+  required int clinicianId,
+  required bool allFutureVisits,
+  required String reason,
+}) async {
+  final res = await Api(context).post(path: '/scheduling-requests/clinician-change', data: {
+    'visitId': visitId,
+    'employeeTypeId': employeeTypeId,
+    'clinicianId': clinicianId,
+    'scope': allFutureVisits ? 'all_future' : 'this_visit',
+    'reason': reason,
+  });
+  final code = res.statusCode ?? 0;
+  if (code < 200 || code >= 300) {
+    final data = res.data;
+    throw StateError(data is Map && data['message'] is String ? data['message'] as String : 'Request failed ($code).');
+  }
+}
+
+// ── UI ───────────────────────────────────────────────────────────────────────
 
 /// Outlined "Request for Clinician" button of the Visit Details screens.
 /// [discipline] preselects the discipline (the visit's / selected tab's).
 class RequestClinicianButton extends StatelessWidget {
+  final int visitId;
   final String? discipline;
-  const RequestClinicianButton({super.key, this.discipline});
+  const RequestClinicianButton({super.key, required this.visitId, this.discipline});
 
   @override
   Widget build(BuildContext context) {
@@ -35,13 +111,13 @@ class RequestClinicianButton extends StatelessWidget {
       onPressed: () async {
         final sent = await showDialog<bool>(
           context: context,
-          builder: (_) => RequestClinicianDialog(initialDiscipline: discipline),
+          builder: (_) => RequestClinicianDialog(visitId: visitId, initialDiscipline: discipline),
         );
         if (sent == true && context.mounted) {
           await showDialog(
             context: context,
             builder: (_) => const StatusPopup.success(
-              'Your request for a clinician has been sent.',
+              'Your request for a clinician has been sent to the office.',
               title: 'Request Sent',
             ),
           );
@@ -59,11 +135,14 @@ class RequestClinicianButton extends StatelessWidget {
   }
 }
 
-/// "Request for Clinician" form: clinician, discipline, request type
-/// (This visit only / All future visits) and reason. Pops `true` on Save.
+/// "Request for Clinician" form: discipline, clinician of that discipline,
+/// request type (This visit only / All future visits) and reason. Both lists
+/// come from the office's clinicians; Save sends the request to RIS →
+/// Requests and pops `true`.
 class RequestClinicianDialog extends StatefulWidget {
+  final int visitId;
   final String? initialDiscipline;
-  const RequestClinicianDialog({super.key, this.initialDiscipline});
+  const RequestClinicianDialog({super.key, required this.visitId, this.initialDiscipline});
 
   @override
   State<RequestClinicianDialog> createState() => _RequestClinicianDialogState();
@@ -72,17 +151,20 @@ class RequestClinicianDialog extends StatefulWidget {
 enum _RequestType { thisVisit, futureVisits }
 
 class _RequestClinicianDialogState extends State<RequestClinicianDialog> {
-  late String _discipline;
-  String? _clinician;
+  ClinicianRequestOptions? _options;
+  String? _loadError;
+  int? _discipline; // employeeTypeId
+  int? _clinician; // employeeId
   _RequestType? _type;
   final _reason = TextEditingController();
   bool _tried = false; // Save pressed once: show what is missing
+  bool _saving = false;
+  String? _saveError;
 
   @override
   void initState() {
     super.initState();
-    final d = widget.initialDiscipline?.toUpperCase();
-    _discipline = kRequestDisciplines.contains(d) ? d! : 'PT';
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
   @override
@@ -91,14 +173,57 @@ class _RequestClinicianDialogState extends State<RequestClinicianDialog> {
     super.dispose();
   }
 
-  List<String> get _clinicians => kSampleRequestClinicians[_discipline] ?? const [];
+  Future<void> _load() async {
+    setState(() {
+      _loadError = null;
+      _options = null;
+    });
+    try {
+      final o = await getClinicianRequestOptions(context, widget.visitId);
+      if (!mounted) return;
+      final wanted = widget.initialDiscipline?.toUpperCase();
+      final byName = o.disciplines.where((d) => d.abbreviation.toUpperCase() == wanted).firstOrNull;
+      final byVisit = o.disciplines.where((d) => d.employeeTypeId == o.employeeTypeId).firstOrNull;
+      setState(() {
+        _options = o;
+        _discipline = (byName ?? byVisit ?? o.disciplines.firstOrNull)?.employeeTypeId;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _loadError = _messageOf(e, 'Could not load clinicians. Please try again.'));
+    }
+  }
 
-  void _save() {
-    if (_clinician == null || _type == null || _reason.text.trim().isEmpty) {
+  List<RequestClinician> get _clinicians =>
+      (_options?.clinicians ?? const []).where((c) => c.employeeTypeId == _discipline).toList();
+
+  Future<void> _save() async {
+    if (_saving) return;
+    if (_discipline == null || _clinician == null || _type == null || _reason.text.trim().isEmpty) {
       setState(() => _tried = true);
       return;
     }
-    Navigator.of(context).pop(true);
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      await sendClinicianRequest(
+        context,
+        visitId: widget.visitId,
+        employeeTypeId: _discipline!,
+        clinicianId: _clinician!,
+        allFutureVisits: _type == _RequestType.futureVisits,
+        reason: _reason.text.trim(),
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveError = _messageOf(e, e is StateError ? e.message : 'Could not send the request. Please try again.');
+        });
+      }
+    }
   }
 
   InputDecoration _boxDecoration({String? hint, String? error}) => InputDecoration(
@@ -131,24 +256,26 @@ class _RequestClinicianDialogState extends State<RequestClinicianDialog> {
       );
 
   Widget _dropdown({
-    required String? value,
-    required List<String> items,
-    required ValueChanged<String?> onChanged,
+    required int? value,
+    required List<(int, String)> items,
+    required ValueChanged<int?> onChanged,
     String? error,
+    String hint = 'Select',
   }) {
-    return DropdownButtonFormField<String>(
-      key: ValueKey('${items.join()}-$value'),
-      initialValue: value,
+    return DropdownButtonFormField<int>(
+      key: ValueKey('${items.map((i) => i.$1).join(',')}-$value'),
+      initialValue: items.any((i) => i.$1 == value) ? value : null,
       isExpanded: true,
       icon: const Icon(Icons.arrow_drop_down, color: EmrC.ink),
-      hint: Text('Select', style: emrT(12, FontWeight.w400, EmrC.ink3)),
+      hint: Text(hint, style: emrT(12, FontWeight.w400, EmrC.ink3)),
       style: emrT(12.5),
       decoration: _boxDecoration(error: error),
       borderRadius: BorderRadius.circular(8),
       items: [
-        for (final i in items) DropdownMenuItem(value: i, child: Text(i, style: emrT(12.5))),
+        for (final i in items)
+          DropdownMenuItem(value: i.$1, child: Text(i.$2, style: emrT(12.5), overflow: TextOverflow.ellipsis)),
       ],
-      onChanged: onChanged,
+      onChanged: _saving ? null : onChanged,
     );
   }
 
@@ -174,12 +301,112 @@ class _RequestClinicianDialogState extends State<RequestClinicianDialog> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _form() {
+    final o = _options!;
+    final clinicians = _clinicians;
     final missingClinician = _tried && _clinician == null;
     final missingType = _tried && _type == null;
     final missingReason = _tried && _reason.text.trim().isEmpty;
 
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (o.openRequestFor != null && o.openRequestFor!.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+            'A request for ${o.openRequestFor} is already waiting on the office. Saving replaces it.',
+            style: emrT(11.5, FontWeight.w400, EmrC.ink2),
+          ),
+        ),
+      // Discipline first (left), then the clinician of that discipline (right).
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _label('Select Discipline'),
+            _dropdown(
+              value: _discipline,
+              items: [for (final d in o.disciplines) (d.employeeTypeId, d.abbreviation)],
+              error: _tried && _discipline == null ? 'Please select a discipline' : null,
+              onChanged: (v) => setState(() {
+                if (v == null || v == _discipline) return;
+                _discipline = v;
+                _clinician = null; // clinicians depend on discipline
+              }),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 20),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _label('Select Clinician'),
+            _dropdown(
+              value: _clinician,
+              items: [for (final c in clinicians) (c.employeeId, c.name)],
+              hint: clinicians.isEmpty ? 'No clinicians available' : 'Select',
+              error: missingClinician ? 'Please select a clinician' : null,
+              onChanged: (v) => setState(() => _clinician = v),
+            ),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 16),
+      _label('Request Type'),
+      Wrap(spacing: 16, runSpacing: 4, children: [
+        _typeBox(_RequestType.thisVisit, 'This visit only'),
+        _typeBox(_RequestType.futureVisits, 'All future visits'),
+      ]),
+      if (missingType)
+        Padding(
+          padding: const EdgeInsets.only(top: 4, left: 4),
+          child: Text('Please select a request type', style: emrT(11, FontWeight.w400, EmrC.missed)),
+        ),
+      const SizedBox(height: 16),
+      _label('Reason'),
+      TextField(
+        controller: _reason,
+        minLines: 1,
+        maxLines: 3,
+        maxLength: 500,
+        enabled: !_saving,
+        style: emrT(12.5),
+        onChanged: (_) {
+          if (_tried) setState(() {});
+        },
+        decoration: _boxDecoration(
+          hint: 'Enter Text',
+          error: missingReason ? 'Please enter a reason' : null,
+        ).copyWith(counterText: ''),
+      ),
+      if (_saveError != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(_saveError!, style: emrT(11.5, FontWeight.w500, EmrC.missed)),
+        ),
+    ]);
+  }
+
+  Widget _body() {
+    if (_loadError != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Column(children: [
+          Text(_loadError!, textAlign: TextAlign.center, style: emrT(12.5, FontWeight.w400, EmrC.missed)),
+          const SizedBox(height: 10),
+          TextButton(onPressed: _load, child: Text('Retry', style: emrT(12.5, FontWeight.w600, EmrC.brand))),
+        ]),
+      );
+    }
+    if (_options == null) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: CircularProgressIndicator(color: EmrC.brand)),
+      );
+    }
+    return _form();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _options != null && _loadError == null;
     return Dialog(
       backgroundColor: Colors.white,
       clipBehavior: Clip.antiAlias,
@@ -196,71 +423,16 @@ class _RequestClinicianDialogState extends State<RequestClinicianDialog> {
               const Spacer(),
               IconButton(
                 tooltip: 'Close',
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _saving ? null : () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close, color: Colors.white, size: 22),
               ),
             ]),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              // Discipline first (left), then the clinician of that
-              // discipline (right).
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    _label('Select Discipline'),
-                    _dropdown(
-                      value: _discipline,
-                      items: kRequestDisciplines,
-                      onChanged: (v) => setState(() {
-                        if (v == null || v == _discipline) return;
-                        _discipline = v;
-                        _clinician = null; // clinicians depend on discipline
-                      }),
-                    ),
-                  ]),
-                ),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    _label('Select Clinician'),
-                    _dropdown(
-                      value: _clinician,
-                      items: _clinicians,
-                      error: missingClinician ? 'Please select a clinician' : null,
-                      onChanged: (v) => setState(() => _clinician = v),
-                    ),
-                  ]),
-                ),
-              ]),
-              const SizedBox(height: 16),
-              _label('Request Type'),
-              Wrap(spacing: 16, runSpacing: 4, children: [
-                _typeBox(_RequestType.thisVisit, 'This visit only'),
-                _typeBox(_RequestType.futureVisits, 'All future visits'),
-              ]),
-              if (missingType)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, left: 4),
-                  child: Text('Please select a request type', style: emrT(11, FontWeight.w400, EmrC.missed)),
-                ),
-              const SizedBox(height: 16),
-              _label('Reason'),
-              TextField(
-                controller: _reason,
-                minLines: 1,
-                maxLines: 3,
-                style: emrT(12.5),
-                onChanged: (_) {
-                  if (_tried) setState(() {});
-                },
-                decoration: _boxDecoration(
-                  hint: 'Enter Text',
-                  error: missingReason ? 'Please enter a reason' : null,
-                ),
-              ),
-            ]),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
+              child: _body(),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
@@ -268,7 +440,7 @@ class _RequestClinicianDialogState extends State<RequestClinicianDialog> {
               SizedBox(
                 width: 120,
                 child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: EmrC.brand,
                     side: const BorderSide(color: EmrC.brand),
@@ -282,14 +454,17 @@ class _RequestClinicianDialogState extends State<RequestClinicianDialog> {
               SizedBox(
                 width: 120,
                 child: ElevatedButton(
-                  onPressed: _save,
+                  onPressed: ready && !_saving ? _save : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: EmrC.brand,
+                    disabledBackgroundColor: EmrC.brand.withValues(alpha: 0.5),
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                   ),
-                  child: Text('Save', style: emrT(12.5, FontWeight.w600, Colors.white)),
+                  child: _saving
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Text('Save', style: emrT(12.5, FontWeight.w600, Colors.white)),
                 ),
               ),
             ]),

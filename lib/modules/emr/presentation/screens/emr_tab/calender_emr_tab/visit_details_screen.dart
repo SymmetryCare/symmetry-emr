@@ -840,6 +840,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                                     style: AllNoDataAvailable.customTextStyle(context)),
                               const Spacer(),
                               RequestClinicianButton(
+                                visitId: widget.visitId,
                                 discipline: _selectedClinician?.employeeTypeAbbreviation,
                               ),
                             ]),

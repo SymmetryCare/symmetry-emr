@@ -6,12 +6,41 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_request_address_map_popup.dart';
 
 void main() {
-  test('sample keeps the row patient as the one requested', () {
-    final d = VisitRequestMapData.sample(patientName: 'Lucas Garcia', address: '1 Main St');
+  test('reads the request map from the API', () {
+    final d = VisitRequestMapData.fromJson({
+      'date': '2026-12-07',
+      'clinician': {'employeeId': 4, 'name': 'Jerry Price'},
+      'clinicianHome': {'lat': 39.25, 'lng': '-120.7'},
+      'zoneName': 'North',
+      'zone': [
+        {'lat': 39.9, 'lng': -122.3},
+        {'lat': 39.9, 'lng': -121.0},
+        {'lat': 38.7, 'lng': -121.4},
+        {'lat': 'x', 'lng': 1}, // dropped
+      ],
+      'patients': [
+        {'patientId': 7, 'visitId': 70, 'name': 'Lucas Garcia', 'imageUrl': '', 'address': '1 Main St', 'lat': 39.56, 'lng': -121.58, 'isRequested': true},
+        {'patientId': 8, 'visitId': 80, 'name': 'Anna White', 'address': null, 'lat': 38.84, 'lng': -121.92},
+        {'patientId': 9, 'visitId': 90, 'name': 'No Place'}, // no coordinates: dropped
+      ],
+      'unplaced': 1,
+    });
     expect(d.requested!.name, 'Lucas Garcia');
     expect(d.requested!.address, '1 Main St');
+    expect(d.requested!.imageUrl, isNull);
+    expect(d.patients, hasLength(2));
     expect(d.patients.where((p) => p.isRequested), hasLength(1));
-    expect(d.zone.length, greaterThan(2));
+    expect(d.zone, hasLength(3));
+    expect(d.clinicianHome, const LatLng(39.25, -120.7));
+    expect(d.clinicianName, 'Jerry Price');
+    expect(d.unplaced, 1);
+  });
+
+  test('a map with no home or zone still reads', () {
+    final d = VisitRequestMapData.fromJson({'clinicianHome': null, 'zone': [], 'patients': []});
+    expect(d.clinicianHome, isNull);
+    expect(d.zone, isEmpty);
+    expect(d.requested, isNull);
   });
 
   test('dashed ring alternates dash and gap all the way round', () {

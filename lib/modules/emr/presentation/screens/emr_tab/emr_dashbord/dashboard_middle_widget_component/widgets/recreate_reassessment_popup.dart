@@ -430,6 +430,28 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     );
   }
 
+  /// The last reassessment / supervisory visit: the later of this
+  /// clinician's calendar and the patient's history (any clinician; the
+  /// start of care when there is none yet), else the current episode start.
+  DateTime? _lastDone(
+    UpcomingVisitKind kind,
+    UpcomingVisitRow row,
+    AssignedPatientData? patient,
+  ) {
+    final history = _summary?.followUps[row.patientRecord.patientId];
+    final fromHistory = switch (kind) {
+      UpcomingVisitKind.reassessment => history?.lastReassessmentAt,
+      UpcomingVisitKind.supervisory => history?.lastSupervisoryAt,
+    };
+    final fromCalendar = _calendar?.lastCompleted(kind, row.patientRecord);
+    if (fromHistory != null && fromCalendar != null) {
+      return fromCalendar.isAfter(fromHistory) ? fromCalendar : fromHistory;
+    }
+    return fromCalendar ??
+        fromHistory ??
+        ClinicTime.parse(patient?.currentEpisode?.episodeFrom);
+  }
+
   List<Widget> _cells(_VisitTab tab, UpcomingVisitRow row, double scale) {
     final visit = row.visit;
     final visitId = visit?.visitId ?? 0;
@@ -445,8 +467,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     final scheduled = kind == null || visit == null
         ? null
         : _calendar?.closestScheduled(kind, visit) ?? visit.from;
-    final lastCompleted =
-        kind == null ? null : _calendar?.lastCompleted(kind, row.patientRecord);
+    final lastCompleted = kind == null ? null : _lastDone(kind, row, patient);
     final closest = _value(
       scheduled == null ? 'Not Available' : _dateFormat.format(scheduled),
       scale,

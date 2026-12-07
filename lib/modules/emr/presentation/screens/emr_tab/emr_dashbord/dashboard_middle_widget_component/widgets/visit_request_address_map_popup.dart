@@ -10,18 +10,17 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 
 /// Opened from the Address column of the New Visit Request popup: where the
 /// requested patient lives, against the clinician's home, zone and (with
-/// "See All Patients") the other patients they see that day.
-///
-/// Static data for now ([VisitRequestMapData.sample]); see the TODO(backend)
-/// on [VisitRequestMapData].
+/// "See All Patients") the other patients they see that day. [load] fetches
+/// a day's map (getVisitRequestMap: GET /patient-visits/request-map/{visitId});
+/// changing the date loads again.
 class VisitRequestAddressMapPopup extends StatefulWidget {
   const VisitRequestAddressMapPopup({
     super.key,
-    required this.data,
+    required this.load,
     required this.date,
   });
 
-  final VisitRequestMapData data;
+  final Future<VisitRequestMapData> Function(DateTime date) load;
   final DateTime date;
 
   @override
@@ -33,67 +32,106 @@ class _VisitRequestAddressMapPopupState extends State<VisitRequestAddressMapPopu
   late DateTime _date = widget.date;
   bool _seeAll = false;
 
-  // Icons are drawn once; the marker set is rebuilt from them on toggle.
+  VisitRequestMapData? _data;
+  bool _loading = true;
+  String? _error;
+  int _load = 0; // ignores answers to an older date
+
   final Map<String, ({BitmapDescriptor icon, Offset anchor})> _patientIcons = {};
   ({BitmapDescriptor icon, Offset anchor})? _homeIcon;
-
-  late final Set<Polygon> _zoneFill = {
-    Polygon(
-      polygonId: const PolygonId('zone'),
-      points: widget.data.zone,
-      fillColor: const Color(0xFF2E7D32).withValues(alpha: 0.10),
-      strokeWidth: 0,
-      strokeColor: Colors.transparent,
-      consumeTapEvents: false,
-    ),
-  };
-
-  // Dotted border: Google Maps on the web ignores polyline patterns, so the
-  // dashes are drawn as short lines of their own.
-  late final Set<Polyline> _zoneBorder = {
-    for (final (i, dash) in dashedRing(widget.data.zone).indexed)
-      Polyline(
-        polylineId: PolylineId('zone_$i'),
-        points: dash,
-        color: const Color(0xFF37474F),
-        width: 2,
-      ),
-  };
+  Set<Polygon> _zoneFill = const {};
+  Set<Polyline> _zoneBorder = const {};
 
   @override
   void initState() {
     super.initState();
-    _buildIcons();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetch());
   }
 
-  Future<void> _buildIcons() async {
-    final home = await EmrMapMarkers.clinicianHomeIcon();
-    for (final p in widget.data.patients) {
-      _patientIcons[p.id] = await EmrMapMarkers.namedPatientIcon(
-        photoUrl: p.imageUrl,
-        name: p.name,
-        requested: p.isRequested,
-      );
+  Future<void> _fetch() async {
+    final load = ++_load;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await widget.load(_date);
+      final home = await EmrMapMarkers.clinicianHomeIcon();
+      final icons = <String, ({BitmapDescriptor icon, Offset anchor})>{};
+      for (final p in data.patients) {
+        icons[p.id] = await EmrMapMarkers.namedPatientIcon(
+          photoUrl: p.imageUrl,
+          name: p.name,
+          requested: p.isRequested,
+        );
+      }
+      if (!mounted || load != _load) return;
+      setState(() {
+        _data = data;
+        _homeIcon = home;
+        _patientIcons
+          ..clear()
+          ..addAll(icons);
+        _zoneFill = _zoneFillOf(data.zone);
+        _zoneBorder = _zoneBorderOf(data.zone);
+        // Nobody to show for this request that day: show the clinician's day.
+        if (data.requested == null && data.patients.isNotEmpty) _seeAll = true;
+        _loading = false;
+      });
+      _fit();
+    } catch (e) {
+      if (!mounted || load != _load) return;
+      setState(() {
+        _loading = false;
+        _error = 'Could not load the map. Please try again.';
+      });
     }
-    if (!mounted) return;
-    setState(() => _homeIcon = home);
   }
 
-  List<VisitRequestMapPatient> get _shown => _seeAll
-      ? widget.data.patients
-      : widget.data.patients.where((p) => p.isRequested).toList();
+  static Set<Polygon> _zoneFillOf(List<LatLng> zone) => zone.length < 3
+      ? const {}
+      : {
+          Polygon(
+            polygonId: const PolygonId('zone'),
+            points: zone,
+            fillColor: const Color(0xFF2E7D32).withValues(alpha: 0.10),
+            strokeWidth: 0,
+            strokeColor: Colors.transparent,
+            consumeTapEvents: false,
+          ),
+        };
+
+  // Dotted border: Google Maps on the web ignores polyline patterns, so the
+  // dashes are drawn as short lines of their own.
+  static Set<Polyline> _zoneBorderOf(List<LatLng> zone) => {
+        for (final (i, dash) in dashedRing(zone).indexed)
+          Polyline(
+            polylineId: PolylineId('zone_$i'),
+            points: dash,
+            color: const Color(0xFF37474F),
+            width: 2,
+          ),
+      };
+
+  List<VisitRequestMapPatient> get _shown {
+    final patients = _data?.patients ?? const <VisitRequestMapPatient>[];
+    return _seeAll ? patients : patients.where((p) => p.isRequested).toList();
+  }
 
   Set<Marker> get _markers {
     final markers = <Marker>{};
     final home = _homeIcon;
-    if (home == null) return markers;
-    markers.add(Marker(
-      markerId: const MarkerId('home'),
-      position: widget.data.clinicianHome,
-      icon: home.icon,
-      anchor: home.anchor,
-      zIndexInt: 1,
-    ));
+    final homeAt = _data?.clinicianHome;
+    if (home != null && homeAt != null) {
+      markers.add(Marker(
+        markerId: const MarkerId('home'),
+        position: homeAt,
+        icon: home.icon,
+        anchor: home.anchor,
+        zIndexInt: 1,
+        infoWindow: InfoWindow(title: _data?.clinicianName ?? 'Clinician', snippet: 'Home'),
+      ));
+    }
     for (final p in _shown) {
       final icon = _patientIcons[p.id];
       if (icon == null) continue;
@@ -110,11 +148,22 @@ class _VisitRequestAddressMapPopupState extends State<VisitRequestAddressMapPopu
     return markers;
   }
 
+  List<LatLng> get _framed {
+    final points = [
+      if (_data?.clinicianHome case final LatLng home) home,
+      ..._shown.map((p) => p.position),
+    ];
+    // Nothing placed: frame the zone instead.
+    return points.isNotEmpty ? points : (_data?.zone ?? const []);
+  }
+
   void _fit() {
+    final points = _framed;
+    if (points.isEmpty) return;
     EmrMapMarkers.moveLater(
       _controller,
       EmrMapMarkers.fitPoints(
-        [widget.data.clinicianHome, ..._shown.map((p) => p.position)],
+        points,
         // Room for the requested patient's ring and the chips on top.
         padding: 100,
         singleZoom: 11,
@@ -130,9 +179,24 @@ class _VisitRequestAddressMapPopupState extends State<VisitRequestAddressMapPopu
       lastDate: DateTime(2100),
     );
     if (picked == null || !mounted) return;
-    // TODO(backend): load this date's patients; the sample data does not
-    // change with the date.
     setState(() => _date = picked);
+    await _fetch();
+  }
+
+  /// What the map can't show, said over it (null when all is there).
+  String? get _notice {
+    final d = _data;
+    if (d == null) return null;
+    if (d.patients.isEmpty && d.clinicianHome == null) {
+      return 'No locations could be placed for this day yet.';
+    }
+    if (d.requested == null && !_seeAll) {
+      return "This patient's address could not be placed on the map yet.";
+    }
+    if (d.unplaced > 0 && _seeAll) {
+      return '${d.unplaced} patient${d.unplaced == 1 ? '' : 's'} not shown: address not placed yet.';
+    }
+    return null;
   }
 
   @override
@@ -144,7 +208,10 @@ class _VisitRequestAddressMapPopupState extends State<VisitRequestAddressMapPopu
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
-    final start = widget.data.requested?.position ?? widget.data.clinicianHome;
+    final data = _data;
+    final framed = _framed;
+    final start = data?.requested?.position ?? (framed.isNotEmpty ? framed.first : null);
+    final notice = _notice;
     return Dialog(
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.all(24),
@@ -155,21 +222,60 @@ class _VisitRequestAddressMapPopupState extends State<VisitRequestAddressMapPopu
         height: math.min(480, screen.height - 48),
         child: Stack(
           children: [
-            Positioned.fill(
-              child: GoogleMap(
-                initialCameraPosition: CameraPosition(target: start, zoom: 8),
-                onMapCreated: (c) {
-                  _controller = c;
-                  _fit();
-                },
-                markers: _markers,
-                polygons: _zoneFill,
-                polylines: _zoneBorder,
-                zoomControlsEnabled: false,
-                mapToolbarEnabled: false,
-                myLocationButtonEnabled: false,
+            // The map appears once there is somewhere to centre it.
+            if (start != null)
+              Positioned.fill(
+                child: GoogleMap(
+                  initialCameraPosition: CameraPosition(target: start, zoom: 8),
+                  onMapCreated: (c) {
+                    _controller = c;
+                    _fit();
+                  },
+                  markers: _markers,
+                  polygons: _zoneFill,
+                  polylines: _zoneBorder,
+                  zoomControlsEnabled: false,
+                  mapToolbarEnabled: false,
+                  myLocationButtonEnabled: false,
+                ),
+              )
+            else
+              Positioned.fill(child: Container(color: const Color(0xFFF3F5F7))),
+            if (_loading)
+              const Positioned.fill(
+                child: ColoredBox(
+                  color: Color(0x33FFFFFF),
+                  child: Center(child: CircularProgressIndicator(color: EmrC.brand)),
+                ),
               ),
-            ),
+            if (_error != null || (!_loading && notice != null))
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 16,
+                child: Center(
+                  child: PointerInterceptor(
+                    child: _Chip(
+                      onTap: _error != null ? _fetch : () {},
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(
+                          _error != null ? Icons.refresh_rounded : Icons.info_outline_rounded,
+                          size: 16,
+                          color: _error != null ? EmrC.missed : EmrC.ink2,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _error != null ? '${_error!} Tap to retry.' : notice!,
+                            style: emrT(12, FontWeight.w500, _error != null ? EmrC.missed : EmrC.ink2),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
             // ── Date + See All Patients ──────────────────────────────────────
             Positioned(
               top: 14,

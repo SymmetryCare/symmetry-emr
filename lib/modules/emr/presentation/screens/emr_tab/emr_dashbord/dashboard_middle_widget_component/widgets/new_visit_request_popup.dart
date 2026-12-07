@@ -15,7 +15,6 @@ import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.d
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/new_visit_request_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/new_visit_request_data.dart';
-import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/visit_request_map_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_request_address_map_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
@@ -231,12 +230,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
     showDialog(
       context: context,
       builder: (_) => VisitRequestAddressMapPopup(
-        // TODO(backend): real locations for this request; static for now.
-        data: VisitRequestMapData.sample(
-          patientName: v.patientName,
-          patientImage: v.patientImage,
-          address: v.patientAddress,
-        ),
+        load: (date) => getVisitRequestMap(context, v.visitId, date),
         date: ClinicTime.parse(v.visitTimeframeFrom) ?? DateTime.now(),
       ),
     );

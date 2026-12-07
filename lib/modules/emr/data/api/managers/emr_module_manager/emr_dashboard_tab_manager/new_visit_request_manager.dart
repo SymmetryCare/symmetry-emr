@@ -4,8 +4,19 @@ import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/new_visit_request_data.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/emr_repository/dashboard_emr_repo.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/visit_request_map_data.dart';
 
-
+/// The address map of a visit request for [date]: the patient, the
+/// clinician's home and zone, and the clinician's other patients that day.
+Future<VisitRequestMapData> getVisitRequestMap(BuildContext context, int visitId, DateTime date) async {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final day = '${date.year}-${two(date.month)}-${two(date.day)}';
+  final res = await Api(context).get(path: '/patient-visits/request-map/$visitId?date=$day');
+  if (res.statusCode == 200 && res.data is Map) {
+    return VisitRequestMapData.fromJson((res.data as Map).cast<String, dynamic>());
+  }
+  throw StateError('Could not load the map (${res.statusCode}).');
+}
 
 Future<RequestVisitResponseData> getRequestVisitList(
     BuildContext context, {
