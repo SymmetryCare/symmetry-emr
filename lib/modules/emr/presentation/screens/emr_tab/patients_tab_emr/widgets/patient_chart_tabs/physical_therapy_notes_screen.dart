@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/patients_data_summary_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/const_form_tap.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -217,12 +217,7 @@ class _PhysicalTherapyNoteRow extends StatelessWidget {
               Expanded(
                 flex: 1,
                 child: GestureDetector(
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (_) => const PatientsDataSummaryPopup(),
-                    );
-                  },
+                  onTap: () => showFormAiSummary(context, patientFormId: note.patientFormId),
                   child: Text(
                     'AI Summary',
                     style: TextStyle(

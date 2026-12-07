@@ -22,6 +22,24 @@ void main() {
     }
   });
 
+  group("todayVisitStripCode: only SOC, RECERT or PRN on Today's Visits", () {
+    for (final (name, code) in [
+      ('OASIS RN Start Of Care', 'SOC'),
+      ('Resumption of Care', 'SOC'),
+      ('Physical Therapy Evaluation', 'SOC'),
+      ('OASIS RN Recert', 'RECERT'),
+      ('Speech Therapy Reassessment', 'RECERT'),
+      ('PRN Visit', 'PRN'),
+      ('Skilled Nursing Visit Note', 'PRN'),
+      ('Supervisory Notes', 'PRN'),
+      ('Discharge (Non-Visit)', 'PRN'),
+      ('Home Safety Check', 'PRN'),
+      ('', 'PRN'),
+    ]) {
+      test('"$name" -> $code', () => expect(todayVisitStripCode(name), code));
+    }
+  });
+
   test('visit order of the day follows the start time, not the list order', () {
     final visits = [(id: 30, at: DateTime(2026, 12, 7, 11)), (id: 10, at: DateTime(2026, 12, 7, 9)), (id: 20, at: DateTime(2026, 12, 7, 10))];
     final order = visitOrderOfDay<({int id, DateTime at})>(visits, id: (v) => v.id, start: (v) => v.at);
