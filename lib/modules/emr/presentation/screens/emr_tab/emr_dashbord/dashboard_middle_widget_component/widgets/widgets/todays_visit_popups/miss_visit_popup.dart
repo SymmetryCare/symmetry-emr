@@ -40,6 +40,11 @@ class MissVisitFormPopup extends StatefulWidget {
 
 class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
   final TextEditingController _reasonController = TextEditingController();
+  // "Other" descriptions. UI only for now: markVisitMissed has no field for
+  // them yet. TODO(backend): send _actionOtherController.text and
+  // _methodOtherController.text with the missed-visit request.
+  final TextEditingController _actionOtherController = TextEditingController();
+  final TextEditingController _methodOtherController = TextEditingController();
   bool _attemptedVisit = false;
   bool _isLoading = false;
 
@@ -147,14 +152,24 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
       _individualsNotified.isEmpty ? 'Select who was notified' : null;
   String? get _methodsError =>
       _notificationMethods.isEmpty ? 'Select how they were notified' : null;
+  String? get _actionOtherError =>
+      _actionOther && _actionOtherController.text.trim().isEmpty
+          ? 'Describe the other action taken'
+          : null;
+  String? get _methodOtherError =>
+      _other && _methodOtherController.text.trim().isEmpty
+          ? 'Describe the other method of notification'
+          : null;
 
   List<String> get _missingFields => [
         if (_reasonError != null) 'Reason for missed visit',
         if (_actionsError != null) 'Actions taken',
+        if (_actionOtherError != null) 'Other action taken',
         if (_dateError != null) 'Date of notification',
         if (_timeError != null) 'Time of notification',
         if (_individualsError != null) 'Individuals notified',
         if (_methodsError != null) 'Method(s) of notification',
+        if (_methodOtherError != null) 'Other method of notification',
       ];
 
   // ── Format date ───────────────────────────────────────────────────────────
@@ -350,6 +365,8 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
   @override
   void dispose() {
     _reasonController.dispose();
+    _actionOtherController.dispose();
+    _methodOtherController.dispose();
     super.dispose();
   }
 
@@ -357,7 +374,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
   Widget build(BuildContext context) {
     return DialogueTemplateNoButtonsColoum(
       width: 700,
-      height: 500,
+      height: 570,
       title: 'Miss Visit',
       body: [
         Column(
@@ -523,6 +540,15 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                           onChanged: (v) =>
                               setState(() => _actionOther = v ?? false)),
                       _fieldError(_actionsError),
+                      if (_actionOther) ...[
+                        const SizedBox(height: 6),
+                        _otherBox(
+                          controller: _actionOtherController,
+                          hint: 'Describe other action',
+                          error: _actionOtherError,
+                        ),
+                        _fieldError(_actionOtherError),
+                      ],
                     ],
                   ),
                 ),
@@ -686,6 +712,15 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
                         ],
                       ),
                       _fieldError(_methodsError),
+                      if (_other) ...[
+                        const SizedBox(height: 6),
+                        _otherBox(
+                          controller: _methodOtherController,
+                          hint: 'Describe other method',
+                          error: _methodOtherError,
+                        ),
+                        _fieldError(_methodOtherError),
+                      ],
                     ],
                   ),
                 ),
@@ -732,6 +767,46 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
       child: Text(
         error,
         style: TextStyle(fontSize: FontSize.s10, color: ColorManager.red),
+      ),
+    );
+  }
+
+  // Text box under an "Other" checkbox; shown only while Other is ticked,
+  // and focused as soon as it appears.
+  Widget _otherBox({
+    required TextEditingController controller,
+    required String hint,
+    required String? error,
+  }) {
+    const idle = Colors.black45;
+    return SizedBox(
+      height: 28,
+      child: TextField(
+        controller: controller,
+        autofocus: true,
+        onChanged: (_) {
+          if (_showErrors) setState(() {});
+        },
+        style: TextStyle(fontSize: FontSize.s12, color: ColorManager.mediumgrey),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle:
+              TextStyle(fontSize: FontSize.s12, color: ColorManager.faintGrey),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: BorderSide(
+                color: _showErrors && error != null ? ColorManager.red : idle),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: BorderSide(
+                color: _showErrors && error != null
+                    ? ColorManager.red
+                    : ColorManager.blueprime),
+          ),
+        ),
       ),
     );
   }
