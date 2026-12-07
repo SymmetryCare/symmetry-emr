@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:intl/intl.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/patients_data_summary_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/emr_theme_const.dart';
@@ -260,7 +260,7 @@ class _PatientDataScreenState extends State<PatientDataScreen> {
                         ),
                       )
                     else
-                      ...section.items.map((doc) => _DocRow(doc: doc)),
+                      ...section.items.map((doc) => _DocRow(doc: doc, patientId: widget.patientId)),
 
                   const SizedBox(height: AppSize.s16),
                 ],
@@ -299,7 +299,8 @@ class _DocItem {
 
 class _DocRow extends StatelessWidget {
   final _DocItem doc;
-  const _DocRow({required this.doc});
+  final int patientId;
+  const _DocRow({required this.doc, required this.patientId});
 
   @override
   Widget build(BuildContext context) {
@@ -379,12 +380,9 @@ class _DocRow extends StatelessWidget {
               splashColor: Colors.transparent,
               hoverColor: Colors.transparent,
               highlightColor: Colors.transparent,
-              onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (_) => const PatientsDataSummaryPopup(),
-                );
-              },
+              onTap: doc.url.isEmpty
+                  ? null
+                  : () => showDocumentAiSummary(context, patientId: patientId, fileUrl: doc.url, name: doc.name),
               child: Text(
                 'AI Summary',
                 style: TextStyle(

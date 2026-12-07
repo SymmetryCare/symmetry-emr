@@ -15,29 +15,38 @@ Future<List<AssignedPatientData>?> loadAssignedPatientsForOpen(BuildContext cont
 
 /// Closes the dashboard popup and opens the patient the way the Patients tab
 /// does (it needs the patient's chart and episode, which the Patients list
-/// has). Says so when the patient is not in the clinician's list.
+/// has). Returns false when the patient is not in the clinician's list, and
+/// says so in a snack bar unless [notifyNotFound] is false.
 /// [patients]: an already loaded list, to skip the lookup.
-Future<void> openEmrPatient(
+/// [closeRoutes]: how many popups to close (2 for a popup over a popup).
+Future<bool> openEmrPatient(
   BuildContext context,
   int patientId, {
   Future<List<AssignedPatientData>?>? patients,
+  int closeRoutes = 1,
+  bool notifyNotFound = true,
 }) async {
   final nav = context.read<EMRNavigationController>();
   final messenger = ScaffoldMessenger.maybeOf(context);
   var list = await (patients ?? loadAssignedPatientsForOpen(context));
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   list ??= await loadAssignedPatientsForOpen(context);
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   AssignedPatientData? p;
   for (final x in list ?? const <AssignedPatientData>[]) {
     if (x.patientId == patientId) p = x;
   }
   final ep = p?.currentEpisode;
   if (p == null || ep?.chartId == null || ep?.episodeId == null) {
-    messenger?.showSnackBar(const SnackBar(content: Text('This patient is not in your Patients list.')));
-    return;
+    if (notifyNotFound) {
+      messenger?.showSnackBar(const SnackBar(content: Text('This patient is not in your Patients list.')));
+    }
+    return false;
   }
-  Navigator.of(context).pop();
+  final navigator = Navigator.of(context);
+  for (var i = 0; i < closeRoutes && navigator.canPop(); i++) {
+    navigator.pop();
+  }
   const pairs = [
     [Color(0xFFF3E5F5), Color(0xFF6A1B9A)],
     [Color(0xFFE3F2FD), Color(0xFF1565C0)],
@@ -65,4 +74,5 @@ Future<void> openEmrPatient(
     chartId: ep.chartId!,
     episodeId: ep.episodeId!,
   ));
+  return true;
 }

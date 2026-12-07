@@ -18,6 +18,8 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_da
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_request_address_map_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
+import 'open_emr_patient.dart';
 
 class NewVisitRequestPopup extends StatefulWidget {
   const NewVisitRequestPopup({super.key});
@@ -236,6 +238,30 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
     );
   }
 
+  /// The "i": an AI summary of the patient in categories (no approve/reject
+  /// advice), with a link to the patient's chart.
+  Widget _aiSummaryButton(RequestVisitData v) {
+    return Tooltip(
+      message: 'AI summary of the patient',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => showPatientAiSummary(
+          context,
+          patientId: v.ptId,
+          openChart: () async {
+            // Closes this summary and the New Visit Request popup.
+            final opened = await openEmrPatient(context, v.ptId, closeRoutes: 2, notifyNotFound: false);
+            return opened ? null : "This patient is not in your Patients list yet, so the chart can't be opened.";
+          },
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: Icon(Icons.info_outline, size: 15, color: ColorManager.blueprime),
+        ),
+      ),
+    );
+  }
+
   String _initials(String name) {
     final parts = name.trim().split(' ');
     if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
@@ -307,13 +333,21 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(v.patientName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: FontSize.s12,
-                            color: ColorManager.mediumgrey,
-                            fontWeight: FontWeight.w600)),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(v.patientName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: FontSize.s12,
+                                  color: ColorManager.mediumgrey,
+                                  fontWeight: FontWeight.w600)),
+                        ),
+                        const SizedBox(width: 4),
+                        _aiSummaryButton(v),
+                      ],
+                    ),
                     const SizedBox(height: 3),
                     Text('MRN: ${v.mrn}',
                         maxLines: 1,
