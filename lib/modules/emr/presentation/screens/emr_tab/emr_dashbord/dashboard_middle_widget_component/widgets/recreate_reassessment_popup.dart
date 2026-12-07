@@ -17,6 +17,7 @@ import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/chart_patient_referral_data_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/patient_form_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 import 'dashboard_summary.dart';
 import 'upcoming_dashboard_visits.dart';
@@ -290,14 +291,29 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         builder: (_) => const RecertPopup(),
       );
 
-  Future<void> _showDischarge(SummaryVisit visit) => showDialog<void>(
-        context: context,
-        barrierColor: Colors.black26,
-        builder: (_) => DischargePopup(
-          patientId: visit.patientId,
-          visitDate: visit.from,
-        ),
-      );
+  Future<void> _showDischarge(SummaryVisit visit) async {
+    // The popup closes with the discharge date once it is saved.
+    final dischargedOn = await showDialog<DateTime>(
+      context: context,
+      barrierColor: Colors.black26,
+      builder: (_) => DischargePopup(
+        patientId: visit.patientId,
+        visitDate: visit.from,
+      ),
+    );
+    if (dischargedOn == null || !mounted) return;
+    // The patient leaves Recert/DC Decisions once discharged.
+    _loadSummary();
+    _loadCalendar();
+    final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
+    await showDialog<void>(
+      context: context,
+      builder: (_) => StatusPopup.success(
+        '$name has been discharged on ${_dateFormat.format(dischargedOn)}.',
+        title: 'Discharged',
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

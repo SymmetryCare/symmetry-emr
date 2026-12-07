@@ -1,9 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:dio/dio.dart';
+import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
-import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_schedule_manager.dart';
-import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_schedule_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
+
+/// Discharges the patient on [date] (YYYY-MM-DD). Null when done, else the
+/// message to show.
+Future<String?> dischargePatientOnDate(
+  BuildContext context, {
+  required int patientId,
+  required String date,
+}) async {
+  try {
+    final res = await Api(context).post(
+      path: '/patient-visits/patient/$patientId/discharge',
+      data: {'date': date},
+    );
+    final code = res.statusCode ?? 0;
+    if (code >= 200 && code < 300) return null;
+    final data = res.data;
+    return data is Map && data['message'] is String
+        ? data['message'] as String
+        : 'Could not discharge the patient. Please try again.';
+  } on DioException catch (e) {
+    final data = e.response?.data;
+    final m = data is Map ? data['message'] : null;
+    if (m is String && m.trim().isNotEmpty) return m;
+    if (m is List && m.isNotEmpty) return m.join('\n');
+    return 'Could not discharge the patient. Please try again.';
+  } catch (_) {
+    return 'Could not discharge the patient. Please try again.';
+  }
+}
 
 const _ink = Color(0xFF686464);
 const _header = Color(0xFF2EA3D4);
@@ -89,66 +118,51 @@ class DischargePopup extends StatefulWidget {
 class _DischargePopupState extends State<DischargePopup> {
   final _calendarDate = DateFormat('MM/dd/yyyy');
   DateTime? _pickedDate;
-  PatientDailyVisitData? _visit;
   String? _message;
   bool _loading = false;
 
-  String _visitLabel(PatientDailyVisitData visit) {
-    final time = ClinicTime.parse(visit.timeFrom);
-    final timeLabel = time == null ? visit.timeFrom : ClinicTime.time12(time);
-    final parts = [visit.visitTypeName, timeLabel, visit.clinician.name];
-    return parts.where((part) => part.trim().isNotEmpty).join(' · ');
-  }
-
-  Future<void> _pickVisit() async {
+  /// Picking a date is the whole choice: no visit list to pick from.
+  Future<void> _pickDate() async {
     final date = await CalendarDialogHelper.show(
       context: context,
       selectedDate: _pickedDate ?? widget.visitDate ?? ClinicTime.today(),
     );
     if (date == null || !mounted) return;
     setState(() {
-      _loading = true;
       _pickedDate = date;
-      _visit = null;
       _message = null;
     });
-    final visits = await getPatientDailyVisitList(
-      context,
-      widget.patientId,
-      ClinicTime.ymd(date),
-    );
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (visits.isEmpty) {
-      setState(() => _message = 'No visits were returned for this date.');
-      return;
-    }
-    final selected = await showDialog<PatientDailyVisitData>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text('Visits on ${_calendarDate.format(date)}'),
-        children: [
-          for (final visit in visits)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop(visit),
-              child: Text(_visitLabel(visit)),
-            ),
-        ],
-      ),
-    );
-    if (selected == null || !mounted) return;
-    setState(() => _visit = selected);
   }
 
-  void _confirm() => setState(() {
-        _message = _visit == null
-            ? 'Select a discharge visit.'
-            : 'Confirming discharge from this popup is unavailable.';
-      });
+  Future<void> _confirm() async {
+    final date = _pickedDate;
+    if (date == null) {
+      setState(() => _message = 'Select a discharge date.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _message = null;
+    });
+    final error = await dischargePatientOnDate(
+      context,
+      patientId: widget.patientId,
+      date: ClinicTime.ymd(date),
+    );
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(date);
+      return;
+    }
+    setState(() {
+      _loading = false;
+      _message = error;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final visit = _visit;
+    final picked = _pickedDate;
     return _DecisionDialog(
       title: 'Mark As Discharge',
       actionLabel: 'Confirm',
@@ -163,14 +177,10 @@ class _DischargePopupState extends State<DischargePopup> {
             style: _labelStyle,
           ),
           const SizedBox(height: 12),
-          // Old label (visit-based discharge) — restore this line to revert:
-          // const Text('Select Discharge Visit', style: _labelStyle),
-          // Text only for now; the date-based flow will be built later by the
-          // backend team (backend + frontend). The visit picker below is unchanged.
           const Text('Select Discharge Date', style: _labelStyle),
           const SizedBox(height: 6),
           OutlinedButton(
-            onPressed: _loading ? null : _pickVisit,
+            onPressed: _loading ? null : _pickDate,
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
               minimumSize: Size(0, _fieldHeight(context)),
@@ -185,10 +195,7 @@ class _DischargePopupState extends State<DischargePopup> {
               children: [
                 Expanded(
                   child: Text(
-                    visit == null
-                        // Old placeholder (visit-based): 'Select a visit'
-                        ? 'Select a date'
-                        : '${_calendarDate.format(_pickedDate!)} · ${_visitLabel(visit)}',
+                    picked == null ? 'MM/DD/YYYY' : _calendarDate.format(picked),
                     style: _inputStyle,
                   ),
                 ),
