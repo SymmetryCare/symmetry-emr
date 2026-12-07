@@ -60,10 +60,8 @@ class _TodaysVisitsMapScreenState extends State<TodaysVisitsMapScreen> {
           zoom: 12,
         );
       });
-      // Move camera to clinician location once map is ready
-      _mapController?.animateCamera(
-        CameraUpdate.newCameraPosition(_initialPosition),
-      );
+      // Frame every patient once the map is ready (clinician spot if none).
+      _fitCamera();
     } catch (e) {
       print("Error loading map data $e");
     }
@@ -117,6 +115,16 @@ class _TodaysVisitsMapScreenState extends State<TodaysVisitsMapScreen> {
   }
 
 
+
+  void _fitCamera() {
+    final ctrl = _mapController;
+    if (ctrl == null) return;
+    if (EmrMapMarkers.fitPatients(_markers) == null) {
+      ctrl.animateCamera(CameraUpdate.newCameraPosition(_initialPosition));
+    } else {
+      EmrMapMarkers.fitPatientsLater(ctrl, _markers, padding: 64);
+    }
+  }
 
   @override
   void dispose() {
@@ -193,12 +201,7 @@ class _TodaysVisitsMapScreenState extends State<TodaysVisitsMapScreen> {
                 child: GoogleMap(
                   onMapCreated: (ctrl) {
                     _mapController = ctrl;
-                    // Animate to clinician location once map ready
-                    if (_mapData != null) {
-                      ctrl.animateCamera(
-                        CameraUpdate.newCameraPosition(_initialPosition),
-                      );
-                    }
+                    if (_mapData != null) _fitCamera();
                   },
                   initialCameraPosition: _initialPosition,
                   myLocationEnabled: false,

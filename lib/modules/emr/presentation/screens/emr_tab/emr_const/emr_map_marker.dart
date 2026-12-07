@@ -338,4 +338,215 @@ class EmrMapMarkers {
     final r = step * math.sqrt(index.toDouble());
     return LatLng(lat + r * math.sin(angle), lng + r * math.cos(angle));
   }
+
+  /// Camera move that brings every patient marker into view. Markers with no
+  /// real location (0,0) and the clinician's own pin are left out. One spot
+  /// (or several at one address) gets a street-level zoom instead of bounds.
+  /// Null when there is no patient to show.
+  static CameraUpdate? fitPatients(Iterable<Marker> markers,
+      {double padding = 48, double singleZoom = 15}) {
+    return fitPoints(
+        markers.where((m) => m.markerId.value != 'clinician').map((m) => m.position),
+        padding: padding,
+        singleZoom: singleZoom);
+  }
+
+  /// Camera move that brings every one of [all] into view (0,0 left out).
+  static CameraUpdate? fitPoints(Iterable<LatLng> all,
+      {double padding = 48, double singleZoom = 15}) {
+    final points = all.where((p) => p.latitude != 0 || p.longitude != 0).toList();
+    if (points.isEmpty) return null;
+    var s = points.first.latitude, n = s;
+    var w = points.first.longitude, e = w;
+    for (final p in points) {
+      s = math.min(s, p.latitude);
+      n = math.max(n, p.latitude);
+      w = math.min(w, p.longitude);
+      e = math.max(e, p.longitude);
+    }
+    // Fanned-out visits at one address sit within ~0.001° of each other.
+    if (n - s < 0.002 && e - w < 0.002) {
+      return CameraUpdate.newLatLngZoom(LatLng((s + n) / 2, (w + e) / 2), singleZoom);
+    }
+    return CameraUpdate.newLatLngBounds(
+      LatLngBounds(southwest: LatLng(s, w), northeast: LatLng(n, e)),
+      padding,
+    );
+  }
+
+  /// Applies [fitPatients] after the current frame, so the map has its size
+  /// (fitting bounds on a map not yet laid out picks the wrong zoom on web).
+  static void fitPatientsLater(GoogleMapController? controller,
+      Iterable<Marker> markers, {double padding = 48}) {
+    moveLater(controller, fitPatients(markers, padding: padding));
+  }
+
+  /// Moves the camera after the current frame (see [fitPatientsLater]).
+  static void moveLater(GoogleMapController? controller, CameraUpdate? update) {
+    if (controller == null || update == null) return;
+    // On the web the map's element gets its real size a little after
+    // onMapCreated; fitting bounds before that zooms far out.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      try {
+        await controller.moveCamera(update);
+      } catch (e) {
+        debugPrint('EMR map fit failed: $e'); // map closed meanwhile
+      }
+    });
+  }
+
+  // ── New Visit Request map ───────────────────────────────────────────────────
+
+  static final Map<String, ({BitmapDescriptor icon, Offset anchor})> _namedIcons = {};
+
+  /// Drawn at 2x and shown at half size, so names stay sharp.
+  static const double _scale = 2;
+
+  static Future<({BitmapDescriptor icon, Offset anchor})> _render(
+      Size size, Offset anchor, void Function(Canvas) paint) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(_scale);
+    paint(canvas);
+    final img = await recorder
+        .endRecording()
+        .toImage((size.width * _scale).ceil(), (size.height * _scale).ceil());
+    final png = await img.toByteData(format: ui.ImageByteFormat.png);
+    return (
+      icon: png == null
+          ? BitmapDescriptor.defaultMarker
+          : BitmapDescriptor.bytes(png.buffer.asUint8List(), imagePixelRatio: _scale),
+      anchor: Offset(anchor.dx / size.width, anchor.dy / size.height),
+    );
+  }
+
+  static TextPainter _text(String s, double size, FontWeight weight, Color color) =>
+      TextPainter(
+        text: TextSpan(
+            text: s,
+            style: TextStyle(fontSize: size, fontWeight: weight, color: color, height: 1.1)),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: 140);
+
+  /// A patient on the New Visit Request address map: a small photo (initials
+  /// when there is none) with the name under it. [requested], the patient
+  /// the request is for, gets a wide red ring round both. [anchor] is the
+  /// photo's centre.
+  static Future<({BitmapDescriptor icon, Offset anchor})> namedPatientIcon({
+    required String? photoUrl,
+    required String name,
+    bool requested = false,
+  }) async {
+    final key = '${photoUrl == null ? '' : _photoKey(photoUrl)}|$name|$requested';
+    final cached = _namedIcons[key];
+    if (cached != null) return cached;
+
+    final bytes = await _photo(photoUrl);
+    ui.Image? image;
+    if (bytes != null) {
+      try {
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 64, targetHeight: 64);
+        image = (await codec.getNextFrame()).image;
+      } catch (_) {}
+    }
+
+    const double d = 28; // photo
+    const double m = 3; // margin
+    const double ringR = 44; // requested ring
+    const Color ringColor = Color(0xFFB3261E);
+    final label = _text(name, 9.5, FontWeight.w600, const Color(0xFF2F3A45));
+    final double labelW = label.width + 8, labelH = label.height + 3;
+
+    final double w = requested
+        ? math.max(2 * ringR + 2 * m, labelW + 2 * m)
+        : math.max(d, labelW) + 2 * m;
+    final double h = requested ? 2 * ringR + 2 * m : m + d + 2 + labelH + m;
+    // Requested: photo sits above the ring's middle, the name just below it.
+    final center = requested ? Offset(w / 2, h / 2 - 8) : Offset(w / 2, m + d / 2);
+
+    final result = await _render(Size(w, h), center, (canvas) {
+      if (requested) {
+        canvas.drawCircle(Offset(w / 2, h / 2), ringR - 1.5,
+            Paint()..color = ringColor.withValues(alpha: 0.06));
+        canvas.drawCircle(
+            Offset(w / 2, h / 2),
+            ringR - 1.5,
+            Paint()
+              ..color = ringColor
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.5);
+      }
+      // photo with shadow and white border
+      canvas.drawCircle(center.translate(0, 1.5), d / 2, Paint()
+        ..color = Colors.black.withValues(alpha: 0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+      final circle = Rect.fromCircle(center: center, radius: d / 2 - 1.5);
+      canvas.save();
+      canvas.clipPath(Path()..addOval(circle));
+      if (image != null) {
+        paintImage(canvas: canvas, rect: circle, image: image, fit: BoxFit.cover);
+      } else {
+        canvas.drawRect(circle, Paint()..color = const Color(0xFFE3EEF7));
+        final tp = _text(_initials(name), 10, FontWeight.w700, const Color(0xFF1F6FA8));
+        tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
+      }
+      canvas.restore();
+      canvas.drawCircle(
+          center,
+          d / 2 - 1.5,
+          Paint()
+            ..color = requested ? ringColor : Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2);
+
+      // name on a soft white tag
+      final tag = RRect.fromRectAndRadius(
+          Rect.fromCenter(
+              center: Offset(center.dx, center.dy + d / 2 + 2 + labelH / 2),
+              width: labelW,
+              height: labelH),
+          const Radius.circular(4));
+      canvas.drawRRect(tag, Paint()..color = Colors.white.withValues(alpha: 0.85));
+      label.paint(canvas, Offset(tag.center.dx - label.width / 2, tag.center.dy - label.height / 2));
+    });
+    return _namedIcons[key] = result;
+  }
+
+  static ({BitmapDescriptor icon, Offset anchor})? _homeIcon;
+
+  /// A red pin with a white "Clinician's Home" tag to its right. [anchor] is
+  /// the pin's tip.
+  static Future<({BitmapDescriptor icon, Offset anchor})> clinicianHomeIcon() async {
+    if (_homeIcon != null) return _homeIcon!;
+    const double m = 4, pinW = 22, pinH = 30;
+    final label = _text("Clinician's Home", 11, FontWeight.w700, const Color(0xFF2F3A45));
+    final double tagW = label.width + 20, tagH = 24;
+    final double w = m + pinW + 6 + tagW + m;
+    const double h = m + pinH + m;
+    const tip = Offset(m + pinW / 2, m + pinH);
+    return _homeIcon = await _render(Size(w, h), tip, (canvas) {
+      const c = Offset(m + pinW / 2, m + pinW / 2); // pin head centre
+      final pin = Path()
+        ..moveTo(tip.dx, tip.dy)
+        ..quadraticBezierTo(m + 1, c.dy + 8, m, c.dy)
+        ..arcToPoint(Offset(m + pinW, c.dy), radius: const Radius.circular(pinW / 2))
+        ..quadraticBezierTo(m + pinW - 1, c.dy + 8, tip.dx, tip.dy)
+        ..close();
+      canvas.drawPath(pin.shift(const Offset(0, 1.5)), Paint()
+        ..color = Colors.black.withValues(alpha: 0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+      canvas.drawPath(pin, Paint()..color = const Color(0xFFE53935));
+      canvas.drawCircle(c, 4, Paint()..color = const Color(0xFF8E1B18));
+
+      final tag = RRect.fromRectAndRadius(
+          Rect.fromLTWH(m + pinW + 6, c.dy - tagH / 2, tagW, tagH), const Radius.circular(12));
+      canvas.drawRRect(tag.shift(const Offset(0, 1)), Paint()
+        ..color = Colors.black.withValues(alpha: 0.25)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+      canvas.drawRRect(tag, Paint()..color = Colors.white);
+      label.paint(canvas, Offset(tag.left + 10, tag.center.dy - label.height / 2));
+    });
+  }
 }

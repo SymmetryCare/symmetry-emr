@@ -164,6 +164,8 @@ class _DashboardMapColumnComponentsState
           zoom: 12,
         );
       });
+      // Show every patient, not just the area round the clinician.
+      EmrMapMarkers.fitPatientsLater(_todaysMapController, markers, padding: 36);
     } catch (e) {
       print("Error loading map data $e");
     }
@@ -359,8 +361,11 @@ class _DashboardMapColumnComponentsState
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: GoogleMap(
-                    onMapCreated: (ctrl) =>
-                    _todaysMapController = ctrl,
+                    onMapCreated: (ctrl) {
+                      _todaysMapController = ctrl;
+                      // Cached markers are already here on a return visit.
+                      EmrMapMarkers.fitPatientsLater(ctrl, _markers, padding: 36);
+                    },
                     initialCameraPosition: _initialPosition,
                     myLocationEnabled: false,
                     myLocationButtonEnabled: false,

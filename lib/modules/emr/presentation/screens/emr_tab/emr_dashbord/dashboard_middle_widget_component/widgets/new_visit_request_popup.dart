@@ -15,6 +15,8 @@ import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.d
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/new_visit_request_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/new_visit_request_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/visit_request_map_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_request_address_map_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 
@@ -220,6 +222,22 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
   bool _showNote = false;
   bool _isApproving = false;
   bool _isRejecting = false;
+  bool _addressHover = false;
+
+  void _openAddressMap(RequestVisitData v) {
+    showDialog(
+      context: context,
+      builder: (_) => VisitRequestAddressMapPopup(
+        // TODO(backend): real locations for this request; static for now.
+        data: VisitRequestMapData.sample(
+          patientName: v.patientName,
+          patientImage: v.patientImage,
+          address: v.patientAddress,
+        ),
+        date: ClinicTime.parse(v.visitTimeframeFrom) ?? DateTime.now(),
+      ),
+    );
+  }
 
   String _initials(String name) {
     final parts = name.trim().split(' ');
@@ -335,30 +353,48 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
               Expanded(flex: 2, child: _infoColumn('Visit Type:', v.visitType)),
               Expanded(flex: 2, child: _infoColumn('Visit Date:', _formatDate(v.visitTimeframeFrom))),
 
-              // ── Address ──────────────────────────────────────────────────
+              // ── Address (opens the map) ──────────────────────────────────
               Expanded(
                 flex: 3,
                 child: Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.location_on, color: ColorManager.blueprime, size: 16),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          v.patientAddress.isNotEmpty
-                              ? v.patientAddress
-                              : 'Address not available',
-                          style: TextStyle(
-                              fontSize: FontSize.s11,
-                              color: ColorManager.faintGrey,
-                              fontWeight: FontWeight.w600),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                  child: Tooltip(
+                    message: 'View on map',
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      onEnter: (_) => setState(() => _addressHover = true),
+                      onExit: (_) => setState(() => _addressHover = false),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _openAddressMap(v),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.location_on, color: ColorManager.blueprime, size: 16),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                v.patientAddress.isNotEmpty
+                                    ? v.patientAddress
+                                    : 'Address not available',
+                                style: TextStyle(
+                                    fontSize: FontSize.s11,
+                                    color: _addressHover
+                                        ? ColorManager.blueprime
+                                        : ColorManager.faintGrey,
+                                    decoration: _addressHover
+                                        ? TextDecoration.underline
+                                        : TextDecoration.none,
+                                    decorationColor: ColorManager.blueprime,
+                                    fontWeight: FontWeight.w600),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
