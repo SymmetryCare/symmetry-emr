@@ -1,8 +1,10 @@
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary.dart';
+import 'package:symmetry_emr/app/services/api/emr_data_version.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -78,6 +80,23 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
   // ── Computed filtered list ─────────────────────────────────────────────────
   List<EmrPatientVisitModel> get _filteredVisits => _applyFilter(_allVisits);
 
+  /// "Visit# 1, 2, 3 …": each visit's place in today's whole round, so the
+  /// numbers don't change with the filter. Worked out again only when the
+  /// list is reloaded.
+  List<EmrPatientVisitModel>? _orderFor;
+  Map<int, int> _orderCache = const {};
+  Map<int, int> get _visitOrder {
+    if (!identical(_orderFor, _allVisits)) {
+      _orderFor = _allVisits;
+      _orderCache = visitOrderOfDay<EmrPatientVisitModel>(
+        _allVisits,
+        id: (v) => v.visitId,
+        start: (v) => ClinicTime.parse(v.visiteDateTimeFrom),
+      );
+    }
+    return _orderCache;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -101,6 +120,19 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
     }
     // Start polling
     _startPolling();
+    // Something saved (e.g. an alert added in Visit Details): reload now,
+    // not at the next poll, so a new alert dot shows straight away.
+    EmrDataVersion.notifier.addListener(_onDataChanged);
+  }
+
+  Timer? _changeDebounce;
+
+  void _onDataChanged() {
+    _changeDebounce?.cancel();
+    // Several saves in a row (alert + its discipline links) → one reload.
+    _changeDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted && !_disposed && EmrActiveTab.notifier.value == tabIndex) _loadAll();
+    });
   }
 
   @override
@@ -115,6 +147,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
   void dispose() {
     _disposed = true;
     _stopPolling();
+    _changeDebounce?.cancel();
+    EmrDataVersion.notifier.removeListener(_onDataChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -563,22 +597,18 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
         front: (context, flip) => _buildVisitFront(visit, flip),
       );
 
-  Widget _buildVisitFront(EmrPatientVisitModel visit, VoidCallback flipToAlert) {
+  Widget _buildVisitFront(EmrPatientVisitModel visit, ValueChanged<VisitAlertKind> flipToAlert) {
     final alertKinds = visitAlertKinds(visit.alerts);
-    final alertsReviewed = VisitAlertReviews.visitDone(visit.visitId);
 
     // "A" badge: authorized (green) or not (red).
     final authColor = visit.isAuthorized ? EmrC.completed : EmrC.missed;
 
-    // Left accent color by visit type
-    Color cardColor = Colors.blue;
-    if (visit.visitTypeName == 'SOC') {
-      cardColor = Colors.orange;
-    } else if (visit.visitTypeName == 'ROC') {
-      cardColor = Colors.green;
-    } else if (visit.visitTypeName == 'RECERT') {
-      cardColor = Colors.red;
-    }
+    // Left strip: the visit type's short code (SOC, RECERT, PRN …) on its
+    // colour, the full name in the tooltip.
+    final typeCode = visitTypeCode(visit.visitTypeName);
+    final typeColors = visitTypeColors(typeCode);
+    final cardColor = typeColors.text;
+    final order = _visitOrder[visit.visitId];
 
     // Initials (safe — handles empty names and multiple/leading/trailing spaces)
     final initials = _initialsFor(visit.patientName);
@@ -622,26 +652,31 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Colored left accent bar
-                    Container(
-                      width: 18,
-                      height: 80,
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        // ── Gray accent bar when MISSED ──
-                        color: visit.isVisitMissed == true ? Colors.grey : cardColor,
-                      ),
-                      alignment: Alignment.center,
-                      child: RotatedBox(
-                        quarterTurns: 3,
-                        child: Text(
-                          visit.visitTypeName,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 7,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: 0.8,
+                    // Visit type strip (SOC / RECERT / PRN …)
+                    Tooltip(
+                      message: visit.visitTypeName,
+                      child: Container(
+                        width: 18,
+                        height: 80,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          // ── Gray strip when MISSED ──
+                          color: visit.isVisitMissed == true ? Colors.grey.shade300 : typeColors.strip,
+                        ),
+                        alignment: Alignment.center,
+                        child: RotatedBox(
+                          quarterTurns: 3,
+                          child: Text(
+                            typeCode,
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w800,
+                              color: visit.isVisitMissed == true ? Colors.grey.shade700 : typeColors.text,
+                              letterSpacing: 0.6,
+                            ),
                           ),
                         ),
                       ),
@@ -683,12 +718,13 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                               else
                                 const Offstage(),
 
-                              // Alert dots (one per alert kind); tap → flip
+                              // Alert dots (one per alert kind); tap a dot →
+                              // flip to that kind's alerts
                               Padding(
                                 padding: const EdgeInsets.only(right: 4, top: 3),
                                 child: VisitAlertDots(
                                   kinds: alertKinds,
-                                  reviewed: alertsReviewed,
+                                  reviewed: (k) => VisitAlertReviews.kindDone(visit.visitId, k),
                                   onTap: alertKinds.isEmpty ? null : flipToAlert,
                                 ),
                               ),
@@ -709,7 +745,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'VISIT ${visit.visitId}',
+                                      // Its place in today's round (by start time).
+                                      order == null ? 'Visit#' : 'Visit# $order',
                                       style: const TextStyle(
                                           fontSize: 10, color: Colors.grey),
                                     ),

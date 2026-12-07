@@ -75,43 +75,48 @@ class VisitAlertLegend extends StatelessWidget {
       );
 }
 
-/// One dot per alert kind on the row; hollow once every alert was reviewed.
-/// Tapping a dot flips the card.
+/// One dot per alert kind on the row; a dot goes hollow once every alert of
+/// its kind was reviewed. Tapping a dot flips the card to that kind's alerts.
 class VisitAlertDots extends StatelessWidget {
   final List<VisitAlertKind> kinds;
-  final bool reviewed;
-  final VoidCallback? onTap;
+
+  /// Whether every alert of a kind was reviewed (hollow dot).
+  final bool Function(VisitAlertKind kind) reviewed;
+  final ValueChanged<VisitAlertKind>? onTap;
   const VisitAlertDots({super.key, required this.kinds, required this.reviewed, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     if (kinds.isEmpty) return const SizedBox(width: 8, height: 8);
-    return Tooltip(
-      message: reviewed ? 'Alerts reviewed' : 'Show alert',
-      child: MouseRegion(
-        cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(3),
-            child: Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
-              for (final k in kinds)
-                Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: reviewed ? Colors.white : k.color,
-                    border: Border.all(color: k.color, width: 1.5),
-                  ),
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final k in kinds) _dot(k, reviewed(k)),
+    ]);
+  }
+
+  Widget _dot(VisitAlertKind k, bool done) => Tooltip(
+        key: ValueKey('alert-dot-${k.name}'),
+        message: done ? '${k.label} reviewed' : 'Show ${k.label.toLowerCase()}',
+        child: MouseRegion(
+          cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap == null ? null : () => onTap!(k),
+            // Padding gives each small dot a bigger tap area.
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: done ? Colors.white : k.color,
+                  border: Border.all(color: k.color, width: 1.5),
                 ),
-            ]),
+              ),
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// Which alerts the clinician marked Reviewed, kept for the whole session so
@@ -123,26 +128,33 @@ class VisitAlertDots extends StatelessWidget {
 class VisitAlertReviews {
   VisitAlertReviews._();
   static final Set<String> _reviewed = {};
-  static final Set<int> _doneVisits = {};
+  static final Set<String> _doneKinds = {};
 
   static String _key(int visitId, int alertId) => '$visitId:$alertId';
+  static String _kindKey(int visitId, VisitAlertKind kind) => '$visitId:${kind.name}';
   static bool isReviewed(int visitId, int alertId) => _reviewed.contains(_key(visitId, alertId));
   static void markReviewed(int visitId, int alertId) => _reviewed.add(_key(visitId, alertId));
 
-  /// True once every alert of the visit was reviewed (or it had none to show).
-  static bool visitDone(int visitId) => _doneVisits.contains(visitId);
-  static void setVisitDone(int visitId) => _doneVisits.add(visitId);
+  /// True once every alert of this kind on the visit was reviewed (or it had
+  /// none to show).
+  static bool kindDone(int visitId, VisitAlertKind kind) => _doneKinds.contains(_kindKey(visitId, kind));
+  static void setKindDone(int visitId, VisitAlertKind kind) => _doneKinds.add(_kindKey(visitId, kind));
+
+  /// A new alert of [kind] was added: its dots fill again on every visit
+  /// (patient and discipline alerts show on all the patient's visits) until
+  /// it is reviewed. Alerts reviewed before stay reviewed.
+  static void reopen(VisitAlertKind kind) => _doneKinds.removeWhere((k) => k.endsWith(':${kind.name}'));
 }
 
 /// A Today's Visits row that turns over to show its alerts.
 ///
-/// [front] builds the normal row; it gets `flip` to call from the alert dot
-/// or from a row tap. The back shows one alert at a time ("Visit Alert",
-/// its text, Review). Review moves to the next alert; after the last one the
-/// card turns back and the dots go hollow.
+/// [front] builds the normal row; it gets `flip(kind)` to call from an alert
+/// dot. The back shows that kind's alerts one at a time ("Patient Alert",
+/// its text, Review). Review moves to the next one not yet reviewed; after
+/// the last the card turns back and that kind's dot goes hollow.
 class VisitAlertFlipCard extends StatefulWidget {
   final EmrPatientVisitModel visit;
-  final Widget Function(BuildContext context, VoidCallback flip) front;
+  final Widget Function(BuildContext context, ValueChanged<VisitAlertKind> flip) front;
 
   /// Overrides the API in tests.
   final Future<List<ClinicianAlertData>?> Function(VisitAlertKind kind)? loadAlerts;
@@ -170,33 +182,31 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
   bool _failed = false;
   List<_ShownAlert> _alerts = const [];
   int _index = 0;
+  VisitAlertKind _kind = VisitAlertKind.patient;
+
+  /// Bumped per flip, so a slow load of an earlier dot can't overwrite the
+  /// alerts of the dot tapped after it.
+  int _load = 0;
 
   EmrPatientVisitModel get _visit => widget.visit;
 
-  Future<void> _flip() async {
+  Future<void> _flip(VisitAlertKind kind) async {
+    final load = ++_load;
     setState(() {
       _flipped = true;
       _loading = true;
       _failed = false;
       _index = 0;
+      _kind = kind;
+      _alerts = const [];
     });
-    final kinds = visitAlertKinds(_visit.alerts);
-    final results = await Future.wait(kinds.map((k) =>
-        (widget.loadAlerts?.call(k) ??
-            getAlertsByPatient(context: context, patientId: _visit.patientId, alertType: k.apiType))));
-    if (!mounted) return;
-    final shown = <_ShownAlert>[];
-    var anyFailed = false;
-    for (var i = 0; i < kinds.length; i++) {
-      final list = results[i];
-      if (list == null) {
-        anyFailed = true;
-        continue;
-      }
-      for (final a in list) {
-        if (alertShownOnVisit(kinds[i], a, _visit.visitId)) shown.add(_ShownAlert(kinds[i], a));
-      }
-    }
+    final list = await (widget.loadAlerts?.call(kind) ??
+        getAlertsByPatient(context: context, patientId: _visit.patientId, alertType: kind.apiType));
+    if (!mounted || load != _load) return;
+    final shown = [
+      for (final a in list ?? const <ClinicianAlertData>[])
+        if (alertShownOnVisit(kind, a, _visit.visitId)) _ShownAlert(kind, a),
+    ];
     // Not yet reviewed first, so Review walks through the new ones.
     shown.sort((a, b) {
       final ra = VisitAlertReviews.isReviewed(_visit.visitId, a.data.alertId) ? 1 : 0;
@@ -206,7 +216,7 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
     setState(() {
       _alerts = shown;
       _loading = false;
-      _failed = anyFailed && shown.isEmpty;
+      _failed = list == null;
     });
   }
 
@@ -214,16 +224,20 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
 
   void _review() {
     if (_alerts.isEmpty) {
-      VisitAlertReviews.setVisitDone(_visit.visitId);
+      if (!_failed) VisitAlertReviews.setKindDone(_visit.visitId, _kind);
       _close();
       return;
     }
     VisitAlertReviews.markReviewed(_visit.visitId, _alerts[_index].data.alertId);
-    if (_index < _alerts.length - 1) {
-      setState(() => _index++);
+    final next = _alerts.indexWhere(
+      (a) => !VisitAlertReviews.isReviewed(_visit.visitId, a.data.alertId),
+      _index + 1,
+    );
+    if (next != -1) {
+      setState(() => _index = next);
       return;
     }
-    VisitAlertReviews.setVisitDone(_visit.visitId);
+    VisitAlertReviews.setKindDone(_visit.visitId, _kind);
     _close();
   }
 
@@ -272,7 +286,7 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
 
   Widget _back() {
     final alert = _alerts.isEmpty ? null : _alerts[_index];
-    final kind = alert?.kind ?? (visitAlertKinds(_visit.alerts).firstOrNull ?? VisitAlertKind.visit);
+    final kind = _kind;
     final reviewed = alert != null && VisitAlertReviews.isReviewed(_visit.visitId, alert.data.alertId);
 
     Widget body;

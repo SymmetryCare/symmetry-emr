@@ -43,19 +43,24 @@ void main() {
     expect(find.text('Discipline Alert'), findsOneWidget);
   });
 
-  testWidgets('dot flips to the alert; Review walks through and turns back', (tester) async {
+  testWidgets("each dot flips to its own kind's alerts; Review walks through and turns back", (tester) async {
     final visit = _visit(42, VisitAlerts(patientAlert: false, visitAlert: true, disciplineAlert: true));
+    final loaded = <VisitAlertKind>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: VisitAlertFlipCard(
           visit: visit,
-          loadAlerts: (k) async => switch (k) {
-            VisitAlertKind.visit => [
-                _alert(1, 'visit', 'Gate code is 156234#', visitId: 42),
-                _alert(9, 'visit', 'Other visit only', visitId: 99), // not this visit
-              ],
-            VisitAlertKind.discipline => [_alert(2, 'discipline', 'Assess 30 second sit to stand')],
-            VisitAlertKind.patient => const <ClinicianAlertData>[],
+          loadAlerts: (k) async {
+            loaded.add(k);
+            return switch (k) {
+              VisitAlertKind.visit => [
+                  _alert(1, 'visit', 'Gate code is 156234#', visitId: 42),
+                  _alert(3, 'visit', 'Dog in the yard', visitId: 42),
+                  _alert(9, 'visit', 'Other visit only', visitId: 99), // not this visit
+                ],
+              VisitAlertKind.discipline => [_alert(2, 'discipline', 'Assess 30 second sit to stand')],
+              VisitAlertKind.patient => const <ClinicianAlertData>[],
+            };
           },
           front: (context, flip) => SizedBox(
             height: 80,
@@ -63,7 +68,7 @@ void main() {
               const Text('Daniel Scott'),
               VisitAlertDots(
                 kinds: visitAlertKinds(visit.alerts),
-                reviewed: VisitAlertReviews.visitDone(visit.visitId),
+                reviewed: (k) => VisitAlertReviews.kindDone(visit.visitId, k),
                 onTap: flip,
               ),
             ]),
@@ -72,26 +77,44 @@ void main() {
       ),
     ));
 
-    expect(find.text('Daniel Scott'), findsOneWidget);
-    await tester.tap(find.byType(VisitAlertDots));
+    // The discipline dot: only the discipline alert.
+    await tester.tap(find.byKey(const ValueKey('alert-dot-discipline')));
     await tester.pumpAndSettle();
-
+    expect(loaded, [VisitAlertKind.discipline]);
     expect(find.text('Daniel Scott'), findsNothing);
+    expect(find.text('Discipline Alert'), findsOneWidget);
+    expect(find.text('Assess 30 second sit to stand'), findsOneWidget);
+    expect(find.text('Gate code is 156234#'), findsNothing);
+
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daniel Scott'), findsOneWidget);
+    expect(VisitAlertReviews.kindDone(42, VisitAlertKind.discipline), isTrue);
+    expect(VisitAlertReviews.kindDone(42, VisitAlertKind.visit), isFalse);
+
+    // The visit dot: only this visit's visit alerts.
+    await tester.tap(find.byKey(const ValueKey('alert-dot-visit')));
+    await tester.pumpAndSettle();
     expect(find.text('Visit Alert'), findsOneWidget);
     expect(find.text('Gate code is 156234#'), findsOneWidget);
     expect(find.text('Other visit only'), findsNothing);
+    expect(find.text('Assess 30 second sit to stand'), findsNothing);
     expect(find.text('1 of 2'), findsOneWidget);
 
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
-    expect(find.text('Discipline Alert'), findsOneWidget);
-    expect(find.text('Assess 30 second sit to stand'), findsOneWidget);
+    expect(find.text('Dog in the yard'), findsOneWidget);
     expect(VisitAlertReviews.isReviewed(42, 1), isTrue);
 
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
     expect(find.text('Daniel Scott'), findsOneWidget);
-    expect(VisitAlertReviews.visitDone(42), isTrue);
+    expect(VisitAlertReviews.kindDone(42, VisitAlertKind.visit), isTrue);
+
+    // A new visit alert was added: the dot fills again.
+    VisitAlertReviews.reopen(VisitAlertKind.visit);
+    expect(VisitAlertReviews.kindDone(42, VisitAlertKind.visit), isFalse);
+    expect(VisitAlertReviews.kindDone(42, VisitAlertKind.discipline), isTrue);
   });
 
   testWidgets('a failed load says so and Close turns back', (tester) async {
@@ -101,7 +124,8 @@ void main() {
         body: VisitAlertFlipCard(
           visit: visit,
           loadAlerts: (_) async => null,
-          front: (context, flip) => TextButton(onPressed: flip, child: const Text('Row')),
+          front: (context, flip) =>
+              TextButton(onPressed: () => flip(VisitAlertKind.patient), child: const Text('Row')),
         ),
       ),
     ));
