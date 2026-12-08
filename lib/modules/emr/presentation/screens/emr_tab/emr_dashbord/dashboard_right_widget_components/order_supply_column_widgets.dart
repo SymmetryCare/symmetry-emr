@@ -496,10 +496,10 @@ class TodoDayHeading extends StatelessWidget {
 }
 
 // ── _TodoCard ─────────────────────────────────────────────────────────────────
-// To Do card text colours, from the design (Figma): title and name
-// #858585, date line #9E9E9E.
-const Color _kTodoNameText = Color(0xFF858585);
-const Color _kTodoScheduleText = Color(0xFF9E9E9E);
+// To Do card text matches the dashboard Announcements list (client's
+// reference): title = announcement heading (11 px semi-bold), name and
+// date = announcement body (10 px regular), grey, line height 1.5.
+const Color _kTodoText = Colors.grey;
 const Color _kTodoDoneText = Color(0xFFBDBDBD);
 
 class TodoCard extends StatefulWidget {
@@ -565,7 +565,7 @@ class _TodoCardState extends State<TodoCard> {
           // ── Colored Left Bar ─────────────────────────────
           Container(
             width: 4,
-            height: 58,
+            height: 62,
             decoration: BoxDecoration(
               color: _priorityColor,
               borderRadius: const BorderRadius.only(
@@ -628,46 +628,42 @@ class _TodoCardState extends State<TodoCard> {
           // ── Text Content ──────────────────────────────────
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 7),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     widget.item.title,
-                    // Design: Fira Sans Medium 10 px, #858585 (same as the name).
+                    // Same as an Announcements heading.
                     style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: FontSize.s10,
-                      height: 1.2,
-                      color: _isChecked ? _kTodoDoneText : _kTodoNameText,
+                      fontWeight: FontWeight.w600,
+                      fontSize: FontSize.s11,
+                      height: 1.5,
+                      color: _isChecked ? _kTodoDoneText : _kTodoText,
                       decoration:
                           _isChecked ? TextDecoration.lineThrough : null,
                       decorationColor: _kTodoDoneText,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
                   Text(
                     widget.item.clinicianName,
-                    // Design: Fira Sans Medium 10 px, #858585.
+                    // Same as an Announcements body line.
                     style: TextStyle(
-                      fontWeight: FontWeight.w500,
                       fontSize: FontSize.s10,
-                      height: 1.2,
-                      color: _isChecked ? _kTodoDoneText : _kTodoNameText,
+                      height: 1.5,
+                      color: _isChecked ? _kTodoDoneText : _kTodoText,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
                   Text(
                     '${usDateFromString(widget.item.date)} | ${widget.item.startTime} - ${widget.item.endTime}',
-                    // Design: Fira Sans Light 10 px, #9E9E9E.
+                    // Same as an Announcements body line.
                     style: const TextStyle(
-                      fontWeight: FontWeight.w300,
                       fontSize: FontSize.s10,
-                      height: 1.2,
-                      color: _kTodoScheduleText,
+                      height: 1.5,
+                      color: _kTodoText,
                     ).merge(widget.scheduleStyle),
                     overflow: TextOverflow.ellipsis,
                   ),

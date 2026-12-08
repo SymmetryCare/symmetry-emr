@@ -1,65 +1,33 @@
 import 'package:flutter/material.dart';
+export 'outstanding_docs.dart' show OutstandingDoc, OutstandingDocStatus;
+
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/open_visit_form.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/outstanding_docs.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/patient_chart_view_old_auth_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_authorization_card.dart';
 
-/// Status of a document that still needs work from the clinician.
-enum OutstandingDocStatus { needCorrection, pending }
-
-/// One row under "Outstanding Documentation".
-///
-/// TODO(backend): map from the outstanding-documentation API response.
-/// Expected fields per row: form id (patient_form_id), form name, visit /
-/// form date, status ("need_correction" | "pending").
-class OutstandingDoc {
-  final int? formId;
-  final String formName;
-  final DateTime date;
-  final OutstandingDocStatus status;
-
-  const OutstandingDoc({
-    this.formId,
-    required this.formName,
-    required this.date,
-    required this.status,
-  });
-
-  /// "OASIS Start of Care (4/12/2025)"
-  String get label =>
-      '$formName (${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}/${date.year})';
-}
-
-/// Static sample rows until the API is wired.
-/// TODO(backend): remove once rows come from the API.
-final List<OutstandingDoc> sampleOutstandingDocs = [
-  OutstandingDoc(
-    formName: 'OASIS Start of Care',
-    date: DateTime(2025, 4, 12),
-    status: OutstandingDocStatus.needCorrection,
-  ),
-  OutstandingDoc(
-    formName: 'Skilled Nursing Discharge Visit',
-    date: DateTime(2025, 8, 7),
-    status: OutstandingDocStatus.needCorrection,
-  ),
-  OutstandingDoc(
-    formName: 'Skilled Nursing Discharge Visit',
-    date: DateTime(2025, 8, 28),
-    status: OutstandingDocStatus.pending,
-  ),
-];
-
 /// Patient Chart landing page (Patient Chart selected, no sub-tab picked).
-/// Left: Outstanding Documentation. Right: Active Authorization.
-class PatientChartScreen extends StatelessWidget {
+/// Left: Outstanding Documentation — Need Correction, Late Documentation,
+/// Pending (live, see outstanding_docs.dart).
+/// Right: Active Authorization (still sample data).
+class PatientChartScreen extends StatefulWidget {
   final int? patientId;
   final int? chartId;
   final int? episodeId;
 
-  /// TODO(backend): drop this once the screen loads its own rows.
+  /// Fixed rows instead of loading (tests, previews).
   final List<OutstandingDoc>? docs;
+
+  /// Replaces the API loader (tests).
+  final OutstandingDocsLoader? loadDocs;
+
+  /// Opens a row's form; defaults to openVisitForm. Rows reload after.
+  final Future<void> Function(BuildContext context, OutstandingDoc doc)?
+      openDoc;
 
   /// TODO(backend): load the active authorization for the episode.
   /// `null` uses the sample; pass [showNoActiveAuth] for the empty state.
@@ -72,20 +40,92 @@ class PatientChartScreen extends StatelessWidget {
     this.chartId,
     this.episodeId,
     this.docs,
+    this.loadDocs,
+    this.openDoc,
     this.activeAuth,
     this.showNoActiveAuth = false,
   });
 
-  // TODO(backend): load outstanding documentation for
-  // patientId + chartId + episodeId (reload when the Ch/Ep dropdown changes),
-  // with a loader and an empty/error state.
+  @override
+  State<PatientChartScreen> createState() => _PatientChartScreenState();
+}
+
+class _PatientChartScreenState extends State<PatientChartScreen> {
+  List<OutstandingDoc> _rows = const [];
+  bool _loading = false;
+  String? _error;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame: the loader uses the context (Api, providers).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void didUpdateWidget(covariant PatientChartScreen old) {
+    super.didUpdateWidget(old);
+    // The Ch/Ep dropdown changes chartId / episodeId.
+    if (old.patientId != widget.patientId ||
+        old.chartId != widget.chartId ||
+        old.episodeId != widget.episodeId) {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final patientId = widget.patientId ?? 0;
+    if (widget.docs != null || patientId <= 0) return;
+    final request = ++_request;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final rows = await (widget.loadDocs ?? loadOutstandingDocs)(
+        context,
+        patientId: patientId,
+        chartId: widget.chartId ?? 0,
+        episodeId: widget.episodeId ?? 0,
+      );
+      if (!mounted || request != _request) return;
+      setState(() {
+        _rows = rows;
+        _loading = false;
+      });
+    } catch (e) {
+      debugPrint('PatientChartScreen: outstanding docs failed — $e');
+      if (!mounted || request != _request) return;
+      setState(() {
+        _error = 'Could not load outstanding documentation.';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _open(OutstandingDoc doc) async {
+    final open = widget.openDoc ??
+        (BuildContext ctx, OutstandingDoc d) => openVisitForm(
+              ctx,
+              patientFormId: d.patientFormId,
+              patientId: widget.patientId ?? 0,
+              visitId: d.visitId,
+              visitType: d.status == OutstandingDocStatus.late ? d.formName : null,
+            );
+    await open(context, doc);
+    // The form may have been saved or submitted.
+    if (mounted) _load();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final rows = docs ?? sampleOutstandingDocs;
+    final rows = widget.docs ?? _rows;
     final needCorrection = rows
         .where((d) => d.status == OutstandingDocStatus.needCorrection)
         .toList();
+    final late =
+        rows.where((d) => d.status == OutstandingDocStatus.late).toList();
     final pending =
         rows.where((d) => d.status == OutstandingDocStatus.pending).toList();
 
@@ -109,36 +149,47 @@ class PatientChartScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSize.s30),
-                if (rows.isEmpty)
-                  Text(
-                    'No outstanding documentation',
-                    style: TextStyle(
-                      fontSize: FontSize.s13,
-                      color: ColorManager.mediumgrey,
+                if (_loading && widget.docs == null)
+                  const _DocsShimmer()
+                else if (_error != null && widget.docs == null)
+                  _DocsError(message: _error!, onRetry: _load)
+                else ...[
+                  if (rows.isEmpty)
+                    Text(
+                      'No outstanding documentation',
+                      style: TextStyle(
+                        fontSize: FontSize.s13,
+                        color: ColorManager.mediumgrey,
+                      ),
                     ),
-                  ),
-                if (needCorrection.isNotEmpty) ...[
-                  _GroupTitle(
-                    'Need Correction - ${needCorrection.length}',
-                    color: ColorManager.orangeheading,
-                  ),
-                  const SizedBox(height: AppSize.s10),
-                  for (final d in needCorrection)
-                    _DocItem(
-                      doc: d,
-                      // TODO(backend): open the correction / addendum flow for
-                      // this form (confirm with backend what + should do).
-                      onAdd: () {},
+                  if (needCorrection.isNotEmpty) ...[
+                    _GroupTitle(
+                      'Need Correction - ${needCorrection.length}',
+                      color: ColorManager.orangeheading,
                     ),
-                  const SizedBox(height: AppSize.s40),
-                ],
-                if (pending.isNotEmpty) ...[
-                  _GroupTitle(
-                    'Pending - ${pending.length}',
-                    color: ColorManager.rednew,
-                  ),
-                  const SizedBox(height: AppSize.s10),
-                  for (final d in pending) _DocItem(doc: d),
+                    const SizedBox(height: AppSize.s10),
+                    for (final d in needCorrection)
+                      _DocItem(doc: d, onTap: () => _open(d)),
+                    const SizedBox(height: AppSize.s40),
+                  ],
+                  if (late.isNotEmpty) ...[
+                    _GroupTitle(
+                      'Late Documentation - ${late.length}',
+                      color: _lateRed,
+                    ),
+                    const SizedBox(height: AppSize.s10),
+                    for (final d in late) _DocItem(doc: d, onTap: () => _open(d)),
+                    const SizedBox(height: AppSize.s40),
+                  ],
+                  if (pending.isNotEmpty) ...[
+                    _GroupTitle(
+                      'Pending - ${pending.length}',
+                      color: ColorManager.rednew,
+                    ),
+                    const SizedBox(height: AppSize.s10),
+                    for (final d in pending)
+                      _DocItem(doc: d, onTap: () => _open(d)),
+                  ],
                 ],
               ],
             ),
@@ -151,13 +202,63 @@ class PatientChartScreen extends StatelessWidget {
           ),
           Expanded(
             child: _ActiveAuthorization(
-              auth: showNoActiveAuth
+              auth: widget.showNoActiveAuth
                   ? null
-                  : (activeAuth ?? sampleActiveAuthorization),
+                  : (widget.activeAuth ?? sampleActiveAuthorization),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Darker than Pending's red, so the two groups read apart.
+const _lateRed = Color(0xFFB00020);
+
+/// Three grey bars while the rows load.
+class _DocsShimmer extends StatelessWidget {
+  const _DocsShimmer();
+
+  @override
+  Widget build(BuildContext context) {
+    return EmrShimmer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const EmrShimmerBox(width: 140, height: 14),
+          const SizedBox(height: AppSize.s15),
+          for (final w in const [0.75, 0.6, 0.7]) ...[
+            FractionallySizedBox(
+                widthFactor: w, child: const EmrShimmerBox(height: 12)),
+            const SizedBox(height: AppSize.s12),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DocsError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _DocsError({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            message,
+            style: TextStyle(
+              fontSize: FontSize.s13,
+              color: ColorManager.mediumgrey,
+            ),
+          ),
+        ),
+        TextButton(onPressed: onRetry, child: const Text('Retry')),
+      ],
     );
   }
 }
@@ -181,11 +282,11 @@ class _GroupTitle extends StatelessWidget {
   }
 }
 
-/// "• OASIS Start of Care (4/12/2025)            +"
+/// "• OASIS Start of Care (04/12/2025)" — tap opens the form.
 class _DocItem extends StatelessWidget {
   final OutstandingDoc doc;
-  final VoidCallback? onAdd;
-  const _DocItem({required this.doc, this.onAdd});
+  final VoidCallback? onTap;
+  const _DocItem({required this.doc, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -203,10 +304,7 @@ class _DocItem extends StatelessWidget {
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
               child: GestureDetector(
-                // TODO(backend): open the form with
-                // PatienFormTapping.onTap (const_form_tap.dart) using
-                // doc.formId once the API returns it.
-                onTap: () {},
+                onTap: onTap,
                 child: Text(
                   doc.label,
                   style: TextStyle(
@@ -221,17 +319,6 @@ class _DocItem extends StatelessWidget {
             ),
             ),
           ),
-          if (onAdd != null) ...[
-            const SizedBox(width: AppSize.s20),
-            IconButton(
-              onPressed: onAdd,
-              tooltip: 'Add',
-              icon: Icon(Icons.add, size: 18, color: blue),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-              splashRadius: 14,
-            ),
-          ],
         ],
       ),
     );

@@ -11,10 +11,15 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 /// Correction does: loads it, takes its sections from the chart when it has
 /// none saved, then pushes the form. Shows a spinner while loading and a
 /// popup when it can't be opened.
+///
+/// [visitId] / [visitType] are only logged ([OPEN-VISIT-FORM] line), to
+/// spot a visit linked to the wrong form by the backend.
 Future<void> openVisitForm(
   BuildContext context, {
   required int? patientFormId,
   required int patientId,
+  int? visitId,
+  String? visitType,
 }) async {
   Future<void> fail(String message) => showDialog<void>(
         context: context,
@@ -46,6 +51,10 @@ Future<void> openVisitForm(
     if (result.formId <= 0 || (result.patientFormId > 0 && result.patientFormId != id)) {
       throw StateError('Unexpected patient form details');
     }
+    debugPrint('[OPEN-VISIT-FORM] patientId=$patientId visitId=${visitId ?? '-'} '
+        'visitType="${visitType ?? '-'}" patientFormId=$id -> '
+        'formId=${result.formId} formName="${result.formName}" '
+        'chart=${result.chartId} episode=${result.episodeId}');
     final form = PatientForm.fromDetails(result, patientFormId: id);
     final ptId = result.patientId > 0 ? result.patientId : patientId;
     if (form.subForms.isEmpty && ptId > 0 && result.chartId > 0 && result.episodeId > 0) {

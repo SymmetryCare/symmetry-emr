@@ -4,7 +4,8 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 
 /// One insurance authorization shown on the Patient Chart page.
 ///
-/// TODO(backend): map from the patient authorization API. Expected fields:
+/// TODO(backend): map from the patient authorization API requested in
+/// docs/patient-chart-authorization-backend-api.md. Expected fields:
 /// authorization number, created at (with timezone), created by,
 /// effective start / end date, authorized / used / remaining visit counts,
 /// and whether it is the active one.

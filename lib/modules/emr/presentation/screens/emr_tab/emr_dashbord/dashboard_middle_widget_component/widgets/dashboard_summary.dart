@@ -86,7 +86,11 @@ class _SummaryPopupState extends State<SummaryPopup> {
   /// The % complete of a Late / Today's Documentation row: the visit's note.
   /// Back from the form, the list reloads with its new %.
   Future<void> _openForm(SummaryVisit v) async {
-    await openVisitForm(context, patientFormId: v.patientFormId, patientId: v.patientId);
+    await openVisitForm(context,
+        patientFormId: v.patientFormId,
+        patientId: v.patientId,
+        visitId: v.visitId,
+        visitType: v.visitType);
     if (!mounted) return;
     final s = await getDashboardSummary(context);
     if (mounted && s != null) setState(() => _summary = s);
