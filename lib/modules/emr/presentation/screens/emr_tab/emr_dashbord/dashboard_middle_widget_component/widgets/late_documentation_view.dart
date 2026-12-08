@@ -139,7 +139,9 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = math
-            .min(constraints.maxWidth / (widget.pending ? 810 : 760),
+            // One scale for Late, Today's Documentation and Needs Correction,
+            // so their text is the same size.
+            .min(constraints.maxWidth / 810,
                 constraints.maxHeight / 555)
             .clamp(.8, 1.35)
             .toDouble();
@@ -160,7 +162,7 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
             children: [
               Padding(
                 padding: EdgeInsets.symmetric(
-                    horizontal: widget.pending ? 0 : 8 * scale),
+                    horizontal: 0),
                 child: Row(
                   children: [
                     Expanded(
@@ -235,7 +237,7 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                   ],
                 ),
               ),
-              SizedBox(height: (widget.pending ? 21 : 15) * scale),
+              SizedBox(height: 21 * scale),
               Expanded(
                 child: TabBarView(
                   children: [

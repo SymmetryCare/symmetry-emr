@@ -292,7 +292,7 @@ class _LateCalendarState extends State<_LateCalendar>
                 })
             : null,
         child: Container(
-          height: (widget.pending ? 60 : 63) * scale,
+          height: 60 * scale,
           padding:
               EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 7 * scale),
           decoration: BoxDecoration(
@@ -501,7 +501,7 @@ class _LateCalendarState extends State<_LateCalendar>
                 ),
               ),
               progress,
-              SizedBox(width: (widget.pending ? 22 : 8) * scale),
+              SizedBox(width: 22 * scale),
             ],
           ),
         );

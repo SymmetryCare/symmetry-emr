@@ -49,7 +49,7 @@ class _LateList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gutter = (pending ? 32 : 30) * scale;
+    final gutter = 32 * scale;
     return LayoutBuilder(
       builder: (_, constraints) {
         final width = math.max(constraints.maxWidth, 570 * scale);
@@ -112,7 +112,7 @@ class _LateList extends StatelessWidget {
                                 );
                                 final tile = Container(
                                   constraints: BoxConstraints(
-                                      minHeight: (pending ? 89 : 88) * scale),
+                                      minHeight: 89 * scale),
                                   decoration: const BoxDecoration(
                                       border: Border(
                                           bottom: BorderSide(color: _rule))),
@@ -126,7 +126,7 @@ class _LateList extends StatelessWidget {
                                     _LateProgress(
                                       percent: visit.completionPercentage ??
                                           detail?.reportedCompletionPercentage,
-                                      size: (pending ? 51 : 47) * scale,
+                                      size: 51 * scale,
                                       pending: pending,
                                       onTap: onOpenForm == null
                                           ? null
@@ -137,7 +137,7 @@ class _LateList extends StatelessWidget {
                                 return EmrNoteFlip(
                                   note: visit.visitNote,
                                   scale: scale,
-                                  minHeight: (pending ? 89 : 88) * scale,
+                                  minHeight: 89 * scale,
                                   noteRowsOnly: true,
                                   child: tile,
                                 );

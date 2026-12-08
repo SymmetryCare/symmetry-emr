@@ -112,13 +112,19 @@ class _SummaryPopupState extends State<SummaryPopup> {
           SummaryKind.pendingDocumentation => LateDocumentationView.headerColor,
           _ => null,
         },
-        expandedBody: widget.kind == SummaryKind.pendingDocumentation
+        // Late and Today's Documentation fill the dialog the same way (and as
+        // Needs Correction), so title bar, padding and text match.
+        expandedBody: widget.kind == SummaryKind.pendingDocumentation ||
+                widget.kind == SummaryKind.lateDocumentation
             ? Padding(
                 padding: const EdgeInsets.fromLTRB(9, 17, 21, 12),
                 child: _content(),
               )
             : null,
-        body: widget.kind == SummaryKind.pendingDocumentation ? const [] : [
+        body: widget.kind == SummaryKind.pendingDocumentation ||
+                widget.kind == SummaryKind.lateDocumentation
+            ? const []
+            : [
           const SizedBox(height: 8),
           SizedBox(height: height, child: _content()),
         ],
