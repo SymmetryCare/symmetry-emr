@@ -300,7 +300,7 @@ class _DashboardMapColumnComponentsState
                       Text(
                         alert.alertHeading,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: Colors.grey,
                           height: 1.5,
@@ -309,7 +309,7 @@ class _DashboardMapColumnComponentsState
                       Text(
                         alert.alertBody,
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           color: Colors.grey,
                           height: 1.5,
                         ),

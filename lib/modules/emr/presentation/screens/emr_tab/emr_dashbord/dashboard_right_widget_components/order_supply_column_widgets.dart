@@ -497,8 +497,8 @@ class TodoDayHeading extends StatelessWidget {
 
 // ── _TodoCard ─────────────────────────────────────────────────────────────────
 // To Do card text matches the dashboard Announcements list (client's
-// reference): title = announcement heading (11 px semi-bold), name and
-// date = announcement body (10 px regular), grey, line height 1.5.
+// reference): title = announcement heading (13 px semi-bold), name and
+// date = announcement body (12 px regular), grey, line height 1.5.
 const Color _kTodoText = Colors.grey;
 const Color _kTodoDoneText = Color(0xFFBDBDBD);
 
@@ -565,7 +565,7 @@ class _TodoCardState extends State<TodoCard> {
           // ── Colored Left Bar ─────────────────────────────
           Container(
             width: 4,
-            height: 62,
+            height: 68,
             decoration: BoxDecoration(
               color: _priorityColor,
               borderRadius: const BorderRadius.only(
@@ -638,7 +638,7 @@ class _TodoCardState extends State<TodoCard> {
                     // Same as an Announcements heading.
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: FontSize.s11,
+                      fontSize: FontSize.s13,
                       height: 1.5,
                       color: _isChecked ? _kTodoDoneText : _kTodoText,
                       decoration:
@@ -651,7 +651,7 @@ class _TodoCardState extends State<TodoCard> {
                     widget.item.clinicianName,
                     // Same as an Announcements body line.
                     style: TextStyle(
-                      fontSize: FontSize.s10,
+                      fontSize: FontSize.s12,
                       height: 1.5,
                       color: _isChecked ? _kTodoDoneText : _kTodoText,
                     ),
@@ -661,7 +661,7 @@ class _TodoCardState extends State<TodoCard> {
                     '${usDateFromString(widget.item.date)} | ${widget.item.startTime} - ${widget.item.endTime}',
                     // Same as an Announcements body line.
                     style: const TextStyle(
-                      fontSize: FontSize.s10,
+                      fontSize: FontSize.s12,
                       height: 1.5,
                       color: _kTodoText,
                     ).merge(widget.scheduleStyle),
