@@ -27,14 +27,15 @@ TextStyle emrT(double size, [FontWeight weight = FontWeight.w400, Color color = 
 /// One type scale for the dialogs that open from the dashboard cards
 /// (New Visit Requests, Recerts/Reassessments/Supervisory, Waiting for Auth,
 /// Late and Today's Documentation, Needs Correction), so every table in them
-/// reads the same. Sizes are design px times the dialog's `scale`; clamp that
+/// reads the same. Values are those of Late / Today's Documentation
+/// (late_documentation_view.dart). Sizes are design px times the dialog's `scale`; clamp that
 /// scale with [kEmrDialogMaxScale] so text stops growing at the same size in
 /// every dialog. Font: the app theme's Fira Sans.
 class EmrDialogText {
   static const ink = Color(0xFF686464);
 
   /// Grey column headings in the light-blue header row.
-  static TextStyle header(double scale) => _t(9 * scale, FontWeight.w600);
+  static TextStyle header(double scale) => _t(10 * scale, FontWeight.w600);
 
   /// Tab labels (Recert/DC, Reassessments, ...).
   static TextStyle tab(double scale) => _t(10 * scale, FontWeight.w600);
@@ -48,8 +49,8 @@ class EmrDialogText {
   /// Diagnosis under the patient (light).
   static TextStyle diagnosis(double scale) => _t(9 * scale, FontWeight.w300);
 
-  /// Values in the other columns.
-  static TextStyle cell(double scale, {Color color = ink, FontWeight weight = FontWeight.w400}) =>
+  /// Values in the other columns (semibold, as in Late Documentation).
+  static TextStyle cell(double scale, {Color color = ink, FontWeight weight = FontWeight.w600}) =>
       _t(9 * scale, weight, color);
 
   /// Search box text.

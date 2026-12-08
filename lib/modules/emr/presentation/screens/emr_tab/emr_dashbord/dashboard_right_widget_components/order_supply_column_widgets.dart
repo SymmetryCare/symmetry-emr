@@ -496,7 +496,8 @@ class TodoDayHeading extends StatelessWidget {
 }
 
 // ── _TodoCard ─────────────────────────────────────────────────────────────────
-// To Do card text colours, from the design (Figma).
+// To Do card text colours, from the design (Figma): title and name
+// #858585, date line #9E9E9E.
 const Color _kTodoNameText = Color(0xFF858585);
 const Color _kTodoScheduleText = Color(0xFF9E9E9E);
 const Color _kTodoDoneText = Color(0xFFBDBDBD);
@@ -634,14 +635,12 @@ class _TodoCardState extends State<TodoCard> {
                 children: [
                   Text(
                     widget.item.title,
-                    // Design: Fira Sans Medium 10 px, app text grey.
+                    // Design: Fira Sans Medium 10 px, #858585 (same as the name).
                     style: TextStyle(
                       fontWeight: FontWeight.w500,
                       fontSize: FontSize.s10,
                       height: 1.2,
-                      color: _isChecked
-                          ? _kTodoDoneText
-                          : ColorManager.textPrimaryColor,
+                      color: _isChecked ? _kTodoDoneText : _kTodoNameText,
                       decoration:
                           _isChecked ? TextDecoration.lineThrough : null,
                       decorationColor: _kTodoDoneText,

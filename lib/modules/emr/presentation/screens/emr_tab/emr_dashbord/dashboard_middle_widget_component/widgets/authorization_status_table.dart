@@ -361,8 +361,7 @@ class AuthStatusText extends StatelessWidget {
     return Text(
       label,
       textAlign: TextAlign.center,
-      style: EmrDialogText.cell(scale,
-          color: colorFor(label), weight: FontWeight.w600),
+      style: EmrDialogText.cell(scale, color: colorFor(label)),
     );
   }
 }

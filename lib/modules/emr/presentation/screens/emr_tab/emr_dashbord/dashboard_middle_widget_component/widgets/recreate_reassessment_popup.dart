@@ -1072,11 +1072,7 @@ String _formatDate(DateTime? date) =>
 
 Widget _value(String value, double scale, {Color color = _ink}) => Text(value,
     textAlign: TextAlign.center,
-    // Plain values are regular; coloured ones (e.g. red "Not Available") are
-    // semibold, like the coloured statuses in the auth dialog.
-    style: EmrDialogText.cell(scale,
-        color: color,
-        weight: color == _ink ? FontWeight.w400 : FontWeight.w600));
+    style: EmrDialogText.cell(scale, color: color));
 
 TextStyle _text(double size,
         {Color color = _ink, FontWeight weight = FontWeight.w600}) =>

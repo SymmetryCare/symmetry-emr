@@ -5,11 +5,8 @@ import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
-import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
-import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/clinical_manager_manager/my_task_order_tab_manager.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/clinical_manager_data/my_task_order_tab_data.dart';
@@ -19,10 +16,12 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.da
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_dashboard_screen.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dash_manager/insurance_filter_api.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/qa_coordinator_manager/qa_coader_filter_manager.dart';
 
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_tab_data.dart';
 
+import 'doc_filter_panel.dart';
 import 'emr_note_flip.dart';
 import 'open_emr_patient.dart';
 
@@ -64,16 +63,17 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _search = TextEditingController();
 
-  // ✅ tracks the last insurance filter selection sent to the server, so we
-  // only re-fetch when it actually changes rather than on every rebuild.
-  // Set<String> to match FilterDrawerProvider.savedInsurances' actual type.
-  Set<String> _lastAppliedInsurances = {};
+  /// Filters from the right-side Filters panel (the same panel as Late /
+  /// Today's Documentation). Insurance goes to the API; form is matched here.
+  DocFilterSelection _filters = const DocFilterSelection();
+
+  /// Every form and insurance the panel offers, loaded once on first open
+  /// (the list itself is paged, so its rows don't hold every option).
+  Future<(List<String>, List<String>)>? _filterOptions;
 
   @override
   void initState() {
     super.initState();
-    _lastAppliedInsurances =
-        Set.from(context.read<FilterDrawerProvider>().savedInsurances);
     _fetchData();
     _scrollController.addListener(_onScroll);
   }
@@ -107,8 +107,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
       // ✅ pass the selected insurance filter(s) straight to the API instead
       // of only filtering whatever page happens to already be loaded —
       // otherwise matching records on unfetched pages are silently missed
-      final savedInsurances =
-          context.read<FilterDrawerProvider>().savedInsurances;
+      final savedInsurances = _filters.insurances;
       final insuranceParam =
       savedInsurances.isNotEmpty ? savedInsurances.join(',') : null;
 
@@ -243,15 +242,12 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
   // ✅ insurance filtering now happens server-side (see _fetchData) so it's
   // no longer applied here — only formType filtering remains client-side,
   // since the API has no equivalent formType query param
-  List<PhysicianOrderData> _applyFilters(
-      List<PhysicianOrderData> items,
-      FilterDrawerProvider provider,
-      ) {
+  List<PhysicianOrderData> _applyFilters(List<PhysicianOrderData> items) {
     final terms = _search.text.toLowerCase().split(' ')
       ..removeWhere((t) => t.isEmpty);
     return items.where((item) {
-      final formMatch = provider.savedFormNames.isEmpty ||
-          provider.savedFormNames.contains(item.formType);
+      final formMatch =
+          _filters.forms.isEmpty || _filters.forms.contains(item.formType);
       final text = [
         item.patient.name,
         'mrn: ${item.patient.mrn}',
@@ -262,45 +258,75 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
     }).toList();
   }
 
+  Future<void> _showFilters() async {
+    _filterOptions ??= () async {
+      List<String> distinct(Iterable<String> values) =>
+          {...values.map((v) => v.trim()).where((v) => v.isNotEmpty)}.toList()
+            ..sort();
+      final results = await Future.wait([
+        getFormList(context).then((f) => distinct(f.map((e) => e.formName)),
+            onError: (_) => <String>[]),
+        getDistinctInsuranceProviders(context).then(
+            (i) => distinct(i.map((e) => e.providerName)),
+            onError: (_) => <String>[]),
+      ]);
+      return (results[0], results[1]);
+    }();
+    final (forms, insurances) = await _filterOptions!;
+    if (!mounted) return;
+    await showDocFilterPanel(
+      context,
+      // Keep loaded rows' values even if the option APIs missed them.
+      forms: {...forms, ..._items.map((i) => i.formType)}
+          .where((v) => v.isNotEmpty)
+          .toList()
+        ..sort(),
+      insurances: insurances,
+      selection: _filters,
+      onChanged: (selection) {
+        if (!mounted) return;
+        final insuranceChanged =
+            selection.insurances.length != _filters.insurances.length ||
+                !selection.insurances.containsAll(_filters.insurances);
+        setState(() => _filters = selection);
+        if (insuranceChanged) _fetchData();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final filterProvider = context.watch<FilterDrawerProvider>();
-
-    // ✅ if the insurance filter selection changed since the last fetch,
-    // re-fetch from the server (page 1) with the new filter applied.
-    // Set equality (unordered) via Dart's built-in Set.== override.
-    if (_lastAppliedInsurances.length != filterProvider.savedInsurances.length ||
-        !_lastAppliedInsurances.containsAll(filterProvider.savedInsurances)) {
-      _lastAppliedInsurances = Set.from(filterProvider.savedInsurances);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _fetchData();
-      });
-    }
-
-    return Stack(
-      children: [
-
-        // ── Main dialog ───────────────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 220.0),
-          child: DialogueTemplateNoButtons(
-            width:  double.infinity,
-            height: double.maxFinite,
-            title:  "Needs Correction",
-            body: const [],
-            // The list fills the dialog down to its bottom edge.
-            expandedBody: LayoutBuilder(builder: (context, constraints) {
-            // Same scaling as Today's Documentation, so text sizes match.
+    // Same frame as Today's Documentation (SummaryPopup): margins, padding,
+    // search box, filter icon, header row, gutter and scrollbar.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 200),
+      child: DialogueTemplateNoButtons(
+        width: double.infinity,
+        height: double.infinity,
+        title: "Needs Correction",
+        body: const [],
+        // The list fills the dialog down to its bottom edge.
+        expandedBody: Padding(
+          padding: const EdgeInsets.fromLTRB(9, 17, 21, 12),
+          child: LayoutBuilder(builder: (context, constraints) {
             final scale = math
                 .min(constraints.maxWidth / 810, constraints.maxHeight / 555)
                 .clamp(.8, 1.35)
                 .toDouble();
-            return Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: AppPadding.p18,
-                horizontal: 18 * scale,
-              ),
-              child: Column(
+            final gutter = 32 * scale;
+            const searchFontSize = 13.0;
+            final searchStyle = _label(searchFontSize);
+            final textScaler = MediaQuery.textScalerOf(context);
+            // Keep the field height while giving the larger text its full line height.
+            final searchPadding = math.max(
+              0.0,
+              8 * scale -
+                  (textScaler.scale(searchFontSize) -
+                          textScaler.scale(10 * scale)) *
+                      searchStyle.height! /
+                      2,
+            );
+            return Column(
                 children: [
 
                   // ── Search & Filter ─────────────────────────────────
@@ -314,10 +340,10 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                               child: TextField(
                                 controller: _search,
                                 onChanged: (_) => setState(() {}),
-                                style: _label(10 * scale),
+                                style: searchStyle,
                                 decoration: InputDecoration(
                                   hintText: 'Search',
-                                  hintStyle: _label(10 * scale),
+                                  hintStyle: searchStyle,
                                   prefixIcon: Icon(Icons.search,
                                       size: 16 * scale, color: _ink),
                                   prefixIconConstraints:
@@ -336,7 +362,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                                   filled: true,
                                   fillColor: const Color(0xFFF6F6F6),
                                   contentPadding:
-                                      EdgeInsets.symmetric(vertical: 8 * scale),
+                                      EdgeInsets.symmetric(vertical: searchPadding),
                                   border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(8)),
                                   enabledBorder: OutlineInputBorder(
@@ -350,10 +376,10 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                             IconButton(
                               tooltip: 'Filter needs correction',
                               icon: Icon(Icons.filter_alt, size: 24 * scale),
-                              color: _ink,
-                              onPressed: () => context
-                                  .read<FilterDrawerProvider>()
-                                  .toggleFilter(),
+                              color: _filters.isEmpty
+                                  ? _ink
+                                  : const Color(0xFF0089B3),
+                              onPressed: _showFilters,
                             ),
                           ],
                         ),
@@ -361,26 +387,29 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                       const Spacer(flex: 5),
                     ],
                   ),
-                  SizedBox(height: 18 * scale),
+                  SizedBox(height: 21 * scale),
 
                   // ── Table header ────────────────────────────────────
-                  Container(
-                    constraints: BoxConstraints(minHeight: 33 * scale),
-                    decoration: BoxDecoration(
-                      color: _headerFill,
-                      borderRadius: BorderRadius.circular(4),
+                  Padding(
+                    padding: EdgeInsets.only(right: gutter),
+                    child: Container(
+                      constraints: BoxConstraints(minHeight: 33 * scale),
+                      decoration: BoxDecoration(
+                        color: _headerFill,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: _CorrectionColumns(cells: [
+                        for (final heading in const [
+                          'Patient Name',
+                          'Form Name',
+                          'Form Date',
+                          'Insurance',
+                        ])
+                          Text(heading,
+                              textAlign: TextAlign.center,
+                              style: _label(10 * scale, weight: FontWeight.w600)),
+                      ]),
                     ),
-                    child: _CorrectionColumns(cells: [
-                      for (final heading in const [
-                        'Patient Name',
-                        'Form Name',
-                        'Form Date',
-                        'Insurance',
-                      ])
-                        Text(heading,
-                            textAlign: TextAlign.center,
-                            style: _label(10 * scale, weight: FontWeight.w600)),
-                    ]),
                   ),
                   SizedBox(height: 18 * scale),
 
@@ -410,17 +439,27 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                         : Builder(
                       builder: (context) {
                         final filtered =
-                        _applyFilters(_items, filterProvider);
+                        _applyFilters(_items);
 
                         if (filtered.isEmpty) {
                           return const EmrEmptyState(
-                            'No need correction data found!',
+                            'No needs correction documentation.',
                             icon: Icons.description_outlined,
                           );
                         }
 
-                        return ListView.builder(
+                        // Same scrollbar and right gutter as Late /
+                        // Today's Documentation.
+                        return RawScrollbar(
                           controller: _scrollController,
+                          thumbVisibility: true,
+                          interactive: true,
+                          thickness: 5 * scale,
+                          radius: const Radius.circular(6),
+                          thumbColor: const Color(0xFFD5D5D5),
+                          child: ListView.builder(
+                          controller: _scrollController,
+                          padding: EdgeInsets.only(right: gutter),
                           itemCount:
                           filtered.length + (_isLoading ? 1 : 0),
                           itemBuilder: (context, index) {
@@ -463,41 +502,17 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                               ),
                             );
                           },
+                        ),
                         );
                       },
                     ),
                     ),
                   ),
                 ],
-              ),
             );
-            }),
-          ),
+          }),
         ),
-
-        // ── Barrier — close on outside tap ────────────────────────────
-        if (filterProvider.isFilterOpen)
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: () => context.read<FilterDrawerProvider>().closeFilter(),
-              behavior: HitTestBehavior.translucent,
-              child: Container(color: Colors.transparent),
-            ),
-          ),
-
-        // ── Filter panel ──────────────────────────────────────────────
-        AnimatedPositioned(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-          right: filterProvider.isFilterOpen ? 0 : -320,
-          top: 0,
-          bottom: 0,
-          width: 300,
-          child: EMRFilterDrawer(
-            onClose: () => context.read<FilterDrawerProvider>().closeFilter(),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -586,9 +601,10 @@ class _CorrectionRow extends StatelessWidget {
                     Text(item.patient.name,
                         style: _label(10 * scale, weight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis),
-                    Text('MRN: ${item.patient.mrn}',
-                        style: _label(9 * scale),
-                        overflow: TextOverflow.ellipsis),
+                    if (item.patient.mrn > 0)
+                      Text('MRN: ${item.patient.mrn}',
+                          style: _label(9 * scale),
+                          overflow: TextOverflow.ellipsis),
                     if (diagnosis.isNotEmpty && diagnosis != '-')
                       Text(diagnosis,
                           style: _label(9 * scale, weight: FontWeight.w300),

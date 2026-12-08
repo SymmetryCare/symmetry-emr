@@ -508,7 +508,8 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
           const SizedBox(height: 7),
           Text(
             hasNote ? noteText : 'No Note here',
-            style: EmrDialogText.cell(_kScale, color: const Color(0xFF616161))
+            style: EmrDialogText.cell(_kScale,
+                    color: const Color(0xFF616161), weight: FontWeight.w400)
                 .copyWith(
                     fontStyle: hasNote ? FontStyle.normal : FontStyle.italic),
           ),
