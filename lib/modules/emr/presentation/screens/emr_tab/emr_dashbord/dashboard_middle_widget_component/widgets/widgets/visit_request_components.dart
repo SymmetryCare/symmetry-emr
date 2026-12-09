@@ -6,16 +6,34 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/dialogue_template.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
-// removed in extraction: import 'package:prohealth/modules/hr/presentation/screens/register/offer_letter_screen.dart';
 
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
-import 'package:symmetry_emr/modules/emr/resources/establishment_resources/establishment_string_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/new_visit_request_manager.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/text_form_field_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/dropdown_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+
+// Text styles of the Approve / Reject popups: the same as the other visit
+// action popups (Missed Visit, Reschedule).
+/// Field and section labels ("Start Time", "Patient Details", ...).
+TextStyle get _kLabel => TextStyle(
+    fontSize: FontSize.s12,
+    fontWeight: FontWeight.w600,
+    color: ColorManager.mediumgrey);
+
+/// A filled-in value (time, date, visit type, ...).
+TextStyle get _kValue =>
+    TextStyle(fontSize: FontSize.s12, color: ColorManager.mediumgrey);
+
+/// An empty field's "Select".
+TextStyle get _kHint =>
+    TextStyle(fontSize: FontSize.s12, color: ColorManager.faintGrey);
+
+/// Lines under the patient's name (MRN, age, address).
+TextStyle get _kDetail =>
+    TextStyle(fontSize: FontSize.s11, color: ColorManager.mediumgrey);
 class VisitRequestRejectPopup extends StatefulWidget {
   final int visitId;
   final VoidCallback onRefresh;
@@ -107,11 +125,7 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
           child: Text(
             "Are you sure you want to reject the\nrequest?",
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: FontSize.s12,
-              fontWeight: FontWeight.w600,
-              color: ColorManager.mediumgrey,
-            ),
+            style: _kLabel,
           ),
         ),
         const SizedBox(height: AppSize.s20),
@@ -122,11 +136,7 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
             children: [
               Text(
                 "Reason for Rejection",
-                style: TextStyle(
-                  fontSize: FontSize.s12,
-                  fontWeight: FontWeight.w600,
-                  color: ColorManager.mediumgrey,
-                ),
+                style: _kLabel,
               ),
               const SizedBox(height: 6),
               EmrDropdownConst(
@@ -156,10 +166,34 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
         const SizedBox(height: AppSize.s16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 15),
-          child: SMTextFConst(
-            controller: _noteCtrl,
-            text: "Add Note To Scheduler",
-            keyboardType: TextInputType.text,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text("Add Note To Scheduler", style: _kLabel),
+              const SizedBox(height: 6),
+              // Same text box as the Missed Visit popup.
+              SizedBox(
+                height: 30,
+                child: TextField(
+                  controller: _noteCtrl,
+                  style: _kValue,
+                  decoration: InputDecoration(
+                    hintText: 'Enter Text',
+                    hintStyle: _kHint,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      borderSide: const BorderSide(color: Colors.black45),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      borderSide: BorderSide(color: ColorManager.blueprime),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
 
@@ -177,7 +211,6 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
             CustomElevatedButton(
               width: AppSize.s100,
               text: "Reject",
-              style: const TextStyle(fontWeight: FontWeight.w500),
               onPressed: _submit,
               isLoading: _isLoading,
             ),
@@ -207,6 +240,7 @@ class VisitRequestApprovePopup extends StatefulWidget {
   final String requestType;
   final String visitTimeframeFrom;
   final String visitTimeframeTo;
+  final String? patientImage;
 
   const VisitRequestApprovePopup({
     super.key,
@@ -222,6 +256,7 @@ class VisitRequestApprovePopup extends StatefulWidget {
     required this.requestType,
     required this.visitTimeframeFrom,
     required this.visitTimeframeTo,
+    this.patientImage,
   });
 
   @override
@@ -243,24 +278,6 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
 
-  String _initials(String name) {
-    final parts = name.trim().split(' ');
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    if (parts[0].isNotEmpty) return parts[0][0].toUpperCase();
-    return '??';
-  }
-
-  Color _avatarTextColor(String initials) {
-    const colors = [
-      Color(0xFF0D9488),
-      Color(0xFFE65100),
-      Color(0xFF1565C0),
-      Color(0xFF6A1B9A),
-      Color(0xFF2E7D32),
-    ];
-    return colors[initials.codeUnitAt(0) % colors.length];
-  }
-
   String _formatTimeframe(String from, String to) {
     final f = ClinicTime.parse(from);
     final t = ClinicTime.parse(to);
@@ -268,8 +285,8 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
     String fmt(DateTime d) =>
         '${d.month.toString().padLeft(2, '0')}/'
             '${d.day.toString().padLeft(2, '0')}/'
-            '${d.year.toString().substring(2)}';
-    return '${fmt(f)}-${fmt(t)}';
+            '${d.year}';
+    return '${fmt(f)} - ${fmt(t)}';
   }
 
   String _formatDate(String isoString) {
@@ -442,20 +459,16 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
 
   @override
   Widget build(BuildContext context) {
-    final initials = _initials(widget.patientName);
-
     return DialogueTemplate(
-      height: AppSize.s522,
+      // Room for the patient details at the shared popup text size.
+      height: AppSize.s522 + 24,
       width: AppSize.s660,
       title: "Approve",
       body: [
         Text(
           "Are you sure you want to approve the request?",
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: AppSize.s12,
-            color: ColorManager.black,
-          ),
+          textAlign: TextAlign.center,
+          style: _kLabel,
         ),
         const SizedBox(height: 16),
 
@@ -471,11 +484,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                 children: [
                   Text(
                     'Start Time',
-                    style: TextStyle(
-                      fontSize: FontSize.s12,
-                      color: ColorManager.mediumgrey,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: _kLabel,
                   ),
                   const SizedBox(height: 6),
                   GestureDetector(
@@ -495,12 +504,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                             _startTime != null
                                 ? _startTime!.format(context)
                                 : 'Select',
-                            style: TextStyle(
-                              fontSize: FontSize.s12,
-                              color: _startTime != null
-                                  ? ColorManager.mediumgrey
-                                  : ColorManager.faintGrey,
-                            ),
+                            style: _startTime != null ? _kValue : _kHint,
                           ),
                           const Icon(Icons.access_time,
                               size: 18, color: Colors.black45),
@@ -522,11 +526,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                 children: [
                   Text(
                     'End Time',
-                    style: TextStyle(
-                      fontSize: FontSize.s12,
-                      color: ColorManager.mediumgrey,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: _kLabel,
                   ),
                   const SizedBox(height: 6),
                   GestureDetector(
@@ -546,12 +546,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                             _endTime != null
                                 ? _endTime!.format(context)
                                 : 'Select',
-                            style: TextStyle(
-                              fontSize: FontSize.s12,
-                              color: _endTime != null
-                                  ? ColorManager.mediumgrey
-                                  : ColorManager.faintGrey,
-                            ),
+                            style: _endTime != null ? _kValue : _kHint,
                           ),
                           const Icon(Icons.access_time,
                               size: 18, color: Colors.black45),
@@ -577,11 +572,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
             alignment: Alignment.centerLeft,
             child: Text(
               "Patient Details",
-              style: TextStyle(
-                fontSize: FontSize.s12,
-                color: ColorManager.mediumgrey,
-                fontWeight: FontWeight.w600,
-              ),
+              style: _kLabel,
             ),
           ),
         ),
@@ -602,57 +593,28 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CircleAvatar(
-                          radius: 20,
-                          backgroundColor: ColorManager.circleColor,
-                          child: Text(
-                            initials,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _avatarTextColor(initials),
-                            ),
-                          ),
-                        ),
+                        EmrAvatar(
+                            url: widget.patientImage,
+                            name: widget.patientName,
+                            radius: 20),
                         const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.patientName,
-                              style: TextStyle(
-                                fontSize: FontSize.s12,
-                                color: ColorManager.mediumgrey,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'MRN: ${widget.mrn}',
-                              style: TextStyle(
-                                fontSize: FontSize.s11,
-                                color: ColorManager.mediumgrey,
-                                fontWeight: FontWeight.w400,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${_formatDate(widget.visitTimeframeFrom)} | ${widget.patientAge}y | ${widget.genderName}',
-                              style: TextStyle(
-                                fontSize: FontSize.s11,
-                                color: ColorManager.mediumgrey,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              widget.primaryDiagnosisName,
-                              style: const TextStyle(
-                                fontSize: FontSize.s10,
-                                color: Color(0xFF795548),
-                              ),
-                            ),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(widget.patientName, style: _kLabel),
+                              const SizedBox(height: 3),
+                              Text('MRN: ${widget.mrn}', style: _kDetail),
+                              const SizedBox(height: 3),
+                              Text(
+                                  '${_formatDate(widget.visitTimeframeFrom)} | ${widget.patientAge}y | ${widget.genderName}',
+                                  style: _kDetail),
+                              const SizedBox(height: 3),
+                              Text(widget.primaryDiagnosisName,
+                                  style: _kDetail.copyWith(
+                                      fontWeight: FontWeight.w300)),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -670,11 +632,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                             widget.patientAddress.isNotEmpty
                                 ? widget.patientAddress
                                 : 'Address not available',
-                            style: TextStyle(
-                              fontSize: FontSize.s11,
-                              color: ColorManager.faintGrey,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: _kDetail,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -695,11 +653,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                     children: [
                       Text(
                         'Visit Date',
-                        style: TextStyle(
-                          fontSize: FontSize.s12,
-                          color: ColorManager.mediumgrey,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: _kLabel,
                       ),
                       const SizedBox(height: 6),
                       GestureDetector(
@@ -730,12 +684,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                                     '${_visitDate!.day.toString().padLeft(2, '0')}/'
                                     '${_visitDate!.year}'
                                     : 'Select',
-                                style: TextStyle(
-                                  fontSize: FontSize.s12,
-                                  color: _visitDate != null
-                                      ? ColorManager.mediumgrey
-                                      : ColorManager.faintGrey,
-                                ),
+                                style: _visitDate != null ? _kValue : _kHint,
                               ),
                               const Icon(Icons.calendar_month_sharp,
                                   size: 18, color: Colors.black45),
@@ -794,17 +743,14 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
               width: 174,
               paddingHorizontal: AppSize.s10,
               paddingVertical: AppSize.s6,
-              child: const FittedBox(
+              child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
                   "Approve for a Different Day",
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   softWrap: false,
-                  style: TextStyle(
-                    fontSize: FontSize.s12,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: BlueButtonTextConst.customTextStyle(context),
                 ),
               ),
               onPressed: _approveForDifferentDay,
@@ -814,7 +760,6 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
             CustomElevatedButton(
               width: AppSize.s100,
               text: "Approve",
-              style: const TextStyle(fontWeight: FontWeight.w500),
               onPressed: _approve,
               isLoading: _isLoadingApprove,
             ),
@@ -830,17 +775,10 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: FontSize.s12,
-                  color: ColorManager.mediumgrey,
-                  fontWeight: FontWeight.w600)),
+          Text(label, style: _kLabel),
           const SizedBox(height: 2),
           Text(value,
-              style: TextStyle(
-                  fontSize: FontSize.s11,
-                  color: ColorManager.faintGrey,
-                  fontWeight: FontWeight.w600),
+              style: _kValue,
               maxLines: 2,
               overflow: TextOverflow.ellipsis),
         ],

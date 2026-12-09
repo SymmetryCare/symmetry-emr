@@ -2,11 +2,11 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/visit_request_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
@@ -21,7 +21,11 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'open_emr_patient.dart';
 
 class NewVisitRequestPopup extends StatefulWidget {
-  const NewVisitRequestPopup({super.key});
+  const NewVisitRequestPopup({super.key, this.debugData});
+
+  /// Tests only: show these requests instead of loading them from the API.
+  @visibleForTesting
+  final RequestVisitResponseData? debugData;
 
   @override
   State<NewVisitRequestPopup> createState() => _NewVisitRequestPopupState();
@@ -46,6 +50,10 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
   }
 
   Future<void> _load() async {
+    if (widget.debugData != null) {
+      _stream.add(widget.debugData);
+      return;
+    }
     try {
       final clinicianId = await TokenManager.getEmployeeId();
       final data = await getRequestVisitList(
@@ -126,83 +134,107 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<RequestVisitResponseData?>(
-      stream: _stream.stream,
-      builder: (context, snapshot) {
-        final visits = snapshot.data?.visits ?? [];
-        return DialogueTemplateNoButtons(
-          width:950,
-          height: AppSize.s500,
-          body: [
-            if (visits.isNotEmpty) ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  CustomButtonTransparent(
-                    width: 110,
-                    text: "Approve all",
-                    onPressed: () => _approveAll(visits),
-                  ),
-                ],
+    // Same size as the other dashboard card dialogs (Late / Today's
+    // Documentation, Needs Correction, Auth): the screen less 200 px a side
+    // and 20 px top and bottom.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 200),
+      child: StreamBuilder<RequestVisitResponseData?>(
+        stream: _stream.stream,
+        builder: (context, snapshot) {
+          final visits = snapshot.data?.visits ?? [];
+          return DialogueTemplateNoButtons(
+            width: double.infinity,
+            height: double.infinity,
+            title: "New Visit Request",
+            body: const [],
+            expandedBody: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 17, 12, 12),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final scale = emrDialogScale(constraints);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (visits.isNotEmpty) ...[
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: CustomButtonTransparent(
+                            width: 92 * scale,
+                            height: 29 * scale,
+                            verticalPadding: 0,
+                            text: "Approve all",
+                            // Same font as the dialog's rows (EmrDialogText).
+                            style: EmrDialogText.cell(scale,
+                                color: ColorManager.blueprime),
+                            onPressed: () => _approveAll(visits),
+                          ),
+                        ),
+                        SizedBox(height: 12 * scale),
+                      ],
+                      Expanded(
+                        child: !snapshot.hasData
+                            ? EmrLoadSwitch(
+                                loading: true,
+                                skeleton: const EmrPanelShimmer(
+                                    kind: EmrSkeleton.rows,
+                                    count: 5,
+                                    padding: EdgeInsets.zero),
+                                builder: (_) => const SizedBox.shrink(),
+                              )
+                            : visits.isEmpty
+                                ? Center(
+                                    child: Text(
+                                      'No visit requests found!',
+                                      style: AllNoDataAvailable.customTextStyle(
+                                          context),
+                                    ),
+                                  )
+                                : EmrScrollbar(
+                                    controller: _scrollController,
+                                    scale: scale,
+                                    child: ListView.builder(
+                                      controller: _scrollController,
+                                      padding: EdgeInsets.only(
+                                          right: EmrScrollbar.gutter(scale)),
+                                      itemCount: visits.length,
+                                      itemBuilder: (ctx, i) => _VisitRequestRow(
+                                        visit: visits[i],
+                                        scale: scale,
+                                        onRefresh: _load,
+                                      ),
+                                    ),
+                                  ),
+                      ),
+                    ],
+                  );
+                },
               ),
-              const SizedBox(height: 15),
-            ],
-            if (!snapshot.hasData)
-              SizedBox(
-                height: 320,
-                child: EmrLoadSwitch(
-                  loading: true,
-                  skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 5, padding: EdgeInsets.zero),
-                  builder: (_) => const SizedBox.shrink(),
-                ),
-              )
-            else if (visits.isEmpty)
-              SizedBox(
-                height: 320,
-                child: Center(
-                  child: Text(
-                    'No visit requests found!',
-                    style: AllNoDataAvailable.customTextStyle(context),
-                  ),
-                ),
-              )
-            else
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 500),
-                child: EmrScrollbar(
-                  controller: _scrollController,
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    shrinkWrap: true,
-                    padding: EdgeInsets.only(right: EmrScrollbar.gutter(1)),
-                    itemCount: visits.length,
-                    itemBuilder: (ctx, i) => _VisitRequestRow(
-                      visit: visits[i],
-                      onRefresh: _load,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-          title: "New Visit Request",
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
-/// Text scale for this fixed-width (950 px) dialog, on the shared dashboard
-/// dialog type scale ([EmrDialogText]).
-const double _kScale = 1.2;
+/// Text/layout scale of a dashboard card dialog body: the same formula as
+/// Late / Today's Documentation and Needs Correction, so the text matches.
+double emrDialogScale(BoxConstraints constraints) => math
+    .min(constraints.maxWidth / 810, constraints.maxHeight / 555)
+    .clamp(.8, kEmrDialogMaxScale)
+    .toDouble();
 
 // ─── Row Widget ───────────────────────────────────────────────────────────────
 
 class _VisitRequestRow extends StatefulWidget {
   final RequestVisitData visit;
+  final double scale;
   final VoidCallback onRefresh;
 
   const _VisitRequestRow({
     required this.visit,
+    required this.scale,
     required this.onRefresh,
   });
 
@@ -214,6 +246,12 @@ class _VisitRequestRow extends StatefulWidget {
 const kVisitRequestNoteFill = Color(0xFFFFF7E6);
 
 class _VisitRequestRowState extends State<_VisitRequestRow> {
+  /// The dialog's text scale ([emrDialogScale]).
+  double get _kScale => widget.scale;
+
+  /// Fixed sizes (avatar, icons) were laid out for a text scale of 1.2.
+  double get _r => _kScale / 1.2;
+
   bool _showNote = false;
   bool _isApproving = false;
   bool _isRejecting = false;
@@ -247,7 +285,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
         ),
         child: Padding(
           padding: const EdgeInsets.all(2),
-          child: Icon(Icons.info_outline, size: 15, color: ColorManager.blueprime),
+          child: Icon(Icons.info_outline, size: 15 * _r, color: ColorManager.blueprime),
         ),
       ),
     );
@@ -318,7 +356,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
           flex: 3,
           child: Row(
             children: [
-              EmrAvatar(url: v.patientImage, name: v.patientName, radius: 20),
+              EmrAvatar(url: v.patientImage, name: v.patientName, radius: 20 * _r),
               SizedBox(width: 8,),
               Expanded(
                 child: Column(
@@ -384,7 +422,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.location_on, color: ColorManager.blueprime, size: 16),
+                            Icon(Icons.location_on, color: ColorManager.blueprime, size: 16 * _r),
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
@@ -444,6 +482,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
               requestType: v.requestType ?? 'N/A',
               visitTimeframeFrom: v.visitTimeframeFrom,
               visitTimeframeTo: v.visitTimeframeTo,
+              patientImage: v.patientImage,
             ),
           ),
         ),
@@ -473,7 +512,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
     final noteText = v.visitNote.trim();
     final hasNote = noteText.isNotEmpty;
     return SizedBox(
-      height: 61,
+      height: 61 * _r,
       width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -489,7 +528,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
                       color: const Color(0xFFBF360C))),
               GestureDetector(
                 onTap: () => setState(() => _showNote = false),
-                child: const Icon(Icons.close, size: 20, color: Colors.black45),
+                child: Icon(Icons.close, size: 20 * _r, color: Colors.black45),
               ),
             ],
           ),
@@ -537,15 +576,13 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: EdgeInsets.symmetric(horizontal: 10 * _r, vertical: 7 * _r),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(12),
           border: border != null ? Border.all(color: border, width: 1) : null,
         ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 12, color: fg, fontWeight: FontWeight.w500)),
+        child: Text(label, style: EmrDialogText.cell(_kScale, color: fg)),
       ),
     );
   }
