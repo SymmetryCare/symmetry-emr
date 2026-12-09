@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
-
-enum MedicationStatusType { existing, new_, changed }
 
 // ── Reusable TextField ────────────────────────────────────────────────────────
 class AppTextField extends StatelessWidget {
@@ -15,6 +16,7 @@ class AppTextField extends StatelessWidget {
   final bool readOnly;
   final VoidCallback? onTap;
   final Widget? suffixIcon;
+  final FocusNode? focusNode;
 
   const AppTextField({
     super.key,
@@ -23,6 +25,7 @@ class AppTextField extends StatelessWidget {
     this.readOnly = false,
     this.onTap,
     this.suffixIcon,
+    this.focusNode,
   });
 
   @override
@@ -31,6 +34,7 @@ class AppTextField extends StatelessWidget {
       height: 30,
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
         readOnly: readOnly,
         onTap: onTap,
         style: TextStyle(
@@ -71,8 +75,14 @@ class AppTextField extends StatelessWidget {
 }
 
 // ── Main Popup ────────────────────────────────────────────────────────────────
+/// Plan of Care → Medications → Add Medications. Existing / New add a
+/// medication (POST /patient-medications); Changed changes the one ticked
+/// current medication (PATCH /patient-medications/:id). Create Order raises a
+/// physician order for the ticked medications. Pops `true` when anything was
+/// saved, so the list behind it reloads.
 class AddMedicationPopup extends StatefulWidget {
-  const AddMedicationPopup({super.key});
+  final int ptId;
+  const AddMedicationPopup({super.key, required this.ptId});
 
   @override
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
@@ -81,19 +91,19 @@ class AddMedicationPopup extends StatefulWidget {
 class _AddMedicationPopupState extends State<AddMedicationPopup> {
   MedicationStatusType _selectedStatus = MedicationStatusType.existing;
 
-  final List<Map<String, dynamic>> _currentMedications = [
-    {'name': 'Lisinopril 10 mg Tablet', 'checked': false, 'needsOrder': false},
-    {'name': 'Metformin 500 mg Tablet', 'checked': false, 'needsOrder': false},
-    {'name': 'Atorvastatin 20 mg Tablet', 'checked': false, 'needsOrder': false},
-    {'name': 'Insulin Glargine (Lantus) 100 Units/ML', 'checked': false, 'needsOrder': false},
-    {'name': 'Apixaban (Eliquis) 5 mg Tablet', 'checked': false, 'needsOrder': false},
-    {'name': 'Acetaminophen 650 mg Tablet', 'checked': false, 'needsOrder': false},
-    {'name': 'Vitamin D3 1000 IU Tablet', 'checked': false, 'needsOrder': false},
-    {'name': 'Calcium Carbonate 500 mg Tablet', 'checked': false, 'needsOrder': false},
-    {'name': 'Lasix 20 mg Tablet', 'checked': true, 'needsOrder': true},
-  ];
+  List<PocMedicationData> _current = const [];
+  Set<int> _ordered = const {};
+  final Set<int> _checked = {};
+  bool _loadingCurrent = true;
+  String? _loadError;
+
+  bool _saving = false;
+  bool _savedAny = false;
+  String? _message;
+  bool _messageIsError = false;
 
   final TextEditingController _medicationController = TextEditingController();
+  final FocusNode _medicationFocus = FocusNode();
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _doseController = TextEditingController();
@@ -107,8 +117,15 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   bool _sideEffectsChecked = false;
 
   @override
+  void initState() {
+    super.initState();
+    _loadCurrent();
+  }
+
+  @override
   void dispose() {
     _medicationController.dispose();
+    _medicationFocus.dispose();
     _startDateController.dispose();
     _endDateController.dispose();
     _doseController.dispose();
@@ -116,6 +133,168 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     _indicationController.dispose();
     _specialInstructionsController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadCurrent() async {
+    setState(() {
+      _loadingCurrent = true;
+      _loadError = null;
+    });
+    try {
+      final results = await Future.wait([
+        getPocMedications(context, widget.ptId),
+        getPocOrderedMedicationIds(context, widget.ptId),
+      ]);
+      if (!mounted) return;
+      final meds = currentMedications((results[0] as PocMedicationList).data);
+      setState(() {
+        _current = meds;
+        _ordered = results[1] as Set<int>;
+        _checked.removeWhere((id) => !meds.any((m) => m.id == id));
+        _loadingCurrent = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadingCurrent = false;
+        _loadError = '$e';
+      });
+    }
+  }
+
+  /// The one ticked medication, when exactly one is ticked.
+  PocMedicationData? get _singleChecked {
+    if (_checked.length != 1) return null;
+    final id = _checked.first;
+    for (final m in _current) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  /// Changed: the form starts from the ticked medication.
+  void _prefillFromChecked() {
+    final m = _singleChecked;
+    if (_selectedStatus != MedicationStatusType.changed || m == null) return;
+    _medicationController.text = m.name;
+    _doseController.text = m.dose;
+    _frequencyController.text = m.frequency;
+    _indicationController.text = m.indication;
+    _specialInstructionsController.text = m.specialInstructions;
+    _startDateController.text = usFromIsoDate(m.startDate);
+    _endDateController.clear();
+  }
+
+  void _clearForm() {
+    for (final c in [
+      _medicationController,
+      _startDateController,
+      _endDateController,
+      _doseController,
+      _frequencyController,
+      _indicationController,
+      _specialInstructionsController,
+    ]) {
+      c.clear();
+    }
+    _purposeChecked = false;
+    _directionsChecked = false;
+    _sideEffectsChecked = false;
+  }
+
+  MedicationForm get _form => MedicationForm(
+        name: _medicationController.text,
+        startDate: _startDateController.text,
+        endDate: _endDateController.text,
+        dose: _doseController.text,
+        frequency: _frequencyController.text,
+        indication: _indicationController.text,
+        specialInstructions: _specialInstructionsController.text,
+        purpose: _purposeChecked,
+        directions: _directionsChecked,
+        sideEffects: _sideEffectsChecked,
+      );
+
+  void _say(String text, {bool error = false}) => setState(() {
+        _message = text;
+        _messageIsError = error;
+      });
+
+  /// Saves the form; [close] pops the popup, otherwise it is cleared for the next one.
+  Future<void> _save({required bool close}) async {
+    if (_saving) return;
+    final changing = _selectedStatus == MedicationStatusType.changed ? _singleChecked : null;
+    final problem = medicationFormError(_form, _selectedStatus, changingId: changing?.id);
+    if (problem != null) {
+      _say(problem, error: true);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _message = null;
+    });
+    try {
+      final body = medicationBody(_form, _selectedStatus, ptId: widget.ptId);
+      if (changing != null) {
+        await updatePocMedication(context, changing.id, body);
+      } else {
+        await createPocMedication(context, body);
+      }
+      _savedAny = true;
+      if (!mounted) return;
+      if (close) {
+        Navigator.pop(context, true);
+        return;
+      }
+      setState(() {
+        _clearForm();
+        _checked.clear();
+        _saving = false;
+      });
+      _say(changing != null ? 'Medication changed.' : 'Medication added.');
+      await _loadCurrent();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _say('$e', error: true);
+    }
+  }
+
+  /// Raises a physician order for each ticked medication that has none yet.
+  Future<void> _createOrders() async {
+    if (_saving) return;
+    final picked = [for (final m in _current) if (_checked.contains(m.id)) m];
+    if (picked.isEmpty) {
+      _say('Tick the medications to order.', error: true);
+      return;
+    }
+    final toOrder = [for (final m in picked) if (!_ordered.contains(m.id)) m];
+    if (toOrder.isEmpty) {
+      _say('The ticked medications already have an order.', error: true);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _message = null;
+    });
+    try {
+      for (final m in toOrder) {
+        final o = medicationOrder(m);
+        await createPocMedicationOrder(context,
+            ptId: widget.ptId, type: o.type, summary: o.summary, medicationId: m.id);
+      }
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _checked.clear();
+      });
+      _say(toOrder.length == 1 ? 'Order created.' : '${toOrder.length} orders created.');
+      await _loadCurrent();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _say('$e', error: true);
+    }
   }
 
   Future<void> _pickDate(TextEditingController controller) async {
@@ -131,6 +310,146 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     }
   }
 
+  Widget _currentMedicationsList() {
+    if (_loadingCurrent) {
+      return const Padding(
+        padding: EdgeInsets.all(AppPadding.p10),
+        child: SizedBox(
+            width: AppSize.s20,
+            height: AppSize.s20,
+            child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    if (_loadError != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_loadError!,
+              style: TextStyle(fontSize: FontSize.s11, color: ColorManager.red)),
+          TextButton(onPressed: _loadCurrent, child: const Text('Try again')),
+        ],
+      );
+    }
+    if (_current.isEmpty) {
+      return Text('No current medications.',
+          style: TextStyle(fontSize: FontSize.s12, color: ColorManager.mediumgrey));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final m in _current)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSize.s20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: AppSize.s14,
+                      height: AppSize.s14,
+                      child: Checkbox(
+                        value: _checked.contains(m.id),
+                        onChanged: (val) => setState(() {
+                          if (val == true) {
+                            _checked.add(m.id);
+                          } else {
+                            _checked.remove(m.id);
+                          }
+                          _prefillFromChecked();
+                        }),
+                        focusColor: ColorManager.transparentColor,
+                        hoverColor: ColorManager.transparentColor,
+                        activeColor: ColorManager.blueprime,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        side: BorderSide(color: ColorManager.blueprime, width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppSize.s2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSize.s5),
+                    Flexible(
+                      child: Text(
+                        [m.name, m.dose].where((s) => s.trim().isNotEmpty).join(' '),
+                        style: TextStyle(
+                          fontSize: FontSize.s12,
+                          color: ColorManager.mediumgrey,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (medicationNeedsOrder(m, _ordered))
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppSize.s20, top: AppSize.s2),
+                    child: Text(
+                      '*Needs Order',
+                      style: TextStyle(
+                        fontSize: FontSize.s9,
+                        color: ColorManager.red,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Medication name, with names already used in this agency offered as you type.
+  Widget _medicationField() {
+    return RawAutocomplete<String>(
+      textEditingController: _medicationController,
+      focusNode: _medicationFocus,
+      optionsBuilder: (value) async {
+        final q = value.text.trim();
+        if (q.length < 2) return const <String>[];
+        try {
+          return await searchPocDrugs(context, q);
+        } catch (_) {
+          return const <String>[];
+        }
+      },
+      fieldViewBuilder: (context, controller, focusNode, onSubmit) => AppTextField(
+        controller: controller,
+        focusNode: focusNode,
+        hint: 'type medication and select from list',
+      ),
+      optionsViewBuilder: (context, onSelected, options) => Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          elevation: 4,
+          borderRadius: BorderRadius.circular(AppSize.s4),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380, maxHeight: 220),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              children: [
+                for (final o in options)
+                  InkWell(
+                    onTap: () => onSelected(o),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppPadding.p10, vertical: AppPadding.p8),
+                      child: Text(o,
+                          style: TextStyle(
+                              fontSize: FontSize.s11, color: ColorManager.darkgrey)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   static const double _kDesignWidth = 855;
   @override
   Widget build(BuildContext context) {
@@ -138,7 +457,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     if (screenWidth < _kDesignWidth) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted && Navigator.canPop(context)) {
-          Navigator.pop(context);
+          Navigator.pop(context, _savedAny);
         }
       });
     }
@@ -149,7 +468,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
           borderRadius: BorderRadius.circular(AppSize.s8)),
       child: Container(
         width: 1000,
-        height: 520,
+        height: 560,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(AppSize.s8),
@@ -181,7 +500,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                     hoverColor: Colors.transparent,
                     highlightColor: Colors.transparent,
                     focusColor: Colors.transparent,
-                    onTap: () => Navigator.pop(context),
+                    onTap: () => Navigator.pop(context, _savedAny),
                     child: const Icon(Icons.close,
                         color: Colors.white, size: AppSize.s18),
                   ),
@@ -196,13 +515,12 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                   padding: const EdgeInsets.all(AppPadding.p16),
                   child: Column(
                     children: [
-                      const SizedBox(height: AppSize.s10,),
+                      const SizedBox(height: AppSize.s10),
                       IntrinsicHeight(
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-
-                            // ── LEFT PANEL (flex: 3) ────────────────
+                            // ── LEFT PANEL: the patient's current medications ──
                             Expanded(
                               flex: 3,
                               child: Column(
@@ -218,83 +536,12 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                     ),
                                   ),
                                   const SizedBox(height: AppSize.s20),
-
-                                  // Medication list with spacing between items
-                                  ..._currentMedications.asMap().entries.map((e) {
-                                    final index = e.key;
-                                    final item = e.value;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: AppSize.s20),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            crossAxisAlignment:
-                                            CrossAxisAlignment.center,
-                                            children: [
-                                              SizedBox(
-                                                width: AppSize.s14,
-                                                height: AppSize.s14,
-                                                child: Checkbox(
-                                                  value: item['checked'],
-                                                  onChanged: (val) => setState(() =>
-                                                  _currentMedications[index]
-                                                  ['checked'] = val),
-                                                  focusColor: ColorManager.transparentColor,
-                                                  hoverColor: ColorManager.transparentColor,
-                                                  activeColor: ColorManager.blueprime,
-                                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                                  visualDensity: VisualDensity.compact,
-                                                  side: BorderSide(
-                                                      color: ColorManager.blueprime,
-                                                      width: 1.2),
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                    BorderRadius.circular(
-                                                        AppSize.s2),
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(width: AppSize.s5),
-                                              Flexible(
-                                                child: Text(
-                                                  item['name'],
-                                                  style: TextStyle(
-                                                    fontSize: FontSize.s12,
-                                                    color: ColorManager.mediumgrey,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          if (item['needsOrder'] == true)
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                  left: AppSize.s20,
-                                                  top: AppSize.s2),
-                                              child: Text(
-                                                '*Needs Order',
-                                                style: TextStyle(
-                                                  fontSize: FontSize.s9,
-                                                  color: ColorManager.red,
-                                                  fontStyle: FontStyle.italic,
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    );
-                                  }),
-
+                                  _currentMedicationsList(),
                                   const SizedBox(height: AppSize.s25),
-
-                                  // Create Order Button
                                   Center(
                                     child: CustomElevatedButton(
-                                        onPressed: () {},
-                                        child: const Text('Create Order',),
-
+                                      onPressed: _createOrders,
+                                      child: const Text('Create Order'),
                                     ),
                                   ),
                                 ],
@@ -309,135 +556,91 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                   horizontal: AppPadding.p14),
                             ),
 
-                            // ── RIGHT PANEL (flex: 6) ──────────────
+                            // ── RIGHT PANEL ───────────────────────
                             Expanded(
                               flex: 7,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-
                                   // ── Medication row ──────────────
                                   Row(
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
                                       SizedBox(
                                         width: AppSize.s80,
-                                        child: Text(
-                                          'Medication*',
-                                          style: MedicationTextConst.customTextStyle()
-                                        ),
+                                        child: Text('Medication*',
+                                            style: MedicationTextConst.customTextStyle()),
                                       ),
                                       const SizedBox(width: AppSize.s6),
-                                      SizedBox(width: 380,
-                                        child: AppTextField(
-
-                                          controller: _medicationController,
-                                          hint:
-                                          'type medication and select from list',
-                                        ),
-                                      ),
+                                      SizedBox(width: 380, child: _medicationField()),
                                     ],
                                   ),
                                   const SizedBox(height: AppSize.s10),
 
                                   // ── Radio + Fields section ──────
-                                  // Row 1: Radio (Existing) | Start Date field | Dose field
-                                  // Row 2: Radio (New)      | End Date field   | Frequency field
-                                  // Row 3: Radio (Changed)  | (empty)
                                   Row(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-
-                                      // ── Column A: Radio buttons only ──
                                       Column(
-                                        crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          // Row 1 – Existing
-                                          SizedBox(
-                                            height: AppSize.s35,
-                                            child: _RadioOption(
-                                              label: 'Existing',
-                                              value: MedicationStatusType.existing,
-                                              groupValue: _selectedStatus,
-                                              onChanged: (v) => setState(
-                                                      () => _selectedStatus = v!),
+                                          for (final (i, opt) in const [
+                                            ('Existing', MedicationStatusType.existing),
+                                            ('New', MedicationStatusType.new_),
+                                            ('Changed', MedicationStatusType.changed),
+                                          ].indexed) ...[
+                                            if (i > 0) const SizedBox(height: AppSize.s8),
+                                            SizedBox(
+                                              height: AppSize.s35,
+                                              child: _RadioOption(
+                                                label: opt.$1,
+                                                value: opt.$2,
+                                                groupValue: _selectedStatus,
+                                                onChanged: (v) => setState(() {
+                                                  _selectedStatus = v!;
+                                                  _message = null;
+                                                  _prefillFromChecked();
+                                                }),
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: AppSize.s8),
-                                          // Row 2 – New
-                                          SizedBox(
-                                            height: AppSize.s35,
-                                            child: _RadioOption(
-                                              label: 'New',
-                                              value: MedicationStatusType.new_,
-                                              groupValue: _selectedStatus,
-                                              onChanged: (v) => setState(
-                                                      () => _selectedStatus = v!),
-                                            ),
-                                          ),
-                                          const SizedBox(height: AppSize.s8),
-                                          // Row 3 – Changed
-                                          SizedBox(
-                                            height: AppSize.s35,
-                                            child: _RadioOption(
-                                              label: 'Changed',
-                                              value: MedicationStatusType.changed,
-                                              groupValue: _selectedStatus,
-                                              onChanged: (v) => setState(
-                                                      () => _selectedStatus = v!),
-                                            ),
-                                          ),
+                                          ],
                                         ],
                                       ),
-
                                       const SizedBox(width: AppSize.s30),
-
-                                      // ── Column B: Date & Dose/Frequency fields ──
                                       Expanded(
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-
                                             // Row 1: Start Date + Dose
                                             Row(
-                                              crossAxisAlignment:
-                                              CrossAxisAlignment.center,
+                                              crossAxisAlignment: CrossAxisAlignment.center,
                                               children: [
                                                 SizedBox(
                                                   width: AppSize.s60,
-                                                  child: Text(
-                                                    'Start Date*',
-                                                    style: MedicationTextConst.customTextStyle()
-                                                  ),
+                                                  child: Text('Start Date*',
+                                                      style: MedicationTextConst.customTextStyle()),
                                                 ),
                                                 const SizedBox(width: AppSize.s6),
                                                 Expanded(
                                                   child: AppTextField(
-                                                    controller:
-                                                    _startDateController,
+                                                    controller: _startDateController,
                                                     hint: 'mm/dd/yyyy',
                                                     readOnly: true,
-                                                    onTap: () => _pickDate(
-                                                        _startDateController),
+                                                    onTap: () => _pickDate(_startDateController),
                                                     suffixIcon: Icon(
-                                                      Icons
-                                                          .calendar_month_outlined,
+                                                      Icons.calendar_month_outlined,
                                                       size: AppSize.s13,
-                                                      color:
-                                                      ColorManager.blueprime,
+                                                      color: ColorManager.blueprime,
                                                     ),
                                                   ),
                                                 ),
                                                 const SizedBox(width: AppSize.s10),
                                                 SizedBox(
                                                   width: AppSize.s80,
-                                                  child: Text(
-                                                    'Dose*',
-                                                    style:MedicationTextConst.customTextStyle()
-                                                  ),
+                                                  child: Text('Dose*',
+                                                      style: MedicationTextConst.customTextStyle()),
                                                 ),
                                                 const SizedBox(width: AppSize.s6),
                                                 Expanded(
@@ -449,18 +652,14 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                               ],
                                             ),
                                             const SizedBox(height: AppSize.s8),
-
                                             // Row 2: End Date + Frequency
                                             Row(
-                                              crossAxisAlignment:
-                                              CrossAxisAlignment.center,
+                                              crossAxisAlignment: CrossAxisAlignment.center,
                                               children: [
                                                 SizedBox(
                                                   width: AppSize.s60,
-                                                  child: Text(
-                                                    'End Date*',
-                                                    style: MedicationTextConst.customTextStyle()
-                                                  ),
+                                                  child: Text('End Date*',
+                                                      style: MedicationTextConst.customTextStyle()),
                                                 ),
                                                 const SizedBox(width: AppSize.s6),
                                                 Expanded(
@@ -468,55 +667,46 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                                     controller: _endDateController,
                                                     hint: 'mm/dd/yyyy',
                                                     readOnly: true,
-                                                    onTap: () => _pickDate(
-                                                        _endDateController),
+                                                    onTap: () => _pickDate(_endDateController),
                                                     suffixIcon: Icon(
                                                       Icons.calendar_month_outlined,
                                                       size: AppSize.s13,
-                                                      color:
-                                                      ColorManager.blueprime,
+                                                      color: ColorManager.blueprime,
                                                     ),
                                                   ),
                                                 ),
                                                 const SizedBox(width: AppSize.s10),
                                                 SizedBox(
                                                   width: AppSize.s80,
-                                                  child: Text(
-                                                    'Frequency*',
-                                                    style: MedicationTextConst.customTextStyle()
-                                                  ),
+                                                  child: Text('Frequency*',
+                                                      style: MedicationTextConst.customTextStyle()),
                                                 ),
                                                 const SizedBox(width: AppSize.s6),
                                                 Expanded(
                                                   child: AppTextField(
-                                                    controller:
-                                                    _frequencyController,
+                                                    controller: _frequencyController,
                                                     hint: 'enter text',
                                                   ),
                                                 ),
                                               ],
                                             ),
-                                            // Row 3: empty (only radio "Changed" shows on left)
                                             const SizedBox(height: AppSize.s35 + AppSize.s8),
                                           ],
                                         ),
                                       ),
                                     ],
                                   ),
-
                                   const SizedBox(height: AppSize.s10),
 
                                   // ── Indication ──────────────────
                                   Row(
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
-                                      const Expanded(flex:2,child: SizedBox()),
+                                      const Expanded(flex: 2, child: SizedBox()),
                                       SizedBox(
                                         width: 130,
-                                        child: Text(
-                                          'Indication*',
-                                          style:MedicationTextConst.customTextStyle()
-                                        ),
+                                        child: Text('Indication*',
+                                            style: MedicationTextConst.customTextStyle()),
                                       ),
                                       const SizedBox(width: AppSize.s6),
                                       Expanded(
@@ -533,19 +723,17 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                   Row(
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     children: [
-                                      const Expanded(flex:2,child: SizedBox()),
-                                      SizedBox(width: 130,
-                                        child: Text(
-                                          'Special Instructions',
-                                          style: MedicationTextConst.customTextStyle()
-                                        ),
+                                      const Expanded(flex: 2, child: SizedBox()),
+                                      SizedBox(
+                                        width: 130,
+                                        child: Text('Special Instructions',
+                                            style: MedicationTextConst.customTextStyle()),
                                       ),
                                       const SizedBox(width: AppSize.s6),
                                       Expanded(
                                         flex: 4,
                                         child: AppTextField(
-                                          controller:
-                                          _specialInstructionsController,
+                                          controller: _specialInstructionsController,
                                           hint: 'enter text',
                                         ),
                                       ),
@@ -558,36 +746,53 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                     crossAxisAlignment: CrossAxisAlignment.center,
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text(
-                                        'Medication Understanding:',
-                                        style: MedicationTextConst.customTextStyle()
-                                      ),
+                                      Text('Medication Understanding:',
+                                          style: MedicationTextConst.customTextStyle()),
                                       const SizedBox(width: AppSize.s6),
                                       _CheckboxLabel(
                                         label: 'Purpose',
                                         value: _purposeChecked,
-                                        onChanged: (v) =>
-                                            setState(() => _purposeChecked = v!),
+                                        onChanged: (v) => setState(() => _purposeChecked = v!),
                                       ),
                                       const SizedBox(width: AppSize.s16),
                                       _CheckboxLabel(
                                         label: 'Directions For Use',
                                         value: _directionsChecked,
-                                        onChanged: (v) => setState(
-                                                () => _directionsChecked = v!),
+                                        onChanged: (v) => setState(() => _directionsChecked = v!),
                                       ),
                                       const SizedBox(width: AppSize.s16),
                                       _CheckboxLabel(
                                         label: 'Side Effects/Interactions',
                                         value: _sideEffectsChecked,
-                                        onChanged: (v) => setState(
-                                                () => _sideEffectsChecked = v!),
+                                        onChanged: (v) => setState(() => _sideEffectsChecked = v!),
                                       ),
                                       const SizedBox(width: AppSize.s16),
                                     ],
                                   ),
 
-                                  const SizedBox(height: AppSize.s60),
+                                  const SizedBox(height: AppSize.s20),
+                                  // ── Result / problem of the last action ──
+                                  SizedBox(
+                                    height: AppSize.s40,
+                                    child: Center(
+                                      child: _saving
+                                          ? const SizedBox(
+                                              width: AppSize.s20,
+                                              height: AppSize.s20,
+                                              child: CircularProgressIndicator(strokeWidth: 2))
+                                          : Text(
+                                              _message ?? '',
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                fontSize: FontSize.s11,
+                                                fontWeight: FontWeight.w600,
+                                                color: _messageIsError
+                                                    ? ColorManager.red
+                                                    : ColorManager.green,
+                                              ),
+                                            ),
+                                    ),
+                                  ),
 
                                   // ── Bottom Buttons ───────────────
                                   Row(
@@ -595,15 +800,14 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                     children: [
                                       CustomButtonTransparent(
                                           text: "Cancel",
-                                          onPressed: () =>
-                                              Navigator.pop(context)),
+                                          onPressed: () => Navigator.pop(context, _savedAny)),
                                       const SizedBox(width: AppSize.s10),
                                       CustomElevatedButton(
-                                          onPressed: () {}, text: "Save"),
+                                          onPressed: () => _save(close: true), text: "Save"),
                                       const SizedBox(width: AppSize.s10),
                                       CustomElevatedButton(
-                                        width: 200,
-                                          onPressed: () {},
+                                          width: 200,
+                                          onPressed: () => _save(close: false),
                                           text: "Save & Add Additional"),
                                     ],
                                   ),
@@ -611,7 +815,6 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                   const SizedBox(height: AppSize.s30),
 
                                   // ── Legend ───────────────────────
-
                                   Center(
                                     child: RichText(
                                       text: TextSpan(
@@ -626,8 +829,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                                 color: ColorManager.darkgrey),
                                           ),
                                           const TextSpan(
-                                              text:
-                                              ' – Medication added >30 days ago  '),
+                                              text: ' – Medication added >30 days ago  '),
                                           TextSpan(
                                             text: 'New',
                                             style: TextStyle(
@@ -635,15 +837,12 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                                 color: ColorManager.darkgrey),
                                           ),
                                           const TextSpan(
-                                              text:
-                                              ' – Medication added within last 60 days  '),
-
+                                              text: ' – Medication added within last 60 days  '),
                                         ],
                                       ),
                                     ),
                                   ),
                                   const SizedBox(height: AppSize.s10),
-
                                   Center(
                                     child: RichText(
                                       text: TextSpan(
@@ -658,8 +857,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                                 color: ColorManager.darkgrey),
                                           ),
                                           const TextSpan(
-                                              text:
-                                              ' – Medication changed within last 60 days'),
+                                              text: ' – Medication changed within last 60 days'),
                                         ],
                                       ),
                                     ),
@@ -668,10 +866,11 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                               ),
                             ),
                           ],
-                        ),       // IntrinsicHeight(Row)
-                      )],
-                    ),           // Column
-                  ),             // Padding(AppPadding.p16)
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -745,15 +944,13 @@ class _CheckboxLabel extends StatelessWidget {
             activeColor: ColorManager.blueprime,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.compact,
-            side:
-            BorderSide(color: ColorManager.blueprime, width: 1.2),
+            side: BorderSide(color: ColorManager.blueprime, width: 1.2),
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppSize.s2)),
           ),
         ),
         const SizedBox(width: AppSize.s10),
-        Text(label,
-            style: MedicationTextConst.customTextStyle()),
+        Text(label, style: MedicationTextConst.customTextStyle()),
       ],
     );
   }

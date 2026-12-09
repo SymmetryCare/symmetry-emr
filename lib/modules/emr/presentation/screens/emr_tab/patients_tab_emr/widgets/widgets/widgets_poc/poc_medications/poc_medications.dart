@@ -104,6 +104,13 @@ class PocMedications extends StatelessWidget {
                 _AllergiesAndActions(
                   stacked: stacked,
                   allergies: b.allergies,
+                  onAddMedication: () async {
+                    final saved = await showDialog<bool>(
+                      context: context,
+                      builder: (_) => AddMedicationPopup(ptId: ptId),
+                    );
+                    if (saved == true) ctl.reload();
+                  },
                   onEditAllergies: () async {
                     await showDialog(
                       context: context,
@@ -137,10 +144,12 @@ class _AllergiesAndActions extends StatelessWidget {
   final bool stacked;
   final List<PocAllergyData> allergies;
   final VoidCallback onEditAllergies;
+  final VoidCallback onAddMedication;
   const _AllergiesAndActions({
     required this.stacked,
     required this.allergies,
     required this.onEditAllergies,
+    required this.onAddMedication,
   });
 
   @override
@@ -180,8 +189,7 @@ class _AllergiesAndActions extends StatelessWidget {
       children: [
         _LinkButton(
           label: 'Add Medications',
-          onTap: () => showDialog(
-              context: context, builder: (_) => const AddMedicationPopup()),
+          onTap: onAddMedication,
         ),
         _LinkButton(
           label: 'Discontinued Medications',

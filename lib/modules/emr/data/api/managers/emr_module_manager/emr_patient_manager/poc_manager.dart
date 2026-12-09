@@ -150,6 +150,61 @@ Future<PocMedicationList> getPocMedications(BuildContext context, int ptId) =>
       return PocMedicationList.fromJson(r.data);
     });
 
+/// POST /patient-medications ([body] from medicationBody in add_medication_rules.dart).
+Future<void> createPocMedication(BuildContext context, Map<String, dynamic> body) =>
+    _guard(() async {
+      await Api(context).post(path: PocRepository.medicationsRoot(), data: body);
+    });
+
+/// PATCH /patient-medications/:id: the backend marks it "changed".
+Future<void> updatePocMedication(
+        BuildContext context, int medicationId, Map<String, dynamic> body) =>
+    _guard(() async {
+      await Api(context)
+          .patch(path: PocRepository.medication(medicationId: medicationId), data: body);
+    });
+
+/// Medication names already used in this agency (there is no drug database).
+Future<List<String>> searchPocDrugs(BuildContext context, String q) => _guard(() async {
+      final r = await Api(context).get(path: PocRepository.drugSearch(q: q));
+      final list = r.data is List ? r.data as List : const [];
+      return [
+        for (final e in list)
+          if (e is Map && (e['name'] ?? '').toString().isNotEmpty) e['name'].toString(),
+      ];
+    });
+
+/// Ids of the medications that already have a physician order.
+Future<Set<int>> getPocOrderedMedicationIds(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.orders(ptId: ptId));
+      final list = r.data is List ? r.data as List : const [];
+      return {
+        for (final e in list)
+          if (e is Map &&
+              '${e['type']}'.startsWith('medication_') &&
+              e['relatedId'] is num)
+            (e['relatedId'] as num).toInt(),
+      };
+    });
+
+/// POST /physician-orders for one medication.
+Future<void> createPocMedicationOrder(
+  BuildContext context, {
+  required int ptId,
+  required String type,
+  required String summary,
+  required int medicationId,
+}) =>
+    _guard(() async {
+      await Api(context).post(path: PocRepository.ordersRoot(), data: {
+        'patientId': ptId,
+        'type': type,
+        'summary': summary,
+        'relatedId': medicationId,
+      });
+    });
+
 Future<List<PocAllergyData>> getPocAllergies(BuildContext context, int ptId) =>
     _guard(() async {
       final r = await Api(context).get(path: PocRepository.allergies(ptId: ptId));

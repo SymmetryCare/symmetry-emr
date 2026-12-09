@@ -1,0 +1,113 @@
+// Pure rules of the Add Medications popup (no widgets, no API), so they can be
+// tested on the VM. Backend: POST /patient-medications (Existing / New) and
+// PATCH /patient-medications/:id (Changed).
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+
+enum MedicationStatusType { existing, new_, changed }
+
+/// What the clinician typed in the popup.
+class MedicationForm {
+  final String name;
+  final String startDate; // MM/DD/YYYY
+  final String endDate; // MM/DD/YYYY
+  final String dose;
+  final String frequency;
+  final String indication;
+  final String specialInstructions;
+  final bool purpose;
+  final bool directions;
+  final bool sideEffects;
+
+  const MedicationForm({
+    required this.name,
+    required this.startDate,
+    required this.endDate,
+    required this.dose,
+    required this.frequency,
+    required this.indication,
+    this.specialInstructions = '',
+    this.purpose = false,
+    this.directions = false,
+    this.sideEffects = false,
+  });
+}
+
+/// "MM/DD/YYYY" -> "YYYY-MM-DD" (what the backend takes); null when not a real date.
+String? isoFromUsDate(String us) {
+  final m = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})$').firstMatch(us.trim());
+  if (m == null) return null;
+  final mo = int.parse(m.group(1)!), d = int.parse(m.group(2)!), y = int.parse(m.group(3)!);
+  final dt = DateTime.utc(y, mo, d);
+  if (dt.year != y || dt.month != mo || dt.day != d) return null;
+  return '${y.toString().padLeft(4, '0')}-${mo.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+}
+
+/// "YYYY-MM-DD…" -> "MM/DD/YYYY"; '' when it is not a date.
+String usFromIsoDate(String iso) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(iso.trim());
+  if (m == null) return '';
+  return '${m.group(2)}/${m.group(3)}/${m.group(1)}';
+}
+
+/// The problem with the form, or null when it can be saved. A new medication
+/// needs every starred field; a change keeps the dates it has when left blank.
+String? medicationFormError(MedicationForm f, MedicationStatusType status, {int? changingId}) {
+  if (status == MedicationStatusType.changed && changingId == null) {
+    return 'Tick the one current medication you are changing.';
+  }
+  final missing = <String>[
+    if (f.name.trim().isEmpty) 'Medication',
+    if (status != MedicationStatusType.changed && f.startDate.trim().isEmpty) 'Start Date',
+    if (status != MedicationStatusType.changed && f.endDate.trim().isEmpty) 'End Date',
+    if (f.dose.trim().isEmpty) 'Dose',
+    if (f.frequency.trim().isEmpty) 'Frequency',
+    if (f.indication.trim().isEmpty) 'Indication',
+  ];
+  if (missing.isNotEmpty) return 'Enter ${missing.join(', ')}.';
+  final start = f.startDate.trim().isEmpty ? null : isoFromUsDate(f.startDate);
+  final end = f.endDate.trim().isEmpty ? null : isoFromUsDate(f.endDate);
+  if (f.startDate.trim().isNotEmpty && start == null) return 'Start Date must be MM/DD/YYYY.';
+  if (f.endDate.trim().isNotEmpty && end == null) return 'End Date must be MM/DD/YYYY.';
+  if (start != null && end != null && end.compareTo(start) < 0) {
+    return 'End Date is before Start Date.';
+  }
+  return null;
+}
+
+/// The request body. Medication Understanding boxes that are ticked are
+/// recorded as reviewed with the patient; unticked ones are left out.
+Map<String, dynamic> medicationBody(MedicationForm f, MedicationStatusType status, {required int ptId}) {
+  const reviewed = 'Reviewed with patient';
+  final start = f.startDate.trim().isEmpty ? null : isoFromUsDate(f.startDate);
+  final end = f.endDate.trim().isEmpty ? null : isoFromUsDate(f.endDate);
+  return {
+    if (status != MedicationStatusType.changed) 'patientId': ptId,
+    if (status != MedicationStatusType.changed)
+      'pocStatus': status == MedicationStatusType.existing ? 'existing' : 'new',
+    'name': f.name.trim(),
+    'dose': f.dose.trim(),
+    'frequency': f.frequency.trim(),
+    'indication': f.indication.trim(),
+    if (start != null) 'startDate': start,
+    if (end != null) 'endDate': end,
+    if (f.specialInstructions.trim().isNotEmpty) 'specialInstructions': f.specialInstructions.trim(),
+    if (f.purpose) 'purpose': reviewed,
+    if (f.directions) 'directionsForUse': reviewed,
+    if (f.sideEffects) 'sideEffects': reviewed,
+  };
+}
+
+/// A new or changed medication with no physician order yet.
+bool medicationNeedsOrder(PocMedicationData m, Set<int> orderedIds) =>
+    (m.pocStatus == 'new' || m.pocStatus == 'changed') && !orderedIds.contains(m.id);
+
+/// The physician order raised for a medication: its type and one-line summary.
+({String type, String summary}) medicationOrder(PocMedicationData m) {
+  final changed = m.pocStatus == 'changed';
+  final what = [m.name, m.dose, m.frequency].where((s) => s.trim().isNotEmpty).join(', ');
+  return (type: changed ? 'medication_change' : 'medication_add', summary: '${changed ? 'Change' : 'Add'} $what');
+}
+
+/// The patient's medications the popup lists on the left (discontinued ones left out).
+List<PocMedicationData> currentMedications(List<PocMedicationData> all) =>
+    [for (final m in all) if (m.status != 'discontinued') m];
