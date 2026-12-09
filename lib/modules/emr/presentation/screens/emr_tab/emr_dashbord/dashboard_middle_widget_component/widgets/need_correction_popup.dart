@@ -307,13 +307,13 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
         body: const [],
         // The list fills the dialog down to its bottom edge.
         expandedBody: Padding(
-          padding: const EdgeInsets.fromLTRB(9, 17, 21, 12),
+          padding: const EdgeInsets.fromLTRB(12, 17, 12, 12),
           child: LayoutBuilder(builder: (context, constraints) {
             final scale = math
                 .min(constraints.maxWidth / 810, constraints.maxHeight / 555)
                 .clamp(.8, 1.35)
                 .toDouble();
-            final gutter = 32 * scale;
+            final gutter = EmrScrollbar.gutter(scale);
             const searchFontSize = 13.0;
             final searchStyle = _label(searchFontSize);
             final textScaler = MediaQuery.textScalerOf(context);
@@ -450,13 +450,9 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
 
                         // Same scrollbar and right gutter as Late /
                         // Today's Documentation.
-                        return RawScrollbar(
+                        return EmrScrollbar(
                           controller: _scrollController,
-                          thumbVisibility: true,
-                          interactive: true,
-                          thickness: 5 * scale,
-                          radius: const Radius.circular(6),
-                          thumbColor: const Color(0xFFD5D5D5),
+                          scale: scale,
                           child: ListView.builder(
                           controller: _scrollController,
                           padding: EdgeInsets.only(right: gutter),

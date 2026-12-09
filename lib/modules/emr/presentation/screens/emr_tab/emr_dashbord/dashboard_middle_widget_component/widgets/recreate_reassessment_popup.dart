@@ -799,15 +799,9 @@ class _VisitTableState extends State<_VisitTable> {
                       )
                     : Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: RawScrollbar(
+                        child: EmrScrollbar(
                           controller: _vertical,
-                          thumbVisibility: true,
-                          interactive: true,
-                          thumbColor: widget.tab == _VisitTab.decisions
-                              ? _blue
-                              : const Color(0xFFD5D5D5),
-                          thickness: 5 * scale,
-                          radius: const Radius.circular(8),
+                          scale: scale,
                           child: ListView.builder(
                             key: PageStorageKey(widget.tab),
                             controller: _vertical,
@@ -834,9 +828,9 @@ class _VisitTableState extends State<_VisitTable> {
             ],
           );
           if (layoutWidth == viewport) return table;
-          return Scrollbar(
+          return EmrScrollbar(
             controller: _horizontal,
-            thumbVisibility: true,
+            scale: scale,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               controller: _horizontal,

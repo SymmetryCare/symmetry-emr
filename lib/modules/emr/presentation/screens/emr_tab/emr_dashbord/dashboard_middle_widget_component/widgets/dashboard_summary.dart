@@ -121,7 +121,7 @@ class _SummaryPopupState extends State<SummaryPopup> {
         expandedBody: widget.kind == SummaryKind.pendingDocumentation ||
                 widget.kind == SummaryKind.lateDocumentation
             ? Padding(
-                padding: const EdgeInsets.fromLTRB(9, 17, 21, 12),
+                padding: const EdgeInsets.fromLTRB(12, 17, 12, 12),
                 child: _content(),
               )
             : null,

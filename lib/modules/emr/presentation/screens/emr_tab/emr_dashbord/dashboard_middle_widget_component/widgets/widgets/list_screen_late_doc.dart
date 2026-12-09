@@ -49,7 +49,7 @@ class _LateList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gutter = 32 * scale;
+    final gutter = EmrScrollbar.gutter(scale);
     return LayoutBuilder(
       builder: (_, constraints) {
         final width = math.max(constraints.maxWidth, 570 * scale);
@@ -76,13 +76,9 @@ class _LateList extends StatelessWidget {
               Expanded(
                 child: rows.isEmpty
                     ? EmrEmptyState(empty, icon: Icons.description_outlined)
-                    : RawScrollbar(
+                    : EmrScrollbar(
                         controller: controller,
-                        thumbVisibility: true,
-                        interactive: true,
-                        thickness: 5 * scale,
-                        radius: const Radius.circular(6),
-                        thumbColor: const Color(0xFFD5D5D5),
+                        scale: scale,
                         child: ListView.builder(
                           controller: controller,
                           padding: EdgeInsets.only(right: gutter),

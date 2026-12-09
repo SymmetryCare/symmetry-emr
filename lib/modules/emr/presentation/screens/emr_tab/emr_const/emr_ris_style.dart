@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+export 'emr_scrollbar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 /// The look of the RIS screens (calendar, patient lists, dashboard cards),

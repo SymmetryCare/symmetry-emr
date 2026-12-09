@@ -167,9 +167,9 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
             Expanded(
               child: tableWidth == constraints.maxWidth
                   ? table
-                  : Scrollbar(
+                  : EmrScrollbar(
                       controller: _horizontal,
-                      thumbVisibility: true,
+                      scale: scale,
                       child: SingleChildScrollView(
                         controller: _horizontal,
                         scrollDirection: Axis.horizontal,
@@ -188,7 +188,7 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
     Map<int?, AssignedPatientData> patients,
     double scale,
   ) {
-    final gutter = 27 * scale;
+    final gutter = EmrScrollbar.gutter(scale);
     return Column(
       children: [
         Padding(
@@ -217,13 +217,9 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
                       : 'No patients waiting for authorization.',
                   icon: Icons.search,
                 )
-              : RawScrollbar(
+              : EmrScrollbar(
                   controller: _scroll,
-                  thumbVisibility: true,
-                  interactive: true,
-                  thumbColor: const Color(0xFFD5D5D5),
-                  radius: const Radius.circular(6),
-                  thickness: 5 * scale,
+                  scale: scale,
                   child: ListView.builder(
                     controller: _scroll,
                     padding: EdgeInsets.only(right: gutter),

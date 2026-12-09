@@ -169,28 +169,16 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
             else
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 500),
-                child: ScrollbarTheme(
-                  data: ScrollbarThemeData(
-                    thumbColor: WidgetStateProperty.all(ColorManager.mediumgrey),
-                    trackColor: WidgetStateProperty.all(const Color(0xFFE5E7EB)),
-                    thickness: WidgetStateProperty.all(6),
-                    radius: const Radius.circular(10),
-                    trackVisibility: WidgetStateProperty.all(true),
-                  ),
-                  child:  Scrollbar(
+                child: EmrScrollbar(
+                  controller: _scrollController,
+                  child: ListView.builder(
                     controller: _scrollController,
-                    thumbVisibility: true,
-                    child:ScrollConfiguration(
-                      behavior: const ScrollBehavior().copyWith(scrollbars: false),
-                      child:  ListView.builder(
-                        controller: _scrollController,
-                        shrinkWrap: true,
-                        itemCount: visits.length,
-                        itemBuilder: (ctx, i) => _VisitRequestRow(
-                          visit: visits[i],
-                          onRefresh: _load,
-                        ),
-                      ),
+                    shrinkWrap: true,
+                    padding: EdgeInsets.only(right: EmrScrollbar.gutter(1)),
+                    itemCount: visits.length,
+                    itemBuilder: (ctx, i) => _VisitRequestRow(
+                      visit: visits[i],
+                      onRefresh: _load,
                     ),
                   ),
                 ),

@@ -196,13 +196,9 @@ class _LateCalendarState extends State<_LateCalendar>
                                   style: _label(10 * scale)))
                           : widget.pending
                               ? visitList
-                              : RawScrollbar(
+                              : EmrScrollbar(
                                   controller: _detailScroll,
-                                  thumbVisibility: true,
-                                  interactive: true,
-                                  thickness: 4 * scale,
-                                  radius: const Radius.circular(6),
-                                  thumbColor: const Color(0xFFD5D5D5),
+                                  scale: scale,
                                   child: visitList,
                                 ),
                     ),
