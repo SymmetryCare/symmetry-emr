@@ -792,9 +792,15 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
                                     fontSize: 12, fontWeight: FontWeight.w600)),
                             const SizedBox(height: 10),
 
-                            Row(children: [
+                            // The cards wrap onto more lines when they don't
+                            // fit beside the button (a bare Wrap in a Row has
+                            // no width limit and overflowed).
+                            Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                               if (_visitData?.clinicians.isNotEmpty == true)
-                                Wrap(
+                                Expanded(
+                                    child: Wrap(
                                   spacing: 8,
                                   runSpacing: 8,
                                   children: _visitData!.clinicians
@@ -810,11 +816,12 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
                                         c.employeeTypeColor),
                                   ))
                                       .toList(),
-                                )
+                                ))
                               else
-                                Text('No clinician assigned!',
-                                    style:AllNoDataAvailable.customTextStyle(context)),
-                              const Spacer(),
+                                Expanded(
+                                    child: Text('No clinician assigned!',
+                                    style:AllNoDataAvailable.customTextStyle(context))),
+                              const SizedBox(width: 12),
                               RequestClinicianButton(
                                 visitId: widget.visitId,
                                 discipline: _visitData?.clinicians.isNotEmpty == true
