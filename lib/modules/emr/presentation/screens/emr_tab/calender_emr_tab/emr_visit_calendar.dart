@@ -165,10 +165,18 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
   }
 
   void _load() {
-    final list = [
+    final unsorted = [
       for (final v in widget.visits)
         if (EmrCalVisit.from(v, withDiscipline: widget.showDiscipline) case final c?) c
-    ]..sort((a, b) => a.start.compareTo(b.start));
+    ];
+    // Stable sort: visits with the same start keep the API's order, so the
+    // "first" visit of a slot is always the same one (List.sort is not stable).
+    final indexed = [for (var i = 0; i < unsorted.length; i++) (i, unsorted[i])]
+      ..sort((a, b) {
+        final byStart = a.$2.start.compareTo(b.$2.start);
+        return byStart != 0 ? byStart : a.$1.compareTo(b.$1);
+      });
+    final list = [for (final e in indexed) e.$2];
     final sig = list.map(_signatureOf).join(';');
     if (sig == _signature) return; // the same visits: nothing to redraw
     _signature = sig;
@@ -363,15 +371,44 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
     final visits = [
       for (final e in events)
         if (e.event != null) e.event!
-    ]..sort((a, b) => a.start.compareTo(b.start));
+    ]..sort((a, b) {
+        // Same start: keep the loaded (API) order, see _load.
+        final byStart = a.start.compareTo(b.start);
+        return byStart != 0 ? byStart : _visits.indexOf(a).compareTo(_visits.indexOf(b));
+      });
     if (visits.isEmpty) return const SizedBox.shrink();
-    final key = '${boundary.width.round()}x${boundary.height.round()}|${visits.map(_signatureOf).join(';')}';
-    return _tileMemo[key] ??= _SlotCard(
-      visits: visits,
-      height: boundary.height,
-      width: boundary.width,
-      onOpen: _open,
-      onOpenSlot: (list) => _showSlotVisits(context, list),
+    // TODO(calendar): temporary - when several visits share a time slot, only
+    // the first (earliest) one is shown and the rest are hidden. Restore the
+    // grouped slot card ("N visits · time" + one row per visit, see
+    // _ManyVisits) by switching back to the commented code below.
+    // final key = '${boundary.width.round()}x${boundary.height.round()}|${visits.map(_signatureOf).join(';')}';
+    // return _tileMemo[key] ??= _SlotCard(
+    //   visits: visits,
+    //   height: boundary.height,
+    //   width: boundary.width,
+    //   onOpen: _open,
+    //   onOpenSlot: (list) => _showSlotVisits(context, list),
+    // );
+    final shownVisits = visits.take(1).toList();
+    // The slot's box runs to the latest end of all its visits; the card covers
+    // only the shown visit's own start-end (at least 15 min), from the top.
+    final first = shownVisits.first;
+    final ownMinutes = first.end.difference(first.start).inMinutes.clamp(15, 24 * 60);
+    final cardHeight = (ownMinutes * _perMinute).clamp(0.0, boundary.height).toDouble();
+    final key = '${boundary.width.round()}x${cardHeight.round()}|${shownVisits.map(_signatureOf).join(';')}';
+    return _tileMemo[key] ??= Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        height: cardHeight,
+        width: boundary.width,
+        child: _SlotCard(
+          visits: shownVisits,
+          height: cardHeight,
+          width: boundary.width,
+          onOpen: _open,
+          onOpenSlot: (list) => _showSlotVisits(context, list),
+        ),
+      ),
     );
   }
 
