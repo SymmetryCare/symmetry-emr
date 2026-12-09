@@ -181,6 +181,9 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
   bool _failed = false;
   List<_ShownAlert> _alerts = const [];
   int _index = 0;
+
+  /// +1 when the shown alert moved forward, -1 back: which way it slides.
+  int _direction = 1;
   VisitAlertKind _kind = VisitAlertKind.patient;
 
   /// Bumped per flip, so a slow load of an earlier dot can't overwrite the
@@ -196,6 +199,7 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
       _loading = true;
       _failed = false;
       _index = 0;
+      _direction = 1;
       _kind = kind;
       _alerts = const [];
     });
@@ -221,6 +225,16 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
 
   void _close() => setState(() => _flipped = false);
 
+  /// Shows alert [i], sliding in from the side it lies on (page indicator
+  /// tap, or Review moving to the next one).
+  void _goTo(int i) {
+    if (i == _index || i < 0 || i >= _alerts.length) return;
+    setState(() {
+      _direction = i > _index ? 1 : -1;
+      _index = i;
+    });
+  }
+
   void _review() {
     if (_alerts.isEmpty) {
       if (!_failed) VisitAlertReviews.setKindDone(_visit.visitId, _kind);
@@ -233,7 +247,7 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
       _index + 1,
     );
     if (next != -1) {
-      setState(() => _index = next);
+      _goTo(next);
       return;
     }
     VisitAlertReviews.setKindDone(_visit.visitId, _kind);
@@ -275,7 +289,10 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
     } else {
       final heading = alert.data.alertHeading.trim();
       final text = alert.data.alertBody.trim();
-      body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      final page = Column(
+          key: ValueKey('alert-page-body-$_index'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
         Row(children: [
           Text(alert.kind.label, style: emrT(14, FontWeight.w700, alert.kind.titleColor)),
           if (_alerts.length > 1) ...[
@@ -300,6 +317,38 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
           overflow: TextOverflow.ellipsis,
           style: emrT(12.5, FontWeight.w400, EmrC.ink2),
         ),
+      ]);
+      body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // Slides sideways between alerts, like scrolling a carousel.
+        ClipRect(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.topLeft,
+              children: [...previous, if (current != null) current],
+            ),
+            transitionBuilder: (child, anim) {
+              final incoming = child.key == page.key;
+              final from = incoming ? _direction.toDouble() : -_direction.toDouble();
+              return SlideTransition(
+                position: Tween(begin: Offset(from, 0), end: Offset.zero).animate(anim),
+                child: child,
+              );
+            },
+            child: page,
+          ),
+        ),
+        if (_alerts.length > 1) ...[
+          const SizedBox(height: 8),
+          AlertPageIndicator(
+            count: _alerts.length,
+            index: _index,
+            color: alert.kind.titleColor,
+            onTap: _goTo,
+          ),
+        ],
       ]);
     }
 
@@ -335,4 +384,50 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
       ]),
     );
   }
+}
+
+/// Dots under the alert when a kind has more than one: the current alert's
+/// dot is a wider pill; tapping a dot slides to that alert.
+class AlertPageIndicator extends StatelessWidget {
+  final int count;
+  final int index;
+  final Color color;
+  final ValueChanged<int> onTap;
+  const AlertPageIndicator({
+    super.key,
+    required this.count,
+    required this.index,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < count; i++)
+          Tooltip(
+            key: ValueKey('alert-page-$i'),
+            message: 'Alert ${i + 1} of $count',
+            child: MouseRegion(
+              cursor: i == index ? MouseCursor.defer : SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTap(i),
+                // Padding gives each small dot a bigger tap area.
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    width: i == index ? 18 : 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: i == index ? color : color.withValues(alpha: 0.28),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]);
 }

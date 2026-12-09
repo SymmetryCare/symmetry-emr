@@ -137,4 +137,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Row'), findsOneWidget);
   });
+
+  testWidgets('several alerts show a page indicator; tapping a dot slides to that alert', (tester) async {
+    final visit = _visit(44, VisitAlerts(patientAlert: true, visitAlert: false, disciplineAlert: false));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VisitAlertFlipCard(
+          visit: visit,
+          loadAlerts: (_) async => [
+            _alert(11, 'patient', 'Call before arrival'),
+            _alert(12, 'patient', 'Do not ring the bell'),
+            _alert(13, 'patient', 'Gate code 1234'),
+          ],
+          front: (context, flip) =>
+              TextButton(onPressed: () => flip(VisitAlertKind.patient), child: const Text('Row')),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Row'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertPageIndicator), findsOneWidget);
+    expect(find.text('Call before arrival'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('alert-page-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gate code 1234'), findsOneWidget);
+    expect(find.text('Call before arrival'), findsNothing);
+    expect(find.text('3 of 3'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('alert-page-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Do not ring the bell'), findsOneWidget);
+    expect(find.text('2 of 3'), findsOneWidget);
+  });
+
+  testWidgets('a single alert shows no page indicator', (tester) async {
+    final visit = _visit(45, VisitAlerts(patientAlert: true, visitAlert: false, disciplineAlert: false));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VisitAlertFlipCard(
+          visit: visit,
+          loadAlerts: (_) async => [_alert(21, 'patient', 'Call before arrival')],
+          front: (context, flip) =>
+              TextButton(onPressed: () => flip(VisitAlertKind.patient), child: const Text('Row')),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Row'));
+    await tester.pumpAndSettle();
+    expect(find.text('Call before arrival'), findsOneWidget);
+    expect(find.byType(AlertPageIndicator), findsNothing);
+  });
 }
