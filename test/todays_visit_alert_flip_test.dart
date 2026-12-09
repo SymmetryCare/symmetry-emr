@@ -188,4 +188,39 @@ void main() {
     expect(find.text('Call before arrival'), findsOneWidget);
     expect(find.byType(AlertPageIndicator), findsNothing);
   });
+
+  testWidgets('swiping left and right moves between alerts', (tester) async {
+    final visit = _visit(46, VisitAlerts(patientAlert: true, visitAlert: false, disciplineAlert: false));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VisitAlertFlipCard(
+          visit: visit,
+          loadAlerts: (_) async => [
+            _alert(31, 'patient', 'Call before arrival'),
+            _alert(32, 'patient', 'Do not ring the bell'),
+          ],
+          front: (context, flip) =>
+              TextButton(onPressed: () => flip(VisitAlertKind.patient), child: const Text('Row')),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Row'));
+    await tester.pumpAndSettle();
+    final swipe = find.byKey(const ValueKey('alert-swipe'));
+
+    await tester.drag(swipe, const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Do not ring the bell'), findsOneWidget);
+    expect(find.text('2 of 2'), findsOneWidget);
+
+    // Already on the last one: another left swipe stays put.
+    await tester.drag(swipe, const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('2 of 2'), findsOneWidget);
+
+    await tester.drag(swipe, const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Call before arrival'), findsOneWidget);
+    expect(find.text('1 of 2'), findsOneWidget);
+  });
 }

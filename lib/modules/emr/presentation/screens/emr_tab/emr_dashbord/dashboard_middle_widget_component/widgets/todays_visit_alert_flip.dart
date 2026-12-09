@@ -184,6 +184,9 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
 
   /// +1 when the shown alert moved forward, -1 back: which way it slides.
   int _direction = 1;
+
+  /// Horizontal distance dragged so far in the current swipe.
+  double _dragDx = 0;
   VisitAlertKind _kind = VisitAlertKind.patient;
 
   /// Bumped per flip, so a slow load of an earlier dot can't overwrite the
@@ -233,6 +236,19 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
       _direction = i > _index ? 1 : -1;
       _index = i;
     });
+  }
+
+  /// Swipe left = next alert, right = previous. A short fast flick or a
+  /// longer slow drag both count.
+  void _onSwipeEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    final dx = _dragDx;
+    _dragDx = 0;
+    if (v < -250 || dx < -40) {
+      _goTo(_index + 1);
+    } else if (v > 250 || dx > 40) {
+      _goTo(_index - 1);
+    }
   }
 
   void _review() {
@@ -319,8 +335,15 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
         ),
       ]);
       body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Slides sideways between alerts, like scrolling a carousel.
-        ClipRect(
+        // Slides sideways between alerts, like scrolling a carousel; swipe
+        // (touch or mouse drag) to move between them.
+        GestureDetector(
+          key: const ValueKey('alert-swipe'),
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragStart: _alerts.length > 1 ? (_) => _dragDx = 0 : null,
+          onHorizontalDragUpdate: _alerts.length > 1 ? (d) => _dragDx += d.primaryDelta ?? 0 : null,
+          onHorizontalDragEnd: _alerts.length > 1 ? _onSwipeEnd : null,
+          child: ClipRect(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 280),
             switchInCurve: Curves.easeOutCubic,
@@ -339,6 +362,7 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
             },
             child: page,
           ),
+        ),
         ),
         if (_alerts.length > 1) ...[
           const SizedBox(height: 8),
