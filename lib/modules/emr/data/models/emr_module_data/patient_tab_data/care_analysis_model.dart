@@ -1,5 +1,6 @@
 // Care Analysis response model. Every grouper/model-derived field is nullable:
 // null means "not computed" and must be shown as unavailable, never guessed.
+// Blocks listed in `estimated` hold rule-based estimates and are labelled so.
 
 String? _s(dynamic v) => v?.toString();
 int? _i(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
@@ -24,6 +25,11 @@ class CareAnalysisData {
   final List<CareOutcomeRow>? duringEpisode;
   final List<CareFrequencyPeriod>? frequencyGuidance;
   final List<String> notComputed;
+  final List<String> estimated;
+
+  /// True when [block] ('pdgm', 'vbp', 'adlImprovement', 'predictedOutcomes',
+  /// 'frequencyGuidance', 'other.timelyInitiationOfCare') is a rule-based estimate.
+  bool isEstimated(String block) => estimated.contains(block);
 
   CareAnalysisData({
     required this.status,
@@ -39,6 +45,7 @@ class CareAnalysisData {
     this.duringEpisode,
     this.frequencyGuidance,
     this.notComputed = const [],
+    this.estimated = const [],
   });
 
   factory CareAnalysisData.fromJson(Map<String, dynamic> j) {
@@ -69,6 +76,9 @@ class CareAnalysisData {
           .toList(),
       notComputed: (j['notComputed'] is List)
           ? (j['notComputed'] as List).map((e) => '$e').toList()
+          : const [],
+      estimated: (j['estimated'] is List)
+          ? (j['estimated'] as List).map((e) => '$e').toList()
           : const [],
     );
   }

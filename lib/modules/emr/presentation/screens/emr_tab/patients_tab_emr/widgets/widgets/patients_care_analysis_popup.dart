@@ -5,7 +5,8 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 
 /// Care Analysis popup opened from the "Care Analysis" button in the
 /// EMR -> Patients -> patient details header. Data comes from
-/// GET /care-analysis/patient/:patientId; null values show as unavailable.
+/// GET /care-analysis/patient/:patientId; null values show as unavailable and
+/// rule-based values carry an "Estimated" tag.
 class PatientsCareAnalysisPopup extends StatefulWidget {
   final int patientId;
   final int? episodeId;
@@ -83,6 +84,22 @@ class _PatientsCareAnalysisPopupState extends State<PatientsCareAnalysisPopup> {
                                   fontSize: 11, color: _CaColors.text),
                             ),
                           ),
+                        if (data.estimated.isNotEmpty)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 14),
+                            child: Row(
+                              children: [
+                                _EstimatedTag(),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Calculated with rule-based PDGM and outcome estimates from the diagnoses and OASIS answers, not the CMS grouper. Use for planning, not billing.',
+                                    style: TextStyle(fontSize: 11, color: _CaColors.text),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: SizedBox(
@@ -114,6 +131,33 @@ class _CaColors {
   static const Color medium = Color(0xFFFFD166);
   static const Color low = Color(0xFFF26B6B);
   static const Color divider = Color(0xFFD6D6D6);
+  static const Color estimated = Color(0xFFB26A00);
+  static const Color estimatedBg = Color(0xFFFFF3E0);
+}
+
+/// Small "Estimated" chip for rule-based values.
+class _EstimatedTag extends StatelessWidget {
+  const _EstimatedTag();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: _CaColors.estimatedBg,
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: _CaColors.estimated.withValues(alpha: 0.5)),
+      ),
+      child: const Text(
+        'Estimated',
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          color: _CaColors.estimated,
+        ),
+      ),
+    );
+  }
 }
 
 class _TitleBar extends StatelessWidget {
@@ -219,7 +263,7 @@ class _LeftPanel extends StatelessWidget {
       'HHRG - ${p.hhrg ?? _na}',
       'LUPA - $lupa',
       source,
-      'MMTA - ${p.clinicalGroupLabel ?? _na}',
+      'Clinical Group - ${p.clinicalGroupLabel ?? _na}',
       'Functional Impairment - ${_cap(p.functionalImpairment)}',
       'Comorbidity Adj - ${_cap(p.comorbidityAdjustment)}',
     ];
@@ -233,7 +277,7 @@ class _LeftPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionLabel('PGDM Details:'),
+        _SectionLabel('PDGM Details:', estimated: data.isEstimated('pdgm')),
         const SizedBox(height: 14),
         if (periods == null || periods.isEmpty)
           const _DetailText('Not available', indent: true)
@@ -245,16 +289,19 @@ class _LeftPanel extends StatelessWidget {
             const SizedBox(height: 14),
           ],
         const SizedBox(height: 2),
-        const _SectionLabel('VBP Details:'),
+        _SectionLabel('VBP Details:', estimated: data.isEstimated('vbp')),
         const SizedBox(height: 10),
         if (!data.hasVbp)
           const _DetailText('Not available', indent: true)
         else ...[
-          _DetailText('DFS Actual - ${_num(data.dfsActual)}', indent: true),
+          _DetailText(
+              'DFS ${data.isEstimated('vbp') ? 'Projected' : 'Actual'} - ${_num(data.dfsActual)}',
+              indent: true),
           _DetailText('DFS Expected - ${_num(data.dfsExpected)}', indent: true),
         ],
         const SizedBox(height: 16),
-        const _SectionLabel('Other:'),
+        _SectionLabel('Other:',
+            estimated: data.isEstimated('other.timelyInitiationOfCare')),
         const SizedBox(height: 10),
         _DetailText(
           data.tioc == null
@@ -280,7 +327,9 @@ class _AdlSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionLabel('Predicted ADL Improvement'),
+        _SectionLabel('Predicted ADL Improvement',
+            estimated: data.adlImprovement != null &&
+                data.isEstimated('adlImprovement')),
         const SizedBox(height: 10),
         if (rows == null || rows.isEmpty)
           const _DetailText('Not available')
@@ -296,7 +345,7 @@ class _AdlSection extends StatelessWidget {
               for (final r in rows)
                 [
                   _TextCell('${r.oasisItem} ${r.label}'.trim()),
-                  _TextCell(r.startingScore?.toString() ?? _na,
+                  _TextCell(r.startingScore?.toString() ?? 'NA',
                       center: true, bold: true),
                   _LevelCell(_cap(r.probability)),
                 ],
@@ -335,7 +384,8 @@ class _OutcomesSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionLabel('Predicted Outcomes'),
+        _SectionLabel('Predicted Outcomes',
+            estimated: data.isEstimated('predictedOutcomes')),
         const SizedBox(height: 10),
         if (!hasEnd && !hasDuring)
           const _DetailText('Not available')
@@ -370,7 +420,8 @@ class _FrequencySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionLabel('Frequency Guidance'),
+        _SectionLabel('Frequency Guidance',
+            estimated: data.isEstimated('frequencyGuidance')),
         const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.only(left: 9),
@@ -420,6 +471,8 @@ class _FrequencyTable extends StatelessWidget {
         return const _ChecksCell(1);
       case 'high':
         return const _ChecksCell(2);
+      case 'none':
+        return const _TextCell('Not likely', center: true);
       default:
         return const _TextCell(_na, center: true, bold: true);
     }
@@ -632,17 +685,25 @@ class _ChecksCell extends StatelessWidget {
 // ── Text helpers ─────────────────────────────────────────────────────────────
 class _SectionLabel extends StatelessWidget {
   final String text;
-  const _SectionLabel(this.text);
+  final bool estimated;
+  const _SectionLabel(this.text, {this.estimated = false});
 
   @override
   Widget build(BuildContext context) {
-    return Text(
+    final label = Text(
       text,
       style: const TextStyle(
         fontSize: 11.5,
         fontWeight: FontWeight.w700,
         color: _CaColors.label,
       ),
+    );
+    if (!estimated) return label;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [label, const _EstimatedTag()],
     );
   }
 }
