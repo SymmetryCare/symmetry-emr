@@ -96,9 +96,8 @@ class _LateList extends StatelessWidget {
                                 final date = _text(visit.from == null
                                     ? ''
                                     : _dateFormat.format(visit.from!));
-                                // The patient cell opens the chart; the %
-                                // ring opens the form; the rest flips to
-                                // the note when there is one.
+                                // The patient cell opens the chart; the
+                                // rest of the row opens the visit note.
                                 final patient = EmrPatientLink(
                                   onTap: onOpenPatient == null
                                       ? null
@@ -130,11 +129,14 @@ class _LateList extends StatelessWidget {
                                     ),
                                   ]),
                                 );
-                                return EmrNoteFlip(
-                                  note: visit.visitNote,
-                                  scale: scale,
-                                  minHeight: 89 * scale,
-                                  noteRowsOnly: true,
+                                // Was: EmrNoteFlip (row flipped to its
+                                // note). Removed 12/09: red = needed for
+                                // billing, the note added nothing.
+                                return EmrDocRow(
+                                  highlighted: visit.visitNote.isNotEmpty,
+                                  onTap: onOpenForm == null
+                                      ? null
+                                      : () => onOpenForm!(visit),
                                   child: tile,
                                 );
                               },

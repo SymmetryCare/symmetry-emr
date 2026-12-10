@@ -63,6 +63,7 @@ void main() {
 
     final requestedDates = <String>[];
     final openedPatients = <int>[];
+    final openedForms = <int>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SizedBox(
@@ -70,6 +71,7 @@ void main() {
           height: 555,
           child: LateDocumentationView.pending(
             onOpenPatient: (v) => openedPatients.add(v.patientId),
+            onOpenForm: (v) => openedForms.add(v.visitId),
             visits: [
               visit(1, 'Patient One', '2026-11-05', 'Start of Care'),
               visit(2, 'Patient Two', '2026-10-16', 'Skilled Nursing'),
@@ -97,13 +99,15 @@ void main() {
     expect(find.text('Recorded diagnosis'), findsOneWidget);
     expect(find.text('37%'), findsOneWidget);
     expect(find.byTooltip('Completion unavailable'), findsOneWidget);
-    // The patient cell opens the chart. With no note (none from the
-    // backend yet) the rest of the row does nothing.
+    // The patient cell opens the chart; the rest of the row opens the
+    // visit note (no flip).
     await tester.tap(find.text('Patient One'));
     await tester.pumpAndSettle();
     expect(openedPatients, [1]);
+    expect(openedForms, isEmpty);
     await tester.tap(find.text('Start of Care'));
     await tester.pumpAndSettle();
+    expect(openedForms, [1]);
     expect(find.text('Note :'), findsNothing);
     expect(find.text('Patient One'), findsOneWidget);
 

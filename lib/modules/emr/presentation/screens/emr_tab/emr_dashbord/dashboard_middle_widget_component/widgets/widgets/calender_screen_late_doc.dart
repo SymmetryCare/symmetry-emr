@@ -470,7 +470,7 @@ class _LateCalendarState extends State<_LateCalendar>
               ),
               SizedBox(width: 7 * scale),
               // The photo and the name open the patient's chart; the rest
-              // of the tile flips to the note.
+              // of the tile opens the visit note.
               EmrPatientLink(
                 onTap: openPatient,
                 child: _LateAvatar(
@@ -501,13 +501,13 @@ class _LateCalendarState extends State<_LateCalendar>
             ],
           ),
         );
-        // The patient opens the chart, the % ring opens the form, and the
-        // rest of a tile with a note flips to it.
-        final content = EmrNoteFlip(
-          note: visit.visitNote,
-          scale: scale,
-          minHeight: 48 * scale,
-          noteRowsOnly: true,
+        // The patient opens the chart; anywhere else opens the visit note.
+        // Was: EmrNoteFlip (tile flipped to its note), removed 12/09.
+        final content = EmrDocRow(
+          highlighted: visit.visitNote.isNotEmpty,
+          onTap: widget.onOpenForm == null
+              ? null
+              : () => widget.onOpenForm!(visit),
           child: tile,
         );
         return due == null ? content : Tooltip(message: due, child: content);
