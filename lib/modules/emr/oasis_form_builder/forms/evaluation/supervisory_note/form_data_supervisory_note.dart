@@ -7,23 +7,15 @@ class FormDataSupervisoryNote {
 
   //TODO NO ID FOUND IN API
   static Map<String,dynamic> supervision = {
-    "template_name": "Supervisory Note",
+    // Same as the title, so the form shows one heading (Figma).
+    "template_name": "Skilled Nursing Supervisory Visit",
     "cols": 1,
     "title": "Skilled Nursing Supervisory Visit",
     "formId": 76,
     "subFormId": 1146,
     'questions': [
-      {
-        "question_type_id": 0761146001, //571065001,
-        "dynamic_type": true,
-        "type": "CHECKBOX",
-        "question_type": "COMPREHENSIVE",
-        "options": generateOptions(
-          [
-            "This page is not applicable",
-          ],
-        ),
-      },
+      // No "This page is not applicable" box: this is a standalone note, and
+      // the Figma (Skilled Nursing Supervisory Visit) has none.
       {
         "question_type_id": 0761146002, //571065002,
         "dynamic_type": false,
@@ -36,22 +28,10 @@ class FormDataSupervisoryNote {
             "options_alignment": "HORIZONTAL",
             "scroll_axis": "HORIZONTAL",
             "title": "Supervisory visit for:",
-            // PTA and COTA added after LVN/HHA so existing option indexes
-            // (LVN 0, HHA 1) keep their meaning.
+            // A nurse supervises an LVN or a home health aide (Figma). The PT,
+            // OT and ST supervisory notes list their own assistants.
             "options": generateOptions(
-              ['LVN', 'HHA', 'PTA', 'COTA'],
-            ),
-          },
-          // Name of the assistant, right under "Supervisory visit for" as in
-          // the Figma. Keeps question_id 13 so saved answers still match.
-          {
-            'question_id': 13,
-            "type": "TEXTFIELD",
-            "options_alignment": "HORIZONTAL",
-            "scroll_axis": "HORIZONTAL",
-            "title": "Name:",
-            "options": generateOptions(
-              [''],
+              ['LVN', 'HHA'],
             ),
           },
           {
@@ -153,6 +133,20 @@ class FormDataSupervisoryNote {
             "scroll_axis": "HORIZONTAL",
             "title":
             "Indicate details of any follow up actions and additional instructions given to caregiver as applicable",
+            "options": generateOptions(
+              [''],
+            ),
+          },
+          // Must stay last: the shared layout (Question140436002) draws the
+          // rows by position and puts row 12, Name, in the right-hand column
+          // beside "Supervisory visit for", as in the Figma. Moving it shifts
+          // every row into the wrong widget.
+          {
+            'question_id': 13,
+            "type": "TEXTFIELD",
+            "options_alignment": "HORIZONTAL",
+            "scroll_axis": "HORIZONTAL",
+            "title": "Name:",
             "options": generateOptions(
               [''],
             ),
