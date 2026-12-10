@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_emergency_contact_popup.dart';
@@ -16,11 +17,13 @@ import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider
 import 'package:symmetry_emr/modules/emr/providers/emr_provider/emr_patient_provider.dart';
 import 'package:symmetry_emr/app/resources/theme_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/intake/all_intake_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_header_data.dart';
 
 class PatientConstantHeader extends StatelessWidget {
   final EMRSelectedPatient patient;
   final PatientReferralHeaderData? headerData;
+  final PatientDemographicsRequest demographicsRequest;
   final bool hasGroup;
 
   /// Reloads the header (e.g. after the rehospitalization checklist is saved).
@@ -29,6 +32,7 @@ class PatientConstantHeader extends StatelessWidget {
   const PatientConstantHeader({
     required this.patient,
     required this.headerData,
+    required this.demographicsRequest,
     this.hasGroup = false,
     this.onHeaderChanged,
     super.key,
@@ -165,7 +169,8 @@ class PatientConstantHeader extends StatelessWidget {
                     children: [
                       const SizedBox(height: AppSize.s10),
                       _HoverableAvatar(
-                        patient: patient,
+                        key: ValueKey(patient.patientId),
+                        demographicsRequest: demographicsRequest,
                         imgUrl: header?.imgUrl ?? '',
                       ),
                       const SizedBox(height: AppSize.s8),
@@ -503,9 +508,13 @@ Widget _imageButtonSVG(
 
 // ── Hoverable avatar ──────────────────────────────────────────────────────────
 class _HoverableAvatar extends StatefulWidget {
-  final EMRSelectedPatient patient;
+  final PatientDemographicsRequest demographicsRequest;
   final String imgUrl;
-  const _HoverableAvatar({required this.patient, required this.imgUrl});
+  const _HoverableAvatar({
+    super.key,
+    required this.demographicsRequest,
+    required this.imgUrl,
+  });
 
   @override
   State<_HoverableAvatar> createState() => _HoverableAvatarState();
@@ -515,29 +524,47 @@ class _HoverableAvatarState extends State<_HoverableAvatar> {
   OverlayEntry? _overlay;
   final LayerLink _layerLink = LayerLink();
 
+  List<String> _popupValues(Map data) {
+    String field(String section, String key) {
+      final item = data[section];
+      return item is Map ? item[key]?.toString().trim() ?? '' : '';
+    }
+
+    final address = [
+      field('street', 'demo_street'),
+      field('suite', 'demo_suite'),
+      field('city', 'demo_city'),
+      field('state', 'demo_state'),
+      field('zipcode', 'demo_zipcode'),
+    ].where((part) => part.isNotEmpty).join(', ');
+    final dob = DateTime.tryParse(data['demo_dob']?.toString().trim() ?? '');
+    return [
+      address,
+      field('primary_phone', 'demo_primary_phone'),
+      dob == null ? '' : DateFormat('MM/dd/yyyy').format(dob),
+      field('gender', 'gender'),
+      field('zone', 'officeId'),
+      field('spokenLanguage', 'languageSpoken'),
+    ].map((value) => value.isEmpty ? '—' : value).toList();
+  }
+
   void _showOverlay() {
-    final patient = widget.patient;
-
     const labels = [
-      "MRN", "Episode", "Physician", "Diagnosis",
-      "Insurance", "Authorization", "Status"
+      'Address',
+      'Phone',
+      'DOB',
+      'Gender',
+      'Office',
+      'Preferred Language',
     ];
-
-    final values = [
-      patient.mrn,
-      patient.episode,
-      patient.physician,
-      patient.diagnosis,
-      patient.insurance,
-      patient.authorization,
-      patient.status,
-    ];
+    final request = widget.demographicsRequest;
 
     _overlay = OverlayEntry(
       builder: (_) => Positioned(
         width: 280,
         child: CompositedTransformFollower(
           link: _layerLink,
+          showWhenUnlinked: false,
           offset: const Offset(80, 110),
           child: Material(
             color: Colors.transparent,
@@ -576,19 +603,58 @@ class _HoverableAvatarState extends State<_HoverableAvatar> {
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: values
-                              .map((v) => Padding(
-                            padding: const EdgeInsets.only(bottom: 5),
-                            child: Text(v,
+                        child: ValueListenableBuilder(
+                          valueListenable: request,
+                          builder: (_, snapshot, __) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return const Align(
+                                alignment: Alignment.centerLeft,
+                                child: SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    semanticsLabel: 'Loading patient details',
+                                  ),
+                                ),
+                              );
+                            }
+
+                            final data = snapshot.data?.data;
+                            final status = snapshot.data?.statusCode;
+                            if ((status != 200 && status != 201) ||
+                                data is! Map ||
+                                (data['fk_pt_id'] != null &&
+                                    data['fk_pt_id'].toString() !=
+                                        request.patientId.toString())) {
+                              return Text(
+                                'Could not load patient details',
                                 style: TextStyle(
-                                    fontSize: FontSize.s11,
-                                    fontWeight: FontWeight.w600,
-                                    color: ColorManager.darkgrey),
-                                overflow: TextOverflow.ellipsis),
-                          ))
-                              .toList(),
+                                  fontSize: FontSize.s11,
+                                  color: ColorManager.darkgrey,
+                                ),
+                              );
+                            }
+
+                            final fields = _popupValues(data);
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: fields.map((value) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 5),
+                                  child: Text(
+                                    value,
+                                    style: TextStyle(
+                                      fontSize: FontSize.s11,
+                                      fontWeight: FontWeight.w600,
+                                      color: ColorManager.darkgrey,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }).toList(),
+                            );
+                          },
                         ),
                       ),
                     ],

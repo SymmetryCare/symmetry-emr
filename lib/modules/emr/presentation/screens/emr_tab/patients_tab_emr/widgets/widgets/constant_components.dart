@@ -70,13 +70,46 @@ class QaBadgeEMR extends StatelessWidget {
 // ── Delete Button ─────────────────────────────────────────────────────────────
 class DeleteButtonEMR extends StatelessWidget {
   final VoidCallback? onTap;
-  const DeleteButtonEMR({super.key, this.onTap});
+  final Color? color;
+  const DeleteButtonEMR({super.key, this.onTap, this.color});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Icon(Icons.delete_outline, size: AppSize.s16, color: ColorManager.redDark),
+      child: Icon(Icons.delete_outline,
+          size: AppSize.s18, color: color ?? ColorManager.redDark),
+    );
+  }
+}
+
+class NoteRowContentEMR extends StatelessWidget {
+  final EdgeInsets padding;
+  final Widget child;
+  final DeleteButtonEMR? deleteButton;
+  final double deleteRightInset;
+
+  const NoteRowContentEMR({
+    super.key,
+    required this.padding,
+    required this.child,
+    this.deleteButton,
+    this.deleteRightInset = AppPadding.p28,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Padding(padding: padding, child: child),
+        if (deleteButton case final button?)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: deleteRightInset,
+            child: Center(child: button),
+          ),
+      ],
     );
   }
 }

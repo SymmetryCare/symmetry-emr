@@ -137,7 +137,10 @@ class _NursingNoteRow extends StatelessWidget {
             ),
           ],
         ),
-        Padding(
+        NoteRowContentEMR(
+          deleteButton: !_isCompleted
+              ? DeleteButtonEMR(onTap: () {})
+              : null,
           padding: const EdgeInsets.symmetric(
               vertical: AppPadding.p8, horizontal: AppPadding.p60),
           child: Row(
@@ -215,15 +218,7 @@ class _NursingNoteRow extends StatelessWidget {
                 ),
               ),
 
-              // Delete (pending only)
-              if (!_isCompleted)
-                GestureDetector(
-                  onTap: () {},
-                  child: Icon(Icons.delete_outline,
-                      size: AppSize.s16, color: ColorManager.redDark),
-                )
-              else
-                const SizedBox(width: AppSize.s28),
+              SizedBox(width: !_isCompleted ? AppSize.s16 : AppSize.s28),
             ],
           ),
         ),

@@ -152,7 +152,8 @@ class _OccupationalTherapyNoteRow extends StatelessWidget {
         const SizedBox(height: AppSize.s4),
 
         // Main content row
-        Padding(
+        NoteRowContentEMR(
+          deleteButton: _isCompleted ? null : const DeleteButtonEMR(),
           padding: const EdgeInsets.symmetric(
               vertical: AppPadding.p8, horizontal: AppPadding.p60),
           child: Row(
@@ -230,8 +231,7 @@ class _OccupationalTherapyNoteRow extends StatelessWidget {
                 ),
               ),
 
-              // Delete (pending only)
-              if (!_isCompleted) const DeleteButtonEMR(),
+              if (!_isCompleted) const SizedBox(width: AppSize.s16),
             ],
           ),
         ),

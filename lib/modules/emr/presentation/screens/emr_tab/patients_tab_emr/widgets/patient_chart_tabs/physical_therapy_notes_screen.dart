@@ -146,14 +146,16 @@ class _PhysicalTherapyNoteRow extends StatelessWidget {
                 status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
               )
             else if (!_isCompleted)
-              const DeleteButtonEMR(),
+              const SizedBox(width: AppSize.s16),
           ],
         ),
 
         const SizedBox(height: AppSize.s4),
 
         // Main content row
-        Padding(
+        NoteRowContentEMR(
+          deleteRightInset: AppPadding.p18 + AppSize.s8 + AppSize.s16,
+          deleteButton: _isCompleted ? null : const DeleteButtonEMR(),
           padding: const EdgeInsets.symmetric(
               vertical: AppPadding.p8, horizontal: AppPadding.p60),
           child: Row(

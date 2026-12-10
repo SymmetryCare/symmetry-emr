@@ -163,23 +163,33 @@ class _EpisodeChartDropdownState extends State<EpisodeChartDropdown> {
 String _dateKey(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-// Zone colors for episode-date-range based highlighting.
-// A "60-day episode" is split into two 30-day halves:
-//   1st 30 days: episodeFrom -> mid30DayDate   (light green)
-//   2nd 30 days: mid30DayDate -> episodeTo     (light red)
-// Anything outside [episodeFrom, episodeTo] is neutral grey.
-const _kColorBeforeEpisode = Color(0xFFF5F5F5); // before episodeFrom
-const _kColorFirst30 = Color(0xFFEDF7ED);       // episodeFrom -> mid30DayDate (light green)
-const _kColorSecond30 = Color(0xFFFCECEC);      // mid30DayDate -> episodeTo (light red)
-const _kColorAfterEpisode = Color(0xFFECECEC);  // after episodeTo (distinct grey)
-const _kColorOutOfRange = Color(0xFFF9F9F9);    // no episode data at all / fallback
+const _calendarBlue = Color(0xFF008ABD);
+const _calendarCheck = Color(0xFF008000);
+const _episodeStartColor = Color(0xFFE7F3E7);
+const _first30Color = Color(0xFFFFF3F2);
+const _second30Color = Color(0xFFFFF6E6);
+const _recertColor = Color(0xFFF9EDFF);
+const _calendarDisciplineColors = {
+  'PT': Color(0xFFF33A94),
+  'PTA': Color(0xFFF33A94),
+  'OT': Color(0xFFF58817),
+  'ST': Color(0xFF3C78BA),
+};
+const _calendarWeekdayHeight = 28.0;
+const _calendarCellHeight = 80.0;
+const _calendarRowGap = 6.0;
+const _calendarColumnGap = 3.0;
+// Matches the episode-end fallback used by the dashboard's recert window.
+const _recertWindowLeadDays = 4;
 
 // ─── CalEvent model ───────────────────────────────────────────────────────────
 class CalEvent {
   final String label;
   final Color color;
   final bool hasCheck;
-  CalEvent(this.label, this.color, {this.hasCheck = false});
+  final bool isMilestone;
+  const CalEvent(this.label, this.color,
+      {this.hasCheck = false, this.isMilestone = false});
 }
 
 // ─── Episode range model ──────────────────────────────────────────────────────
@@ -357,31 +367,36 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     final epFromKey = epFrom.substring(0, 10); // YYYY-MM-DD
     result.putIfAbsent(epFromKey, () => []);
     result[epFromKey]!
-        .insert(0, CalEvent('Episode Starts',  ColorManager.blueprime));
+        .insert(0, const CalEvent('Episode Starts', _calendarBlue,
+            isMilestone: true));
 
     // 2nd 30 day start marker
     final mid = schedule.episode.mid30DayDate;
     final midKey = mid.substring(0, 10);
     result.putIfAbsent(midKey, () => []);
     result[midKey]!
-        .insert(0, CalEvent('Start of 2nd 30 days', ColorManager.blueprime));
+        .insert(0, const CalEvent('Start of 2nd 30 days', _calendarBlue,
+            isMilestone: true));
 
     // Episode end marker
     final epTo = schedule.episode.episodeTo;
     final epToKey = epTo.substring(0, 10);
     result.putIfAbsent(epToKey, () => []);
     result[epToKey]!
-        .insert(0, CalEvent('Episode Ends', const Color(0xFFC62828)));
+        .insert(0, const CalEvent('Episode Ends', _calendarBlue,
+            isMilestone: true));
 
     // Visits
     for (final visit in schedule.visits) {
       final key = visit.visitDate.substring(0, 10);
+      final discipline = visit.discipline;
       result.putIfAbsent(key, () => []);
       result[key]!.add(
         CalEvent(
-          '${visit.discipline.abbreviation} ${visit.visitTypeName}',
-          Color(int.parse(
-              visit.discipline.color.replaceFirst('#', '0xFF'))),
+          '${discipline.abbreviation} ${visit.visitTypeName}',
+          _calendarDisciplineColors[discipline.abbreviation.toUpperCase()] ??
+              Color(int.parse(discipline.color.replaceFirst('#', '0xFF'))),
+          hasCheck: visit.status.toLowerCase() == 'completed',
         ),
       );
     }
@@ -437,10 +452,10 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     // relying on CrossAxisAlignment.stretch against an unbounded parent.
     final gridRows = _MultiMonthGrid.rowCountFor(_baseMonth, _monthsCount);
     const double calendarHeaderH = 44;
-    const double weekdayHeaderH = 28;
-    const double cellH = 95;
-    final double calendarBlockHeight =
-        calendarHeaderH + weekdayHeaderH + gridRows * cellH;
+    final double calendarBlockHeight = calendarHeaderH +
+        _calendarWeekdayHeight +
+        gridRows * _calendarCellHeight +
+        (gridRows - 1) * _calendarRowGap;
 
     return ColoredBox(
       color: Colors.white,
@@ -739,32 +754,18 @@ class _MultiMonthGrid extends StatelessWidget {
     return !d.isBefore(m1) && !d.isAfter(mEnd);
   }
 
-  // ── Zone color based on the SELECTED episode's actual date range ───────────
-  // 4 zones: before start (grey) / 1st 30 (green) / 2nd 30 (red) / after end
-  // (grey #2). "After end" also covers everything up through the grid's
-  // extended tail — i.e. months belonging to later episodes stay neutral
-  // grey here, since only the selected episode is highlighted.
-  Color _zoneColor(DateTime date) {
-    if (selectedRange == null) {
-      return _kColorOutOfRange;
-    }
-    final d = DateTime(date.year, date.month, date.day);
-    final from = DateTime(
-        selectedRange!.from.year, selectedRange!.from.month, selectedRange!.from.day);
-    final to = DateTime(
-        selectedRange!.to.year, selectedRange!.to.month, selectedRange!.to.day);
-
-    // Before episode starts
-    if (d.isBefore(from)) return _kColorBeforeEpisode;
-
-    // After episode ends (includes the extended tail reaching later episodes)
-    if (d.isAfter(to)) return _kColorAfterEpisode;
-
-    // Within episode range: split at mid30Date
-    final mid = DateTime(
-        selectedRange!.mid.year, selectedRange!.mid.month, selectedRange!.mid.day);
-    if (d.isBefore(mid)) return _kColorFirst30;
-    return _kColorSecond30;
+  Color _zoneColor(DateTime date, DateTime? recertStart) {
+    final range = selectedRange;
+    if (range == null) return Colors.white;
+    final from = DateUtils.dateOnly(range.from);
+    final mid = DateUtils.dateOnly(range.mid);
+    final to = DateUtils.dateOnly(range.to);
+    if (date.isBefore(from) || date.isAfter(to)) return Colors.white;
+    if (recertStart != null && !date.isBefore(recertStart)) return _recertColor;
+    if (!date.isBefore(mid)) return _second30Color;
+    final openingMonday =
+        DateTime(from.year, from.month, from.day + 8 - from.weekday);
+    return date.isBefore(openingMonday) ? _episodeStartColor : _first30Color;
   }
 
   @override
@@ -772,89 +773,83 @@ class _MultiMonthGrid extends StatelessWidget {
     final today = DateTime.now();
     final days = _buildDays();
     final rows = days.length ~/ 7;
+    final range = selectedRange;
+    final recertStart = range == null
+        ? null
+        : DateTime(
+            range.to.year, range.to.month, range.to.day - _recertWindowLeadDays);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 15),
+      padding: const EdgeInsets.symmetric(horizontal: 7),
       child: Column(
         children: [
-          // Weekday header
-          Container(
-            color: Colors.white,
+          SizedBox(
+            height: _calendarWeekdayHeight,
             child: Row(
-              children: _dow
-                  .map((d) => Expanded(
-                child: Container(
-                  height: 28,
-                  alignment: Alignment.center,
-                  child: Text(
-                    d,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF888888),
-                      fontWeight: FontWeight.w500,
+              children: [
+                for (var col = 0; col < _dow.length; col++) ...[
+                  if (col > 0) const SizedBox(width: _calendarColumnGap),
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        _dow[col],
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF888888),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ))
-                  .toList(),
+                ],
+              ],
             ),
           ),
-          // Grid
-          Builder(builder: (ctx) {
-            const cellH = 95.0;
-            return Column(
-              children: List.generate(rows, (row) {
-                final rowDays =
-                days.sublist(row * 7, row * 7 + 7);
-                return SizedBox(
-                  height: cellH,
-                  child: Row(
-                    children: List.generate(7, (col) {
-                      final date = rowDays[col];
-                      final inRange = _isInRange(date);
-                      final key = _dateKey(date);
-                      final isWeekend =
-                          date.weekday ==
-                              DateTime.saturday ||
-                              date.weekday == DateTime.sunday;
-                      final evts = inRange && !isWeekend
-                          ? (events[key] ?? [])
-                          : <CalEvent>[];
-                      final isToday = date.year ==
-                          today.year &&
-                          date.month == today.month &&
-                          date.day == today.day;
-                      final isSel = selected != null &&
-                          date.year == selected!.year &&
-                          date.month == selected!.month &&
-                          date.day == selected!.day;
-                      final showMonth = inRange &&
-                          date.day == 1 &&
-                          !(date ==
-                              DateTime(baseMonth.year,
-                                  baseMonth.month, 1));
-                      return Expanded(
-                        child: _DayCell(
-                          date: date,
-                          inRange: inRange,
-                          isToday: isToday,
-                          isSelected: isSel,
-                          showMonthLabel: showMonth,
-                          events: evts,
-                          zoneColor: _zoneColor(date),
-                          isLastCol: col == 6,
-                          isLastRow: row == rows - 1,
-                          onTap: () => onDateTap(date),
-                        ),
-                      );
-                    }),
-                  ),
-                );
-              }),
-            );
-          }),
+          for (var row = 0; row < rows; row++) ...[
+            if (row > 0) const SizedBox(height: _calendarRowGap),
+            SizedBox(
+              height: _calendarCellHeight,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var col = 0; col < 7; col++) ...[
+                    if (col > 0) const SizedBox(width: _calendarColumnGap),
+                    Expanded(
+                      child: _dayCell(days[row * 7 + col], today, recertStart),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _dayCell(DateTime date, DateTime today, DateTime? recertStart) {
+    final inRange = _isInRange(date);
+    final dayEvents =
+        (inRange ? events[_dateKey(date)] : null) ?? const <CalEvent>[];
+    final isWeekend = date.weekday == DateTime.saturday ||
+        date.weekday == DateTime.sunday;
+    final zoneColor = _zoneColor(date, recertStart);
+    final range = selectedRange;
+    return _DayCell(
+      date: date,
+      isMuted: !inRange ||
+          (range != null && date.isBefore(DateUtils.dateOnly(range.from))),
+      isToday: DateUtils.isSameDay(date, today),
+      isSelected: DateUtils.isSameDay(date, selected),
+      milestones: [
+        ...dayEvents.where((event) => event.isMilestone),
+        if (date == recertStart && zoneColor == _recertColor)
+          const CalEvent('Recert Window Starts', _calendarBlue, isMilestone: true),
+      ],
+      visits: isWeekend
+          ? const []
+          : dayEvents.where((event) => !event.isMilestone).toList(),
+      zoneColor: inRange ? zoneColor : Colors.white,
+      onTap: () => onDateTap(date),
     );
   }
 }
@@ -862,39 +857,36 @@ class _MultiMonthGrid extends StatelessWidget {
 // ─── Day Cell ─────────────────────────────────────────────────────────────────
 class _DayCell extends StatelessWidget {
   final DateTime date;
-  final bool inRange;
+  final bool isMuted;
   final bool isToday;
   final bool isSelected;
-  final bool showMonthLabel;
-  final List<CalEvent> events;
+  final List<CalEvent> milestones;
+  final List<CalEvent> visits;
   final Color zoneColor;
-  final bool isLastCol;
-  final bool isLastRow;
   final VoidCallback onTap;
 
-  static const _mShort = [
-    '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  static const _months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
   ];
 
   const _DayCell({
     required this.date,
-    required this.inRange,
+    required this.isMuted,
     required this.isToday,
     required this.isSelected,
-    required this.showMonthLabel,
-    required this.events,
+    required this.milestones,
+    required this.visits,
     required this.zoneColor,
-    required this.isLastCol,
-    required this.isLastRow,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Out-of-displayed-month cells keep the neutral fallback; otherwise use the episode-range zone color.
-    Color bg = inRange ? zoneColor : _kColorOutOfRange;
-    if (isSelected) bg = const Color(0xFFBBDEFB);
+    const visibleVisitCount = 2;
+    final hasMore = visits.length > visibleVisitCount;
+    final dateLabel =
+        date.day == 1 ? '${_months[date.month - 1]} 1' : '${date.day}';
 
     return InkWell(
       splashColor: Colors.transparent,
@@ -902,69 +894,111 @@ class _DayCell extends StatelessWidget {
       hoverColor: Colors.transparent,
       onTap: onTap,
       child: Container(
-        decoration: BoxDecoration(
-          color: bg,
-          border: Border(
-            right: isLastCol
-                ? BorderSide.none
-                : const BorderSide(
-                color: Colors.white, width: 0.5),
-            bottom: isLastRow
-                ? BorderSide.none
-                : const BorderSide(
-                color: Colors.white, width: 0.5),
-          ),
-        ),
-        padding:
-        const EdgeInsets.only(left: 6, top: 6, right: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        color: zoneColor,
+        foregroundDecoration: isSelected
+            ? BoxDecoration(border: Border.all(color: _calendarBlue))
+            : null,
+        child: Stack(
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                isToday
-                    ? Container(
-                  width: 26,
-                  height: 26,
-                  decoration:  BoxDecoration(
-                      color:  ColorManager.blueprime,
-                      shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${date.day}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
+            Positioned(
+              top: 12,
+              left: milestones.isEmpty ? 16 : 12,
+              right: 10,
+              child: Row(
+                children: [
+                  if (isToday)
+                    Container(
+                      width: 20,
+                      height: 20,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: _calendarBlue,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '${date.day}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: Text(
+                        dateLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isMuted
+                              ? const Color(0xFFBDBDBD)
+                              : const Color(0xFF222222),
+                        ),
+                      ),
                     ),
-                  ),
-                )
-                    : Text(
-                  '${date.day}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: inRange
-                        ? const Color(0xFF222222)
-                        : const Color(0xFFBBBBBB),
-                  ),
-                ),
-                if (showMonthLabel) ...[
-                  const SizedBox(width: 4),
-                  Text(
-                    _mShort[date.month],
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF222222),
-                      fontWeight: FontWeight.w700,
+                  if (milestones.isNotEmpty) ...[
+                    const SizedBox(width: 5),
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final marker in milestones)
+                            Tooltip(
+                              message: marker.label,
+                              child: Text(
+                                marker.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: marker.color,
+                                  fontSize: 9,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
-            const SizedBox(height: 2),
-            ...events.take(4).map((e) => _EvtLabel(e)),
+            if (visits.isNotEmpty)
+              Positioned(
+                left: 12,
+                right: 10,
+                bottom: hasMore ? 5 : 12,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final visit in visits.take(visibleVisitCount))
+                      _EvtLabel(visit),
+                    if (hasMore)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Tooltip(
+                          message: visits
+                              .skip(visibleVisitCount)
+                              .map((visit) => visit.label)
+                              .join('\n'),
+                          child: const Text(
+                            'More',
+                            style: TextStyle(
+                              color: _calendarBlue,
+                              fontSize: 9,
+                              height: 1,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -988,7 +1022,8 @@ class _EvtLabel extends StatelessWidget {
             child: Text(
               e.label,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
+                height: 1.1,
                 color: e.color,
                 fontWeight: FontWeight.w500,
               ),
@@ -997,8 +1032,8 @@ class _EvtLabel extends StatelessWidget {
             ),
           ),
           if (e.hasCheck) ...[
-            const SizedBox(width: 1),
-            Icon(Icons.check, size: 10, color: e.color),
+            const SizedBox(width: 4),
+            const Icon(Icons.check, size: 10, color: _calendarCheck),
           ],
         ],
       ),

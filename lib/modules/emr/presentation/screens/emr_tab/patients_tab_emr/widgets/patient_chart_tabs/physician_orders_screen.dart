@@ -177,7 +177,11 @@ class _OasisNoteRow extends StatelessWidget {
           const SizedBox(height: AppSize.s6),
 
           // ── row content ──
-          Padding(
+          NoteRowContentEMR(
+            deleteRightInset: AppPadding.p40,
+            deleteButton: !_isCompleted
+                ? DeleteButtonEMR(onTap: () {})
+                : null,
             padding: const EdgeInsets.only(right: 40.0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -254,15 +258,7 @@ class _OasisNoteRow extends StatelessWidget {
                   ),
                 ),
 
-                // Delete (pending only)
-                if (!_isCompleted)
-                  GestureDetector(
-                    onTap: () {},
-                    child: Icon(Icons.delete_outline,
-                        size: AppSize.s16, color: ColorManager.redDark),
-                  )
-                else
-                  const SizedBox(width: AppSize.s28),
+                SizedBox(width: !_isCompleted ? AppSize.s16 : AppSize.s28),
               ],
             ),
           ),

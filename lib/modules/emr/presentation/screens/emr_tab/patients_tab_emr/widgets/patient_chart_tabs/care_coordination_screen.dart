@@ -138,7 +138,11 @@ class _CareCoordinationRow extends StatelessWidget {
           if (_isPending) const SizedBox(height: AppSize.s4),
 
           // Main row
-          Padding(
+          NoteRowContentEMR(
+            deleteRightInset: AppPadding.p40,
+            deleteButton: _isPending
+                ? DeleteButtonEMR(onTap: () {}, color: ColorManager.red)
+                : null,
             padding: const EdgeInsets.only(right: 40.0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -222,15 +226,7 @@ class _CareCoordinationRow extends StatelessWidget {
                       : const SizedBox(),
                 ),
 
-                // Delete (pending) or empty
-                if (_isPending)
-                  GestureDetector(
-                    onTap: () {},
-                    child: Icon(Icons.delete_outline,
-                        size: AppSize.s16, color: ColorManager.red),
-                  )
-                else
-                  const SizedBox(width: AppSize.s28),
+                SizedBox(width: _isPending ? AppSize.s16 : AppSize.s28),
               ],
             ),
           ),

@@ -31,6 +31,7 @@ import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_scrollbar.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_header_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/intake/all_intake_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_header_data.dart';
 
 // ── Sub-tab labels ────────────────────────────────────────────────────────────
@@ -78,13 +79,14 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
   // ── Header API state ───────────────────────────────────────────────────────
   PatientReferralHeaderData? _headerData;
   bool _headerLoading      = true;
-  int? _loadedForPatientId;
+  PatientDemographicsRequest? _demographicsRequest;
 
   // ── Clinical group chat visibility (Care Team Chat button) ─────────────────
   bool _clinicalChatVisible = false;
 
   @override
   void dispose() {
+    _demographicsRequest?.dispose();
     _horizontalScrollController.dispose();
     _rightPanelScrollController.dispose();
     super.dispose();
@@ -93,18 +95,26 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final patient = context.read<EMRNavigationController>().selectedPatient;
-    if (patient != null && patient.patientId != _loadedForPatientId) {
-      _loadedForPatientId = patient.patientId;
-      _loadHeader(patient.patientId);
+    final patientId = Provider.of<EMRNavigationController>(context)
+        .selectedPatient?.patientId;
+    if (patientId == _demographicsRequest?.patientId) return;
+
+    _demographicsRequest?.dispose();
+    _demographicsRequest = null;
+    _headerData = null;
+    if (patientId != null) {
+      _demographicsRequest = PatientDemographicsRequest(context, patientId);
+      _loadHeader(patientId);
     }
   }
 
   /// [silent] refreshes the data without swapping the panel for a spinner.
   Future<void> _loadHeader(int patientId, {bool silent = false}) async {
+    final request = _demographicsRequest;
+    if (request?.patientId != patientId) return;
     if (!silent) setState(() => _headerLoading = true);
     final data = await getPatientReferralHeader(context, patientId);
-    if (!mounted) return;
+    if (!mounted || request != _demographicsRequest) return;
     setState(() {
       _headerData    = data;
       _headerLoading = false;
@@ -232,9 +242,14 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final nav     = context.watch<EMRNavigationController>();
+    final nav     = context.read<EMRNavigationController>();
     final patient = nav.selectedPatient;
-    if (patient == null) return const SizedBox.shrink();
+    final demographicsRequest = _demographicsRequest;
+    if (patient == null ||
+        demographicsRequest == null ||
+        demographicsRequest.patientId != patient.patientId) {
+      return const SizedBox.shrink();
+    }
 
     return Container(
       color: Colors.white,
@@ -405,6 +420,7 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
                                   child: PatientConstantHeader(
                                     patient:    patient,
                                     headerData: _headerData,
+                                    demographicsRequest: demographicsRequest,
                                     hasGroup:   _hasPatientGroup,
                                     onHeaderChanged: () => _loadHeader(
                                         patient.patientId,
@@ -453,7 +469,10 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
                               ],
                             ),
 
-                          _buildRightContent(patient),
+                          ListenableProvider<PatientDemographicsRequest>.value(
+                            value: demographicsRequest,
+                            child: _buildRightContent(patient),
+                          ),
                         ],
                                             ),
                                           ),

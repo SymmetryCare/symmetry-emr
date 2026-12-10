@@ -1,7 +1,9 @@
 
 import 'package:symmetry_emr/app/services/api/api_error_message.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/data/api_data/api_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_demographics/demographic_patient_data.dart';
@@ -43,6 +45,38 @@ Future<ApiData> addPatientIntakeDemographich(
   }
 }
 
+/// A demographics request shared by the active Patient Details screen.
+class PatientDemographicsRequest extends ValueNotifier<AsyncSnapshot<Response>> {
+  final int patientId;
+  final Future<Response> response;
+  bool _disposed = false;
+
+  PatientDemographicsRequest(BuildContext context, this.patientId)
+      : response = _fetchPatientDemographics(context, patientId),
+        super(const AsyncSnapshot.waiting()) {
+    response.then<void>((result) {
+      if (!_disposed) {
+        value = AsyncSnapshot.withData(ConnectionState.done, result);
+      }
+    }, onError: (Object error, StackTrace stackTrace) {
+      if (!_disposed) {
+        value = AsyncSnapshot.withError(ConnectionState.done, error, stackTrace);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+Future<Response> _fetchPatientDemographics(BuildContext context, int patientId) =>
+    Api(context).get(
+      path: PatientIntakeRepo.getPatientDemographichWithPtId(ptId: patientId),
+    );
+
 /// Demographic patient data
 Future<DemographicPatientDataModel> getDemographichPatientDetail({
   required BuildContext context,
@@ -61,9 +95,10 @@ Future<DemographicPatientDataModel> getDemographichPatientDetail({
     return formattedDate;
   }
   try {
-    final response = await Api(context).get(
-      path: PatientIntakeRepo.getPatientDemographichWithPtId(ptId: patientId),
-    );
+    final request = context.read<PatientDemographicsRequest?>();
+    final response = await (request != null && request.patientId == patientId
+        ? request.response
+        : _fetchPatientDemographics(context, patientId));
 
 
     if (response.statusCode == 200 || response.statusCode == 201) {

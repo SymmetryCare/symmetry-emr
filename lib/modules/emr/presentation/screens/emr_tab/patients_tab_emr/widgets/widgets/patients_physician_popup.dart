@@ -45,6 +45,13 @@ class _PatientsPhysicianPopupState extends State<PatientsPhysicianPopup> {
     return DialogueTemplateNoButtons(
         width: 500,
         height: 350,
+        fitContent: true,
+        bodyPadding: const EdgeInsets.fromLTRB(
+          AppPadding.p30,
+          AppPadding.p18,
+          AppPadding.p30,
+          AppPadding.p14,
+        ),
         title: "Physicians",
         body: [
           FutureBuilder<List<PatientPhysicianModel>>(
@@ -56,10 +63,9 @@ class _PatientsPhysicianPopupState extends State<PatientsPhysicianPopup> {
                 builder: (context) {
 
               if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
-                return SizedBox(
-                  height: AppSize.s200,
-                  child: Center(child: Text("No physicians found!",
-                  style: AllNoDataAvailable.customTextStyle(context))),
+                return Center(
+                  child: Text("No physicians found!",
+                      style: AllNoDataAvailable.customTextStyle(context)),
                 );
               }
               final physicians = snapshot.data!;

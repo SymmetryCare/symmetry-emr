@@ -11,10 +11,19 @@ class DialogueTemplateNoButtons extends StatelessWidget {
   final Color? color;
   final List<Widget> body;
   final Widget? expandedBody;
+
+  /// Uses [height] as the maximum instead of a fixed size.
+  final bool fitContent;
+  final EdgeInsets bodyPadding;
   const DialogueTemplateNoButtons(
       {super.key,
         this.color,
         this.expandedBody,
+        this.fitContent = false,
+        this.bodyPadding = const EdgeInsets.symmetric(
+          vertical: AppPadding.p18,
+          horizontal: AppPadding.p30,
+        ),
         required this.width,
         required this.height,
         required this.body,
@@ -25,12 +34,14 @@ class DialogueTemplateNoButtons extends StatelessWidget {
       backgroundColor: Colors.transparent,
       child: Container(
         width: width,
-        height: height,
+        height: fitContent ? null : height,
+        constraints: fitContent ? BoxConstraints(maxHeight: height) : null,
         decoration: BoxDecoration(
           color: ColorManager.white,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
+          mainAxisSize: fitContent ? MainAxisSize.min : MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.start,
           children: [
             Container(
@@ -71,15 +82,13 @@ class DialogueTemplateNoButtons extends StatelessWidget {
                 ],
               ),
             ),
-            Expanded(
+            Flexible(
+              fit: fitContent ? FlexFit.loose : FlexFit.tight,
               child: ScrollConfiguration(
                 behavior: const ScrollBehavior().copyWith(scrollbars: false),
                 child: expandedBody ?? SingleChildScrollView(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppPadding.p18,
-                      horizontal: AppPadding.p30,
-                    ),
+                    padding: bodyPadding,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.start,

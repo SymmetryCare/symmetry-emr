@@ -34,10 +34,9 @@ class _DashboardMapColumnComponentsState
   GoogleMapController? _todaysMapController;
   List<ClinicianAlertDataDashboard> _alerts = [];
   bool _alertsLoading = true;
-  ClinicianVisitsMapData? _mapData;
   Set<Marker> _markers = {};
-  // Always opens on Sacramento, then fits the patients once they load.
-  static const CameraPosition _initialPosition = EmrMapMarkers.defaultCamera;
+  CameraPosition? _initialPosition;
+  Timer? _initialCameraTimer;
 
   // ── Auto-scroll ─────────────────────────────────────────────────────────────
   final ScrollController _alertsScrollController = ScrollController();
@@ -71,8 +70,10 @@ class _DashboardMapColumnComponentsState
     }
     final cachedMap = EmrDataCache.peek<_TodayMap>(_mapKey);
     if (cachedMap != null) {
-      _mapData = cachedMap.data;
+      _initialPosition = _startingCamera(cachedMap.data.clinician);
       _markers = cachedMap.markers;
+    } else {
+      _initialCameraTimer = Timer(const Duration(seconds: 3), _useDefaultCamera);
     }
     if (cachedAlerts == null || EmrDataCache.needsRefresh(_alertsKey)) _loadAlerts();
     if (cachedMap == null || EmrDataCache.needsRefresh(_mapKey)) _loadMapData();
@@ -80,6 +81,7 @@ class _DashboardMapColumnComponentsState
 
   @override
   void dispose() {
+    _initialCameraTimer?.cancel();
     _alertsScrollTimer?.cancel();
     _alertsScrollController.dispose();
     _todaysMapController?.dispose();
@@ -142,22 +144,51 @@ class _DashboardMapColumnComponentsState
   String get _todayStr => ClinicTime.ymd();
   // ── Load map data ───────────────────────────────────────────────────────────
 
+  CameraPosition _startingCamera(ClinicianLocationData clinician) {
+    final lat = clinician.latitude;
+    final lng = clinician.longitude;
+    if (!lat.isFinite ||
+        !lng.isFinite ||
+        lat.abs() > 90 ||
+        lng.abs() > 180 ||
+        (lat == 0 && lng == 0)) {
+      return EmrMapMarkers.defaultCamera;
+    }
+    return CameraPosition(
+      target: LatLng(lat, lng),
+      zoom: EmrMapMarkers.defaultCamera.zoom,
+    );
+  }
+
+  void _useDefaultCamera() {
+    if (mounted && _initialPosition == null) {
+      setState(() => _initialPosition = EmrMapMarkers.defaultCamera);
+    }
+  }
+
   Future<void> _loadMapData() async {
     try {
       final clinicianId = await TokenManager.getEmployeeId();
-      final data = await getClinicianTodayMapData(context, clinicianId,_todayStr);
+      if (!mounted) return;
+      final data = await getClinicianTodayMapData(context, clinicianId, _todayStr);
       if (data == null || !mounted) return;
+      if (_initialPosition == null) {
+        _initialCameraTimer?.cancel();
+        setState(() => _initialPosition = _startingCamera(data.clinician));
+      }
       final markers = await _buildMarkers(data);
       EmrDataCache.put(_mapKey, _TodayMap(data, markers));
       if (!mounted) return;
       setState(() {
-        _mapData = data;
         _markers = markers;
       });
       // Show every patient, not just the area round the clinician.
       EmrMapMarkers.fitPatientsLater(_todaysMapController, markers, padding: 36);
     } catch (e) {
       print("Error loading map data $e");
+    } finally {
+      _initialCameraTimer?.cancel();
+      _useDefaultCamera();
     }
   }
 
@@ -346,26 +377,27 @@ class _DashboardMapColumnComponentsState
         Expanded(
           child: Stack(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: GoogleMap(
-                    onMapCreated: (ctrl) {
-                      _todaysMapController = ctrl;
-                      // Cached markers are already here on a return visit.
-                      EmrMapMarkers.fitPatientsLater(ctrl, _markers, padding: 36);
-                    },
-                    initialCameraPosition: _initialPosition,
-                    myLocationEnabled: false,
-                    myLocationButtonEnabled: false,
-                    zoomControlsEnabled: false,
-                    mapToolbarEnabled: false,
-                    liteModeEnabled: true,
-                    markers: _markers,
+              if (_initialPosition case final position?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: GoogleMap(
+                      onMapCreated: (ctrl) {
+                        _todaysMapController = ctrl;
+                        // Cached markers are already here on a return visit.
+                        EmrMapMarkers.fitPatientsLater(ctrl, _markers, padding: 36);
+                      },
+                      initialCameraPosition: position,
+                      myLocationEnabled: false,
+                      myLocationButtonEnabled: false,
+                      zoomControlsEnabled: false,
+                      mapToolbarEnabled: false,
+                      liteModeEnabled: true,
+                      markers: _markers,
+                    ),
                   ),
                 ),
-              ),
               Positioned.fill(
                 child: GestureDetector(
                   onTap: () => context

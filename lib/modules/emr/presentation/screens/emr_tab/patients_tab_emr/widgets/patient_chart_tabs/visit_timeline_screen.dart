@@ -150,7 +150,11 @@ class _VisitTimelineNoteRow extends StatelessWidget {
         const SizedBox(height: AppSize.s4),
 
         // Main content row
-        Padding(
+        NoteRowContentEMR(
+          deleteRightInset: _hasQA ? AppPadding.p60 : AppPadding.p28,
+          deleteButton: _isCompleted
+              ? DeleteButtonEMR(onTap: () {})
+              : null,
           padding: const EdgeInsets.symmetric(
               vertical: AppPadding.p8, horizontal: AppPadding.p60),
           child: Row(
@@ -228,15 +232,7 @@ class _VisitTimelineNoteRow extends StatelessWidget {
                 ),
               ),
 
-              // Delete (completed only — matches original logic)
-              if (_isCompleted)
-                GestureDetector(
-                  onTap: () {},
-                  child: Icon(Icons.delete_outline,
-                      size: AppSize.s16, color: ColorManager.redDark),
-                )
-              else
-                const SizedBox(width: AppSize.s28),
+              SizedBox(width: _isCompleted ? AppSize.s16 : AppSize.s28),
             ],
           ),
         ),
