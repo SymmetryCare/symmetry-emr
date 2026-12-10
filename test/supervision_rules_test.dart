@@ -28,6 +28,22 @@ void main() {
     expect(supervisionIntervalDays(const []), 30);
   });
 
+  test('Due By is the last visit + interval, else the scheduled visit', () {
+    final last = DateTime(2026, 11, 1);
+    final scheduled = DateTime(2026, 12, 20);
+    expect(followUpDueDate(last, 14, scheduled), DateTime(2026, 11, 15));
+    expect(followUpDueDate(null, 30, scheduled), scheduled);
+    expect(followUpDueDate(null, 30, null), isNull);
+  });
+
+  test('a row is past due only when Due By is before today', () {
+    final today = DateTime(2026, 12, 10, 15, 30);
+    expect(isPastDue(DateTime(2026, 12, 9), today), isTrue);
+    expect(isPastDue(DateTime(2026, 12, 10), today), isFalse);
+    expect(isPastDue(DateTime(2026, 12, 11), today), isFalse);
+    expect(isPastDue(null, today), isFalse);
+  });
+
   test('the next visit comes with the clinician it is booked with', () {
     final f = SummaryFollowUp.fromJson({
       'patientId': 7,

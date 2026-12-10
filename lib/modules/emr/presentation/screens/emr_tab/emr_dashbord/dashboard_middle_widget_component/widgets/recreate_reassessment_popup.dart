@@ -1,6 +1,7 @@
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'dart:math' as math;
 
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +32,9 @@ const _teal = Color(0xFF0089B3);
 const _blue = Color(0xFF4BB3DB);
 const _headerFill = Color(0xFFE8F4F8);
 const _divider = Color(0xFFE8E8E8);
+
+/// Fill of an Upcoming Supervisory Visits row past its Due By date.
+const kPastDueRowFill = Color(0xFFFCE9E9);
 const _assignedPatientsCacheKey = 'pat:assigned:all';
 
 /// Supervisory Note in the OASIS form builder (FormDataSupervisoryNote).
@@ -72,7 +76,7 @@ enum _VisitTab {
       'Closest Scheduled Visit',
       '',
     ],
-    [25, 15, 17, 14, 19, 10],
+    [24, 15, 16, 14, 19, 12],
     .875,
     700,
   );
@@ -113,6 +117,11 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       EmrDataCache.peek<DashboardSummary>(kDashboardSummaryKey);
   final _patients = <int, AssignedPatientData>{};
   final _visitDetails = <int, Future<VisitDetailsData?>>{};
+
+  /// Supervision interval (14 with a home health aide, else 30) per visit
+  /// whose care team has loaded, see [_careTeam]. Read synchronously so Due
+  /// By and the red past-due row are drawn in the same frame, never later.
+  final _supervisionDays = <int, int>{};
   late final _today = ClinicTime.today();
   UpcomingDashboardVisits? _calendar;
   bool _loadFailed = false;
@@ -193,8 +202,9 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   Future<void> _openPatientCalendar(
     UpcomingVisitRow row,
     AssignedPatientData? patient,
-    DateTime? lastAssessment,
-  ) {
+    DateTime? lastAssessment, {
+    int dueInDays = 30,
+  }) {
     String first(Iterable<String?> values, bool Function(String) ok) =>
         values.whereType<String>().firstWhere(ok, orElse: () => '');
     return showDialog<void>(
@@ -217,9 +227,9 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           row.visit?.imgUrl,
           patient?.imgUrl,
         ], (v) => v.startsWith('http')),
-        // Same as the Due By column: last + 30 days, else the visit booked.
-        dueDate:
-            lastAssessment?.add(const Duration(days: 30)) ?? row.visit?.from,
+        // Same as the Due By column: last + 30 days (Supervisory: 14 with a
+        // home health aide), else the visit booked.
+        dueDate: followUpDueDate(lastAssessment, dueInDays, row.visit?.from),
         loadVisits: (context, from, to) => getPatientCalendarVisits(
           context: context,
           patientId: row.patientRecord.patientId,
@@ -311,15 +321,16 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       ),
     );
     if (dischargedOn == null || !mounted) return;
-    // The patient leaves Recert/DC Decisions once discharged.
+    // The discharge is scheduled for a future date, not done yet. The
+    // patient leaves Recert/DC Decisions once it is scheduled.
     _loadSummary();
     _loadCalendar();
     final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
     await showDialog<void>(
       context: context,
       builder: (_) => StatusPopup.success(
-        '$name has been discharged on ${_dateFormat.format(dischargedOn)}.',
-        title: 'Discharged',
+        '$name will be discharged on ${_dateFormat.format(dischargedOn)}.',
+        title: 'Discharge Scheduled',
       ),
     );
   }
@@ -453,6 +464,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                 )
               : EmrEmptyState(tab.emptyMessage, icon: Icons.event_available),
       cells: (index) => _cells(tab, rows[index], scale),
+      overdue: (index) => _rowPastDue(tab, rows[index]),
     );
   }
 
@@ -500,6 +512,70 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     return null;
   }
 
+  /// The patient's next one, whoever it is booked with (from the server).
+  SummaryNextVisit? _next(UpcomingVisitKind? kind, UpcomingVisitRow row) {
+    final history = _summary?.followUps[row.patientRecord.patientId];
+    return switch (kind) {
+      UpcomingVisitKind.reassessment => history?.nextReassessment,
+      UpcomingVisitKind.supervisory => history?.nextSupervisory,
+      null => null,
+    };
+  }
+
+  /// Closest Scheduled Visit: the server's next one, else the one on this
+  /// clinician's own calendar.
+  DateTime? _scheduled(UpcomingVisitKind? kind, UpcomingVisitRow row) {
+    if (kind == null) return null;
+    final visit = row.visit;
+    return _next(kind, row)?.at ??
+        (visit == null
+            ? null
+            : _calendar?.closestScheduled(kind, visit) ?? visit.from);
+  }
+
+  /// A visit's details (its care team), fetched once. When they arrive the
+  /// supervision interval is stored in [_supervisionDays] and the table
+  /// redraws, so Due By and the row colour update together.
+  Future<VisitDetailsData?> _careTeam(int visitId) =>
+      _visitDetails.putIfAbsent(visitId, () {
+        final future = getVisitDetails(context, visitId);
+        future.then((details) {
+          final days =
+              supervisionIntervalDays(details?.clinicians ?? const []);
+          if (mounted && _supervisionDays[visitId] != days) {
+            setState(() => _supervisionDays[visitId] = days);
+          }
+        }, onError: (_) {
+          // Care team unknown: the 30-day rule stays.
+        });
+        return future;
+      });
+
+  /// The visit whose care team a supervisory row uses: its own visit, else
+  /// (nothing booked yet) the recert that lists the patient. 0 = none.
+  static int _teamVisitId(UpcomingVisitRow row) {
+    final visitId = row.visit?.visitId ?? 0;
+    return visitId > 0 ? visitId : row.patientRecord.visitId;
+  }
+
+  /// Supervisory interval for a row: 14 days with a home health aide on the
+  /// team, else 30 (also while the team is still loading).
+  int _supervisionInterval(int teamVisitId) =>
+      _supervisionDays[teamVisitId] ?? 30;
+
+  /// Whether the row is past its Due By date; the whole row is then
+  /// highlighted red. Worked out from the same values as the Due By cell,
+  /// synchronously, so the red row appears with the rest of the row.
+  bool _rowPastDue(_VisitTab tab, UpcomingVisitRow row) {
+    final kind = tab.upcomingKind;
+    if (kind == null) return false;
+    final last = _lastDone(kind, row, _patients[row.patientRecord.patientId]);
+    final days = kind == UpcomingVisitKind.supervisory
+        ? _supervisionInterval(_teamVisitId(row))
+        : 30;
+    return isPastDue(followUpDueDate(last, days, _scheduled(kind, row)), _today);
+  }
+
   List<Widget> _cells(_VisitTab tab, UpcomingVisitRow row, double scale) {
     final visit = row.visit;
     final visitId = visit?.visitId ?? 0;
@@ -512,20 +588,8 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       onPressed: visitId > 0 ? () => _openVisit(visitId) : null,
     );
     final kind = tab.upcomingKind;
-    // The patient's next one, whoever it is booked with (from the server);
-    // else the one on this clinician's own calendar.
-    final history = _summary?.followUps[row.patientRecord.patientId];
-    final next = switch (kind) {
-      UpcomingVisitKind.reassessment => history?.nextReassessment,
-      UpcomingVisitKind.supervisory => history?.nextSupervisory,
-      null => null,
-    };
-    final scheduled = kind == null
-        ? null
-        : next?.at ??
-            (visit == null
-                ? null
-                : _calendar?.closestScheduled(kind, visit) ?? visit.from);
+    final next = _next(kind, row);
+    final scheduled = _scheduled(kind, row);
     final nextClinician = next == null || next.clinicianName.isEmpty
         ? null
         : VisitClinicianData(
@@ -547,14 +611,48 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     // Due by: the last one + 30 days; with none on record yet, the visit
     // scheduled to do it.
     Widget dueBy(DateTime? last, int days) {
-      final due = last?.add(Duration(days: days)) ?? scheduled;
+      final due = followUpDueDate(last, days, scheduled);
       return _value(
         due == null ? 'Not Available' : _dateFormat.format(due),
         scale,
-        color: due != null && due.isBefore(_today)
-            ? const Color(0xFFBF1010)
-            : _ink,
+        color: isPastDue(due, _today) ? const Color(0xFFBF1010) : _ink,
       );
+    }
+
+    // Closest Scheduled Visit: the clinician assigned to that visit above
+    // its date, e.g. "Jackie PTA" over "12/04/2026".
+    final closestDetails =
+        nextClinician == null && scheduled != null && visitId > 0
+            ? _careTeam(visitId)
+            : null;
+    Widget withClinician(VisitClinicianData clinician) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ClinicianCell(
+              clinicians: [clinician],
+              scale: scale,
+              centered: true,
+            ),
+            SizedBox(height: 2 * scale),
+            closest,
+          ],
+        );
+    final Widget closestCell;
+    if (nextClinician != null) {
+      closestCell = withClinician(nextClinician);
+    } else if (closestDetails != null) {
+      closestCell = FutureBuilder<VisitDetailsData?>(
+        future: closestDetails,
+        builder: (_, snapshot) {
+          final assigned = _visitClinician(
+            snapshot.data?.clinicians ?? const [],
+            visit == null ? null : _calendar?.discipline(visit),
+          );
+          return assigned == null ? closest : withClinician(assigned);
+        },
+      );
+    } else {
+      closestCell = closest;
     }
 
     switch (tab) {
@@ -595,56 +693,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           ),
         ];
       case _VisitTab.reassessments:
-        // The clinician assigned to the closest visit, above its date (same
-        // look as the Supervisory tab's Clinician Name column).
-        final details = nextClinician == null && scheduled != null && visitId > 0
-            ? _visitDetails.putIfAbsent(
-                visitId,
-                () => getVisitDetails(context, visitId),
-              )
-            : null;
         return [
           patientCell,
           _value(_formatDate(lastCompleted), scale),
-          if (nextClinician != null)
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _ClinicianCell(
-                  clinicians: [nextClinician],
-                  scale: scale,
-                  centered: true,
-                ),
-                SizedBox(height: 2 * scale),
-                closest,
-              ],
-            )
-          else if (details != null)
-            FutureBuilder<VisitDetailsData?>(
-              future: details,
-              builder: (_, snapshot) {
-                final assigned = _visitClinician(
-                  snapshot.data?.clinicians ?? const [],
-                  visit == null ? null : _calendar?.discipline(visit),
-                );
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (assigned != null) ...[
-                      _ClinicianCell(
-                        clinicians: [assigned],
-                        scale: scale,
-                        centered: true,
-                      ),
-                      SizedBox(height: 2 * scale),
-                    ],
-                    closest,
-                  ],
-                );
-              },
-            )
-          else
-            closest,
+          closestCell,
           dueBy(lastCompleted, 30),
           IconButton(
             tooltip: 'Open Calendar',
@@ -657,14 +709,8 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         // The patient's care team comes with any of their visits: the
         // supervisory one, else (nothing booked yet) the recert that lists
         // the patient.
-        final teamVisitId =
-            visitId > 0 ? visitId : row.patientRecord.visitId;
-        final details = teamVisitId > 0
-            ? _visitDetails.putIfAbsent(
-                teamVisitId,
-                () => getVisitDetails(context, teamVisitId),
-              )
-            : null;
+        final teamVisitId = _teamVisitId(row);
+        final details = teamVisitId > 0 ? _careTeam(teamVisitId) : null;
         return [
           patientCell,
           // A home health aide on the team: only the aide; else the team.
@@ -683,34 +729,67 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
             unavailable,
           _value(_formatDate(lastCompleted), scale),
           // Due by: the last one + 14 days with a home health aide, else + 30
-          // (PTA / LVN / COTA).
-          if (details != null)
-            FutureBuilder<VisitDetailsData?>(
-              future: details,
-              builder: (_, snapshot) => dueBy(
-                lastCompleted,
-                supervisionIntervalDays(snapshot.data?.clinicians ?? const []),
+          // (PTA / LVN / COTA). Same interval as the red past-due row.
+          dueBy(lastCompleted, _supervisionInterval(teamVisitId)),
+          closestCell,
+          // Note and the patient's calendar side by side (the calendar as in
+          // Reassessments), so a clinician can check the schedule near Due By.
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              IconButton(
+                tooltip: 'Supervisory Visit Note',
+                constraints: BoxConstraints.tightFor(
+                    width: 36 * scale, height: 36 * scale),
+                padding: EdgeInsets.zero,
+                onPressed: row.patientRecord.patientId > 0
+                    ? () => _openSupervisoryNote(row, patient)
+                    : null,
+                color: _blue,
+                // The original document icon as an SVG. Its viewBox is square
+                // with Material-style padding, so at 20 it sits level with
+                // and matches the calendar icon beside it.
+                // Was: Image.asset('assets/png/Vector.png', 22 x 22).
+                icon: Builder(
+                  builder: (context) => SvgPicture.asset(
+                    'assets/svg/supervisory_note_icon.svg',
+                    width: 20 * scale,
+                    height: 20 * scale,
+                    colorFilter: ColorFilter.mode(
+                      IconTheme.of(context).color ?? _blue,
+                      BlendMode.srcIn,
+                    ),
+                    semanticsLabel: 'Supervisory visit document',
+                  ),
+                ),
               ),
-            )
-          else
-            dueBy(lastCompleted, 30),
-          closest,
-          IconButton(
-            tooltip: 'Supervisory Visit Note',
-            onPressed: row.patientRecord.patientId > 0
-                ? () => _openSupervisoryNote(row, patient)
-                : null,
-            color: _blue,
-            icon: Builder(
-              builder: (context) => Image.asset(
-                'assets/png/Vector.png',
-                width: 22 * scale,
-                height: 22 * scale,
-                fit: BoxFit.contain,
-                color: IconTheme.of(context).color,
-                semanticLabel: 'Supervisory visit document',
+              IconButton(
+                tooltip: 'Open Calendar',
+                constraints: BoxConstraints.tightFor(
+                    width: 36 * scale, height: 36 * scale),
+                padding: EdgeInsets.zero,
+                onPressed: () async {
+                  // Due By in the calendar matches the column: 14 days with
+                  // a home health aide on the team, else 30.
+                  if (details != null) {
+                    try {
+                      await details;
+                    } catch (_) {}
+                  }
+                  final days = _supervisionInterval(teamVisitId);
+                  if (!mounted) return;
+                  await _openPatientCalendar(
+                    row,
+                    patient,
+                    lastCompleted,
+                    dueInDays: days,
+                  );
+                },
+                color: _blue,
+                icon: Icon(Icons.date_range_outlined, size: 20 * scale),
               ),
-            ),
+            ],
           ),
         ];
     }
@@ -725,6 +804,7 @@ class _VisitTable extends StatefulWidget {
     required this.rowCount,
     required this.emptyState,
     required this.cells,
+    this.overdue,
   });
 
   final _VisitTab tab;
@@ -732,6 +812,9 @@ class _VisitTable extends StatefulWidget {
   final int rowCount;
   final Widget emptyState;
   final List<Widget> Function(int) cells;
+
+  /// Whether a row is past due; true paints the whole row [kPastDueRowFill].
+  final bool Function(int)? overdue;
 
   @override
   State<_VisitTable> createState() => _VisitTableState();
@@ -812,15 +895,22 @@ class _VisitTableState extends State<_VisitTable> {
                               0,
                             ),
                             itemCount: widget.rowCount,
-                            itemBuilder: (_, index) => Container(
-                              constraints:
-                                  BoxConstraints(minHeight: 97 * scale),
-                              decoration: const BoxDecoration(
-                                border:
-                                    Border(bottom: BorderSide(color: _divider)),
-                              ),
-                              child: _columns(widget.cells(index)),
-                            ),
+                            itemBuilder: (_, index) {
+                              Widget row(bool pastDue) => Container(
+                                    constraints:
+                                        BoxConstraints(minHeight: 97 * scale),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          pastDue ? kPastDueRowFill : null,
+                                      border: const Border(
+                                        bottom: BorderSide(color: _divider),
+                                      ),
+                                    ),
+                                    child: _columns(widget.cells(index)),
+                                  );
+                              return row(
+                                  widget.overdue?.call(index) ?? false);
+                            },
                           ),
                         ),
                       ),

@@ -164,7 +164,7 @@ class _DischargePopupState extends State<DischargePopup> {
   Widget build(BuildContext context) {
     final picked = _pickedDate;
     return _DecisionDialog(
-      title: 'Mark As Discharge',
+      title: 'Schedule Discharge',
       actionLabel: 'Confirm',
       onSubmit: _loading ? null : _confirm,
       message: _message,
@@ -172,7 +172,7 @@ class _DischargePopupState extends State<DischargePopup> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'Are you sure you want to discharge?',
+            'The patient will be discharged on the date you select.',
             textAlign: TextAlign.center,
             style: _labelStyle,
           ),
