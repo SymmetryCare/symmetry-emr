@@ -41,6 +41,14 @@ Widget _supervisoryNote() {
   );
 }
 
+/// The form's own list (the side menu has another one).
+Finder _formList() => find
+    .ancestor(
+      of: find.text('Supervisory visit for:'),
+      matching: find.byType(Scrollable),
+    )
+    .last;
+
 void main() {
   testWidgets('Supervisory Note opens in the OASIS form screen, local only',
       (tester) async {
@@ -87,24 +95,85 @@ void main() {
     }
 
     expect(find.text('Supervisory visit for:'), findsOneWidget);
-    expect(find.text('PTA'), findsOneWidget);
-    expect(find.text('COTA'), findsOneWidget);
+    // Skilled Nursing Supervisory Visit (Figma): LVN and HHA only.
+    expect(find.text('LVN'), findsOneWidget);
+    expect(find.text('HHA'), findsOneWidget);
+    expect(find.text('PTA'), findsNothing);
+    expect(find.text('COTA'), findsNothing);
+    expect(find.text('This page is not applicable'), findsNothing);
     expect(find.textContaining("Honors patient's rights"), findsOneWidget);
-    // Name sits right under "Supervisory visit for", as in the Figma.
+    expect(find.text('NA, no changes to plan'), findsOneWidget);
+    // Name is a text box on the right of "Supervisory visit for", on the
+    // same line, as in the Figma.
+    final name = tester.getTopLeft(find.text('Name:'));
+    expect(name.dx, greaterThan(tester.getTopRight(find.text('HHA')).dx));
     expect(
-      tester.getTopLeft(find.text('Name:')).dy,
+      name.dy,
       lessThan(tester.getTopLeft(find.text('Present on this visit?')).dy),
     );
+    // The follow-up question is a text box, not radios.
+    expect(
+      find.textContaining('Indicate details of any follow up actions'),
+      findsOneWidget,
+    );
+    // One heading, and the Figma's buttons under the form: Save and Close +
+    // Submit (no Submit at the top, no Cancel / Save).
+    expect(find.text('Skilled Nursing Supervisory Visit'), findsWidgets);
+    expect(find.text('Supervisory Note'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Save and Close'),
+      200,
+      scrollable: _formList(),
+    );
+    // One Submit only, under the form (none at the top any more).
     expect(find.text('Submit'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Submit')).dy,
+      greaterThan(tester
+          .getTopLeft(
+              find.textContaining('Indicate details of any follow up actions'))
+          .dy),
+    );
+    expect(find.text('Save and Close'), findsOneWidget);
+    expect(find.text('Cancel'), findsNothing);
+    expect(find.text('Save'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Submit')).dx,
+      greaterThan(tester.getTopLeft(find.text('Save and Close')).dx),
+    );
     // No saved record to restart.
     expect(find.text('Restart Visit'), findsNothing);
 
     // Submit → confirm → form closes without calling the API.
+    await tester.ensureVisible(find.text('Submit'));
+    await tester.pump();
     await tester.tap(find.text('Submit'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Submit Form'), findsOneWidget);
     await tester.tap(find.text('Submit').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Supervisory visit for:'), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+
+    // Close the "Form Submitted Successfully." popup.
+    await tester.tap(find.text('Done'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Save and Close leaves the form (nothing to save on a local form).
+    await tester.tap(find.text('open'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.scrollUntilVisible(
+      find.text('Save and Close'),
+      200,
+      scrollable: _formList(),
+    );
+    await tester.drag(_formList(), const Offset(0, -400));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Save and Close'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Supervisory visit for:'), findsNothing);

@@ -176,6 +176,332 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   /// TODO(backend): give these forms a real patient form id.
   bool get _isLocalForm => widget.patientFormID == -1;
 
+  /// The Skilled Nursing Supervisory Visit note (form 76). Its Figma has
+  /// "Save and Close" and "Submit" under the form and no Submit at the top.
+  bool get _isSupervisoryNote => widget.formId == 76;
+
+  /// Submit (top button, or the bottom one on the Supervisory Note).
+  Future<void> _onSubmitTap() async {
+                            final outerContext = context;
+                            final formProvider = Provider.of<FormBuilderProvider>(
+                                outerContext, listen: false);
+                            await showDialog(
+                              context: outerContext,
+                              builder: (context) =>
+                                  StatefulBuilder(
+                                    builder: (BuildContext context, void Function(void Function()) setState) {
+                                      return
+                                        DeletePopup(
+                                            text: widget.lastFormFillByAssist == "assistant"?
+                                            "Are you sure you want to approve this form?":
+                                            "Are you sure you want to submit this form?",
+                                            title: widget.lastFormFillByAssist == "assistant"?
+                                            "Review Form":
+                                            "Submit Form",
+                                            btnText: widget.lastFormFillByAssist == "assistant" ?
+                                            "Review":
+                                            "Submit",
+                                            onCancel: () {
+                                              Navigator.pop(context);
+                                            },
+                                            onDelete: () async {
+                                              if (_isLocalForm) {
+                                                Navigator.pop(context); // confirm dialog
+                                                Navigator.pop(outerContext, true); // form screen
+                                                showDialog(
+                                                  context: outerContext,
+                                                  builder: (ctx) => const AddSuccessPopup(
+                                                    message: 'Form Submitted Successfully.',
+                                                  ),
+                                                );
+                                                return;
+                                              }
+                                              // Save form data before submitting
+                                              // ─── Main submit logic ───────────────────────────────────────────────────────
+
+                                              await uploadAllImages(
+                                                outerContext,
+                                                formProvider.uploadTypeQuestions,
+                                                deletedImageUrls: formProvider.consumeDeletedImageUrlsQueue(),
+                                              );
+
+                                              if (!outerContext.mounted) return;
+
+                                              await FormBuilderManager().savePatientForm(
+                                                outerContext,
+                                                patientFormID: widget.patientFormID,
+                                                formData: {
+                                                  "subFormDataId": widget.subFormId,
+                                                  "data": {
+                                                    "questions": _buildQuestionsWithComments(formProvider.toJson()),
+                                                  }
+                                                },
+                                              );
+
+                                              if (!outerContext.mounted) return;
+
+                                              final bool isAssistantReview = widget.lastFormFillByAssist == "assistant";
+
+                                              final response = isAssistantReview
+                                                  ? await FormBuilderManager().patchIsAssistantFormReview(
+                                                context: context,
+                                                visitId: widget.visitId,
+                                                patientFormId: widget.patientFormID,
+                                              )
+                                                  : await FormBuilderManager().patchPatientForm(
+                                                context,
+                                                patientFormID: widget.patientFormID,
+                                                formData: widget.formStatus == "needs_correction"
+                                                    ? "CORRECTED"
+                                                    : "SUBMITTED_BY_CLINICIAN",
+                                              );
+
+                                              if (!context.mounted) return;
+
+                                              if (response.statusCode == 200 || response.statusCode == 201) {
+                                                // Close the current form screen
+                                                Navigator.pop(context, true);
+
+                                                if (!context.mounted) return;
+
+                                                if (isAssistantReview) {
+                                                  // ── Assistant review: just show success ──
+                                                  showDialog(
+                                                    context: context,
+                                                    builder: (dialogContext) => FormChangePopup(
+                                                      title: 'Supervisory Note',
+                                                      text: 'Do you want to fill out the Supervisory Note for this visit?',
+                                                      btnText: "Yes",
+                                                      onCancel: () {
+                                                        // User dismissed — dialog closes on its own
+                                                      },
+                                                      onDelete: () {
+                                                        // Close the follow-up dialog
+
+                                                        Navigator.pop(dialogContext); // ← close only the dialog, NOT the form screen
+
+                                                        // Trigger reload and navigate to next form
+                                                        _reloadForm();
+                                                        widget.onFormChange?.call(response.supervisoryNoteFormID!);
+
+                                                        if (!context.mounted) return;
+
+                                                        // Show success after navigation
+                                                        showDialog(
+                                                          context: context,
+                                                          builder: (ctx) => const AddSuccessPopup(
+                                                            message: 'Form Submitted Successfully.',
+                                                          ),
+                                                        );
+                                                      },
+                                                    ),
+                                                  );
+                                                  // showDialog(
+                                                  //   context: context,
+                                                  //   builder: (ctx) => AddSuccessPopup(
+                                                  //     message: 'Form Approved Successfully',
+                                                  //   ),
+                                                  // );
+                                                } else {
+                                                  // ── Clinician submission ──
+                                                  final bool hasNextForm =
+                                                      response.nextPatientFormId != null && response.nextPatientFormId != 0;
+                                                  if (!hasNextForm) {
+                                                    // No follow-up form — just show success
+                                                    showDialog(
+                                                      context: context,
+                                                      builder: (ctx) => const AddSuccessPopup(
+                                                        message: 'Form Submitted Successfully.',
+                                                      ),
+                                                    );
+                                                  } else {
+                                                    // Determine follow-up dialog content based on form ID
+                                                    final bool isReassessmentForm =
+                                                        response.nextFormName == "Reassessment" ||
+                                                        response.nextFormName == "Follow Up";
+                                                    if(isReassessmentForm){
+                                                      showDialog(
+                                                        context: context,
+                                                        builder: (dialogContext) => FormChangePopup(
+                                                          title: response.nextFormName == "Reassessment"
+                                                              ? 'Reassessment'
+                                                              : 'Discipline Follow-Up Visit Note',
+                                                          text: response.nextFormName == "Reassessment"
+                                                              ? 'Would you like to complete the Reassessment Form?'
+                                                              : 'Do you want to fill out the Discipline Follow-Up Visit Note (PT/OT/ST) for this visit?',
+                                                          btnText: "Yes",
+                                                          onCancel: () {
+                                                            // User dismissed — dialog closes on its own
+                                                          },
+                                                          onDelete: () {
+                                                            // Close the follow-up dialog
+                                                            Navigator.pop(dialogContext); // ← close only the dialog, NOT the form screen
+
+                                                            // Trigger reload and navigate to next form
+                                                            _reloadForm();
+                                                            widget.onFormChange?.call(response.nextPatientFormId!);
+
+                                                            if (!context.mounted) return;
+
+                                                            // Show success after navigation
+                                                            showDialog(
+                                                              context: context,
+                                                              builder: (ctx) => const AddSuccessPopup(
+                                                                message: 'Form Submitted Successfully.',
+                                                              ),
+                                                            );
+                                                          },
+                                                        ),
+                                                      );
+                                                    }
+                                                    // else {
+                                                    //   final visitData = await getVisitDataUsingVisitId(
+                                                    //     context: context,
+                                                    //     visitId: visit.visitId,
+                                                    //   );
+                                                    //
+                                                    //   if (visitData.isLastEpisode == true) {
+                                                    //     if (!mounted) return;
+                                                    //     showDialog(
+                                                    //       context: context,
+                                                    //       builder: (_) => DischargeVisitTypePopup(
+                                                    //         visitData: visitData,
+                                                    //         onNevigate: () {
+                                                    //           showDialog(
+                                                    //             context: context,
+                                                    //             builder: (_) => ViewStartVisit(
+                                                    //               visitData: visitData,
+                                                    //               onRefresh: () {},
+                                                    //             ),
+                                                    //           );
+                                                    //         },
+                                                    //       ),
+                                                    //     );
+                                                    //   } else {
+                                                    //     // Trigger reload and navigate to next form
+                                                    //     _reloadForm();
+                                                    //     widget.onFormChange?.call(response.nextPatientFormId!);
+                                                    //   }
+                                                    // }
+                                                  }
+                                                }
+                                              } else {
+                                                // ── Error response ──
+                                                showDialog(
+                                                  context: context,
+                                                  builder: (ctx) => const AddErrorPopup(
+                                                    message: 'Something went wrong!',
+                                                  ),
+                                                );
+                                              }
+                                            }
+                                        );
+                                    },
+                                  ),
+                            );
+  }
+
+  /// Save (bottom button on every form but the Supervisory Note).
+  Future<void> _onSaveTap() async {
+                                  if (_isLocalForm) {
+                                    LocalNotificationManager.showSuccessNotification(
+                                        context, 'Saved!',
+                                        subtitle: 'Your answers stay on this screen until you submit.');
+                                    return;
+                                  }
+                                  final formProvider =
+                                      Provider.of<FormBuilderProvider>(context,
+                                          listen: false);
+
+                                  // Validate frequency selection for evaluation forms
+                                  const freqQuestionIds = {310564008, 320581009, 330594009, 300547007, 100313008, 110348008, 120383008, 130416008, 470773008, 480808008, 490843008, 500876008};
+                                  bool freqInvalid = false;
+                                  outer:
+                                  for (final wrapper in formProvider.wrapperQuestions) {
+                                    if (freqQuestionIds.contains(wrapper.question.id)) {
+                                      for (final sub in wrapper.subQuestionWrappers) {
+                                        final val = sub.subQuestion.options.isNotEmpty
+                                            ? sub.subQuestion.options.first.value
+                                            : '';
+                                        final dates = val.split(',').where((s) => s.trim().isNotEmpty).toList();
+                                        if (dates.isNotEmpty && dates.length < 2) {
+                                          freqInvalid = true;
+                                          break outer;
+                                        }
+                                      }
+                                    }
+                                  }
+                                  if (freqInvalid) {
+                                    await showDialog(
+                                      context: context,
+                                      builder: (ctx) => const AddErrorPopup(
+                                        message: 'Please select more than one visit in date calendar',
+                                      ),
+                                    );
+                                    return;
+                                  }
+
+                                  final overlay = OverlayEntry(
+                                      builder: (BuildContext context) {
+                                    return Positioned.fill(
+                                      child: GestureDetector(
+                                        onTap: () {},
+                                        child: Container(),
+                                      ),
+                                    );
+                                  });
+                                  Overlay.of(context).insert(overlay);
+
+                                  // For Uploading Signatures If Any
+                                  await uploadAllImages(context,
+                                      formProvider.uploadTypeQuestions,
+                                      deletedImageUrls: formProvider
+                                          .consumeDeletedImageUrlsQueue());
+                                  await FormBuilderManager().savePatientForm(
+                                    context,
+                                    patientFormID: widget.patientFormID,
+                                    formData: {
+                                      "subFormDataId": widget.subFormId,
+                                      "data": {
+                                        "questions": _buildQuestionsWithComments(formProvider.toJson()),
+                                      }
+                                    },
+                                  ).then((result) {
+                                    if (result) {
+                                      // formProvider.uploadTypeQuestions.forEach(
+                                      //     (questionWrapper) =>
+                                      //         questionWrapper.forceNotify());
+                                      LocalNotificationManager
+                                          .showSuccessNotification(
+                                              context, 'Saved!',
+                                              subtitle:
+                                                  'Form has been saved successfully!');
+                                      // FIX: only reload this subform's data
+                                      // when a comment was part of this save
+                                      // — a normal answer-only save keeps
+                                      // working exactly as before.
+                                      if (_pendingComments.isNotEmpty) {
+                                        _reloadForm();
+                                      }
+                                    } else {
+                                      LocalNotificationManager
+                                          .showErrorNotification(
+                                              context, 'Not Saved!',
+                                              subtitle:
+                                                  'Form has not been saved. Please try again!');
+                                    }
+                                  });
+                                  overlay.remove();
+  }
+
+  /// Supervisory Note: save, then leave the form. A local form (no record on
+  /// the server yet) has nothing to save, so it only closes.
+  /// TODO(backend): save the supervisory note once it has a patient form id.
+  Future<void> _onSaveAndCloseTap() async {
+    if (!_isLocalForm) await _onSaveTap();
+    if (mounted) Navigator.pop(context);
+  }
+
   Color? _unresolvedColor(QuestionDataModel question) {
     final hasUnresolved = question.preloadedComments
         .any((c) => c['resolution_status'] == false);
@@ -712,226 +1038,9 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                         //     ),
                         //   ),
                         // ),
+                        if (!_isSupervisoryNote)
                         InkWell(
-                          onTap: () async {
-                            final outerContext = context;
-                            final formProvider = Provider.of<FormBuilderProvider>(
-                                outerContext, listen: false);
-                            await showDialog(
-                              context: outerContext,
-                              builder: (context) =>
-                                  StatefulBuilder(
-                                    builder: (BuildContext context, void Function(void Function()) setState) {
-                                      return
-                                        DeletePopup(
-                                            text: widget.lastFormFillByAssist == "assistant"?
-                                            "Are you sure you want to approve this form?":
-                                            "Are you sure you want to submit this form?",
-                                            title: widget.lastFormFillByAssist == "assistant"?
-                                            "Review Form":
-                                            "Submit Form",
-                                            btnText: widget.lastFormFillByAssist == "assistant" ?
-                                            "Review":
-                                            "Submit",
-                                            onCancel: () {
-                                              Navigator.pop(context);
-                                            },
-                                            onDelete: () async {
-                                              if (_isLocalForm) {
-                                                Navigator.pop(context); // confirm dialog
-                                                Navigator.pop(outerContext, true); // form screen
-                                                showDialog(
-                                                  context: outerContext,
-                                                  builder: (ctx) => const AddSuccessPopup(
-                                                    message: 'Form Submitted Successfully.',
-                                                  ),
-                                                );
-                                                return;
-                                              }
-                                              // Save form data before submitting
-                                              // ─── Main submit logic ───────────────────────────────────────────────────────
-
-                                              await uploadAllImages(
-                                                outerContext,
-                                                formProvider.uploadTypeQuestions,
-                                                deletedImageUrls: formProvider.consumeDeletedImageUrlsQueue(),
-                                              );
-
-                                              if (!outerContext.mounted) return;
-
-                                              await FormBuilderManager().savePatientForm(
-                                                outerContext,
-                                                patientFormID: widget.patientFormID,
-                                                formData: {
-                                                  "subFormDataId": widget.subFormId,
-                                                  "data": {
-                                                    "questions": _buildQuestionsWithComments(formProvider.toJson()),
-                                                  }
-                                                },
-                                              );
-
-                                              if (!outerContext.mounted) return;
-
-                                              final bool isAssistantReview = widget.lastFormFillByAssist == "assistant";
-
-                                              final response = isAssistantReview
-                                                  ? await FormBuilderManager().patchIsAssistantFormReview(
-                                                context: context,
-                                                visitId: widget.visitId,
-                                                patientFormId: widget.patientFormID,
-                                              )
-                                                  : await FormBuilderManager().patchPatientForm(
-                                                context,
-                                                patientFormID: widget.patientFormID,
-                                                formData: widget.formStatus == "needs_correction"
-                                                    ? "CORRECTED"
-                                                    : "SUBMITTED_BY_CLINICIAN",
-                                              );
-
-                                              if (!context.mounted) return;
-
-                                              if (response.statusCode == 200 || response.statusCode == 201) {
-                                                // Close the current form screen
-                                                Navigator.pop(context, true);
-
-                                                if (!context.mounted) return;
-
-                                                if (isAssistantReview) {
-                                                  // ── Assistant review: just show success ──
-                                                  showDialog(
-                                                    context: context,
-                                                    builder: (dialogContext) => FormChangePopup(
-                                                      title: 'Supervisory Note',
-                                                      text: 'Do you want to fill out the Supervisory Note for this visit?',
-                                                      btnText: "Yes",
-                                                      onCancel: () {
-                                                        // User dismissed — dialog closes on its own
-                                                      },
-                                                      onDelete: () {
-                                                        // Close the follow-up dialog
-
-                                                        Navigator.pop(dialogContext); // ← close only the dialog, NOT the form screen
-
-                                                        // Trigger reload and navigate to next form
-                                                        _reloadForm();
-                                                        widget.onFormChange?.call(response.supervisoryNoteFormID!);
-
-                                                        if (!context.mounted) return;
-
-                                                        // Show success after navigation
-                                                        showDialog(
-                                                          context: context,
-                                                          builder: (ctx) => const AddSuccessPopup(
-                                                            message: 'Form Submitted Successfully.',
-                                                          ),
-                                                        );
-                                                      },
-                                                    ),
-                                                  );
-                                                  // showDialog(
-                                                  //   context: context,
-                                                  //   builder: (ctx) => AddSuccessPopup(
-                                                  //     message: 'Form Approved Successfully',
-                                                  //   ),
-                                                  // );
-                                                } else {
-                                                  // ── Clinician submission ──
-                                                  final bool hasNextForm =
-                                                      response.nextPatientFormId != null && response.nextPatientFormId != 0;
-                                                  if (!hasNextForm) {
-                                                    // No follow-up form — just show success
-                                                    showDialog(
-                                                      context: context,
-                                                      builder: (ctx) => const AddSuccessPopup(
-                                                        message: 'Form Submitted Successfully.',
-                                                      ),
-                                                    );
-                                                  } else {
-                                                    // Determine follow-up dialog content based on form ID
-                                                    final bool isReassessmentForm =
-                                                        response.nextFormName == "Reassessment" ||
-                                                        response.nextFormName == "Follow Up";
-                                                    if(isReassessmentForm){
-                                                      showDialog(
-                                                        context: context,
-                                                        builder: (dialogContext) => FormChangePopup(
-                                                          title: response.nextFormName == "Reassessment"
-                                                              ? 'Reassessment'
-                                                              : 'Discipline Follow-Up Visit Note',
-                                                          text: response.nextFormName == "Reassessment"
-                                                              ? 'Would you like to complete the Reassessment Form?'
-                                                              : 'Do you want to fill out the Discipline Follow-Up Visit Note (PT/OT/ST) for this visit?',
-                                                          btnText: "Yes",
-                                                          onCancel: () {
-                                                            // User dismissed — dialog closes on its own
-                                                          },
-                                                          onDelete: () {
-                                                            // Close the follow-up dialog
-                                                            Navigator.pop(dialogContext); // ← close only the dialog, NOT the form screen
-
-                                                            // Trigger reload and navigate to next form
-                                                            _reloadForm();
-                                                            widget.onFormChange?.call(response.nextPatientFormId!);
-
-                                                            if (!context.mounted) return;
-
-                                                            // Show success after navigation
-                                                            showDialog(
-                                                              context: context,
-                                                              builder: (ctx) => const AddSuccessPopup(
-                                                                message: 'Form Submitted Successfully.',
-                                                              ),
-                                                            );
-                                                          },
-                                                        ),
-                                                      );
-                                                    }
-                                                    // else {
-                                                    //   final visitData = await getVisitDataUsingVisitId(
-                                                    //     context: context,
-                                                    //     visitId: visit.visitId,
-                                                    //   );
-                                                    //
-                                                    //   if (visitData.isLastEpisode == true) {
-                                                    //     if (!mounted) return;
-                                                    //     showDialog(
-                                                    //       context: context,
-                                                    //       builder: (_) => DischargeVisitTypePopup(
-                                                    //         visitData: visitData,
-                                                    //         onNevigate: () {
-                                                    //           showDialog(
-                                                    //             context: context,
-                                                    //             builder: (_) => ViewStartVisit(
-                                                    //               visitData: visitData,
-                                                    //               onRefresh: () {},
-                                                    //             ),
-                                                    //           );
-                                                    //         },
-                                                    //       ),
-                                                    //     );
-                                                    //   } else {
-                                                    //     // Trigger reload and navigate to next form
-                                                    //     _reloadForm();
-                                                    //     widget.onFormChange?.call(response.nextPatientFormId!);
-                                                    //   }
-                                                    // }
-                                                  }
-                                                }
-                                              } else {
-                                                // ── Error response ──
-                                                showDialog(
-                                                  context: context,
-                                                  builder: (ctx) => const AddErrorPopup(
-                                                    message: 'Something went wrong!',
-                                                  ),
-                                                );
-                                              }
-                                            }
-                                        );
-                                    },
-                                  ),
-                            );
-                          },
+                          onTap: _onSubmitTap,
                           child: Container(
                             decoration: BoxDecoration(
                                 color: ColorManager.blueprime,
@@ -1052,6 +1161,9 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                               style: FormBuilderTextStyle.bold14style.copyWith(
                                   fontSize: 20, fontWeight: FontWeight.w700),
                             ),
+                            // Skip the subtitle when it repeats the heading
+                            // (e.g. Skilled Nursing Supervisory Visit).
+                            if (widget.formTitle != widget.templateName)
                             Text(
                               widget.formTitle,
                               style: FormBuilderTextStyle.bold14style
@@ -1108,9 +1220,12 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               InkWell(
-                                onTap: () async {
-                                  Navigator.pop(context);
-                                },
+                                // Supervisory Note (Figma): Save and Close.
+                                onTap: _isSupervisoryNote
+                                    ? _onSaveAndCloseTap
+                                    : () async {
+                                        Navigator.pop(context);
+                                      },
                                 child: Container(
                                   decoration: BoxDecoration(
                                       color: ColorManager.white,
@@ -1127,7 +1242,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                           ? 15
                                           : 10),
                                   child: Text(
-                                    "Cancel",
+                                    _isSupervisoryNote ? "Save and Close" : "Cancel",
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyMedium!
@@ -1141,97 +1256,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                 width: 50,
                               ),
                               InkWell(
-                                onTap: () async {
-                                  if (_isLocalForm) {
-                                    LocalNotificationManager.showSuccessNotification(
-                                        context, 'Saved!',
-                                        subtitle: 'Your answers stay on this screen until you submit.');
-                                    return;
-                                  }
-                                  final formProvider =
-                                      Provider.of<FormBuilderProvider>(context,
-                                          listen: false);
-
-                                  // Validate frequency selection for evaluation forms
-                                  const freqQuestionIds = {310564008, 320581009, 330594009, 300547007, 100313008, 110348008, 120383008, 130416008, 470773008, 480808008, 490843008, 500876008};
-                                  bool freqInvalid = false;
-                                  outer:
-                                  for (final wrapper in formProvider.wrapperQuestions) {
-                                    if (freqQuestionIds.contains(wrapper.question.id)) {
-                                      for (final sub in wrapper.subQuestionWrappers) {
-                                        final val = sub.subQuestion.options.isNotEmpty
-                                            ? sub.subQuestion.options.first.value
-                                            : '';
-                                        final dates = val.split(',').where((s) => s.trim().isNotEmpty).toList();
-                                        if (dates.isNotEmpty && dates.length < 2) {
-                                          freqInvalid = true;
-                                          break outer;
-                                        }
-                                      }
-                                    }
-                                  }
-                                  if (freqInvalid) {
-                                    await showDialog(
-                                      context: context,
-                                      builder: (ctx) => const AddErrorPopup(
-                                        message: 'Please select more than one visit in date calendar',
-                                      ),
-                                    );
-                                    return;
-                                  }
-
-                                  final overlay = OverlayEntry(
-                                      builder: (BuildContext context) {
-                                    return Positioned.fill(
-                                      child: GestureDetector(
-                                        onTap: () {},
-                                        child: Container(),
-                                      ),
-                                    );
-                                  });
-                                  Overlay.of(context).insert(overlay);
-
-                                  // For Uploading Signatures If Any
-                                  await uploadAllImages(context,
-                                      formProvider.uploadTypeQuestions,
-                                      deletedImageUrls: formProvider
-                                          .consumeDeletedImageUrlsQueue());
-                                  await FormBuilderManager().savePatientForm(
-                                    context,
-                                    patientFormID: widget.patientFormID,
-                                    formData: {
-                                      "subFormDataId": widget.subFormId,
-                                      "data": {
-                                        "questions": _buildQuestionsWithComments(formProvider.toJson()),
-                                      }
-                                    },
-                                  ).then((result) {
-                                    if (result) {
-                                      // formProvider.uploadTypeQuestions.forEach(
-                                      //     (questionWrapper) =>
-                                      //         questionWrapper.forceNotify());
-                                      LocalNotificationManager
-                                          .showSuccessNotification(
-                                              context, 'Saved!',
-                                              subtitle:
-                                                  'Form has been saved successfully!');
-                                      // FIX: only reload this subform's data
-                                      // when a comment was part of this save
-                                      // — a normal answer-only save keeps
-                                      // working exactly as before.
-                                      if (_pendingComments.isNotEmpty) {
-                                        _reloadForm();
-                                      }
-                                    } else {
-                                      LocalNotificationManager
-                                          .showErrorNotification(
-                                              context, 'Not Saved!',
-                                              subtitle:
-                                                  'Form has not been saved. Please try again!');
-                                    }
-                                  });
-                                  overlay.remove();
-                                },
+                                // Supervisory Note (Figma): this is Submit.
+                                onTap: _isSupervisoryNote ? _onSubmitTap : _onSaveTap,
                                 child: Container(
                                   decoration: BoxDecoration(
                                       color: ColorManager.blueprime,
@@ -1245,7 +1271,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                           ? 15
                                           : 10),
                                   child: Text(
-                                    "Save",
+                                    _isSupervisoryNote ? "Submit" : "Save",
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyMedium!

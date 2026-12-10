@@ -83,6 +83,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_ot_start
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_ot_start_of_care/static_widgets/question_30095001.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_discharge_non_visit/static_widgets/question_140435001.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_discharge_non_visit/static_widgets/question_140436002.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/supervisory_note/static_widgets/question_761146002.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_discharge_non_visit/static_widgets/question_140437004.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_discharge_non_visit/static_widgets/question_140437013.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_start_of_care/static_widgets/insert_from_template_popup.dart';
@@ -2087,7 +2088,6 @@ class FullyStaticQuestionRepo {
       case 491141002:
       case 481142002:
       case 501143002:
-      case 761146002:
       case 510905002:
       case 400663002:
       case 420690002:
@@ -2817,6 +2817,9 @@ class FullyStaticQuestionRepo {
       case 540971005:
       case 520925002:
         return InsertFromTemplatePopup(questionWrapper: questionWrapper);
+      // Skilled Nursing Supervisory Visit (standalone note, its own layout).
+      case 761146002:
+        return Question761146002(questionWrapper: questionWrapper);
       default:
         return const SizedBox(); // Default return
     }

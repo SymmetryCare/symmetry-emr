@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 const _ink = Color(0xFF686464);
 const _rule = Color(0xFFE8E8E8);
-const _selectedFill = Color(0xFFFFEFEF);
+/// Hover / focus wash on a row: a light, see-through grey. Not pink, so a
+/// hovered row never looks like a red "needed for billing" row, and a red row
+/// keeps its red under the cursor.
+const _hoverFill = Color(0x0D000000); // 5% black
 
 TextStyle _label(double size,
         {FontWeight weight = FontWeight.w400, Color color = _ink}) =>
@@ -92,8 +95,8 @@ class _EmrNoteFlipState extends State<EmrNoteFlip> {
     final tinted = widget.noteRowsOnly && hasNote;
     return InkWell(
       onTap: flips ? _toggle : null,
-      hoverColor: _selectedFill,
-      focusColor: _selectedFill,
+      hoverColor: _hoverFill,
+      focusColor: _hoverFill,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
         child: _showNote
@@ -107,6 +110,35 @@ class _EmrNoteFlipState extends State<EmrNoteFlip> {
       ),
     );
   }
+}
+
+/// A Late / Today's Documentation row. Tapping anywhere on it, except the
+/// patient ([EmrPatientLink]), opens the visit note so the clinician can
+/// finish it. A row [highlighted] (it has a note: needed urgently for
+/// billing) is tinted [kEmrNoteRowFill]; the red already says that, so the
+/// note is not shown as a flip card (Jackie, 12/09).
+class EmrDocRow extends StatelessWidget {
+  const EmrDocRow({
+    super.key,
+    required this.onTap,
+    required this.highlighted,
+    required this.child,
+  });
+  final VoidCallback? onTap;
+  final bool highlighted;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: highlighted ? kEmrNoteRowFill : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: _hoverFill,
+          focusColor: _hoverFill,
+          mouseCursor: onTap == null ? null : SystemMouseCursors.click,
+          child: child,
+        ),
+      );
 }
 
 /// The patient cell of a dashboard row: its own tap target, so a tap on the
