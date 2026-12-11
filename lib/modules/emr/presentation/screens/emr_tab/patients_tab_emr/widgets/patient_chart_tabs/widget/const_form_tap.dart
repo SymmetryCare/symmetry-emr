@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -33,6 +34,7 @@ class PatienFormTapping with ChangeNotifier{
 
     PatientByPtIdFormModel? result;
     String role = '';
+    int myEmployeeId = 0;
     Object? error;
     try {
       // getPatientFormByPatientID returns null on a failed request, which
@@ -42,6 +44,7 @@ class PatienFormTapping with ChangeNotifier{
         patientFormId: patientFormId,
       );
       role = await TokenManager.getRole();
+      myEmployeeId = await TokenManager.getEmployeeId();
     } catch (e) {
       error = e;
     }
@@ -66,6 +69,13 @@ class PatienFormTapping with ChangeNotifier{
     }
 
     final form = result;
+    // Editable only by the clinician who created it, while it is still Pending.
+    final readOnly = viewOnlyReason(
+      status: form.status,
+      ownerEmployeeId: form.assignedTo.clinician.staffId,
+      myEmployeeId: myEmployeeId,
+      ownerName: form.assignedTo.clinician.name,
+    );
     navigator.push(
       MaterialPageRoute(
         builder: (_) => OasisFormMapper(
@@ -106,6 +116,7 @@ class PatienFormTapping with ChangeNotifier{
             episodes: [],
           ),
           userRole: role,
+          viewOnlyReason: readOnly,
         ),
       ),
     );

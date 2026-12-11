@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'dart:developer';
 
 import 'package:flutter/material.dart';
@@ -105,7 +106,7 @@ class _StaticFunctionalAssessmentState
                   ),
                   Expanded(
                     child: ListView(
-                      children: [
+                      children: lockedForView(context, [
                         ...wideWidgets,
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,6 +130,7 @@ class _StaticFunctionalAssessmentState
                           ],
                         ),
 
+                        if (!FormReadOnly.of(context))
                         Container(
                           height: 200,
                           width: double.maxFinite,
@@ -230,7 +232,7 @@ class _StaticFunctionalAssessmentState
                             ],
                           ),
                         )
-                      ],
+                      ]),
                     ),
                   ),
                 ],

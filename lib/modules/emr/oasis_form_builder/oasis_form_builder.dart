@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/not_attempted_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -992,7 +993,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
 
                     ],
                   ),
-                ):Padding(
+                ): FormReadOnly.of(context) ? const FormViewOnlyBanner() : Padding(
                     padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 10.w),
                     child: Row(
                        mainAxisAlignment: MainAxisAlignment.end,
@@ -1201,7 +1202,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                       children: [
                         Expanded(
                           child: ListView(
-                            children: [
+                            children: lockedForView(context, [
                               ...wideWidgets,
                         Responsive(
                           tablet: Column(
@@ -1233,7 +1234,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             ],
                           ),
                         ),
-                              widget.userRole == "DME" || widget.userRole == "Clinical Manager" ?
+                              widget.userRole == "DME" || widget.userRole == "Clinical Manager" || FormReadOnly.of(context) ?
                               const Offstage() :
                               Container(
                           height: 200,
@@ -1306,7 +1307,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             ],
                           ),
                         )
-                            ],
+                            ]),
                           ),
                         ),
                         if (_selectedQuestionId != null)

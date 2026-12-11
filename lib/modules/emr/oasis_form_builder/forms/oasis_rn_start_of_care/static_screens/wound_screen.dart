@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'dart:developer';
 
 import 'package:flutter/material.dart';
@@ -105,7 +106,7 @@ class _WoundScreenState extends State<WoundScreen> {
                 ),
                 Expanded(
                   child: ListView(
-                    children: [
+                    children: lockedForView(context, [
                       Responsive(
                         tablet: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,6 +148,7 @@ class _WoundScreenState extends State<WoundScreen> {
                           ],
                         ),
                       ),
+                      if (!FormReadOnly.of(context))
                       Container(
                         height: 200,
                         width: double.maxFinite,
@@ -250,7 +252,7 @@ class _WoundScreenState extends State<WoundScreen> {
                           ],
                         ),
                       )
-                    ],
+                    ]),
                   ),
                 ),
               ],
