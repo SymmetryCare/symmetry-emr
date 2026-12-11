@@ -2,6 +2,20 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 
 // ── Data: GET /patient-visits/clinician/dashboard-summary ────────────────────
 
+/// How close a Late / Today's Documentation visit is to the agency's billing
+/// deadline for its insurance: red within about a week (or past it), yellow
+/// a little before that. Each agency sets the days.
+enum BillingUrgency {
+  yellow,
+  red;
+
+  static BillingUrgency? parse(Object? value) => switch ('${value ?? ''}'.trim().toLowerCase()) {
+        'red' => red,
+        'yellow' => yellow,
+        _ => null,
+      };
+}
+
 /// A visit in one of the summary lists (recerts, late / pending documentation).
 class SummaryVisit {
   final int visitId;
@@ -23,6 +37,13 @@ class SummaryVisit {
   /// % column opens; null when none was started.
   final int? patientFormId;
 
+  /// Late / Pending Documentation rows: how near the agency's billing
+  /// deadline for the visit's insurance is (red, yellow or none), the
+  /// deadline itself and that insurance.
+  final BillingUrgency? billingUrgency;
+  final DateTime? billingDeadline;
+  final String billingInsurance;
+
   /// Recert rows only: the episode end and its recert window.
   final DateTime? episodeTo;
   final DateTime? recertWindowFrom;
@@ -41,6 +62,9 @@ class SummaryVisit {
     this.completionPercentage,
     this.visitNote = '',
     this.patientFormId,
+    this.billingUrgency,
+    this.billingDeadline,
+    this.billingInsurance = '',
     this.episodeTo,
     this.recertWindowFrom,
     this.recertWindowTo,
@@ -66,6 +90,9 @@ class SummaryVisit {
           final num id when id > 0 => id.toInt(),
           _ => null,
         },
+        billingUrgency: BillingUrgency.parse(j['billingUrgency']),
+        billingDeadline: ClinicTime.parse(j['billingDeadline'] as String?),
+        billingInsurance: '${j['billingInsurance'] ?? ''}'.trim(),
         episodeTo: ClinicTime.parse(j['episodeTo'] as String?),
         recertWindowFrom: ClinicTime.parse(j['recertWindowFrom'] as String?),
         recertWindowTo: ClinicTime.parse(j['recertWindowTo'] as String?),

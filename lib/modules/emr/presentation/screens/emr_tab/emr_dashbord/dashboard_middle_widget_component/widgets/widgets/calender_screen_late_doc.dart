@@ -504,7 +504,8 @@ class _LateCalendarState extends State<_LateCalendar>
         // The patient opens the chart; anywhere else opens the visit note.
         // Was: EmrNoteFlip (tile flipped to its note), removed 12/09.
         final content = EmrDocRow(
-          highlighted: visit.visitNote.isNotEmpty,
+          // Yellow / red as the billing deadline for the insurance nears.
+          urgency: visit.billingUrgency,
           onTap: widget.onOpenForm == null
               ? null
               : () => widget.onOpenForm!(visit),

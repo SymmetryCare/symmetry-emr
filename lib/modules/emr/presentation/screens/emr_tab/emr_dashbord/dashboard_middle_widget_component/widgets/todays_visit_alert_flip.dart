@@ -74,27 +74,24 @@ class VisitAlertLegend extends StatelessWidget {
       );
 }
 
-/// One dot per alert kind on the row; a dot goes hollow once every alert of
-/// its kind was reviewed. Tapping a dot flips the card to that kind's alerts.
+/// One dot per alert kind on the row. Tapping a dot flips the card to that
+/// kind's alerts.
 class VisitAlertDots extends StatelessWidget {
   final List<VisitAlertKind> kinds;
-
-  /// Whether every alert of a kind was reviewed (hollow dot).
-  final bool Function(VisitAlertKind kind) reviewed;
   final ValueChanged<VisitAlertKind>? onTap;
-  const VisitAlertDots({super.key, required this.kinds, required this.reviewed, this.onTap});
+  const VisitAlertDots({super.key, required this.kinds, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     if (kinds.isEmpty) return const SizedBox(width: 8, height: 8);
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      for (final k in kinds) _dot(k, reviewed(k)),
+      for (final k in kinds) _dot(k),
     ]);
   }
 
-  Widget _dot(VisitAlertKind k, bool done) => Tooltip(
+  Widget _dot(VisitAlertKind k) => Tooltip(
         key: ValueKey('alert-dot-${k.name}'),
-        message: done ? '${k.label} reviewed' : 'Show ${k.label.toLowerCase()}',
+        message: 'Show ${k.label.toLowerCase()}',
         child: MouseRegion(
           cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
           child: GestureDetector(
@@ -106,11 +103,7 @@ class VisitAlertDots extends StatelessWidget {
               child: Container(
                 width: 9,
                 height: 9,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: done ? Colors.white : k.color,
-                  border: Border.all(color: k.color, width: 1.5),
-                ),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: k.color),
               ),
             ),
           ),
@@ -118,39 +111,61 @@ class VisitAlertDots extends StatelessWidget {
       );
 }
 
-/// Which alerts the clinician marked Reviewed, kept for the whole session so
-/// the dashboard's polling and tab switches don't bring them back.
+/// Alert kinds whose every alert was just resolved with Review, hidden from
+/// the row until the dashboard reloads without them. Review resolves the
+/// alert on the server (alerts are only active or inactive), but the visit
+/// list still says "has an alert of this kind" until its next load.
 ///
-/// TODO(backend): there is no "reviewed by this clinician for this visit"
-/// call. `POST /alert/:id/resolve` closes the alert for everyone (a gate code
-/// must stay for the next visits), so Review is remembered here only.
-class VisitAlertReviews {
-  VisitAlertReviews._();
-  static final Set<String> _reviewed = {};
-  static final Set<String> _doneKinds = {};
+/// A patient or discipline alert shows on every visit of the patient, so it
+/// is cleared for the patient; a visit alert only for its visit.
+class VisitAlertsCleared {
+  VisitAlertsCleared._();
 
-  static String _key(int visitId, int alertId) => '$visitId:$alertId';
-  static String _kindKey(int visitId, VisitAlertKind kind) => '$visitId:${kind.name}';
-  static bool isReviewed(int visitId, int alertId) => _reviewed.contains(_key(visitId, alertId));
-  static void markReviewed(int visitId, int alertId) => _reviewed.add(_key(visitId, alertId));
+  /// Key -> when it was cleared.
+  static final Map<String, DateTime> _cleared = {};
 
-  /// True once every alert of this kind on the visit was reviewed (or it had
-  /// none to show).
-  static bool kindDone(int visitId, VisitAlertKind kind) => _doneKinds.contains(_kindKey(visitId, kind));
-  static void setKindDone(int visitId, VisitAlertKind kind) => _doneKinds.add(_kindKey(visitId, kind));
+  /// Long enough for the reload after Review; after that the server decides.
+  static const Duration keepFor = Duration(minutes: 2);
 
-  /// A new alert of [kind] was added: its dots fill again on every visit
-  /// (patient and discipline alerts show on all the patient's visits) until
-  /// it is reviewed. Alerts reviewed before stay reviewed.
-  static void reopen(VisitAlertKind kind) => _doneKinds.removeWhere((k) => k.endsWith(':${kind.name}'));
+  static String _key(int visitId, int patientId, VisitAlertKind kind) =>
+      kind == VisitAlertKind.visit ? 'v:$visitId' : 'p:$patientId:${kind.name}';
+
+  /// Every alert of [kind] on [visitId] / [patientId] was resolved.
+  static void clear(int visitId, int patientId, VisitAlertKind kind, {DateTime? now}) =>
+      _cleared[_key(visitId, patientId, kind)] = now ?? DateTime.now();
+
+  /// A new alert of [kind] was added: its dots show again.
+  static void reopen(VisitAlertKind kind) => _cleared.removeWhere(
+      (k, _) => kind == VisitAlertKind.visit ? k.startsWith('v:') : k.endsWith(':${kind.name}'));
+
+  /// Forgets everything (tests).
+  static void reset() => _cleared.clear();
+
+  /// The kinds the row shows a dot for: the server's, less the ones just
+  /// cleared. Once the server no longer reports a cleared kind, or [keepFor]
+  /// has passed, the entry is dropped so a later alert shows again.
+  static List<VisitAlertKind> shownKinds(int visitId, int patientId, VisitAlerts alerts, {DateTime? now}) {
+    final at = now ?? DateTime.now();
+    final server = visitAlertKinds(alerts);
+    final shown = <VisitAlertKind>[];
+    for (final kind in VisitAlertKind.values) {
+      final key = _key(visitId, patientId, kind);
+      final cleared = _cleared[key];
+      if (cleared != null && (!server.contains(kind) || at.difference(cleared) > keepFor)) {
+        _cleared.remove(key);
+      }
+      if (server.contains(kind) && !_cleared.containsKey(key)) shown.add(kind);
+    }
+    return shown;
+  }
 }
 
 /// A Today's Visits row that turns over to show its alerts.
 ///
 /// [front] builds the normal row; it gets `flip(kind)` to call from an alert
 /// dot. The back shows that kind's alerts one at a time ("Patient Alert",
-/// its text, Review). Review moves to the next one not yet reviewed; after
-/// the last the card turns back and that kind's dot goes hollow.
+/// its text, Review). Review resolves the alert on the server and shows the
+/// next one; after the last the card turns back and that kind's dot goes.
 class VisitAlertFlipCard extends StatefulWidget {
   final EmrPatientVisitModel visit;
   final Widget Function(BuildContext context, ValueChanged<VisitAlertKind> flip) front;
@@ -158,11 +173,16 @@ class VisitAlertFlipCard extends StatefulWidget {
   /// Overrides the API in tests.
   final Future<List<ClinicianAlertData>?> Function(VisitAlertKind kind)? loadAlerts;
 
+  /// Overrides the resolve call in tests: true when the alert was resolved,
+  /// else the error message to show.
+  final Future<String?> Function(int alertId)? resolveAlert;
+
   const VisitAlertFlipCard({
     super.key,
     required this.visit,
     required this.front,
     this.loadAlerts,
+    this.resolveAlert,
   });
 
   @override
@@ -179,6 +199,9 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
   bool _flipped = false;
   bool _loading = false;
   bool _failed = false;
+
+  /// Review is waiting for the server.
+  bool _resolving = false;
   List<_ShownAlert> _alerts = const [];
   int _index = 0;
 
@@ -213,12 +236,6 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
       for (final a in list ?? const <ClinicianAlertData>[])
         if (alertShownOnVisit(kind, a, _visit.visitId)) _ShownAlert(kind, a),
     ];
-    // Not yet reviewed first, so Review walks through the new ones.
-    shown.sort((a, b) {
-      final ra = VisitAlertReviews.isReviewed(_visit.visitId, a.data.alertId) ? 1 : 0;
-      final rb = VisitAlertReviews.isReviewed(_visit.visitId, b.data.alertId) ? 1 : 0;
-      return ra - rb;
-    });
     setState(() {
       _alerts = shown;
       _loading = false;
@@ -251,23 +268,49 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
     }
   }
 
-  void _review() {
+  /// The kind has nothing left to show on this visit: its dot goes.
+  void _clearKind() => VisitAlertsCleared.clear(_visit.visitId, _visit.patientId, _kind);
+
+  Future<String?> _resolve(int alertId) async {
+    final result = await resolveAlert(context: context, alertId: alertId);
+    return result.success ? null : result.message;
+  }
+
+  /// Review: resolves the alert shown (it becomes inactive for everyone),
+  /// takes it off the card and shows the next; after the last, turns back.
+  Future<void> _review() async {
+    if (_resolving) return;
     if (_alerts.isEmpty) {
-      if (!_failed) VisitAlertReviews.setKindDone(_visit.visitId, _kind);
+      if (!_failed) _clearKind();
       _close();
       return;
     }
-    VisitAlertReviews.markReviewed(_visit.visitId, _alerts[_index].data.alertId);
-    final next = _alerts.indexWhere(
-      (a) => !VisitAlertReviews.isReviewed(_visit.visitId, a.data.alertId),
-      _index + 1,
-    );
-    if (next != -1) {
-      _goTo(next);
+    final shown = _alerts[_index];
+    final load = _load;
+    setState(() => _resolving = true);
+    final error = await (widget.resolveAlert?.call(shown.data.alertId) ?? _resolve(shown.data.alertId));
+    if (!mounted) return;
+    setState(() => _resolving = false);
+    // Another dot was tapped meanwhile: that kind's list is on the card now.
+    if (load != _load) return;
+    if (error != null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(error.trim().isEmpty ? "Couldn't review this alert. Please try again." : error)),
+      );
       return;
     }
-    VisitAlertReviews.setKindDone(_visit.visitId, _kind);
-    _close();
+    final left = [for (final a in _alerts) if (a.data.alertId != shown.data.alertId) a];
+    if (left.isEmpty) {
+      _clearKind();
+      setState(() => _alerts = const []);
+      _close();
+      return;
+    }
+    setState(() {
+      _alerts = left;
+      _direction = 1;
+      if (_index >= left.length) _index = left.length - 1;
+    });
   }
 
   @override
@@ -282,7 +325,6 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
   Widget _back() {
     final alert = _alerts.isEmpty ? null : _alerts[_index];
     final kind = _kind;
-    final reviewed = alert != null && VisitAlertReviews.isReviewed(_visit.visitId, alert.data.alertId);
 
     Widget body;
     if (_loading) {
@@ -306,7 +348,7 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
       final heading = alert.data.alertHeading.trim();
       final text = alert.data.alertBody.trim();
       final page = Column(
-          key: ValueKey('alert-page-body-$_index'),
+          key: ValueKey('alert-page-body-${alert.data.alertId}'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
         Row(children: [
@@ -314,12 +356,6 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
           if (_alerts.length > 1) ...[
             const SizedBox(width: 8),
             Text('${_index + 1} of ${_alerts.length}', style: emrT(11, FontWeight.w500, EmrC.ink3)),
-          ],
-          if (reviewed) ...[
-            const SizedBox(width: 8),
-            Icon(Icons.check_circle, size: 14, color: EmrC.completed),
-            const SizedBox(width: 3),
-            Text('Reviewed', style: emrT(11, FontWeight.w500, EmrC.completed)),
           ],
         ]),
         const SizedBox(height: 8),
@@ -386,7 +422,7 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
         const SizedBox(width: 12),
         if (!_loading)
           OutlinedButton(
-            onPressed: _review,
+            onPressed: _resolving ? null : _review,
             style: OutlinedButton.styleFrom(
               foregroundColor: EmrC.brand,
               side: const BorderSide(color: EmrC.brand),
@@ -394,7 +430,9 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
               textStyle: emrT(12.5, FontWeight.w600, EmrC.brand),
             ),
-            child: Text(alert == null ? 'Close' : 'Review'),
+            child: _resolving
+                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(alert == null ? 'Close' : 'Review'),
           ),
         const SizedBox(width: 4),
         IconButton(

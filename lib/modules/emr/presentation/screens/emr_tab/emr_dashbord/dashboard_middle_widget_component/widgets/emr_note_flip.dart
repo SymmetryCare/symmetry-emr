@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dashboard_summary_model.dart';
 
 const _ink = Color(0xFF686464);
 const _rule = Color(0xFFE8E8E8);
@@ -11,8 +12,20 @@ TextStyle _label(double size,
         {FontWeight weight = FontWeight.w400, Color color = _ink}) =>
     TextStyle(fontSize: size, height: 1.4, fontWeight: weight, color: color);
 
-/// Background of a row that has a note to read (ProHealth design).
+/// Background of a row that has a note to read (ProHealth design). Also the
+/// red of a Late / Today's Documentation row near its billing deadline.
 const kEmrNoteRowFill = Color(0xFFFCE9E9);
+
+/// Yellow of a Late / Today's Documentation row whose billing deadline is
+/// getting close (before it turns red).
+const kEmrBillingSoonFill = Color(0xFFFFF6D6);
+
+/// Row background for a billing urgency: red, yellow, or none.
+Color emrBillingFill(BillingUrgency? urgency) => switch (urgency) {
+      BillingUrgency.red => kEmrNoteRowFill,
+      BillingUrgency.yellow => kEmrBillingSoonFill,
+      null => Colors.transparent,
+    };
 
 /// A dashboard popup row that flips in place to a "Note :" card when tapped,
 /// like the New Visit Request list. Tap again, or the X, to flip back.
@@ -114,23 +127,23 @@ class _EmrNoteFlipState extends State<EmrNoteFlip> {
 
 /// A Late / Today's Documentation row. Tapping anywhere on it, except the
 /// patient ([EmrPatientLink]), opens the visit note so the clinician can
-/// finish it. A row [highlighted] (it has a note: needed urgently for
-/// billing) is tinted [kEmrNoteRowFill]; the red already says that, so the
-/// note is not shown as a flip card (Jackie, 12/09).
+/// finish it. Its colour says how near the agency's billing deadline for the
+/// visit's insurance is: yellow, then red within about a week (each agency
+/// sets the days). The note is not shown as a flip card (Jackie, 12/09).
 class EmrDocRow extends StatelessWidget {
   const EmrDocRow({
     super.key,
     required this.onTap,
-    required this.highlighted,
+    required this.urgency,
     required this.child,
   });
   final VoidCallback? onTap;
-  final bool highlighted;
+  final BillingUrgency? urgency;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Material(
-        color: highlighted ? kEmrNoteRowFill : Colors.transparent,
+        color: emrBillingFill(urgency),
         child: InkWell(
           onTap: onTap,
           hoverColor: _hoverFill,

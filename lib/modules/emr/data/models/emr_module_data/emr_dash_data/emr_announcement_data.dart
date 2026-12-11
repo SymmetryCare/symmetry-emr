@@ -22,6 +22,19 @@ class ClinicianAlertDataDashboard {
   });
 }
 
+/// The dashboard's Announcements card shows only general announcements to
+/// staff (broadcasts: staff meeting, in-service, holidays), not the patient,
+/// visit and discipline alerts the same endpoint returns; those are on the
+/// Today's Visits rows.
+const String kAnnouncementAlertType = 'broadcast';
+
+bool isAnnouncement(ClinicianAlertDataDashboard a) =>
+    a.alertType.trim().toLowerCase() == kAnnouncementAlertType;
+
+/// The announcements among a clinician's alerts, in the order given.
+List<ClinicianAlertDataDashboard> announcementsOnly(Iterable<ClinicianAlertDataDashboard> alerts) =>
+    alerts.where(isAnnouncement).toList();
+
 class AlertClinicianData {
   final int employeeId;
   final String fullName;

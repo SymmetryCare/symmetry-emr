@@ -22,6 +22,38 @@ void main() {
     expect(supervisoryClinicians(const []), isEmpty);
   });
 
+  test('every aide and assistant is listed, each once', () {
+    final mixed = [...team, _staff(3, 'HHA'), _staff(5, 'pta'), _staff(6, 'LVN'), _staff(7, 'COTA'), _staff(3, 'HHA')];
+    expect(supervisoryClinicians(mixed).map((c) => c.employeeId), [3, 5, 6, 7]);
+  });
+
+  test('each clinician has their own interval: 14 for an aide, else 30', () {
+    expect(supervisionIntervalFor(_staff(3, 'HHA')), 14);
+    expect(supervisionIntervalFor(_staff(5, 'PTA')), 30);
+    expect(supervisionIntervalFor(_staff(6, 'LVN')), 30);
+  });
+
+  test('one row per supervised clinician, each with its own Due By', () {
+    final teams = <String, List<VisitClinicianData>?>{
+      'three': [_staff(1, 'RN'), _staff(3, 'HHA'), _staff(5, 'PTA'), _staff(6, 'LVN')],
+      'loading': null,
+      'none': const [],
+    };
+    final rows = supervisoryRows(['three', 'loading', 'none'], (p) => teams[p]);
+    expect(rows.map((r) => (r.row, r.clinician?.employeeId)).toList(), [
+      ('three', 3),
+      ('three', 5),
+      ('three', 6),
+      ('loading', null),
+      ('none', null),
+    ]);
+    final last = DateTime(2026, 12, 1);
+    final due = [
+      for (final r in rows.take(3)) followUpDueDate(last, supervisionIntervalFor(r.clinician!), null),
+    ];
+    expect(due, [DateTime(2026, 12, 15), DateTime(2026, 12, 31), DateTime(2026, 12, 31)]);
+  });
+
   test('due every 14 days with a home health aide, else every 30', () {
     expect(supervisionIntervalDays([...team, _staff(3, 'HHA')]), 14);
     expect(supervisionIntervalDays([...team, _staff(5, 'PTA')]), 30);

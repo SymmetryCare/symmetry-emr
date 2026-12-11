@@ -122,6 +122,11 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   /// whose care team has loaded, see [_careTeam]. Read synchronously so Due
   /// By and the red past-due row are drawn in the same frame, never later.
   final _supervisionDays = <int, int>{};
+
+  /// Care team per visit whose details have loaded, see [_careTeam]. Read
+  /// synchronously so Upcoming Supervisory Visits splits into one row per
+  /// supervised clinician as soon as the team is known.
+  final _teams = <int, List<VisitClinicianData>>{};
   late final _today = ClinicTime.today();
   UpcomingDashboardVisits? _calendar;
   bool _loadFailed = false;
@@ -430,13 +435,18 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   Widget _content(_VisitTab tab, double scale) {
     final summary = _summary?.recerts ?? const <SummaryVisit>[];
     final kind = tab.upcomingKind;
-    final rows = kind == null
+    final patientRows = kind == null
         ? [
             for (final visit in summary.where(isRecertDecision))
               UpcomingVisitRow(patientRecord: visit, visit: visit),
           ]
         : (_calendar ?? UpcomingDashboardVisits(const [], _today))
             .patientRows(kind, summary);
+    // Supervisory: one row per supervised clinician (a patient with three
+    // assistants gets three rows), once the patient's care team is known.
+    final rows = tab == _VisitTab.supervisory
+        ? supervisoryRows(patientRows, (row) => _teams[_teamVisitId(row)])
+        : [for (final row in patientRows) SupervisoryRow(row, null)];
     final waitingForSummary = _summary == null && !_loadFailed;
     final waitingForCalendar =
         kind != null && _calendar == null && !_calendarFailed;
@@ -463,8 +473,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                   ),
                 )
               : EmrEmptyState(tab.emptyMessage, icon: Icons.event_available),
-      cells: (index) => _cells(tab, rows[index], scale),
-      overdue: (index) => _rowPastDue(tab, rows[index]),
+      cells: (index) =>
+          _cells(tab, rows[index].row, scale, clinician: rows[index].clinician),
+      overdue: (index) =>
+          _rowPastDue(tab, rows[index].row, clinician: rows[index].clinician),
     );
   }
 
@@ -540,11 +552,12 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       _visitDetails.putIfAbsent(visitId, () {
         final future = getVisitDetails(context, visitId);
         future.then((details) {
-          final days =
-              supervisionIntervalDays(details?.clinicians ?? const []);
-          if (mounted && _supervisionDays[visitId] != days) {
-            setState(() => _supervisionDays[visitId] = days);
-          }
+          final team = details?.clinicians ?? const <VisitClinicianData>[];
+          if (!mounted) return;
+          setState(() {
+            _supervisionDays[visitId] = supervisionIntervalDays(team);
+            _teams[visitId] = team;
+          });
         }, onError: (_) {
           // Care team unknown: the 30-day rule stays.
         });
@@ -563,20 +576,38 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   int _supervisionInterval(int teamVisitId) =>
       _supervisionDays[teamVisitId] ?? 30;
 
+  /// Supervisory interval for a row: its clinician's (14 for a home health
+  /// aide, else 30), else the patient's while the team is loading.
+  int _rowInterval(UpcomingVisitRow row, VisitClinicianData? clinician) =>
+      clinician != null
+          ? supervisionIntervalFor(clinician)
+          : _supervisionInterval(_teamVisitId(row));
+
   /// Whether the row is past its Due By date; the whole row is then
   /// highlighted red. Worked out from the same values as the Due By cell,
   /// synchronously, so the red row appears with the rest of the row.
-  bool _rowPastDue(_VisitTab tab, UpcomingVisitRow row) {
+  bool _rowPastDue(
+    _VisitTab tab,
+    UpcomingVisitRow row, {
+    VisitClinicianData? clinician,
+  }) {
     final kind = tab.upcomingKind;
     if (kind == null) return false;
     final last = _lastDone(kind, row, _patients[row.patientRecord.patientId]);
     final days = kind == UpcomingVisitKind.supervisory
-        ? _supervisionInterval(_teamVisitId(row))
+        ? _rowInterval(row, clinician)
         : 30;
     return isPastDue(followUpDueDate(last, days, _scheduled(kind, row)), _today);
   }
 
-  List<Widget> _cells(_VisitTab tab, UpcomingVisitRow row, double scale) {
+  /// A row's cells. [clinician] is the one supervised clinician of an
+  /// Upcoming Supervisory Visits row (null while the care team loads).
+  List<Widget> _cells(
+    _VisitTab tab,
+    UpcomingVisitRow row,
+    double scale, {
+    VisitClinicianData? clinician,
+  }) {
     final visit = row.visit;
     final visitId = visit?.visitId ?? 0;
     final patient = _patients[row.patientRecord.patientId];
@@ -711,10 +742,14 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         // the patient.
         final teamVisitId = _teamVisitId(row);
         final details = teamVisitId > 0 ? _careTeam(teamVisitId) : null;
+        final interval = _rowInterval(row, clinician);
         return [
           patientCell,
-          // A home health aide on the team: only the aide; else the team.
-          if (details != null)
+          // One supervised clinician per row; while the care team loads, the
+          // patient's row lists who it will split into.
+          if (clinician != null)
+            _ClinicianCell(clinicians: [clinician], scale: scale)
+          else if (details != null)
             FutureBuilder<VisitDetailsData?>(
               future: details,
               builder: (_, snapshot) {
@@ -728,9 +763,9 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           else
             unavailable,
           _value(_formatDate(lastCompleted), scale),
-          // Due by: the last one + 14 days with a home health aide, else + 30
+          // Due by: the last one + 14 days for a home health aide, else + 30
           // (PTA / LVN / COTA). Same interval as the red past-due row.
-          dueBy(lastCompleted, _supervisionInterval(teamVisitId)),
+          dueBy(lastCompleted, interval),
           closestCell,
           // Note and the patient's calendar side by side (the calendar as in
           // Reassessments), so a clinician can check the schedule near Due By.
@@ -770,14 +805,14 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                     width: 36 * scale, height: 36 * scale),
                 padding: EdgeInsets.zero,
                 onPressed: () async {
-                  // Due By in the calendar matches the column: 14 days with
-                  // a home health aide on the team, else 30.
-                  if (details != null) {
+                  // Due By in the calendar matches the column: 14 days for
+                  // a home health aide, else 30.
+                  if (clinician == null && details != null) {
                     try {
                       await details;
                     } catch (_) {}
                   }
-                  final days = _supervisionInterval(teamVisitId);
+                  final days = _rowInterval(row, clinician);
                   if (!mounted) return;
                   await _openPatientCalendar(
                     row,
