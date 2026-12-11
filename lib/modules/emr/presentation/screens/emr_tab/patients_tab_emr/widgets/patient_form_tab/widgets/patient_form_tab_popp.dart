@@ -97,13 +97,16 @@ class PatientFormStatusTag extends StatelessWidget {
 class PatientFormTabPopp extends StatefulWidget {
   final String formTitle;
   final PatientFormConfirmInfo patient;
-  final PatientFormCompletion completion;
+
+  /// A saved form's progress, shown as Status. Null for a new form (Patient
+  /// Forms tab), which has no status yet.
+  final PatientFormCompletion? completion;
 
   const PatientFormTabPopp({
     super.key,
     required this.formTitle,
     required this.patient,
-    required this.completion,
+    this.completion,
   });
 
   @override
@@ -277,7 +280,8 @@ class _PatientFormTabPoppState extends State<PatientFormTabPopp> {
               ),
               const SizedBox(height: AppSize.s12),
 
-              // Completion status
+              // Completion status (a saved form only)
+              if (c != null) ...[
               Row(
                 children: [
                   Text('Status:', style: _label),
@@ -296,9 +300,14 @@ class _PatientFormTabPoppState extends State<PatientFormTabPopp> {
                 ],
               ),
               const SizedBox(height: AppSize.s20),
+              ] else
+                const SizedBox(height: AppSize.s8),
 
               Center(
-                child: Text('Do you really want to open this form?',
+                child: Text(
+                    c == null
+                        ? 'Do you want to start this form?'
+                        : 'Do you really want to open this form?',
                     style: TextStyle(
                         fontSize: FontSize.s13,
                         fontWeight: FontWeight.w500,

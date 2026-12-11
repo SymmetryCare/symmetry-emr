@@ -9,6 +9,8 @@ class FormBuilderRepository {
   static String getAllForms = '/form';
   static String getAllSubForms = '/subform';
   static String initPatientForm = '/patient-form/init';
+  /// Patient Chart > Patient Forms: the forms the clinician may start.
+  static String newFormsMenu = '/patient-form/new-forms';
   static String patientFormByPatientFormID = '/patient-form/';
   static String questionMarkup = '/question-markup/';
   static String uploadFile = '/patient-form-upload/upload-file';
