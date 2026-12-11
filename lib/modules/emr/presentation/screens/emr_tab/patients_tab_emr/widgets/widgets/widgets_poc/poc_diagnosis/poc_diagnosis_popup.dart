@@ -193,21 +193,9 @@ class _PocDiagnosisPopupState extends State<PocDiagnosisPopup> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final hPad = size.width > 1100 ? AppPadding.p150 : AppPadding.p20;
-    final narrow = size.width < 820;
-    // DialogueTemplate's body column has no bounded height: size it from the
-    // screen (dialog padding + title bar + buttons ≈ 260 px).
-    final bodyHeight = (size.height - 260).clamp(300.0, 900.0);
-
-    final search = _SearchPanel(
-      controller: _searchController,
-      results: _results,
-      searching: _searching,
-      error: _searchError,
-      query: _searchController.text.trim(),
-      onPick: _addDiagnosis,
-    );
+    const searchWidth = 220.0;
+    const dividerWidth = 24.0;
+    const twoColumnWidth = 720.0;
     final form = _DiagnosisForm(
       primary: _primary,
       secondary: _secondary,
@@ -219,52 +207,98 @@ class _PocDiagnosisPopupState extends State<PocDiagnosisPopup> {
       }),
     );
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: hPad, vertical: AppPadding.p16),
-      child: DialogueTemplate(
-        width: double.infinity,
-        height: double.infinity,
-        title: 'Update Diagnosis Codes',
-        body: [
-          SizedBox(
-            width: double.infinity,
-            height: bodyHeight,
-            child: narrow
-                ? Column(
-                    children: [
-                      SizedBox(height: 180, child: search),
-                      const Divider(height: AppSize.s20, color: _kLine),
-                      Expanded(child: form),
-                    ],
-                  )
-                : Row(
+    return DialogueTemplate(
+      width: 1040,
+      isScrollable: true,
+      title: 'Update Diagnosis Codes',
+      footerPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+      body: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final narrow = constraints.maxWidth < twoColumnWidth;
+            final search = _SearchPanel(
+              controller: _searchController,
+              results: _results,
+              searching: _searching,
+              error: _searchError,
+              query: _searchController.text.trim(),
+              onPick: _addDiagnosis,
+              maxResultsHeight: narrow ? 128 : 380,
+            );
+            if (narrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  search,
+                  const Divider(height: AppSize.s20, color: _kLine),
+                  if (constraints.maxWidth < 390)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(width: 390, child: form),
+                    )
+                  else
+                    form,
+                ],
+              );
+            }
+
+            final minBodyHeight =
+                (MediaQuery.sizeOf(context).height - 176).clamp(0.0, 480.0);
+            return ConstrainedBox(
+              constraints: BoxConstraints(minHeight: minBodyHeight),
+              child: Stack(
+                children: [
+                  const Positioned(
+                    left: searchWidth,
+                    top: 40,
+                    bottom: 0,
+                    width: dividerWidth,
+                    child: VerticalDivider(thickness: 1.5, color: _kLine),
+                  ),
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(width: 185, child: search),
-                      Container(
-                        width: 1.5,
-                        margin: const EdgeInsets.only(
-                            left: AppPadding.p6, right: AppPadding.p12, top: 40),
-                        color: _kLine,
-                      ),
+                      SizedBox(width: searchWidth, child: search),
+                      const SizedBox(width: dividerWidth),
                       Expanded(child: form),
                     ],
                   ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+      bottomButtons: LayoutBuilder(
+        builder: (context, constraints) => Padding(
+          padding: EdgeInsets.only(
+            left: constraints.maxWidth < twoColumnWidth
+                ? 0
+                : searchWidth + dividerWidth,
           ),
-        ],
-        bottomButtons: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CustomButtonTransparent(
-              text: 'Cancel',
-              onPressed: () => Navigator.pop(context),
+          child: Center(
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: AppSize.s10,
+              runSpacing: AppSize.s8,
+              children: [
+                SizedBox(
+                  height: 32,
+                  child: CustomButtonTransparent(
+                    text: 'Cancel',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+                CustomElevatedButton(
+                  width: 116,
+                  height: 32,
+                  paddingVertical: 4,
+                  text: _saving ? 'Saving...' : 'Insert',
+                  onPressed: _saving ? () {} : _insert,
+                ),
+              ],
             ),
-            const SizedBox(width: AppSize.s12),
-            CustomElevatedButton(
-              text: _saving ? 'Saving...' : 'Insert',
-              onPressed: _saving ? () {} : _insert,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -278,6 +312,7 @@ class _SearchPanel extends StatelessWidget {
   final bool searching;
   final String? error;
   final String query;
+  final double maxResultsHeight;
   final ValueChanged<(String, String)> onPick;
 
   const _SearchPanel({
@@ -286,6 +321,7 @@ class _SearchPanel extends StatelessWidget {
     required this.searching,
     required this.error,
     required this.query,
+    required this.maxResultsHeight,
     required this.onPick,
   });
 
@@ -295,7 +331,7 @@ class _SearchPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          height: 24,
+          height: 26,
           padding: const EdgeInsets.only(left: AppPadding.p12, right: AppPadding.p4),
           decoration: BoxDecoration(
             color: _kSearchBg,
@@ -322,8 +358,9 @@ class _SearchPanel extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: AppSize.s20),
-        Expanded(
+        const SizedBox(height: AppSize.s16),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxResultsHeight),
           child: results.isEmpty
               ? Padding(
                   padding: const EdgeInsets.only(left: AppPadding.p8),
@@ -339,6 +376,8 @@ class _SearchPanel extends StatelessWidget {
                           color: error != null ? ColorManager.red : _kSoft)),
                 )
               : ListView.builder(
+                  primary: false,
+                  shrinkWrap: true,
                   padding: const EdgeInsets.only(left: AppPadding.p8),
                   itemCount: results.length,
                   itemBuilder: (context, i) {
@@ -374,9 +413,10 @@ class _SearchPanel extends StatelessWidget {
 
 // ── Right: column headers + primary / secondary rows ────────────────────────
 const double _kHandleW = 32;
-const double _kCodeW = 76;
-const double _kRatingW = 76;
-const double _kTailW = 84; // badge + info + close
+const double _kCodeW = 90;
+const double _kRatingW = 90;
+const double _kColumnGap = 12;
+const double _kTailW = 80; // badge + info + close
 
 class _DiagnosisForm extends StatelessWidget {
   final _DiagnosisItem? primary;
@@ -397,8 +437,8 @@ class _DiagnosisForm extends StatelessWidget {
   Widget build(BuildContext context) {
     const colTitle = TextStyle(
         fontSize: FontSize.s12, fontWeight: FontWeight.w600, color: _kText);
-    const colNote = TextStyle(fontSize: FontSize.s9, color: _kText, height: 1.3);
-    const colSub = TextStyle(fontSize: FontSize.s9, color: _kText);
+    const colNote = TextStyle(fontSize: FontSize.s10, color: _kText, height: 1.3);
+    const colSub = TextStyle(fontSize: FontSize.s10, color: _kText);
     const section = TextStyle(
         fontSize: FontSize.s11, fontWeight: FontWeight.w600, color: _kText);
 
@@ -406,9 +446,12 @@ class _DiagnosisForm extends StatelessWidget {
           children: [
             const SizedBox(height: AppSize.s4),
             Text(title, style: colTitle),
-            const SizedBox(height: AppSize.s20),
-            Text(note, textAlign: TextAlign.center, style: colNote),
             const SizedBox(height: AppSize.s16),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 205),
+              child: Text(note, textAlign: TextAlign.center, style: colNote),
+            ),
+            const SizedBox(height: AppSize.s12),
             Text(sub, textAlign: TextAlign.center, style: colSub),
           ],
         );
@@ -427,9 +470,9 @@ class _DiagnosisForm extends StatelessWidget {
                 'Descriptions',
               ),
             ),
-            const SizedBox(width: AppSize.s16),
+            const SizedBox(width: _kColumnGap),
             SizedBox(
-              width: _kCodeW + _kRatingW + AppSize.s12,
+              width: _kCodeW + _kRatingW + _kColumnGap,
               child: headerCol(
                 'Column 2',
                 'ICD-10-C M and symptom control rating for each condition. Note that the sequencing of these rating may not match the sequencing of the diagnoses.',
@@ -439,7 +482,7 @@ class _DiagnosisForm extends StatelessWidget {
             const SizedBox(
               width: _kTailW,
               child: Padding(
-                padding: EdgeInsets.only(top: 44),
+                padding: EdgeInsets.only(top: 36),
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: Text('\$',
@@ -452,48 +495,40 @@ class _DiagnosisForm extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: AppSize.s16),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('(M1021) Primary Diagnosis', style: section),
-                const SizedBox(height: AppSize.s8),
-                if (primary == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppPadding.p8),
-                    child: Text('Pick a diagnosis from the search results.',
-                        style: TextStyle(fontSize: FontSize.s10, color: _kSoft)),
-                  )
-                else
-                  _DiagnosisRow(
-                    item: primary!,
-                    bold: true,
-                    onRating: (v) => onRating(primary!, v),
-                  ),
-                const SizedBox(height: AppSize.s16),
-                const Text('(M1023) Secondary Diagnosis', style: section),
-                const SizedBox(height: AppSize.s8),
-                ReorderableListView(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  buildDefaultDragHandles: false,
-                  onReorder: onReorder,
-                  children: [
-                    for (int i = 0; i < secondary.length; i++)
-                      _DiagnosisRow(
-                        key: ObjectKey(secondary[i]),
-                        item: secondary[i],
-                        dragIndex: i,
-                        onRating: (v) => onRating(secondary[i], v),
-                        onRemove: () => onRemove(secondary[i]),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+        const SizedBox(height: AppSize.s12),
+        const Text('(M1021) Primary Diagnosis', style: section),
+        const SizedBox(height: AppSize.s8),
+        if (primary == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppPadding.p8),
+            child: Text('Pick a diagnosis from the search results.',
+                style: TextStyle(fontSize: FontSize.s10, color: _kSoft)),
+          )
+        else
+          _DiagnosisRow(
+            item: primary!,
+            bold: true,
+            onRating: (v) => onRating(primary!, v),
           ),
+        const SizedBox(height: AppSize.s12),
+        const Text('(M1023) Secondary Diagnosis', style: section),
+        const SizedBox(height: AppSize.s8),
+        ReorderableListView(
+          shrinkWrap: true,
+          primary: false,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorder: onReorder,
+          children: [
+            for (int i = 0; i < secondary.length; i++)
+              _DiagnosisRow(
+                key: ObjectKey(secondary[i]),
+                item: secondary[i],
+                dragIndex: i,
+                onRating: (v) => onRating(secondary[i], v),
+                onRemove: () => onRemove(secondary[i]),
+              ),
+          ],
         ),
       ],
     );
@@ -536,7 +571,7 @@ class _DiagnosisRow extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppPadding.p8),
+      padding: const EdgeInsets.symmetric(vertical: AppPadding.p6),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: _kLine)),
@@ -547,9 +582,9 @@ class _DiagnosisRow extends StatelessWidget {
           // Description
           Expanded(
             child: Container(
-              constraints: const BoxConstraints(minHeight: 32),
+              constraints: const BoxConstraints(minHeight: 28),
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppPadding.p12, vertical: AppPadding.p4),
+                  horizontal: AppPadding.p10, vertical: AppPadding.p2),
               decoration: _field,
               alignment: Alignment.centerLeft,
               child: Text(
@@ -564,22 +599,22 @@ class _DiagnosisRow extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: AppSize.s16),
+          const SizedBox(width: _kColumnGap),
           // ICD-10 code
           Container(
             width: _kCodeW,
-            height: 32,
+            height: 28,
             padding: const EdgeInsets.symmetric(horizontal: AppPadding.p12),
             decoration: _field,
             alignment: Alignment.centerLeft,
             child: Text(item.icdCode,
                 style: const TextStyle(fontSize: FontSize.s11, color: _kText)),
           ),
-          const SizedBox(width: AppSize.s12),
+          const SizedBox(width: _kColumnGap),
           // Symptom control rating (OASIS 0–4)
           Container(
             width: _kRatingW,
-            height: 32,
+            height: 28,
             padding: const EdgeInsets.only(left: AppPadding.p12, right: AppPadding.p4),
             decoration: _field,
             child: DropdownButtonHideUnderline(
@@ -634,7 +669,7 @@ class _DiagnosisRow extends StatelessWidget {
                             color: Colors.white)),
                   ),
                 ),
-                const SizedBox(width: AppSize.s12),
+                const SizedBox(width: AppSize.s8),
                 ],
                 InkWell(
                   customBorder: const CircleBorder(),
@@ -651,7 +686,7 @@ class _DiagnosisRow extends StatelessWidget {
                   child: const Icon(Icons.info_outline,
                       size: IconSize.I18, color: _kText),
                 ),
-                const SizedBox(width: AppSize.s10),
+                const SizedBox(width: AppSize.s8),
                 InkWell(
                   onTap: onRemove,
                   child: Icon(Icons.close,

@@ -82,18 +82,21 @@ class _RecertPopupState extends State<RecertPopup> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text('Skilled Need for Recertification', style: _labelStyle),
-            const SizedBox(height: 6),
             SizedBox(
-              height: _fieldHeight(context),
-              child: TextField(
-                controller: _reason,
-                style: _inputStyle,
-                textAlignVertical: TextAlignVertical.center,
-                decoration: _inputDecoration('Type here'),
-                onChanged: (_) {
-                  if (_message != null) setState(() => _message = null);
-                },
-                onSubmitted: (_) => _save(),
+              height: _fieldHeight(context) + 6,
+              child: Padding(
+                // Keep the space reserved above the existing action row.
+                padding: const EdgeInsets.only(top: 4, bottom: 7),
+                child: TextField(
+                  controller: _reason,
+                  style: _inputStyle,
+                  textAlignVertical: TextAlignVertical.center,
+                  decoration: _inputDecoration('Type here'),
+                  onChanged: (_) {
+                    if (_message != null) setState(() => _message = null);
+                  },
+                  onSubmitted: (_) => _save(),
+                ),
               ),
             ),
           ],
@@ -217,14 +220,15 @@ class _DischargePopupState extends State<DischargePopup> {
 }
 
 InputDecoration _inputDecoration(String hint) {
+  final border = _fieldBorder.copyWith(borderRadius: BorderRadius.circular(8));
   return InputDecoration(
     hintText: hint,
     hintStyle: _inputStyle,
     isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-    border: _fieldBorder,
-    enabledBorder: _fieldBorder,
-    focusedBorder: _fieldBorder.copyWith(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+    border: border,
+    enabledBorder: border,
+    focusedBorder: border.copyWith(
       borderSide: const BorderSide(color: _blue),
     ),
   );

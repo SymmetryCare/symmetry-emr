@@ -5,6 +5,7 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/new_visit_request_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/new_visit_request_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/visit_request_components.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 
 RequestVisitData _visit(int id, String name, String type, String note) =>
     RequestVisitData(
@@ -71,7 +72,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Approve and Reject popups use the action-popup text styles',
+  testWidgets('Approve and Reject popups fit their content with compact spacing',
       (tester) async {
     final v = _data.visits.first;
     await _pump(
@@ -91,15 +92,38 @@ void main() {
         visitTimeframeTo: v.visitTimeframeTo,
       ),
     );
-    final question =
-        tester.widget<Text>(find.text('Are you sure you want to approve the request?'));
-    expect(question.style!.fontWeight, FontWeight.w600);
-    expect(find.text('12/10/2026 - 12/12/2026'), findsOneWidget);
+    final approveQuestion =
+        find.text('Are you sure you want to approve the request?');
+    final timeframe = find.text('12/10/2026 - 12/12/2026');
+    final close = find.widgetWithIcon(IconButton, Icons.close);
+    final approve = find.widgetWithText(CustomElevatedButton, 'Approve');
+    expect(tester.widget<Text>(approveQuestion).style!.fontWeight, FontWeight.w600);
+    expect(
+        tester.getTopLeft(approveQuestion).dy - tester.getBottomLeft(close).dy,
+        inInclusiveRange(16, 24));
+    expect(tester.getTopLeft(approve).dy - tester.getBottomLeft(timeframe).dy,
+        inInclusiveRange(16, 24));
     expect(tester.takeException(), isNull);
 
     await _pump(
         tester, VisitRequestRejectPopup(visitId: v.visitId, onRefresh: () {}));
+    final rejectQuestion =
+        find.text('Are you sure you want to reject the\nrequest?');
+    final note = find.byType(TextField);
+    final reject = find.widgetWithText(CustomElevatedButton, 'Reject');
     expect(find.text('Reason for Rejection'), findsOneWidget);
+    expect(tester.getTopLeft(rejectQuestion).dy - tester.getBottomLeft(close).dy,
+        inInclusiveRange(16, 24));
+    expect(tester.getTopLeft(reject).dy - tester.getBottomLeft(note).dy,
+        inInclusiveRange(16, 24));
+
+    final initialHeight =
+        tester.getBottomLeft(reject).dy - tester.getTopLeft(close).dy;
+    await tester.tap(reject);
+    await tester.pumpAndSettle();
+    expect(find.text('Please select a reason'), findsOneWidget);
+    expect(tester.getBottomLeft(reject).dy - tester.getTopLeft(close).dy,
+        greaterThan(initialHeight));
     expect(tester.takeException(), isNull);
   });
 }

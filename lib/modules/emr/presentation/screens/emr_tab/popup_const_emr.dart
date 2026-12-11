@@ -207,9 +207,11 @@ class DialogueTemplateNoButtonsColoum extends StatelessWidget {
   final String title;
   final Color? color;
   final List<Widget> body;
+  final bool fitContent;
   const DialogueTemplateNoButtonsColoum(
       {super.key,
         this.color,
+        this.fitContent = false,
         required this.width,
         required this.height,
         required this.body,
@@ -220,12 +222,14 @@ class DialogueTemplateNoButtonsColoum extends StatelessWidget {
       backgroundColor: Colors.transparent,
       child: Container(
         width: width,
-        height: height,
+        height: fitContent ? null : height,
+        constraints: fitContent ? BoxConstraints(maxHeight: height) : null,
         decoration: BoxDecoration(
           color: ColorManager.white,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
+          mainAxisSize: fitContent ? MainAxisSize.min : MainAxisSize.max,
           children: [
             Container(
               decoration: BoxDecoration(
