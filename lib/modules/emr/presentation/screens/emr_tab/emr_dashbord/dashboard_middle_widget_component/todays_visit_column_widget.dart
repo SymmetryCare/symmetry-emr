@@ -19,6 +19,8 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/pending_documentation_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/recreate_reassessment_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/todays_visit_alert_flip.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/open_emr_patient.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/constants/dropdown_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/assitant_review_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/discharge_visit.dart';
@@ -598,7 +600,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
       );
 
   Widget _buildVisitFront(EmrPatientVisitModel visit, ValueChanged<VisitAlertKind> flipToAlert) {
-    final alertKinds = visitAlertKinds(visit.alerts);
+    // The server's alert kinds, less those just resolved with Review.
+    final alertKinds = VisitAlertsCleared.shownKinds(visit.visitId, visit.patientId, visit.alerts);
 
     // "A" badge: authorized (green) or not (red).
     final authColor = visit.isAuthorized ? EmrC.completed : EmrC.missed;
@@ -724,7 +727,6 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                                 padding: const EdgeInsets.only(right: 4, top: 3),
                                 child: VisitAlertDots(
                                   kinds: alertKinds,
-                                  reviewed: (k) => VisitAlertReviews.kindDone(visit.visitId, k),
                                   onTap: alertKinds.isEmpty ? null : flipToAlert,
                                 ),
                               ),
@@ -798,6 +800,9 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
+                              // AI summary of the patient, as on New Visit Request.
+                              _aiSummaryButton(visit),
                               const SizedBox(width: 16),
                               // Time
                               Expanded(
@@ -895,6 +900,34 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// The "i" on a row: an AI summary of the patient in categories, with a
+  /// link to the patient's chart. Its own tap, so the row (Visit Details)
+  /// does not open.
+  Widget _aiSummaryButton(EmrPatientVisitModel visit) {
+    return Tooltip(
+      message: 'AI summary of the patient',
+      child: InkWell(
+        key: ValueKey('todays-visit-ai-${visit.visitId}'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: visit.patientId > 0
+            ? () => showPatientAiSummary(
+                  context,
+                  patientId: visit.patientId,
+                  openChart: () async {
+                    // Closes the summary, then opens the chart.
+                    final opened = await openEmrPatient(context, visit.patientId, notifyNotFound: false);
+                    return opened ? null : "This patient is not in your Patients list yet, so the chart can't be opened.";
+                  },
+                )
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: Icon(Icons.info_outline, size: 16, color: ColorManager.blueprime),
         ),
       ),
     );

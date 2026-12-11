@@ -130,10 +130,10 @@ class _LateList extends StatelessWidget {
                                   ]),
                                 );
                                 // Was: EmrNoteFlip (row flipped to its
-                                // note). Removed 12/09: red = needed for
-                                // billing, the note added nothing.
+                                // note), removed 12/09. Yellow / red as the
+                                // billing deadline for the insurance nears.
                                 return EmrDocRow(
-                                  highlighted: visit.visitNote.isNotEmpty,
+                                  urgency: visit.billingUrgency,
                                   onTap: onOpenForm == null
                                       ? null
                                       : () => onOpenForm!(visit),

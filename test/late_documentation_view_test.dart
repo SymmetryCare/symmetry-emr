@@ -15,7 +15,7 @@ Offset _besideName(WidgetTester tester, String name) {
 
 void main() {
   SummaryVisit visit(int id, String name, String date, String type,
-          {int? patientId, String? note}) =>
+          {int? patientId, String? note, String? urgency}) =>
       SummaryVisit.fromJson({
         'visitId': id,
         'patientId': patientId ?? id,
@@ -25,6 +25,7 @@ void main() {
         'visitDateTimeFrom': '${date}T09:00:00Z',
         'visitDateTimeTo': '${date}T11:00:00Z',
         if (note != null) 'visitNote': note,
+        if (urgency != null) 'billingUrgency': urgency,
       });
 
   PendingVisitItemData pending(int id, int patientId, int? percent) =>
@@ -60,8 +61,9 @@ void main() {
             onOpenForm: (v) => openedForms.add(v.visitId),
             visits: [
               visit(11, 'Case One', '2026-11-05', 'Skilled Nursing',
-                  patientId: 111, note: 'Gate code 1234'),
-              visit(12, 'Case Two', '2026-11-05', 'Start of Care'),
+                  patientId: 111, note: 'Gate code 1234', urgency: 'red'),
+              visit(12, 'Case Two', '2026-11-05', 'Start of Care',
+                  urgency: 'yellow'),
               visit(13, 'Earlier Case', '2026-10-15', 'Skilled Nursing'),
             ],
             patients: [
@@ -103,8 +105,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(openedPatients, [111]);
     expect(openedForms, isEmpty);
-    // Anywhere else on the row opens the visit note; nothing flips. A row
-    // with a note (needed for billing) stays highlighted red.
+    // Anywhere else on the row opens the visit note; nothing flips. Rows are
+    // coloured by the billing deadline (red, yellow), not by having a note.
     await tester.tap(find.text('Medicare'));
     await tester.pumpAndSettle();
     expect(openedForms, [11]);
@@ -112,11 +114,13 @@ void main() {
     expect(find.text('Note :'), findsNothing);
     expect(find.text('Gate code 1234'), findsNothing);
     expect(find.text('Case One'), findsOneWidget);
-    expect(
-        tester
-            .widgetList<EmrDocRow>(find.byType(EmrDocRow))
-            .where((row) => row.highlighted),
-        hasLength(1));
+    final urgencies =
+        tester.widgetList<EmrDocRow>(find.byType(EmrDocRow)).map((r) => r.urgency);
+    expect(urgencies.where((u) => u == BillingUrgency.red), hasLength(1));
+    expect(urgencies.where((u) => u == BillingUrgency.yellow), hasLength(1));
+    expect(emrBillingFill(BillingUrgency.red), kEmrNoteRowFill);
+    expect(emrBillingFill(BillingUrgency.yellow), kEmrBillingSoonFill);
+    expect(emrBillingFill(null), Colors.transparent);
 
     await tester.enterText(find.byType(TextField), 'CASE 1011');
     await tester.pumpAndSettle();

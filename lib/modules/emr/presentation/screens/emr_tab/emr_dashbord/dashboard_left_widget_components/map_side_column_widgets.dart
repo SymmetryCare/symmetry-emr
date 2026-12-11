@@ -64,7 +64,7 @@ class _DashboardMapColumnComponentsState
     // load has nothing to show.
     final cachedAlerts = EmrDataCache.peek<List<ClinicianAlertDataDashboard>>(_alertsKey);
     if (cachedAlerts != null) {
-      _alerts = cachedAlerts;
+      _alerts = announcementsOnly(cachedAlerts);
       _alertsLoading = false;
       WidgetsBinding.instance.addPostFrameCallback((_) => _startAutoScroll());
     }
@@ -125,7 +125,8 @@ class _DashboardMapColumnComponentsState
   Future<void> _loadAlerts() async {
     try {
       final clinicianId = await TokenManager.getEmployeeId();
-      final data = await getClinicianAlerts(context, clinicianId);
+      // General announcements only; patient alerts are on Today's Visits.
+      final data = announcementsOnly(await getClinicianAlerts(context, clinicianId));
       EmrDataCache.put(_alertsKey, data);
       if (mounted) {
         setState(() {
