@@ -117,8 +117,9 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
   @override
   Widget build(BuildContext context) {
     return DialogueTemplate(
-      height: AppSize.s400,
       width: AppSize.s330,
+      isScrollable: true,
+      footerPadding: const EdgeInsets.only(bottom: AppPadding.p18),
       title: "Reject",
       body: [
         Center(
@@ -198,24 +199,21 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
         ),
 
       ],
-      bottomButtons: Padding(
-        padding: const EdgeInsets.only(bottom: 15),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CustomButtonTransparent(
-              text: "Cancel",
-              onPressed: () => Navigator.pop(context),
-            ),
-            const SizedBox(width: AppSize.s20),
-            CustomElevatedButton(
-              width: AppSize.s100,
-              text: "Reject",
-              onPressed: _submit,
-              isLoading: _isLoading,
-            ),
-          ],
-        ),
+      bottomButtons: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CustomButtonTransparent(
+            text: "Cancel",
+            onPressed: () => Navigator.pop(context),
+          ),
+          const SizedBox(width: AppSize.s20),
+          CustomElevatedButton(
+            width: AppSize.s100,
+            text: "Reject",
+            onPressed: _submit,
+            isLoading: _isLoading,
+          ),
+        ],
       ),
     );
   }
@@ -460,9 +458,9 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
   @override
   Widget build(BuildContext context) {
     return DialogueTemplate(
-      // Room for the patient details at the shared popup text size.
-      height: AppSize.s522 + 24,
       width: AppSize.s660,
+      isScrollable: true,
+      footerPadding: const EdgeInsets.only(bottom: AppPadding.p18),
       title: "Approve",
       body: [
         Text(
@@ -729,42 +727,39 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
       ],
 
       // ── Bottom buttons ────────────────────────────────────────────────────────
-      bottomButtons: Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CustomButtonTransparent(
-              text: "Cancel",
-              onPressed: () => Navigator.pop(context),
-            ),
-            const SizedBox(width: AppSize.s15),
-            CustomElevatedButton(
-              width: 174,
-              paddingHorizontal: AppSize.s10,
-              paddingVertical: AppSize.s6,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  "Approve for a Different Day",
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: BlueButtonTextConst.customTextStyle(context),
-                ),
+      bottomButtons: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CustomButtonTransparent(
+            text: "Cancel",
+            onPressed: () => Navigator.pop(context),
+          ),
+          const SizedBox(width: AppSize.s15),
+          CustomElevatedButton(
+            width: 174,
+            paddingHorizontal: AppSize.s10,
+            paddingVertical: AppSize.s6,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                "Approve for a Different Day",
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                softWrap: false,
+                style: BlueButtonTextConst.customTextStyle(context),
               ),
-              onPressed: _approveForDifferentDay,
-              isLoading: _isLoadingDifferentDay,
             ),
-            const SizedBox(width: AppSize.s15),
-            CustomElevatedButton(
-              width: AppSize.s100,
-              text: "Approve",
-              onPressed: _approve,
-              isLoading: _isLoadingApprove,
-            ),
-          ],
-        ),
+            onPressed: _approveForDifferentDay,
+            isLoading: _isLoadingDifferentDay,
+          ),
+          const SizedBox(width: AppSize.s15),
+          CustomElevatedButton(
+            width: AppSize.s100,
+            text: "Approve",
+            onPressed: _approve,
+            isLoading: _isLoadingApprove,
+          ),
+        ],
       ),
     );
   }

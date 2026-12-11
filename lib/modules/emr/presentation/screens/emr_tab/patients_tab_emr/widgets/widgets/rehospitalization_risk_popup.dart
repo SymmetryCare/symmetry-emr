@@ -102,6 +102,7 @@ class _RehospitalizationRiskPopupState
       child: DialogueTemplateNoButtons(
         width: double.infinity,
         height: double.infinity,
+        fitContent: true,
         title: "Risk for Rehospitalization / Emergency Room Visit",
         body: [
           EmrLoadSwitch(
@@ -220,10 +221,6 @@ class _RehospitalizationRiskPopupState
                     ),
                   ],
                 ),
-
-                const SizedBox(height: AppSize.s20),
-
-
               ],
             ),
           ),

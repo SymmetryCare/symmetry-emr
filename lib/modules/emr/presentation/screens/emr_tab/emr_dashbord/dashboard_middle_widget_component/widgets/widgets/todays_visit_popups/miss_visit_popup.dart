@@ -378,6 +378,7 @@ class _MissVisitFormPopupState extends State<MissVisitFormPopup> {
     return DialogueTemplateNoButtonsColoum(
       width: 700,
       height: 580,
+      fitContent: true,
       title: 'Miss Visit',
       body: [
         Column(

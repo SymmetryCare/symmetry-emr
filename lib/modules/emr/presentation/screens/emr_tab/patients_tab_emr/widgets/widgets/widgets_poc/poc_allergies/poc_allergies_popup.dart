@@ -166,269 +166,259 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppPadding.p150, vertical: AppPadding.p60),
-      child: DialogueTemplateNoButtons(
-        width: double.infinity,
-        height: double.infinity,
-        title: "Edit Allergies",
-        body: [
-          SizedBox(
-            height:
-            MediaQuery.of(context).size.height - (AppPadding.p80 * 2) - 160,
-            child: Column(
+    return DialogueTemplateNoButtons(
+      width: 850,
+      height: double.infinity,
+      fitContent: true,
+      bodyPadding: const EdgeInsets.all(AppPadding.p24),
+      title: "Edit Allergies",
+      body: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final currentAllergies = _buildCurrentAllergies();
+            final form = _buildAllergyForm(context);
+            if (constraints.maxWidth < 580) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  currentAllergies,
+                  const SizedBox(height: AppSize.s16),
+                  form,
+                ],
+              );
+            }
+
+            const sidebarWidth = 170.0;
+            const dividerWidth = 40.0;
+            return Stack(
               children: [
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ── LEFT: Current Allergies sidebar ─────────
-                      SizedBox(
-                        width: 200,
-                        child: SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Current Allergies:',
-                                style: TextStyle(
-                                  fontSize: FontSize.s12,
-                                  fontWeight: FontWeight.w700,
-                                  color: ColorManager.darkgrey,
-                                ),
-                              ),
-                              const SizedBox(height: AppSize.s12),
-
-                              // Allergy items
-                              if (_loading)
-                                const EmrPanelShimmer(
-                                  kind: EmrSkeleton.paragraph,
-                                  count: 4,
-                                  height: 100,
-                                  padding: EdgeInsets.symmetric(vertical: AppPadding.p10),
-                                )
-                              else if (_loadError != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: AppPadding.p10),
-                                  child: InkWell(
-                                    onTap: _refresh,
-                                    child: Text('$_loadError Tap to retry.',
-                                        style: TextStyle(
-                                            fontSize: FontSize.s11,
-                                            color: ColorManager.red)),
-                                  ),
-                                )
-                              else if (_allergies.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: AppPadding.p10),
-                                  child: Text('No allergies recorded',
-                                      style: TextStyle(
-                                          fontSize: FontSize.s11,
-                                          color: ColorManager.darkgrey)),
-                                ),
-                              ..._allergies.map((allergy) => Padding(
-                                padding: const EdgeInsets.only(
-                                    bottom: AppPadding.p10),
-                                child: Column(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                                  children: [
-                                    _CheckboxRow(
-                                      label: allergy.allergen,
-                                      value: _selected.contains(allergy.allergyId),
-                                      onChanged: (val) => setState(() {
-                                        if (val ?? false) {
-                                          _selected.add(allergy.allergyId);
-                                        } else {
-                                          _selected.remove(allergy.allergyId);
-                                        }
-                                      }),
-                                    ),
-                                    if (allergy.reaction.isNotEmpty)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                            left: AppPadding.p24,
-                                            top: AppPadding.p4),
-                                        child: Row(
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                allergy.reaction,
-                                                style: TextStyle(
-                                                  fontSize: FontSize.s11,
-                                                  color: ColorManager.darkgrey,
-                                                ),
-                                              ),
-                                            ),
-                                            if (_selected.contains(allergy.allergyId)) ...[
-                                              const SizedBox(width: AppSize.s8),
-                                              InkWell(
-                                                onTap: _busy ? null : () => _remove(allergy),
-                                                child: Icon(
-                                                  Icons.delete_outline,
-                                                  size: AppSize.s14,
-                                                  color: ColorManager.grey,
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      )
-                                    else if (_selected.contains(allergy.allergyId))
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                            left: AppPadding.p24,
-                                            top: AppPadding.p4),
-                                        child: InkWell(
-                                          onTap: _busy ? null : () => _remove(allergy),
-                                          child: Icon(
-                                            Icons.delete_outline,
-                                            size: AppSize.s14,
-                                            color: ColorManager.grey,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              )),
-
-                              const SizedBox(height: AppSize.s8),
-
-                              // Run Interactions button
-                              ElevatedButton(
-                                onPressed: _runInteractions,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: ColorManager.blueprime,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: AppPadding.p16,
-                                      vertical: AppPadding.p10),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius:
-                                      BorderRadius.circular(AppSize.s20)),
-                                  elevation: 0,
-                                ),
-                                child: const Text(
-                                  'Run Interactions',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: FontSize.s11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      // Vertical divider
-                      Container(
-                        width: 1,
-                        margin: const EdgeInsets.symmetric(
-                            horizontal: AppPadding.p16),
-                        color: Colors.grey.shade300,
-                      ),
-
-                      // ── RIGHT: Form fields ──────────────────────
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.only(top: AppPadding.p10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Allergy field
-                              _FormField(
-                                label: 'Allergy*',
-                                child: TextField(
-                                  controller: _allergyController,
-                                  style: TextStyle(
-                                    fontSize: FontSize.s12,
-                                    color: ColorManager.darkgrey,
-                                  ),
-                                  decoration: _inputDecoration(
-                                      'type allergy and select from list'),
-                                ),
-                              ),
-
-                              const SizedBox(height: AppSize.s16),
-
-                              // Start Date field
-                              _FormField(
-                                label: 'Start Date*',
-                                child: TextField(
-                                  controller: _dateController,
-                                  readOnly: true,
-                                  onTap: _pickDate,
-                                  style: TextStyle(
-                                    fontSize: FontSize.s12,
-                                    color: ColorManager.mediumgrey,
-                                  ),
-                                  decoration: _inputDecoration('mm/dd/yyyy')
-                                      .copyWith(
-                                    suffixIcon: Icon(Icons.calendar_today_outlined,
-                                        size: AppSize.s16,
-                                        color: ColorManager.blueprime),
-                                  ),
-                                ),
-                              ),
-
-                              const SizedBox(height: AppSize.s16),
-
-                              // Reaction field
-                              _FormField(
-                                label: 'Reaction*',
-                                child: TextField(
-                                  controller: _reactionController,
-                                  style: TextStyle(
-                                    fontSize: FontSize.s12,
-                                    color: ColorManager.darkgrey,
-                                  ),
-                                  decoration: _inputDecoration('enter text'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  left: sidebarWidth,
+                  width: dividerWidth,
+                  child: VerticalDivider(
+                    thickness: 1,
+                    color: Colors.grey.shade300,
                   ),
                 ),
-
-                // ── Bottom action buttons ─────────────────────────
-                Padding(
-                  padding:
-                  const EdgeInsets.symmetric(vertical: AppPadding.p12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _OutlinedPillButton(
-                        label: 'Cancel',
-                        onTap: () => Navigator.pop(context),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: sidebarWidth, child: currentAllergies),
+                    const SizedBox(width: dividerWidth),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 490),
+                          child: form,
+                        ),
                       ),
-                      const SizedBox(width: AppSize.s10),
-                      _FilledPillButton(
-                        label: _busy ? 'Saving...' : 'Save',
-                        onTap: _busy ? () {} : _saveAndClose,
-                      ),
-                      const SizedBox(width: AppSize.s10),
-                      _FilledPillButton(
-                        label: 'Save & Add Additional',
-                        onTap: _busy ? () {} : _saveAndAdd,
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCurrentAllergies() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Current Allergies:',
+          style: TextStyle(
+            fontSize: FontSize.s12,
+            fontWeight: FontWeight.w700,
+            color: ColorManager.darkgrey,
+          ),
+        ),
+        const SizedBox(height: AppSize.s12),
+        if (_loading)
+          const EmrPanelShimmer(
+            kind: EmrSkeleton.paragraph,
+            count: 4,
+            height: 100,
+            padding: EdgeInsets.symmetric(vertical: AppPadding.p10),
+          )
+        else if (_loadError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppPadding.p10),
+            child: InkWell(
+              onTap: _refresh,
+              child: Text('$_loadError Tap to retry.',
+                  style: TextStyle(
+                      fontSize: FontSize.s11, color: ColorManager.red)),
+            ),
+          )
+        else if (_allergies.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppPadding.p10),
+            child: Text('No allergies recorded',
+                style: TextStyle(
+                    fontSize: FontSize.s11, color: ColorManager.darkgrey)),
+          ),
+        ..._allergies.map((allergy) {
+          final selected = _selected.contains(allergy.allergyId);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppPadding.p10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _CheckboxRow(
+                  label: allergy.allergen,
+                  value: selected,
+                  onChanged: (val) => setState(() {
+                    if (val ?? false) {
+                      _selected.add(allergy.allergyId);
+                    } else {
+                      _selected.remove(allergy.allergyId);
+                    }
+                  }),
+                ),
+                if (allergy.reaction.isNotEmpty || selected)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                        left: AppPadding.p24, top: AppPadding.p4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            allergy.reaction,
+                            style: TextStyle(
+                              fontSize: FontSize.s11,
+                              color: ColorManager.darkgrey,
+                            ),
+                          ),
+                        ),
+                        if (selected) ...[
+                          const SizedBox(width: AppSize.s8),
+                          InkWell(
+                            onTap: _busy ? null : () => _remove(allergy),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                Icons.delete_outline,
+                                size: AppSize.s18,
+                                color: ColorManager.grey,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          );
+        }),
+        const SizedBox(height: AppSize.s8),
+        ElevatedButton(
+          onPressed: _runInteractions,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: ColorManager.blueprime,
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppPadding.p16, vertical: AppPadding.p10),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSize.s20)),
+            elevation: 0,
+          ),
+          child: const Text(
+            'Run Interactions',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: FontSize.s11,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAllergyForm(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FormField(
+          label: 'Allergy*',
+          child: TextField(
+            controller: _allergyController,
+            style: TextStyle(
+              fontSize: FontSize.s12,
+              color: ColorManager.darkgrey,
+            ),
+            decoration: _inputDecoration('type allergy and select from list'),
+          ),
+        ),
+        const SizedBox(height: AppSize.s12),
+        _FormField(
+          label: 'Start Date*',
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 152,
+              child: TextField(
+                controller: _dateController,
+                readOnly: true,
+                onTap: _pickDate,
+                style: TextStyle(
+                  fontSize: FontSize.s12,
+                  color: ColorManager.mediumgrey,
+                ),
+                decoration: _inputDecoration('mm/dd/yyyy').copyWith(
+                  suffixIconConstraints: const BoxConstraints(minWidth: 34),
+                  suffixIcon: Icon(Icons.calendar_today_outlined,
+                      size: AppSize.s16, color: ColorManager.blueprime),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSize.s12),
+        _FormField(
+          label: 'Reaction*',
+          child: TextField(
+            controller: _reactionController,
+            style: TextStyle(
+              fontSize: FontSize.s12,
+              color: ColorManager.darkgrey,
+            ),
+            decoration: _inputDecoration('enter text'),
+          ),
+        ),
+        const SizedBox(height: 40),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: AppSize.s8,
+          runSpacing: AppSize.s8,
+          children: [
+            _OutlinedPillButton(
+              label: 'Cancel',
+              onTap: () => Navigator.pop(context),
+            ),
+            _FilledPillButton(
+              label: _busy ? 'Saving...' : 'Save',
+              onTap: _busy ? () {} : _saveAndClose,
+            ),
+            _FilledPillButton(
+              label: 'Save & Add Additional',
+              onTap: _busy ? () {} : _saveAndAdd,
+            ),
+          ],
+        ),
+      ],
     );
   }
 
   InputDecoration _inputDecoration(String hint) {
     return InputDecoration(
+      isDense: true,
       hintText: hint,
       hintStyle:
       TextStyle(fontSize: FontSize.s11, color: ColorManager.mediumgrey),

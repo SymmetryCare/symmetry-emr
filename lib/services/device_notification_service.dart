@@ -47,11 +47,11 @@ Future<ApiData> _deviceRequest({
           : response.data?['message']?.toString() ?? 'Request failed',
       data: response.data,
     );
-  } catch (_) {
+  } catch (error) {
     return ApiData(
       statusCode: 404,
       success: false,
-      message: friendlyApiError(_),
+      message: friendlyApiError(error),
     );
   }
 }

@@ -5,11 +5,12 @@ import 'package:symmetry_emr/app/resources/value_manager.dart';
 
 class DialogueTemplate extends StatelessWidget {
   final double width;
-  final double height;
+  final double? height;
   final String title;
   final Color? color;
   final List<Widget> body;
   final Widget bottomButtons;
+  final EdgeInsetsGeometry footerPadding;
   VoidCallback? onClear;
   bool? isScrollable;
    DialogueTemplate(
@@ -18,9 +19,10 @@ class DialogueTemplate extends StatelessWidget {
         this.color,
         this.isScrollable = false,
       required this.width,
-      required this.height,
+      this.height,
       required this.body,
       required this.bottomButtons,
+      this.footerPadding = const EdgeInsets.symmetric(vertical: AppPadding.p20),
       required this.title});
 
   @override
@@ -35,6 +37,7 @@ class DialogueTemplate extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
+          mainAxisSize: height == null ? MainAxisSize.min : MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Container(
@@ -72,7 +75,8 @@ class DialogueTemplate extends StatelessWidget {
                 ],
               ),
             ),
-            isScrollable! ? Expanded(
+            isScrollable! ? Flexible(
+              fit: height == null ? FlexFit.loose : FlexFit.tight,
               child: ScrollConfiguration(
                 behavior: const ScrollBehavior().copyWith(scrollbars: false),
                 child: SingleChildScrollView(
@@ -102,7 +106,7 @@ class DialogueTemplate extends StatelessWidget {
             ),
             ///button
             Padding(
-              padding:  const EdgeInsets.symmetric(vertical: AppPadding.p20),
+              padding: footerPadding,
               child: Center(
                 child: bottomButtons,
               ),
