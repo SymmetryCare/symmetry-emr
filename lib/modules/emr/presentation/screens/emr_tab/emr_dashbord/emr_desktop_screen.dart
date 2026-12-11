@@ -33,6 +33,19 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/schedule_visit_details.dart'
     hide VisitDetailsScreen;
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_notification_panel.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_top_menu.dart';
+
+/// Patient and visit screens a page had open when the top menu (or Back)
+/// left it, so going back to that URL reopens them as they were.
+class _LeftOpen {
+  const _LeftOpen(this.nav, this.overlays, this.entries);
+
+  final EmrNavSnapshot nav;
+  final List<EmrOverlay> overlays;
+
+  /// History entries those screens had added, see `_overlayEntries`.
+  final int entries;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Self-contained notification badge
@@ -434,6 +447,13 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
     'Timesheet',
   ];
 
+  /// Per page: the patient/visit screens it had open when it was left.
+  final Map<EmrPage, _LeftOpen> _leftOpen = <EmrPage, _LeftOpen>{};
+
+  /// Set by [_jumpTo] when it already kept what is open (with the right
+  /// Back-step count) before closing it; the next [_showLocation] reads it.
+  bool _alreadyKept = false;
+
   final ValueNotifier<bool> _showChat         = ValueNotifier(false);
   final ValueNotifier<bool> _showNotification = ValueNotifier(false);
   final ValueNotifier<int>  _notifPanelKey    = ValueNotifier(0);
@@ -452,6 +472,10 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
     _showChat.value = page == EmrPage.chat;
     _nav = context.read<EMRNavigationController>();
     _nav.addListener(_onOverlaysChanged);
+    // Screens pushed over the desktop (visit notes / OASIS forms) show the
+    // same top menu and pick tabs through here.
+    EmrDesktopTabs.register(this, (EmrPage to) => _jumpTo(to.slot));
+    EmrDesktopTabs.show(widget.location);
     // Clears overlay/detail state only — the tab index is not touched here.
     // A refresh lands here with the URL still naming the patient screens it
     // was on; the patient is gone, so _onOverlaysChanged takes them off it.
@@ -465,8 +489,12 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
     super.didUpdateWidget(oldWidget);
     if (widget.location == oldWidget.location) return;
     final EmrPage from = oldWidget.location.page;
-    // After the frame: it moves a PageController and notifies providers.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showLocation(from));
+    // After the frame: it moves a PageController and notifies providers
+    // (and a form open over the desktop, which closes on a URL change).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) EmrDesktopTabs.show(widget.location);
+      _showLocation(from);
+    });
   }
 
   /// The patient and visit screens open now, bottom to top.
@@ -521,6 +549,9 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
       final EmrLocation now = widget.location.withOverlays(open);
       if (now == widget.location) return;
       if (open.length > named.length && _startsWith(open, named)) {
+        // Opening one drops the browser's Forward steps, and with them
+        // anything this page kept to reopen.
+        _leftOpen.remove(widget.location.page);
         _overlayEntries++;
         EmrRouter.open(context, now);
       } else if (open.length + 1 == named.length &&
@@ -539,6 +570,8 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
     if (!mounted) return;
     final EmrLocation at = widget.location;
     final List<EmrOverlay> open = _openOverlays();
+    final bool alreadyKept = _alreadyKept;
+    _alreadyKept = false;
 
     if (at.page != from) {
       // As every tab change always has.
@@ -555,30 +588,72 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
       }
       if (open.isNotEmpty) {
         // A page change under open patient screens: they belonged to the
-        // page being left.
+        // page being left. Keep them, so Back to that page reopens them.
+        _remember(from, open);
         _overlayEntries = 0;
         _nav.reset();
+      }
+      // Back/Forward to a page whose URL names patient screens: reopen the
+      // ones it had; if they are not known (a refresh), show the page alone.
+      if (at.overlays.isNotEmpty && at.page != EmrPage.chat && !_reopen(at)) {
+        EmrRouter.replace(context, EmrLocation(at.page));
       }
       return;
     }
 
     if (at.overlays.length < open.length && _startsWith(open, at.overlays)) {
-      // Back: close the screens the URL no longer names, top first.
+      // Back (or the page's own tab): close the screens the URL no longer
+      // names, top first. Kept, so Forward / Back reopens them.
+      if (!alreadyKept) _remember(at.page, open);
       if (_overlayEntries > 0) _overlayEntries--;
       for (final EmrOverlay o in open.sublist(at.overlays.length).reversed) {
         _close(o);
       }
     } else if (!_startsWith(open, at.overlays) ||
         open.length != at.overlays.length) {
-      // Forward to a screen that was closed, or a refresh on one: the patient
-      // or visit it was opened with is gone. Show the URL of what is open.
-      EmrRouter.replace(context, at.withOverlays(open));
+      // Forward to screens that were closed: reopen them if this page had
+      // them. A refresh on one: the patient or visit it was opened with is
+      // gone. Show the URL of what is open.
+      if (!_reopen(at)) EmrRouter.replace(context, at.withOverlays(open));
     }
+  }
+
+  /// Keep what [page] has open ([open]) for [_reopen].
+  void _remember(EmrPage page, List<EmrOverlay> open) {
+    _leftOpen[page] = _LeftOpen(_nav.snapshot(), open, _overlayEntries);
+  }
+
+  /// Reopen the patient/visit screens [at] names, as [at]'s page last had
+  /// them. False when they are not known (nothing kept, or other screens).
+  bool _reopen(EmrLocation at) {
+    final _LeftOpen? left = _leftOpen[at.page];
+    if (left == null || !_startsWith(left.overlays, at.overlays)) return false;
+    final List<EmrOverlay> open = _openOverlays();
+    // Only on top of what is open now, never in place of another patient.
+    if (!_startsWith(at.overlays, open)) return false;
+    if (open.isNotEmpty &&
+        (_nav.selectedPatient?.patientId !=
+                left.nav.selectedPatient?.patientId ||
+            _nav.visitId != left.nav.visitId)) {
+      return false;
+    }
+    _nav.restore(left.nav);
+    // Kept deeper than the URL names (Back had closed the top ones): close
+    // those again.
+    for (final EmrOverlay o
+        in left.overlays.sublist(at.overlays.length).reversed) {
+      _close(o);
+    }
+    _overlayEntries = left.entries < at.overlays.length
+        ? left.entries
+        : at.overlays.length;
+    return true;
   }
 
   @override
   void dispose() {
     _nav.removeListener(_onOverlaysChanged);
+    EmrDesktopTabs.unregister(this);
     _closeMenu();
     EmrDataCache.clear();
     _pageController.dispose();
@@ -589,12 +664,27 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
   }
 
   /// A tab (or Chat) was picked: go to its URL, a Back step like any
-  /// website. The page changes in [_showLocation]. Picking the page already
-  /// showing only clears the filters, as it always did.
+  /// website. The page changes in [_showLocation]; patient screens open on
+  /// the page being left are kept, so Back reopens them.
+  ///
+  /// Picking the page already showing clears its filters, as it always did,
+  /// and closes any patient/visit screen open over it (also a Back step, so
+  /// Back reopens the chart).
   void _jumpTo(int index) {
     final EmrPage page = EmrPage.of(EmrDesktop.clinician, index);
     if (page == widget.location.page) {
       context.read<FilterDrawerProvider>().clearFilters();
+      final List<EmrOverlay> open = _openOverlays();
+      if (widget.location.overlays.isNotEmpty || open.isNotEmpty) {
+        // Keep them (Back reopens them); this is not an in-app close, so no
+        // Back step of theirs is left to step over afterwards.
+        if (open.isNotEmpty) {
+          _remember(page, open);
+          _alreadyKept = true;
+        }
+        _overlayEntries = 0;
+        EmrRouter.open(context, EmrLocation(page));
+      }
       return;
     }
     EmrRouter.open(context, EmrLocation(page));
@@ -772,25 +862,13 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
             body: Column(
               children: [
                 // ── APP BAR ─────────────────────────────────────────────
+                // The top menu stays on every screen, patient chart and visit
+                // screens included; the tab of the page they were opened
+                // from stays highlighted.
                 ApplicationEmrAppBar(
                   isEmrClinicianModule: true,
-                  headingText: anyOverlay ? ' ' : 'EMR - Clinical',
+                  headingText: 'EMR - Clinical',
                   body: [
-                    if (anyOverlay)
-                      const Expanded(
-                        child: Center(
-                          child: Text(
-                            'EMR - clinician',
-                            style: TextStyle(
-                              fontSize: FontSize.s14,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xff3E3B3B),
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
                       Expanded(
                         child: _TabButtons(
                           tabCtrl: _tabCtrl,

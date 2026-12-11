@@ -218,6 +218,81 @@ class EMRNavigationController extends ChangeNotifier {
     _selectedPatient          = null;
     notifyListeners();
   }
+
+  // ── Snapshot / restore — the top menu leaving and reopening a chart ──────
+  /// Everything open now: which patient/visit screens and what they show.
+  /// The desktop keeps one when the top menu leaves a page, so browser Back
+  /// (or Forward) to it reopens the same chart, see [restore].
+  EmrNavSnapshot snapshot() => EmrNavSnapshot._(
+        isViewingVisit: _isViewingVisit,
+        visitId: _visitId,
+        isScheduleVisit: _isScheduleVisit,
+        isViewingMap: _isViewingMap,
+        isViewingPatientDetail: _isViewingPatientDetail,
+        selectedPatient: _selectedPatient,
+        isViewingProtocol: _isViewingProtocol,
+        isViewingAlerts: _isViewingAlerts,
+        isViewingPlanOfCare: _isViewingPlanOfCare,
+        pocPatientName: _pocPatientName,
+        pocPatientStatus: _pocPatientStatus,
+        pocImgUrl: _pocImgUrl,
+        pocCareTeam: List.of(_pocCareTeam),
+        isViewingFrequencyDetail: _isViewingFrequencyDetail,
+      );
+
+  /// Puts back what [snapshot] took, replacing whatever is open now.
+  void restore(EmrNavSnapshot s) {
+    _isViewingVisit = s.isViewingVisit;
+    _visitId = s.visitId;
+    _isScheduleVisit = s.isScheduleVisit;
+    _isViewingMap = s.isViewingMap;
+    _isViewingPatientDetail = s.isViewingPatientDetail;
+    _selectedPatient = s.selectedPatient;
+    _isViewingProtocol = s.isViewingProtocol;
+    _isViewingAlerts = s.isViewingAlerts;
+    _isViewingPlanOfCare = s.isViewingPlanOfCare;
+    _pocPatientName = s.pocPatientName;
+    _pocPatientStatus = s.pocPatientStatus;
+    _pocImgUrl = s.pocImgUrl;
+    _pocCareTeam = List.of(s.pocCareTeam);
+    _isViewingFrequencyDetail = s.isViewingFrequencyDetail;
+    notifyListeners();
+  }
+}
+
+/// What [EMRNavigationController.snapshot] keeps.
+class EmrNavSnapshot {
+  const EmrNavSnapshot._({
+    required this.isViewingVisit,
+    required this.visitId,
+    required this.isScheduleVisit,
+    required this.isViewingMap,
+    required this.isViewingPatientDetail,
+    required this.selectedPatient,
+    required this.isViewingProtocol,
+    required this.isViewingAlerts,
+    required this.isViewingPlanOfCare,
+    required this.pocPatientName,
+    required this.pocPatientStatus,
+    required this.pocImgUrl,
+    required this.pocCareTeam,
+    required this.isViewingFrequencyDetail,
+  });
+
+  final bool isViewingVisit;
+  final int visitId;
+  final bool isScheduleVisit;
+  final bool isViewingMap;
+  final bool isViewingPatientDetail;
+  final EMRSelectedPatient? selectedPatient;
+  final bool isViewingProtocol;
+  final bool isViewingAlerts;
+  final bool isViewingPlanOfCare;
+  final String pocPatientName;
+  final String pocPatientStatus;
+  final String pocImgUrl;
+  final List<String> pocCareTeam;
+  final bool isViewingFrequencyDetail;
 }
 
 // ── Filter drawer provider ────────────────────────────────────────────────────

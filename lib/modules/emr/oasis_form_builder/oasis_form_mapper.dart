@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_top_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
@@ -221,7 +222,10 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
               //       coordinator.tabCtrl.selectedIndex.value == 1,
               //     )),
               //   ),
-                const Expanded(flex: 2, child: SizedBox()),
+                // The clinician desktop's top menu, as on every EMR screen;
+                // empty on the QA / Coder desktops. Was: Expanded(flex: 2).
+                const Expanded(child: EmrFormTopMenu()),
+                const SizedBox(width: 16),
                 AppBarIconWithImage(
                   iconImage: "images/sm/contact_sv.svg",
                   onPressed: () {
