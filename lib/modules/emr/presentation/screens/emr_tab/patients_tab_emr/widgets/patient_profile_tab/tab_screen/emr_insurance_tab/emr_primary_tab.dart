@@ -14,13 +14,10 @@ import 'package:symmetry_emr/app/resources/provider/sm_provider/sm_slider_provid
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/download_doc_get_api/download_doc_get_api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/intake/patient_insurance_manager.dart';
-import 'package:symmetry_emr/modules/emr/data/api/managers/refferals_manager/refferals_patient_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_demographics/patient_insurance_data.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/error_popups/delete_success_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/company_identity/widgets/whitelabelling/success_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/manage_hr/manage_employee_documents/widgets/radio_button_tile_const.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/manage_hr/manage_work_schedule/work_schedule/widgets/delete_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/onboarding/download_doc_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_Intake/widgets/intake_flow_contgainer_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/r_p_eye_pageview_screen.dart';
@@ -60,16 +57,6 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
   // "no listener yet" failure mode — FutureBuilder always resolves once the
   // Future completes, no matter when it was built.
   late Future<List<PatientInsuranceDocumentData>> _insuranceDocFuture;
-
-  void _reloadInsuranceDoc() {
-    setState(() {
-      _insuranceDocFuture = getPatientInsuranceDocuments(
-        context: context,
-        patientId: widget.patientId,
-        isPrimary: true,
-      );
-    });
-  }
 
   @override
   void initState() {
@@ -120,7 +107,6 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
     String? pharmacydd;
     String? pharmacystate;
     String? pharmacycity;
-    bool _isLoading = false;
     bool fileAbove20Mb = false;
 
     return FutureBuilder<List<PatientInsuranceInfoData>>(
@@ -236,7 +222,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 10),
+                        horizontal: 20),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
@@ -291,17 +277,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                           side: BorderSide(
                               color: ColorManager.blueprime, width: 2),
                           value: providerstate.isSelfPay,
-                          onChanged: (bool? value) async {
-                            final newValue = value ?? false;
-                            context
-                                .read<SmIntakeProviderManager>()
-                                .setSelfPay(newValue);
-                            await updateReferralPatientselfpay(
-                              context: context,
-                              patientId: widget.patientId,
-                              isselfpay: newValue,
-                            );
-                          },
+                          onChanged: null,
                         ),
                       ],
                     ),
@@ -309,6 +285,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: BlueBGHeadConst(
+                      collapsedHeight: 0,
                       HeadText: "Policy Details",
                       body: Opacity(
                         opacity: providerstate.isSelfPay ? 0.2 : 1.0,
@@ -320,15 +297,8 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                             itemCount: 1,
                             itemBuilder: (context, index) {
                               return IntakeFlowContainerConst(
-                                height: providerstate.isContactTrue
-                                    ? AppSize.s560
-                                    : AppSize.s410,
-                                containerPadding: providerstate.isContactTrue
-                                    ? const EdgeInsets.only(
-                                    left: AppPadding.p20,
-                                    top: AppPadding.p30,
-                                    bottom: AppPadding.p30)
-                                    : null,
+                                fitContent: true,
+                                containerPadding: const EdgeInsets.fromLTRB(30, 12, 30, 24),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -336,6 +306,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         ? Row(children: [
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           labelText: 'Policy Number',
                                           isIconVisible: d!.policy
                                               .rptiPolicyLink.isEmpty,
@@ -361,6 +332,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d
                                               .insuranceProvider
                                               .rptiInsuranceProviderLink
@@ -389,6 +361,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d
                                               .insurancePlan
                                               .rptiInsurancePlanLink
@@ -416,6 +389,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         : Row(children: [
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d!.policy
                                               .rptiPolicyLink.isEmpty,
                                           isIClicked: () {
@@ -441,6 +415,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d
                                               .insuranceProvider
                                               .rptiInsuranceProviderLink
@@ -469,6 +444,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d
                                               .insurancePlan
                                               .rptiInsurancePlanLink
@@ -495,6 +471,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.category
                                               .rptiCategoryLink.isEmpty,
                                           isIClicked: () {
@@ -525,6 +502,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         ? Row(children: [
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d!.category
                                               .rptiCategoryLink.isEmpty,
                                           isIClicked: () {
@@ -550,6 +528,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconClicked: true,
                                           iconClickedPress: () =>
                                               providerstate
@@ -590,6 +569,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.suite
                                               .rptiSuiteLink.isEmpty,
                                           isIClicked: () {
@@ -613,6 +593,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         : Row(children: [
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconClicked: true,
                                           iconClickedPress: () =>
                                               providerstate
@@ -653,6 +634,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.suite
                                               .rptiSuiteLink.isEmpty,
                                           isIClicked: () {
@@ -675,6 +657,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.city
                                               .rptiCityLink.isEmpty,
                                           isIClicked: () {
@@ -703,6 +686,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.state
                                               .rptiStateLink.isEmpty,
                                           isIClicked: () {
@@ -733,6 +717,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.zipcode
                                               .rptiZipcodeLink.isEmpty,
                                           isIClicked: () {
@@ -761,6 +746,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         ? Row(children: [
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d!.city
                                               .rptiCityLink.isEmpty,
                                           isIClicked: () {
@@ -789,6 +775,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.state
                                               .rptiStateLink.isEmpty,
                                           isIClicked: () {
@@ -813,6 +800,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.zipcode
                                               .rptiZipcodeLink.isEmpty,
                                           isIClicked: () {
@@ -839,6 +827,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         : Row(children: [
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d!.contact
                                               .rptiContactLink.isEmpty,
                                           isIClicked: () {
@@ -864,6 +853,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           textColor:
                                           const Color(0xff04BF00),
                                           controller: pharmaAuth,
@@ -873,6 +863,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           controller: pharmaEftDateForm,
                                           labelText: 'Effective From',
                                           showDatePicker: true,
@@ -881,6 +872,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           controller: pharmaEftDateFormTo,
                                           labelText: 'Effective to',
                                           showDatePicker: true,
@@ -889,6 +881,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           labelText: 'Eligibility Status',
                                           controller: TextEditingController(
                                               text: statustype),
@@ -901,6 +894,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         ? Row(children: [
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d!.contact
                                               .rptiContactLink.isEmpty,
                                           isIClicked: () {
@@ -926,6 +920,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           textColor:
                                           const Color(0xff04BF00),
                                           controller: pharmaAuth,
@@ -935,6 +930,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           controller: pharmaEftDateForm,
                                           labelText: 'Effective From',
                                           showDatePicker: true,
@@ -948,6 +944,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         Row(children: [
                                           Flexible(
                                             child: SchedularTextField(
+                                              readOnly: true,
                                               controller:
                                               pharmaPolicyHicNo,
                                               isIconVisible: d!
@@ -980,6 +977,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                               width: AppSize.s35),
                                           Flexible(
                                             child: SchedularTextField(
+                                              readOnly: true,
                                               hintText: "###-###-####",
                                               isIconVisible: d
                                                   .groupNumber
@@ -1012,6 +1010,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                               width: AppSize.s35),
                                           Flexible(
                                             child: SchedularTextField(
+                                              readOnly: true,
                                               isIconVisible: d
                                                   .groupName
                                                   .rptiGroupNameLink
@@ -1042,6 +1041,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                               width: AppSize.s35),
                                           Flexible(
                                             child: SchedularTextField(
+                                              readOnly: true,
                                               isIconVisible: d.email
                                                   .rptiEmailLink.isEmpty,
                                               isIClicked: () {
@@ -1111,9 +1111,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                                                 'Yes',
                                                                 groupValue:
                                                                 statustype,
-                                                                onChanged: (value) =>
-                                                                    setLocalState(() =>
-                                                                    statustype = value),
+                                                                onChanged: null,
                                                               ),
                                                             ),
                                                             Expanded(
@@ -1125,9 +1123,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                                                 'No',
                                                                 groupValue:
                                                                 statustype,
-                                                                onChanged: (value) =>
-                                                                    setLocalState(() =>
-                                                                    statustype = value),
+                                                                onChanged: null,
                                                               ),
                                                             ),
                                                           ],
@@ -1142,11 +1138,13 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: AppSize.s16),
+                                    if (providerstate.isContactTrue)
+                                      const SizedBox(height: AppSize.s16),
                                     providerstate.isContactTrue
                                         ? Row(children: [
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           controller: pharmaEftDateFormTo,
                                           labelText: 'Effective to',
                                           showDatePicker: true,
@@ -1155,6 +1153,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           labelText: 'Eligibility Status',
                                           controller: TextEditingController(
                                               text: statustype),
@@ -1164,6 +1163,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d!.policy
                                               .rptiPolicyLink.isEmpty,
                                           isIClicked: () {
@@ -1188,11 +1188,13 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       ),
                                     ])
                                         : const Offstage(),
-                                    const SizedBox(height: AppSize.s16),
+                                    if (providerstate.isContactTrue)
+                                      const SizedBox(height: AppSize.s16),
                                     providerstate.isContactTrue
                                         ? Row(children: [
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           hintText: "###-###-####",
                                           controller: pharmaGrpNo,
                                           isIconVisible: d!
@@ -1221,6 +1223,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.groupName
                                               .rptiGroupNameLink.isEmpty,
                                           isIClicked: () {
@@ -1245,6 +1248,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       const SizedBox(width: AppSize.s35),
                                       Flexible(
                                         child: SchedularTextField(
+                                          readOnly: true,
                                           isIconVisible: d.email
                                               .rptiEmailLink.isEmpty,
                                           isIClicked: () {
@@ -1266,7 +1270,8 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       ),
                                     ])
                                         : const Offstage(),
-                                    const SizedBox(height: AppSize.s16),
+                                    if (providerstate.isContactTrue)
+                                      const SizedBox(height: AppSize.s16),
                                     providerstate.isContactTrue
                                         ? SizedBox(
                                       width: 200,
@@ -1301,10 +1306,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                                             value: 'Yes',
                                                             groupValue:
                                                             statustype,
-                                                            onChanged: (value) =>
-                                                                setLocalState(() =>
-                                                                statustype =
-                                                                    value),
+                                                            onChanged: null,
                                                           ),
                                                         ),
                                                         Expanded(
@@ -1314,10 +1316,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                                             value: 'No',
                                                             groupValue:
                                                             statustype,
-                                                            onChanged: (value) =>
-                                                                setLocalState(() =>
-                                                                statustype =
-                                                                    value),
+                                                            onChanged: null,
                                                           ),
                                                         ),
                                                       ],
@@ -1331,6 +1330,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                       ),
                                     )
                                         : const Offstage(),
+                                    const SizedBox(height: AppSize.s24),
                                   ],
                                 ),
                               );
@@ -1346,6 +1346,7 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: BlueBGHeadConst(
+                      collapsedHeight: 0,
                       HeadText: "Attachments",
                       body: Opacity(
                         opacity: providerstate.isSelfPay ? 0.2 : 1.0,
@@ -1401,10 +1402,10 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                         DateFormat('MM/dd/yyyy')
                                             .format(doc.createdAt);
                                         return Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 40.0, vertical: 10),
+                                          padding: const EdgeInsets.fromLTRB(40.0, 10, 40.0, 22),
                                           child: Container(
-                                            height: AppSize.s65,
+                                            height: AppSize.s77,
+                                            padding: const EdgeInsets.only(bottom: AppSize.s12),
                                             decoration: BoxDecoration(
                                               color: ColorManager.white,
                                               border: Border(
@@ -1419,48 +1420,56 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                               MainAxisAlignment
                                                   .spaceBetween,
                                               children: [
-                                                Row(
-                                                  children: [
-                                                    const VerticalDivider(
-                                                        color:
-                                                        Color(0xFF50B5E5),
-                                                        thickness: 4.5),
-                                                    const SizedBox(
-                                                        width: AppSize.s20),
-                                                    Column(
-                                                      mainAxisAlignment:
-                                                      MainAxisAlignment
-                                                          .center,
-                                                      crossAxisAlignment:
-                                                      CrossAxisAlignment
-                                                          .start,
-                                                      children: [
-                                                        Text('${doc.docName}',
-                                                            style: DocDefineTableData
-                                                                .customTextStyle(
-                                                                context)),
-                                                        const SizedBox(
-                                                            height:
-                                                            AppSize.s8),
-                                                        Text(
-                                                          "Uploaded $formattedDate, ${DateFormat.jm().format(doc.createdAt)} PST by ${doc.updatedBy}",
-                                                          style: TextStyle(
-                                                            fontWeight:
-                                                            FontWeight.w500,
-                                                            fontSize:
-                                                            FontSize.s12,
-                                                            fontStyle: FontStyle
-                                                                .italic,
-                                                            color: ColorManager
-                                                                .mediumgrey,
-                                                            decoration:
-                                                            TextDecoration
-                                                                .none,
-                                                          ),
+                                                Expanded(
+                                                  child: Row(
+                                                    children: [
+                                                      const VerticalDivider(
+                                                          color:
+                                                          Color(0xFF50B5E5),
+                                                          thickness: 4.5),
+                                                      const SizedBox(
+                                                          width: AppSize.s20),
+                                                      Expanded(
+                                                        child: Column(
+                                                          mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .center,
+                                                          crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                          children: [
+                                                            Text('${doc.docName}',
+                                                                maxLines: 1,
+                                                                overflow: TextOverflow.ellipsis,
+                                                                style: DocDefineTableData
+                                                                    .customTextStyle(
+                                                                    context)),
+                                                            const SizedBox(
+                                                                height:
+                                                                AppSize.s8),
+                                                            Text(
+                                                              "Uploaded $formattedDate, ${DateFormat.jm().format(doc.createdAt)} PST by ${doc.updatedBy}",
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: TextStyle(
+                                                                fontWeight:
+                                                                FontWeight.w500,
+                                                                fontSize:
+                                                                FontSize.s12,
+                                                                fontStyle: FontStyle
+                                                                    .italic,
+                                                                color: ColorManager
+                                                                    .mediumgrey,
+                                                                decoration:
+                                                                TextDecoration
+                                                                    .none,
+                                                              ),
+                                                            ),
+                                                          ],
                                                         ),
-                                                      ],
-                                                    ),
-                                                  ],
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                                 Row(
                                                   children: [
@@ -1502,85 +1511,6 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                                                       iconColor: const Color(
                                                           0xFF686464),
                                                     ),
-                                                    const SizedBox(
-                                                        width: AppSize.s10),
-                                                    IconButton(
-                                                      onPressed: () async {
-                                                        showDialog(
-                                                          context: context,
-                                                          builder: (context) =>
-                                                              StatefulBuilder(
-                                                                builder: (context,
-                                                                    setDialogState) {
-                                                                  return DeletePopup(
-                                                                    loadingDuration:
-                                                                    _isLoading,
-                                                                    title:
-                                                                    'Delete Document',
-                                                                    onCancel: () =>
-                                                                        Navigator.pop(
-                                                                            context),
-                                                                    onDelete:
-                                                                        () async {
-                                                                      setDialogState(
-                                                                              () =>
-                                                                          _isLoading =
-                                                                          true);
-                                                                      try {
-                                                                        var response =
-                                                                        await deletePatientInsuranceDocument(
-                                                                          context:
-                                                                          context,
-                                                                          documentId:
-                                                                          doc.insuranceDocumentId,
-                                                                        );
-                                                                        if (response
-                                                                            .statusCode ==
-                                                                            200 ||
-                                                                            response
-                                                                                .statusCode ==
-                                                                                201) {
-                                                                          Navigator
-                                                                              .pop(
-                                                                              context);
-                                                                          // FIX: refresh the attachments list after a successful
-                                                                          // delete — previously the deleted doc stayed visible
-                                                                          // until the whole screen remounted.
-                                                                          _reloadInsuranceDoc();
-                                                                          showDialog(
-                                                                            context:
-                                                                            context,
-                                                                            builder: (_) =>
-                                                                            const DeleteSuccessPopup(),
-                                                                          );
-                                                                        }
-                                                                      } finally {
-                                                                        setDialogState(
-                                                                                () =>
-                                                                            _isLoading =
-                                                                            false);
-                                                                      }
-                                                                    },
-                                                                  );
-                                                                },
-                                                              ),
-                                                        );
-                                                      },
-                                                      icon: const Icon(
-                                                          Icons.delete_outline,
-                                                          color: Color(
-                                                              0xFF686464)),
-                                                      splashColor:
-                                                      Colors.transparent,
-                                                      highlightColor:
-                                                      Colors.transparent,
-                                                      hoverColor:
-                                                      Colors.transparent,
-                                                      iconSize: providerstate
-                                                          .isContactTrue
-                                                          ? IconSize.I20
-                                                          : IconSize.I22,
-                                                    ),
                                                   ],
                                                 ),
                                               ],
@@ -1601,8 +1531,6 @@ class _EMRPrimaryScreenState extends State<EMRPrimaryScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: AppSize.s60),
-                  const SizedBox(height: AppSize.s30),
                 ],
               ),
             );

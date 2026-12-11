@@ -131,15 +131,8 @@ class _CareCoordinationRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // Status badge top-right (only for pending)
-          if (_isPending)
-            const StatusBadgeEMR(status: NoteStatus.pending),
-
-          if (_isPending) const SizedBox(height: AppSize.s4),
-
-          // Main row
           NoteRowContentEMR(
-            deleteRightInset: AppPadding.p40,
+            status: _isPending ? NoteStatus.pending : null,
             deleteButton: _isPending
                 ? DeleteButtonEMR(onTap: () {}, color: ColorManager.red)
                 : null,

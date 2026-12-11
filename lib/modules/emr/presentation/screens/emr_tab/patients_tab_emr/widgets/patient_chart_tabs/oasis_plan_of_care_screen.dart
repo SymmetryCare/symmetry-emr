@@ -151,17 +151,17 @@ class _OasisNoteRow extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              if (_isCompleted) ...[
+              if (_isCompleted && _hasCoded) ...[
                 const StatusBadgeEMR(status: NoteStatus.completed),
                 const SizedBox(width: AppSize.s6),
-                if (_hasQA)
-                  const QaBadgeEMR(status: NoteStatus.completed),
-                if (_hasCoded) ...[
-                  const SizedBox(width: AppSize.s6),
-                  const StatusBadgeEMR(status: NoteStatus.completed),
-                ],
-              ] else
-                const StatusBadgeEMR(status: NoteStatus.pending),
+              ],
+              if (_isCompleted && _hasQA) ...[
+                const QaBadgeEMR(status: NoteStatus.completed),
+                const SizedBox(width: AppSize.s6),
+              ],
+              StatusBadgeEMR(
+                status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
+              ),
             ],
           ),
           const SizedBox(height: AppSize.s6),

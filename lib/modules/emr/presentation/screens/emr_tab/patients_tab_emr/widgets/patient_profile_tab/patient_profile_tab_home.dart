@@ -6,16 +6,11 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_profile_tab/tab_screen/emr_physician_info_tab.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/app/resources/common_resources/emr_theme_const.dart';
 import 'package:symmetry_emr/modules/emr/resources/establishment_resources/establish_theme_manager.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
-import 'package:symmetry_emr/app/resources/value_manager.dart' show AppPadding, AppSize;
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/app_clickable_widget.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/company_identity/company_identity_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/company_identity/widgets/ci_tab_widget/widget/upper_menu_buttons.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_Intake/new_phsician_info/physician_info_tab.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_Intake/widgets/intake_insurance/intake_insurance_screen.dart';
 
 class PatientProfilePage extends StatefulWidget {
   final EMRSelectedPatient patient;
@@ -26,10 +21,23 @@ class PatientProfilePage extends StatefulWidget {
 }
 
 class _PatientProfilePageState extends State<PatientProfilePage> {
-  int _selectedIndex = 0;
+  int? _selectedIndex;
+  final _visitedTabs = <int>{};
 
   void _selectButton(int index) {
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _selectedIndex = index;
+      _visitedTabs.add(index);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant PatientProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.patient.patientId != widget.patient.patientId) {
+      _selectedIndex = null;
+      _visitedTabs.clear();
+    }
   }
 
   @override
@@ -41,66 +49,90 @@ class _PatientProfilePageState extends State<PatientProfilePage> {
         // bar sits flush against the header's bottom edge/border.
         const SizedBox(height: 10),
         // ── Top tab bar ──────────────────────────────────────────────────
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            EMRSMTabbar(
-              onTap: (_) => _selectButton(0),
-              index: 0,
-              grpIndex: _selectedIndex,
-              heading: "Demographics",
-            ),
-            EMRSMTabbar(
-              onTap: (_) => _selectButton(1),
-              index: 1,
-              grpIndex: _selectedIndex,
-              heading: "Insurance",
-            ),
-            EMRSMTabbar(
-              onTap: (_) => _selectButton(2),
-              index: 2,
-              grpIndex: _selectedIndex,
-              heading: "Physician Info",
-            ),
-            EMRSMTabbar(
-              onTap: (_) => _selectButton(3),
-              index: 3,
-              grpIndex: _selectedIndex,
-              heading: "Orders",
-            ),
-            EMRSMTabbar(
-              onTap: (_) => _selectButton(4),
-              index: 4,
-              grpIndex: _selectedIndex,
-              heading: "Initial Contact",
-            ),
-          ],
+        Center(
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              EMRSMTabbar(
+                onTap: (_) => _selectButton(0),
+                index: 0,
+                grpIndex: _selectedIndex,
+                heading: "Demographics",
+              ),
+              EMRSMTabbar(
+                onTap: (_) => _selectButton(1),
+                index: 1,
+                grpIndex: _selectedIndex,
+                heading: "Insurance",
+              ),
+              EMRSMTabbar(
+                onTap: (_) => _selectButton(2),
+                index: 2,
+                grpIndex: _selectedIndex,
+                heading: "Physician Info",
+              ),
+              EMRSMTabbar(
+                onTap: (_) => _selectButton(3),
+                index: 3,
+                grpIndex: _selectedIndex,
+                heading: "Orders",
+              ),
+              EMRSMTabbar(
+                onTap: (_) => _selectButton(4),
+                index: 4,
+                grpIndex: _selectedIndex,
+                heading: "Initial Contact",
+              ),
+            ],
+          ),
         ),
 
-        // ── Page content ─────────────────────────────────────────────────
-        // Offstage (not IndexedStack) so the column sizes itself to the
-        // selected tab only — IndexedStack sizes to its tallest child,
-        // which left blank space under shorter tabs.
-        Offstage(
-          offstage: _selectedIndex != 0,
-          child: EmrDemographicsTab(patientId: widget.patient.patientId),
-        ),
-        Offstage(
-          offstage: _selectedIndex != 1,
-          child: EmrIsuerenceTab(patientId: widget.patient.patientId),
-        ),
-        Offstage(
-          offstage: _selectedIndex != 2,
-          child: EmrPhysicianInfoTab(patientId: widget.patient.patientId),
-        ),
-        Offstage(
-          offstage: _selectedIndex != 3,
-          child: EmrOrderTab(patientId: widget.patient.patientId),
-        ),
-        Offstage(
-          offstage: _selectedIndex != 4,
-          child: EmrInitialContactTab(patientId: widget.patient.patientId),
-        ),
+        // Keep visited tabs mounted to preserve their state when switching.
+        if (_visitedTabs.contains(0))
+          Offstage(
+            key: const ValueKey(0),
+            offstage: _selectedIndex != 0,
+            child: ExcludeFocus(
+              excluding: _selectedIndex != 0,
+              child: EmrDemographicsTab(patientId: widget.patient.patientId),
+            ),
+          ),
+        if (_visitedTabs.contains(1))
+          Offstage(
+            key: const ValueKey(1),
+            offstage: _selectedIndex != 1,
+            child: ExcludeFocus(
+              excluding: _selectedIndex != 1,
+              child: EmrIsuerenceTab(patientId: widget.patient.patientId),
+            ),
+          ),
+        if (_visitedTabs.contains(2))
+          Offstage(
+            key: const ValueKey(2),
+            offstage: _selectedIndex != 2,
+            child: ExcludeFocus(
+              excluding: _selectedIndex != 2,
+              child: EmrPhysicianInfoTab(patientId: widget.patient.patientId),
+            ),
+          ),
+        if (_visitedTabs.contains(3))
+          Offstage(
+            key: const ValueKey(3),
+            offstage: _selectedIndex != 3,
+            child: ExcludeFocus(
+              excluding: _selectedIndex != 3,
+              child: EmrOrderTab(patientId: widget.patient.patientId),
+            ),
+          ),
+        if (_visitedTabs.contains(4))
+          Offstage(
+            key: const ValueKey(4),
+            offstage: _selectedIndex != 4,
+            child: ExcludeFocus(
+              excluding: _selectedIndex != 4,
+              child: EmrInitialContactTab(patientId: widget.patient.patientId),
+            ),
+          ),
       ],
     );
   }
@@ -122,7 +154,7 @@ class EMRSMTabbar extends StatelessWidget {
 
   final OnManuButtonTapCallBack onTap;
   final int index;
-  final int grpIndex;
+  final int? grpIndex;
   final String heading;
   final int? badgeNumber;
   final double? width;
@@ -143,7 +175,7 @@ class EMRSMTabbar extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   heading,
-                  style: TransparentBgTabbar.customTextStyle(grpIndex, index),
+                  style: TransparentBgTabbar.customTextStyle(grpIndex ?? -1, index),
                 ),
               ),
               if (badgeNumber != null)

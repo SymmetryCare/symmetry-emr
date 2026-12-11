@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:intl/intl.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:provider/provider.dart';
 
@@ -94,20 +93,6 @@ class _EmrSchedularTextFieldState extends State<EmrSchedularTextField> {
     });
   }
 
-  Future<void> _selectDate(BuildContext context) async {
-    final DateTime? pickedDate = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2031),
-    );
-    if (pickedDate != null) {
-      widget.controller!.text = widget.dateFormateMMDDYYYY == false
-          ? DateFormat('yyyy-MM-dd').format(pickedDate)
-          : DateFormat('MM/dd/yyyy').format(pickedDate);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer<SmIntakeProviderManager>(
@@ -150,7 +135,6 @@ class _EmrSchedularTextFieldState extends State<EmrSchedularTextField> {
                 hoverColor: Colors.transparent,
                 splashColor: Colors.transparent,
                 highlightColor: Colors.transparent,
-                onTap: widget.showDatePicker ? () => _selectDate(context) : null,
                 child: AbsorbPointer(
                   absorbing: widget.showDatePicker,
                   child: Container(
@@ -163,17 +147,16 @@ class _EmrSchedularTextFieldState extends State<EmrSchedularTextField> {
                     child: TextFormField(
                       focusNode: widget.focusNode,
                       autofocus: false,
+                      readOnly: true,
                       enabled: widget.enable == null ? true : false,
                       controller: widget.controller,
                       obscureText: _obscureText,
-                      onChanged: widget.onChanged,
                       cursorHeight: 17,
                       cursorColor: Colors.black,
                       autovalidateMode: AutovalidateMode.onUserInteraction,
                       decoration: InputDecoration(
                         suffixIcon: widget.showDatePicker
                             ? GestureDetector(
-                          onTap: () => _selectDate(context),
                           child: Icon(Icons.calendar_month_outlined,
                               color: ColorManager.blueprime, size: IconSize.I22),
                         )
@@ -204,7 +187,6 @@ class _EmrSchedularTextFieldState extends State<EmrSchedularTextField> {
                       ),
                       style: widget.textStyle ??
                           TableSubHeading.customTextStyleWithColor(context, widget.textColor),
-                      onTap: widget.onChange,
                       validator: widget.validator,
                       inputFormatters: widget.allowSSNBR == true
                           ? [
@@ -267,64 +249,6 @@ class EmrDropdownTextFieldConst extends StatefulWidget {
 }
 
 class _EmrDropdownTextFieldConstState extends State<EmrDropdownTextFieldConst> {
-  String? _selectedValue;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedValue = widget.value ?? widget.initialValue;
-  }
-
-  void _showDropdownDialog() async {
-    final RenderBox renderBox = context.findRenderObject() as RenderBox;
-    final offset = renderBox.localToGlobal(Offset.zero);
-    final size = renderBox.size;
-    final result = await showDialog<String>(
-      context: context,
-      barrierColor: Colors.transparent,
-      builder: (BuildContext context) {
-        return Stack(
-          children: [
-            Positioned(
-              left: offset.dx,
-              top: offset.dy + size.height,
-              child: Material(
-                elevation: 4,
-                borderRadius: BorderRadius.circular(4),
-                child: Container(
-                  width: widget.width ?? size.width,
-                  constraints: const BoxConstraints(maxHeight: 250),
-                  child: SingleChildScrollView(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: widget.items?.length ?? widget.dropDownMenuList?.length ?? 0,
-                      itemBuilder: (context, index) {
-                        final item = widget.items != null
-                            ? widget.items![index]
-                            : widget.dropDownMenuList![index].value;
-                        return ListTile(
-                          title: Text(item!, style: DocumentTypeDataStyle.customTextStyle(context)),
-                          onTap: () => Navigator.of(context).pop(item),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (result != null) {
-      setState(() {
-        _selectedValue = result;
-        widget.onChanged?.call(result);
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer<SmIntakeProviderManager>(
@@ -354,26 +278,25 @@ class _EmrDropdownTextFieldConstState extends State<EmrDropdownTextFieldConst> {
               SizedBox(
                 width: widget.width,
                 height: widget.height ?? AppSize.s30,
-                child: GestureDetector(
-                  onTap: _showDropdownDialog,
-                  child: Container(
-                    padding: const EdgeInsets.only(bottom: 3, top: 4, left: AppPadding.p10, right: AppPadding.p7),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey),
-                      borderRadius: BorderRadius.circular(widget.borderRadius ?? 8),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _selectedValue ?? widget.hintText ?? 'Select',
+                child: Container(
+                  padding: const EdgeInsets.only(bottom: 3, top: 4, left: AppPadding.p10, right: AppPadding.p7),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(widget.borderRadius ?? 8),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.value ?? widget.initialValue ?? widget.hintText ?? 'Select',
                           style: TableSubHeading.customTextStyleWithColor(context, const Color(0xff686464)),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
                         ),
-                        Icon(Icons.arrow_drop_down_sharp, color: ColorManager.blueprime),
-                      ],
-                    ),
+                      ),
+                      Icon(Icons.arrow_drop_down_sharp, color: ColorManager.blueprime),
+                    ],
                   ),
                 ),
               ),

@@ -118,7 +118,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                   // Review hint
                   Padding(
                     padding: const EdgeInsets.only(
-                        top: AppSize.s25, bottom: 10),
+                        top: AppSize.s12, bottom: 10),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
@@ -132,6 +132,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
 
                     // ── Call Details ──────────────────────────────────
                     BlueBGHeadConst(
+                      collapsedHeight: 0,
                       HeadText: 'Call Details',
                       body: Column(
                         children: [
@@ -170,7 +171,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                               );
 
                               return Container(
-                                padding: const EdgeInsets.only(top: 60),
+                                padding: const EdgeInsets.only(top: 12),
                                 child: Column(
                                   children: [
                                     Row(
@@ -184,11 +185,9 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                                             mainAxisAlignment:
                                             MainAxisAlignment.start,
                                             children: [
-                                              Padding(
-                                                padding: const EdgeInsets.only(
-                                                    left: 30.0),
+                                              Flexible(
                                                 child: ElevatedButton(
-                                                  onPressed: () {},
+                                                  onPressed: null,
                                                   style: ElevatedButton.styleFrom(
                                                     backgroundColor:
                                                     ColorManager.blueprime,
@@ -225,6 +224,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                                                 MainAxisAlignment.center,
                                                 children: [
                                                   CheckboxTile(
+                                                    readOnly: true,
                                                     title: 'Intro Call Complete',
                                                     initialValue: isDementia,
                                                     onChanged: (value) {
@@ -233,6 +233,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                                                     },
                                                   ),
                                                   CheckboxTile(
+                                                    readOnly: true,
                                                     title: providerState.isContactTrue
                                                         ? 'Demographics\nConfirmed'
                                                         : 'Demographics Confirmed',
@@ -263,6 +264,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                                                   MainAxisAlignment.center,
                                                   children: [
                                                     CheckboxTile(
+                                                      readOnly: true,
                                                       title: 'Patient is home',
                                                       initialValue: isWoundCare,
                                                       onChanged: (value) {
@@ -275,6 +277,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                                                       const EdgeInsets.only(
                                                           left: 8.0, top: 5),
                                                       child: SchedularTextField(
+                                                        readOnly: true,
                                                         width: 215,
                                                         isIconVisible: true,
                                                         dateFormateMMDDYYYY: true,
@@ -310,6 +313,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                                                   MainAxisAlignment.center,
                                                   children: [
                                                     CheckboxTile(
+                                                      readOnly: true,
                                                       title: 'Consents Needed',
                                                       initialValue: isZenMed,
                                                       onChanged: (value) {
@@ -322,6 +326,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                                                       const EdgeInsets.only(
                                                           left: 40),
                                                       child: ExpCheckboxTile(
+                                                        readOnly: true,
                                                         title: providerState
                                                             .isContactTrue
                                                             ? 'Patient representative will be\npresent at SOC'
@@ -340,6 +345,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                                                       child: SizedBox(
                                                         width: 300,
                                                         child: ExpCheckboxTile(
+                                                          readOnly: true,
                                                           icon: Image.asset(
                                                             'images/sm/sm_refferal/telegram.png',
                                                             height: 18,
@@ -365,8 +371,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                                       ],
                                     ),
                                     Padding(
-                                      padding: const EdgeInsets.only(
-                                          top: 25, bottom: 4),
+                                      padding: const EdgeInsets.only(top: 12),
                                       child: Row(
                                         mainAxisAlignment: MainAxisAlignment.end,
                                         children: [
@@ -383,8 +388,7 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                             },
                           ),
 
-                        const SizedBox(height: 10),
-                        const Divider(),
+                        const Divider(height: AppSize.s56),
 
                         // ── Intro Call Details Section ─────────────
                         // Commented out per request — full block preserved below.
@@ -534,9 +538,6 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                     ),
                   ),
 
-                  const SizedBox(height: 200),
-                  // ── Save / Skip buttons ───────────────────────────
-                  const SizedBox(height: AppSize.s30),
                 ],
               ),
             );

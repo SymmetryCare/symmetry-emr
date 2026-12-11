@@ -30,6 +30,7 @@ class SchedularTextField extends StatefulWidget {
   final FocusNode? focusNode;
   final bool? enable;
   final bool showDatePicker;
+  final bool readOnly;
   final Icon? icon;
   final Widget? prefixWidget;
   final VoidCallback? onChange;
@@ -65,6 +66,7 @@ class SchedularTextField extends StatefulWidget {
      this.onChange,
      this.enable,
      this.prefixWidget,
+     this.readOnly = false,
      this.showDatePicker = false, this.hintText,this.borderRadius,
      this.onlyAllowNumbers = false,
      this.allowSSNBR = false,
@@ -85,7 +87,7 @@ class _SchedularTextFieldState extends State<SchedularTextField> {
     _obscureText = widget.isPasswordField ?? false;
     // If onChanged is provided, listen to controller changes
     _controller.addListener(() {
-      if (widget.onChanged != null) {
+      if (!widget.readOnly && widget.onChanged != null) {
         widget.onChanged!(_controller.text); // Trigger the onChanged callback
       }
     });
@@ -146,7 +148,7 @@ class _SchedularTextFieldState extends State<SchedularTextField> {
                   hoverColor: Colors.transparent,
                   splashColor: Colors.transparent,
                   highlightColor: Colors.transparent,
-                  onTap:widget.showDatePicker ? ()=> _selectDate(context):null,
+                  onTap: widget.showDatePicker && !widget.readOnly ? () => _selectDate(context) : null,
                   child: AbsorbPointer(
                     absorbing: widget.showDatePicker,
                     child: Container(
@@ -159,17 +161,18 @@ class _SchedularTextFieldState extends State<SchedularTextField> {
                     child: TextFormField(
                       focusNode: widget.focusNode,
                       autofocus: false,
+                      readOnly: widget.readOnly,
                       enabled: widget.enable == null ? true : false,
                       controller: widget.controller,
                       obscureText: _obscureText,
-                     onChanged: widget.onChanged,
+                     onChanged: widget.readOnly ? null : widget.onChanged,
                       cursorHeight: 17,
                       cursorColor: Colors.black,
                       autovalidateMode: AutovalidateMode.onUserInteraction,
                       decoration: InputDecoration(
                         suffixIcon: widget.showDatePicker
                             ? GestureDetector(
-                          onTap: () => _selectDate(context),
+                          onTap: widget.readOnly ? null : () => _selectDate(context),
                           child: Icon(Icons.calendar_month_outlined,color: ColorManager.blueprime,size: IconSize.I22,),
                         )
                             : widget.isPasswordField == true
@@ -197,7 +200,7 @@ class _SchedularTextFieldState extends State<SchedularTextField> {
                         contentPadding: const EdgeInsets.only(bottom:AppPadding.p20, left: AppPadding.p10),
                       ),
                       style: widget.textStyle ?? TableSubHeading.customTextStyleWithColor(context,widget.textColor),
-                      onTap: widget.onChange,
+                      onTap: widget.readOnly ? null : widget.onChange,
                       validator: widget.validator,
                       inputFormatters: widget.allowSSNBR == true
                           ? [

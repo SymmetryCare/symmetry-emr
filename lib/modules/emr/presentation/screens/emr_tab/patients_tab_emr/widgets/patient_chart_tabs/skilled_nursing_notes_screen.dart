@@ -129,15 +129,9 @@ class _NursingNoteRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            StatusBadgeEMR(
-              status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
-            ),
-          ],
-        ),
         NoteRowContentEMR(
+          status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
+          badgeBodyGap: 0,
           deleteButton: !_isCompleted
               ? DeleteButtonEMR(onTap: () {})
               : null,
@@ -203,19 +197,24 @@ class _NursingNoteRow extends StatelessWidget {
               // AI Summary
               Expanded(
                 flex: 1,
-                child: GestureDetector(
-                  onTap: () => showFormAiSummary(context, patientFormId: note.patientFormId),
-                  child: Text(
-                    'AI Summary',
-                    style: TextStyle(
-                      fontSize:        FontSize.s12,
-                      color:           ColorManager.blueprime,
-                      fontWeight:      FontWeight.w500,
-                      decoration:      TextDecoration.underline,
-                      decorationColor: ColorManager.blueprime,
-                    ),
-                  ),
-                ),
+                child: _isCompleted
+                    ? GestureDetector(
+                        onTap: () => showFormAiSummary(
+                          context,
+                          patientFormId: note.patientFormId,
+                        ),
+                        child: Text(
+                          'AI Summary',
+                          style: TextStyle(
+                            fontSize:        FontSize.s12,
+                            color:           ColorManager.blueprime,
+                            fontWeight:      FontWeight.w500,
+                            decoration:      TextDecoration.underline,
+                            decorationColor: ColorManager.blueprime,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
 
               SizedBox(width: !_isCompleted ? AppSize.s16 : AppSize.s28),

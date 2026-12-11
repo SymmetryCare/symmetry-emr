@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 // ── Shared enum ───────────────────────────────────────────────────────────────
 enum NoteStatus { completed, pending }
@@ -73,42 +74,76 @@ class DeleteButtonEMR extends StatelessWidget {
   final Color? color;
   const DeleteButtonEMR({super.key, this.onTap, this.color});
 
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => ConfirmPopup(
+        title: 'Delete form',
+        message: 'Are you sure you want to delete this form?',
+        confirmText: 'Yes',
+        cancelText: 'No',
+        danger: true,
+        onConfirm: () => Navigator.of(dialogContext).pop(true),
+        onCancel: () => Navigator.of(dialogContext).pop(false),
+      ),
+    );
+    if (confirmed == true && context.mounted) onTap?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () => _confirmDelete(context),
       child: Icon(Icons.delete_outline,
-          size: AppSize.s18, color: color ?? ColorManager.redDark),
+          size: AppSize.s20, color: color ?? ColorManager.redDark),
     );
   }
 }
 
 class NoteRowContentEMR extends StatelessWidget {
+  final NoteStatus? status;
+  final List<Widget> leadingBadges;
+  final double badgeBodyGap;
   final EdgeInsets padding;
   final Widget child;
   final DeleteButtonEMR? deleteButton;
-  final double deleteRightInset;
 
   const NoteRowContentEMR({
     super.key,
+    required this.status,
     required this.padding,
     required this.child,
+    this.leadingBadges = const [],
+    this.badgeBodyGap = AppSize.s4,
     this.deleteButton,
-    this.deleteRightInset = AppPadding.p28,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(padding: padding, child: child),
-        if (deleteButton case final button?)
-          Positioned(
-            top: 0,
-            bottom: 0,
-            right: deleteRightInset,
-            child: Center(child: button),
+        if (status case final noteStatus?)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [...leadingBadges, StatusBadgeEMR(status: noteStatus)],
           ),
+        Stack(
+          children: [
+            Padding(
+              padding: padding.copyWith(
+                top: padding.top + (status == null ? 0 : badgeBodyGap),
+              ),
+              child: child,
+            ),
+            if (deleteButton case final button?)
+              Positioned(
+                top: AppSize.s12,
+                right: AppPadding.p18,
+                child: button,
+              ),
+          ],
+        ),
       ],
     );
   }

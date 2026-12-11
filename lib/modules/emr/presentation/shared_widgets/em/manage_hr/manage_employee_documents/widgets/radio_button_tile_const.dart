@@ -153,7 +153,7 @@ class _CustomRadioListTileSMState extends State<CustomRadioListTileSM> {
 class CustomRadioListTileSMp extends StatefulWidget {
   final String value;
   final String? groupValue;
-  final ValueChanged<String?> onChanged;
+  final ValueChanged<String?>? onChanged;
   final String title;
   const CustomRadioListTileSMp({super.key, required this.value, this.groupValue, required this.onChanged, required this.title});
 

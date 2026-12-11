@@ -9,21 +9,24 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/alert_manager/alert_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/alert_data/alart_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/todays_visit_alert_flip.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_details_alerts_section.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets/add_alert_popup.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 
 /// The three tabs on the Alerts screen, in display order.
 enum PatientAlertTab {
-  patient('Patient Alerts', 'patient'),
-  visit('Visit Alerts', 'visit'),
-  discipline('Discipline Alerts', 'discipline');
+  patient('Patient Alerts', VisitAlertKind.patient),
+  visit('Visit Alerts', VisitAlertKind.visit),
+  discipline('Discipline Alerts', VisitAlertKind.discipline);
 
-  const PatientAlertTab(this.label, this.apiType);
+  const PatientAlertTab(this.label, this.kind);
   final String label;
+  final VisitAlertKind kind;
 
   /// Value sent as `alertType` to the API.
-  final String apiType;
+  String get apiType => kind.apiType;
 }
 
 /// Patients → {patient} → Alerts. Opened from the "Alerts" button on the
@@ -49,7 +52,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
 
   /// Loaded rows per tab, so switching back does not refetch.
   final Map<PatientAlertTab, List<ClinicianAlertData>> _alerts = {};
-  final Set<PatientAlertTab> _loading = {};
+  final Map<PatientAlertTab, Object> _loading = {};
   final Set<PatientAlertTab> _failed = {};
 
   Map<PatientAlertTab, List<ClinicianAlertData>>? get _override =>
@@ -67,10 +70,11 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
       setState(() => _alerts[tab] = List.of(override[tab] ?? const []));
       return;
     }
-    if (!force && (_alerts.containsKey(tab) || _loading.contains(tab))) return;
+    if (!force && (_alerts.containsKey(tab) || _loading.containsKey(tab))) return;
 
+    final request = Object();
     setState(() {
-      _loading.add(tab);
+      _loading[tab] = request;
       _failed.remove(tab);
     });
     final result = await getAlertsByPatient(
@@ -78,7 +82,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
       patientId: widget.ptId,
       alertType: tab.apiType,
     );
-    if (!mounted) return;
+    if (!mounted || _loading[tab] != request) return;
     setState(() {
       _loading.remove(tab);
       if (result == null) {
@@ -127,7 +131,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
     if (result.success) _fetch(_tab, force: true);
   }
 
-  Future<void> _openForm({ClinicianAlertData? alert}) async {
+  Future<void> _editAlert(ClinicianAlertData alert) async {
     if (_override != null) return; // sample/test data: nothing to save to
     final saved = await showDialog<bool>(
       context: context,
@@ -140,9 +144,21 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
     if (saved == true && mounted) _fetch(_tab, force: true);
   }
 
-  void _editAlert(ClinicianAlertData alert) => _openForm(alert: alert);
-
-  void _addAlert() => _openForm();
+  Future<void> _addAlert() async {
+    if (_override != null) return;
+    final savedKind = await showDialog<VisitAlertKind>(
+      context: context,
+      builder: (_) => AddVisitAlertDialog(
+        patientId: widget.ptId,
+        initialKind: _tab.kind,
+      ),
+    );
+    if (savedKind == null || !mounted) return;
+    final savedTab =
+        PatientAlertTab.values.firstWhere((tab) => tab.kind == savedKind);
+    setState(() => _tab = savedTab);
+    await _fetch(savedTab, force: true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +185,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
           const SizedBox(height: AppSize.s24),
           Expanded(
             child: EmrLoadSwitch(
-              loading: _loading.contains(_tab) && !_alerts.containsKey(_tab),
+              loading: _loading.containsKey(_tab) && !_alerts.containsKey(_tab),
               skeleton: const Center(
                 child: SizedBox(
                   width: 560,

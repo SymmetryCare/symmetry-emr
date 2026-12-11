@@ -220,7 +220,7 @@ class _EmrIsuerenceTabState extends State<EmrIsuerenceTab> {
         Flexible(
           child: Column(
             children: [
-              const SizedBox(height: AppSize.s25,),
+              const SizedBox(height: AppSize.s12,),
               Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,

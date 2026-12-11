@@ -22,6 +22,7 @@ class CustomDropdownTextFieldsm extends StatefulWidget {
   final String? initialValue;
   final bool? isIconVisible;
   final double? borderRadius;
+  final bool readOnly;
 
   const CustomDropdownTextFieldsm({
     Key? key,
@@ -30,6 +31,7 @@ class CustomDropdownTextFieldsm extends StatefulWidget {
     this.value,
     this.items,
     this.onChanged,
+    this.readOnly = false,
     this.width,
     this.widthone,
     this.height,
@@ -138,7 +140,7 @@ class _CustomDropdownTextFieldsmState extends State<CustomDropdownTextFieldsm> {
               width: widget.width ?? null,
               height:widget.height ?? AppSize.s30,
               child: GestureDetector(
-                onTap: _showDropdownDialog,
+                onTap: widget.readOnly ? null : _showDropdownDialog,
                 child: Container(
                   padding: const EdgeInsets.only(bottom: 3, top: 4, left: AppPadding.p10,right: AppPadding.p7),
                   decoration: BoxDecoration(
@@ -148,10 +150,19 @@ class _CustomDropdownTextFieldsmState extends State<CustomDropdownTextFieldsm> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        _selectedValue ?? widget.hintText ?? 'Select',
-                        style: TableSubHeading.customTextStyleWithColor(context,const Color(0xff686464)),// TableSubHeading.customTextStyle(context),//DocumentTypeDataStyle.customTextStyle(context),
-                      ),
+                      if (widget.readOnly)
+                        Flexible(
+                          child: Text(
+                            widget.value ?? widget.initialValue ?? widget.hintText ?? 'Select',
+                            style: TableSubHeading.customTextStyleWithColor(context, const Color(0xff686464)),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        )
+                      else
+                        Text(
+                          _selectedValue ?? widget.hintText ?? 'Select',
+                          style: TableSubHeading.customTextStyleWithColor(context,const Color(0xff686464)),// TableSubHeading.customTextStyle(context),//DocumentTypeDataStyle.customTextStyle(context),
+                        ),
                       Icon(Icons.arrow_drop_down_sharp, color: ColorManager.blueprime,),
                     ],
                   ),
