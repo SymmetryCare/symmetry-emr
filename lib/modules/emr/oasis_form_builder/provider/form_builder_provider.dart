@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/model/question_data_model.dart';
 
 class FormBuilderProvider with ChangeNotifier {
@@ -66,6 +67,15 @@ class FormBuilderProvider with ChangeNotifier {
     _unanswered = result;
     notifyListeners(); // 🔔 notify UI
   }
+
+  /// The section's questions not answered yet (info text aside): the "Not
+  /// Attempted Questions" list. Submit needs it empty; Save does not.
+  List<QuestionWrapper> get notAttempted => wrapperQuestions
+      .where((q) => !q.isAnswered && q.question.answerType != AnswerType.info)
+      .toList();
+
+  /// A question's title for lists (its own, else its first sub question's).
+  String titleOf(QuestionWrapper questionWrapper) => _resolveTitle(questionWrapper);
 
   String _resolveTitle(QuestionWrapper questionWrapper) {
     if ((questionWrapper.question.title ?? '').isNotEmpty) {
