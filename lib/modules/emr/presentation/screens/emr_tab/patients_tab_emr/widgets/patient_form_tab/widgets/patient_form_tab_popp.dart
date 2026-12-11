@@ -306,7 +306,7 @@ class _PatientFormTabPoppState extends State<PatientFormTabPopp> {
               Center(
                 child: Text(
                     c == null
-                        ? 'Do you want to start this form?'
+                        ? 'Do you want to open this form?'
                         : 'Do you really want to open this form?',
                     style: TextStyle(
                         fontSize: FontSize.s13,

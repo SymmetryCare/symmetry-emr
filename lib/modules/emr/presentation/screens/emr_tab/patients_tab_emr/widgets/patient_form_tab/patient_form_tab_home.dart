@@ -34,9 +34,9 @@ class PatientFormsPage extends StatefulWidget {
 
 /// Patient Chart > Patient Forms: the forms the clinician may start for the
 /// patient, by discipline (new_forms_menu.dart), in three columns. Tapping
-/// one asks to confirm (no Status: it is a new form), then starts a new form
-/// for the selected episode, its first section filled from the chart, and
-/// opens it.
+/// one asks to confirm (no Status), then opens the clinician's saved draft of
+/// that form in the selected episode if there is one, else starts a new form
+/// (its first section filled from the chart).
 class _PatientFormsPageState extends State<PatientFormsPage> {
   NewFormsMenu? _menu;
   bool _isMenuLoading = true;
@@ -216,6 +216,9 @@ class _PatientFormsPageState extends State<PatientFormsPage> {
                       onChanged: null,
                     )
                   : CustomDropdownTextFieldsm(
+                      // Keyed by the selection: the dropdown shows the value
+                      // it was built with, so a new key shows the chart's episode.
+                      key: ValueKey('episode-${_selectedEpisode?.label}'),
                       height: 30,
                       headText: 'Select Episode',
                       items: _episodeList.map((e) => e.label).toList(),
