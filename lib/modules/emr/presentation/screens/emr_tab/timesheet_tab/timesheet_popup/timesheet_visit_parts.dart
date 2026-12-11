@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
 
@@ -152,4 +153,51 @@ class _TimesheetVisitListViewState extends State<TimesheetVisitListView> {
       ),
     );
   }
+}
+
+/// Makes a Timesheet visit row tappable as a whole: a tap anywhere on it
+/// calls [onOpenVisit] with [visitId] (Visit Details). Without a callback or
+/// a visit id the row is shown as is.
+class TimesheetVisitTapTarget extends StatelessWidget {
+  final int visitId;
+  final ValueChanged<int>? onOpenVisit;
+  final Widget child;
+
+  const TimesheetVisitTapTarget({
+    super.key,
+    required this.visitId,
+    required this.onOpenVisit,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final open = onOpenVisit;
+    if (open == null || visitId <= 0) return child;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => open(visitId),
+        mouseCursor: SystemMouseCursors.click,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// The calendar icon before a visit's date in the Timesheet day popup rows
+/// (assets/svg/timesheet_date_icon.svg, in its own #008ABD).
+class TimesheetDateIcon extends StatelessWidget {
+  final double height;
+
+  const TimesheetDateIcon({super.key, this.height = 12});
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+        'assets/svg/timesheet_date_icon.svg',
+        // The SVG is 15 x 17.
+        width: height * 15 / 17,
+        height: height,
+        excludeFromSemantics: true,
+      );
 }

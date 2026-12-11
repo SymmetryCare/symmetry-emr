@@ -37,7 +37,17 @@ class PendingVisitsList extends StatefulWidget {
   /// Told how many visits loaded, so the tab count matches the rows.
   final ValueChanged<int>? onLoaded;
 
-  const PendingVisitsList({super.key, required this.date, this.loader, this.onLoaded});
+  /// Called with a row's visit id when the row is tapped (opens Visit
+  /// Details). Null = rows are not tappable.
+  final ValueChanged<int>? onOpenVisit;
+
+  const PendingVisitsList({
+    super.key,
+    required this.date,
+    this.loader,
+    this.onLoaded,
+    this.onOpenVisit,
+  });
 
   @override
   State<PendingVisitsList> createState() => _PendingVisitsListState();
@@ -90,7 +100,11 @@ class _PendingVisitsListState extends State<PendingVisitsList>
             )
           : TimesheetVisitListView(
               itemCount: _visits.length,
-              itemBuilder: (_, i) => _PendingVisitRow(item: _visits[i], visitNumber: i + 1),
+              itemBuilder: (_, i) => TimesheetVisitTapTarget(
+                visitId: _visits[i].visitId,
+                onOpenVisit: widget.onOpenVisit,
+                child: _PendingVisitRow(item: _visits[i], visitNumber: i + 1),
+              ),
             ),
     );
   }
@@ -186,8 +200,8 @@ class _PendingVisitRow extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.calendar_today,
-                        size: 11, color: Colors.blue.shade400),
+                    // Was: Icon(Icons.calendar_today, size: 11, blue.shade400).
+                    const TimesheetDateIcon(),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/competed_visit_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/pending_visit_popup.dart';
+import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 
 /// Which tab [DayVisitsPopup] opens on.
 enum DayVisitsTab { pending, completed }
@@ -31,6 +33,10 @@ class DayVisitsPopup extends StatefulWidget {
   final Future<List<CompletedVisitsPopupData>> Function(BuildContext, String)?
       completedLoader;
 
+  /// What a row tap does with its visit id; defaults to closing this popup
+  /// and opening that visit's Visit Details. Tests pass a fake.
+  final ValueChanged<int>? onOpenVisit;
+
   const DayVisitsPopup({
     super.key,
     required this.day,
@@ -39,6 +45,7 @@ class DayVisitsPopup extends StatefulWidget {
     this.completedCount = 0,
     this.pendingLoader,
     this.completedLoader,
+    this.onOpenVisit,
   });
 
   @override
@@ -60,12 +67,28 @@ class _DayVisitsPopupState extends State<DayVisitsPopup> {
     if (mounted && n != _completed) setState(() => _completed = n);
   }
 
+  /// A row tap: close this popup, then show Visit Details over the
+  /// Timesheet (the same overlay the Calendar and Dashboard open).
+  void _openVisit(int visitId) {
+    final custom = widget.onOpenVisit;
+    if (custom != null) return custom(visitId);
+    final nav = context.read<EMRNavigationController>();
+    Navigator.of(context).pop();
+    nav.passVisitId(id: visitId);
+    nav.openVisit();
+  }
+
   @override
   Widget build(BuildContext context) {
     final blue = ColorManager.blueprime;
+    // Was 480 x 520; bigger so names, visit types and times fit, but never
+    // larger than the window. The list gets what the title and tabs leave.
+    final screen = MediaQuery.sizeOf(context);
+    final width = (screen.width - 40).clamp(320.0, 600.0);
+    final height = (screen.height - 40).clamp(360.0, 640.0);
     return DialogueTemplateNoButtonsColoum(
-      width: 480,
-      height: 520,
+      width: width,
+      height: height,
       title: DateFormat('MMMM d').format(widget.day),
       body: [
         DefaultTabController(
@@ -91,18 +114,20 @@ class _DayVisitsPopupState extends State<DayVisitsPopup> {
               ),
               const SizedBox(height: 4),
               SizedBox(
-                height: 370,
+                height: height - 150,
                 child: TabBarView(
                   children: [
                     PendingVisitsList(
                       date: _apiDate,
                       loader: widget.pendingLoader,
                       onLoaded: _setPending,
+                      onOpenVisit: _openVisit,
                     ),
                     CompletedVisitsList(
                       date: _apiDate,
                       loader: widget.completedLoader,
                       onLoaded: _setCompleted,
+                      onOpenVisit: _openVisit,
                     ),
                   ],
                 ),

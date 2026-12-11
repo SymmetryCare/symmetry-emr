@@ -36,7 +36,17 @@ class CompletedVisitsList extends StatefulWidget {
   /// Told how many visits loaded, so the tab count matches the rows.
   final ValueChanged<int>? onLoaded;
 
-  const CompletedVisitsList({super.key, required this.date, this.loader, this.onLoaded});
+  /// Called with a row's visit id when the row is tapped (opens Visit
+  /// Details). Null = rows are not tappable.
+  final ValueChanged<int>? onOpenVisit;
+
+  const CompletedVisitsList({
+    super.key,
+    required this.date,
+    this.loader,
+    this.onLoaded,
+    this.onOpenVisit,
+  });
 
   @override
   State<CompletedVisitsList> createState() => _CompletedVisitsListState();
@@ -85,9 +95,13 @@ class _CompletedVisitsListState extends State<CompletedVisitsList>
         }
         return TimesheetVisitListView(
           itemCount: visits.length,
-          itemBuilder: (_, i) => _CompletedVisitRow(
-            visitNumber: i + 1,
-            data: visits[i],
+          itemBuilder: (_, i) => TimesheetVisitTapTarget(
+            visitId: visits[i].visitId,
+            onOpenVisit: widget.onOpenVisit,
+            child: _CompletedVisitRow(
+              visitNumber: i + 1,
+              data: visits[i],
+            ),
           ),
         );
       },
@@ -190,8 +204,8 @@ class _CompletedVisitRow extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.calendar_today,
-                        size: 11, color: Colors.blue.shade400),
+                    // Was: Icon(Icons.calendar_today, size: 11, blue.shade400).
+                    const TimesheetDateIcon(),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
