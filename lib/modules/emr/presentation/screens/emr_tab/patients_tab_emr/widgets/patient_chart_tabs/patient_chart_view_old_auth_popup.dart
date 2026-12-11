@@ -4,18 +4,16 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_authorization_card.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 
-/// "View Old Auth" dialog — lists the patient's previous (inactive)
-/// authorizations with a red bar.
+/// "View Old Auth" dialog — lists the patient's previous (expired or used
+/// up) authorizations with a red bar.
 class PatientChartViewOldAuthPopup extends StatelessWidget {
-  /// TODO(backend): pass the patient's old authorizations from the API
-  /// (or load them here by patientId / chartId / episodeId with a loader).
-  final List<ChartAuthorization>? oldAuths;
+  final List<ChartAuthorization> oldAuths;
 
-  const PatientChartViewOldAuthPopup({super.key, this.oldAuths});
+  const PatientChartViewOldAuthPopup({super.key, this.oldAuths = const []});
 
   @override
   Widget build(BuildContext context) {
-    final auths = oldAuths ?? sampleOldAuthorizations;
+    final auths = oldAuths;
     // Header ≈ 50, padding ≈ 36, each row ≈ 100; cap so long lists scroll.
     final height =
         (110.0 + (auths.isEmpty ? 1 : auths.length) * 100).clamp(200.0, 520.0);

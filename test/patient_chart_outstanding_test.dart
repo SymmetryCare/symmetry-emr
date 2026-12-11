@@ -4,6 +4,7 @@ import 'package:symmetry_emr/modules/emr/data/models/clinical_manager_data/my_ta
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/outstanding_docs.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/patient_chart_screen.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_authorization_card.dart';
 
 PhysicianOrderData _task(int formId, int ptId, String name, String date,
         {int supply = 0}) =>
@@ -193,7 +194,43 @@ void main() {
   });
 
   testWidgets('active authorization + View Old Auth dialog', (tester) async {
-    await pump(tester, const PatientChartScreen(docs: []));
+    final today = DateTime.now();
+    await pump(
+      tester,
+      PatientChartScreen(
+        docs: const [],
+        authorizations: ChartAuthorizations(
+          active: [
+            ChartAuthorization(
+              number: 2,
+              addedAt: '12/1/2026, 9:00 AM',
+              addedBy: 'Henry, Rebecca',
+              lastUpdated: '12/05/2026',
+              effectiveStart: today.subtract(const Duration(days: 5)),
+              effectiveEnd: today.add(const Duration(days: 50)),
+              authorized: 6,
+              used: 1,
+              remaining: 5,
+              isActive: true,
+            ),
+          ],
+          old: [
+            ChartAuthorization(
+              number: 1,
+              addedAt: '6/1/2026, 9:00 AM',
+              addedBy: '',
+              effectiveStart: DateTime(2026, 6, 1),
+              effectiveEnd: DateTime(2026, 7, 30),
+              authorized: 4,
+              used: 4,
+              remaining: 0,
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Last updated: 12/05/2026'), findsOneWidget);
+    expect(find.text('Added 12/1/2026, 9:00 AM By Henry, Rebecca'), findsOneWidget);
     expect(find.text('Active Authorization:'), findsOneWidget);
     await tester.tap(find.text('View Old Auth'));
     await tester.pumpAndSettle();
@@ -202,7 +239,7 @@ void main() {
   });
 
   testWidgets('empty state', (tester) async {
-    await pump(tester, const PatientChartScreen(docs: [], showNoActiveAuth: true));
+    await pump(tester, const PatientChartScreen(docs: [], authorizations: ChartAuthorizations.empty));
     expect(find.text('No outstanding documentation'), findsOneWidget);
     expect(find.text('No active authorization'), findsOneWidget);
     expect(find.text('View Old Auth'), findsNothing);

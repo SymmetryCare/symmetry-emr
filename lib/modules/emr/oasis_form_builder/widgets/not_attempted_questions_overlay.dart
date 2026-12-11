@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/form_builder_provider.dart';
@@ -32,11 +31,7 @@ class NonAttemptedQuestions extends StatelessWidget {
             customHeight(20),
             Expanded(
               child: Selector<FormBuilderProvider, List<QuestionWrapper>>(
-                selector: (_, form) => form.wrapperQuestions
-                    .where((q) =>
-                        !q.isAnswered &&
-                        q.question.answerType != AnswerType.info)
-                    .toList(),
+                selector: (_, form) => form.notAttempted,
                 builder: (_, unansweredQuestions, __) {
                   bool showQuestionCodeBubble = unansweredQuestions
                       .where((unansweredQuestion) =>

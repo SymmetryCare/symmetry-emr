@@ -44,3 +44,40 @@ Future<void> showPatientAiSummary(
     ),
   );
 }
+
+/// AI summary of the corrections asked for on a form, so the clinician can
+/// tell whether it is a quick fix (Need Correction rows).
+Future<void> showCorrectionsAiSummary(BuildContext context, {required int patientFormId}) {
+  return showDialog(
+    context: context,
+    builder: (_) => PatientsDataSummaryPopup(
+      title: 'Corrections: AI Summary',
+      load: (refresh) => getCorrectionsAiSummary(context, patientFormId, refresh: refresh),
+    ),
+  );
+}
+
+/// The AI sparkle on a Need Correction row: opens the corrections summary.
+/// A sparkle, not a plus, so it doesn't read as "add".
+class CorrectionsAiIcon extends StatelessWidget {
+  final int patientFormId;
+  final double size;
+  const CorrectionsAiIcon({super.key, required this.patientFormId, this.size = 16});
+
+  @override
+  Widget build(BuildContext context) {
+    if (patientFormId <= 0) return const SizedBox.shrink();
+    return Tooltip(
+      message: 'AI summary of the corrections needed',
+      child: InkWell(
+        key: ValueKey('corrections-ai-$patientFormId'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => showCorrectionsAiSummary(context, patientFormId: patientFormId),
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: Icon(Icons.auto_awesome, size: size, color: const Color(0xFF7B4FD6)),
+        ),
+      ),
+    );
+  }
+}

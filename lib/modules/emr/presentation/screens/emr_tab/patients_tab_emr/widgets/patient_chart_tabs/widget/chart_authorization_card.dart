@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 
-/// One insurance authorization shown on the Patient Chart page.
-///
-/// TODO(backend): map from the patient authorization API requested in
-/// docs/patient-chart-authorization-backend-api.md. Expected fields:
-/// authorization number, created at (with timezone), created by,
-/// effective start / end date, authorized / used / remaining visit counts,
-/// and whether it is the active one.
+/// One insurance authorization shown on the Patient Chart page, from
+/// `GET /patient-authorization/patient/{patientId}` (Billing's
+/// authorizations, or the referral's (RIS) first one while Billing has none).
 class ChartAuthorization {
   final int number;
-  final String addedAt; // e.g. "2/15/2025, 8:17:00 AM PST"
-  final String addedBy; // e.g. "Henry, Rebecca"
+  final String addedAt; // e.g. "2/15/2025, 8:17 AM"
+  final String addedBy; // e.g. "Henry, Rebecca"; empty when unknown
+  final String lastUpdated; // e.g. "12/10/2026"; empty when unknown
   final DateTime effectiveStart;
   final DateTime effectiveEnd;
   final int authorized;
@@ -24,6 +22,7 @@ class ChartAuthorization {
     required this.number,
     required this.addedAt,
     required this.addedBy,
+    this.lastUpdated = '',
     required this.effectiveStart,
     required this.effectiveEnd,
     required this.authorized,
@@ -35,37 +34,103 @@ class ChartAuthorization {
   String get effectiveLabel =>
       'Effective: ${_fmt(effectiveStart)} - ${_fmt(effectiveEnd)}';
 
+  String get addedLabel =>
+      addedBy.trim().isEmpty ? 'Added $addedAt' : 'Added $addedAt By $addedBy';
+
+  /// In effect on [today] and with visits left: not expired, not used up,
+  /// and already started.
+  bool isCurrentOn(DateTime today) {
+    final day = DateTime(today.year, today.month, today.day);
+    return remaining > 0 && !effectiveEnd.isBefore(day) && !effectiveStart.isAfter(day);
+  }
+
+  /// One row of the API. Null when its dates are missing.
+  static ChartAuthorization? fromJson(Map<String, dynamic> j, {bool isActive = false}) {
+    final start = _day(j['effective_start']);
+    final end = _day(j['effective_end']);
+    if (start == null || end == null) return null;
+    final createdAt = _instant(j['created_at']);
+    final updatedAt = _instant(j['updated_at']) ?? createdAt;
+    final by = j['created_by'];
+    final authorized = _int(j['visits_authorized']);
+    final used = _int(j['visits_used']);
+    return ChartAuthorization(
+      number: _int(j['authorization_no']),
+      addedAt: createdAt == null ? '--' : _addedFormat.format(createdAt),
+      addedBy: by is Map ? (by['name'] ?? '').toString() : '',
+      lastUpdated: updatedAt == null ? '' : _fmt(updatedAt),
+      effectiveStart: start,
+      effectiveEnd: end,
+      authorized: authorized,
+      used: used,
+      remaining: j['visits_remaining'] == null ? (authorized - used).clamp(0, authorized) : _int(j['visits_remaining']),
+      isActive: isActive,
+    );
+  }
+
+  static int _int(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+
+  /// "2026-11-15" -> 15 Nov 2026 (a date, no time zone).
+  static DateTime? _day(Object? v) {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch('${v ?? ''}');
+    if (m == null) return null;
+    return DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+  }
+
+  /// A real instant (created / updated time), shown in the device's time.
+  static DateTime? _instant(Object? v) => DateTime.tryParse('${v ?? ''}')?.toLocal();
+
+  static final DateFormat _addedFormat = DateFormat('M/d/yyyy, h:mm a');
+
   static String _fmt(DateTime d) =>
       '${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}/${d.year}';
 }
 
-/// Static sample data until the API is wired.
-/// TODO(backend): remove once authorizations come from the API.
-final ChartAuthorization sampleActiveAuthorization = ChartAuthorization(
-  number: 2,
-  addedAt: '2/15/2025, 8:17:00 AM PST',
-  addedBy: 'Henry, Rebecca',
-  effectiveStart: DateTime(2025, 2, 15),
-  effectiveEnd: DateTime(2025, 7, 5),
-  authorized: 5,
-  used: 1,
-  remaining: 4,
-  isActive: true,
-);
+/// The patient's authorizations for the chart page: the ones in effect
+/// (Active Authorization) and the rest (View Old Auth).
+class ChartAuthorizations {
+  final List<ChartAuthorization> active;
+  final List<ChartAuthorization> old;
+  const ChartAuthorizations({this.active = const [], this.old = const []});
 
-/// TODO(backend): remove once old authorizations come from the API.
-final List<ChartAuthorization> sampleOldAuthorizations = [
-  ChartAuthorization(
-    number: 1,
-    addedAt: '1/26/2025, 8:17:00 AM PST',
-    addedBy: 'Henry, Rebecca',
-    effectiveStart: DateTime(2025, 1, 5),
-    effectiveEnd: DateTime(2025, 7, 5),
-    authorized: 5,
-    used: 5,
-    remaining: 5,
-  ),
-];
+  static const empty = ChartAuthorizations();
+
+  /// The API answer `{active, active_all, upcoming, old}`. Only ones in
+  /// effect on [today] with visits left are active; an expired or used-up
+  /// one goes to old even if the server judged it for an earlier episode.
+  /// Upcoming ones are in neither.
+  factory ChartAuthorizations.fromApi(Object? data, DateTime today) {
+    if (data is! Map) return empty;
+    List<ChartAuthorization> rows(Object? list, {bool isActive = false}) => [
+          if (list is List)
+            for (final r in list)
+              if (r is Map)
+                if (ChartAuthorization.fromJson(Map<String, dynamic>.from(r), isActive: isActive) case final a?) a,
+        ];
+    final inEffect = rows(data['active_all'] ?? [if (data['active'] != null) data['active']], isActive: true);
+    final active = inEffect.where((a) => a.isCurrentOn(today)).toList();
+    final old = [
+      for (final a in inEffect)
+        if (!a.isCurrentOn(today)) a.asOld(),
+      ...rows(data['old']),
+    ]..sort((a, b) => b.number.compareTo(a.number));
+    return ChartAuthorizations(active: active, old: old);
+  }
+}
+
+extension on ChartAuthorization {
+  ChartAuthorization asOld() => ChartAuthorization(
+        number: number,
+        addedAt: addedAt,
+        addedBy: addedBy,
+        lastUpdated: lastUpdated,
+        effectiveStart: effectiveStart,
+        effectiveEnd: effectiveEnd,
+        authorized: authorized,
+        used: used,
+        remaining: remaining,
+      );
+}
 
 /// Authorization row: coloured bar (green = active, red = old), title,
 /// "Added … By …", effective dates, and Authorized / Used / Remaining.
@@ -104,7 +169,7 @@ class ChartAuthorizationCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Added ${auth.addedAt} By ${auth.addedBy}',
+                    auth.addedLabel,
                     style: TextStyle(
                       fontSize: FontSize.s10,
                       fontStyle: FontStyle.italic,
@@ -120,6 +185,16 @@ class ChartAuthorizationCard extends StatelessWidget {
                       color: ColorManager.darkgrey,
                     ),
                   ),
+                  if (auth.lastUpdated.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Last updated: ${auth.lastUpdated}',
+                      style: TextStyle(
+                        fontSize: FontSize.s10,
+                        color: ColorManager.mediumgrey,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
