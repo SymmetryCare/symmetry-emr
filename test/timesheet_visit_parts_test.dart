@@ -1,15 +1,24 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/timesheet_visit_parts.dart';
 
 void main() {
   test('visit types show one word, not an acronym', () {
-    expect(timesheetVisitWord('Skilled Nursing Visit Note'), 'Revisit');
-    expect(timesheetVisitWord('OASIS RN Recert'), 'Recert');
-    expect(timesheetVisitWord('Speech Therapy Reassessment'), 'Re-eval');
-    expect(timesheetVisitWord('OASIS RN Start Of Care'), 'SOC');
-    expect(timesheetVisitWord('OASIS RN Discharge'), 'Discharge');
-    expect(timesheetVisitWord('Something Else Entirely'), 'Visit');
+    // Same code as the Today's Visits strip.
+    for (final name in [
+      'Skilled Nursing Visit Note',
+      'OASIS RN Recert',
+      'Speech Therapy Reassessment',
+      'OASIS RN Start Of Care',
+      'Supervisory Notes',
+      'Something Else Entirely',
+    ]) {
+      expect(timesheetVisitWord(name), todayVisitStripCode(name));
+    }
+    expect(timesheetVisitWord('OASIS RN Recert'), 'RECERT');
+    expect(timesheetVisitWord('Speech Therapy Reassessment'), 'RECERT');
+    expect(timesheetVisitWord('Supervisory Notes'), 'PRN');
   });
 
   testWidgets('the strip shows the word in the visit type colour',
@@ -19,7 +28,7 @@ void main() {
         body: TimesheetVisitTypeStrip(typeOfVisit: 'Skilled Nursing Visit Note'),
       ),
     ));
-    expect(find.text('Revisit'), findsOneWidget);
+    expect(find.text('PRN'), findsOneWidget);
     expect(find.text('SNVN'), findsNothing);
     expect(tester.takeException(), isNull);
   });

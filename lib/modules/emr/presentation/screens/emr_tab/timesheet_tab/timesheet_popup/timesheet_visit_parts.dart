@@ -2,25 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
 
-/// The one word a Timesheet row shows for its visit type, instead of an
-/// acronym of the full name ("Skilled Nursing Visit Note" → Revisit,
-/// "OASIS RN Recert" → Recert). Uses the same codes as Today's Visits.
-String timesheetVisitWord(String? typeOfVisit) => switch (visitTypeCode(typeOfVisit)) {
-      'SOC' => 'SOC',
-      'ROC' => 'ROC',
-      'RECERT' => 'Recert',
-      'DC' => 'Discharge',
-      'REEVAL' => 'Re-eval',
-      'EVAL' => 'Eval',
-      'SUP' => 'Supervisory',
-      'PRN' => 'PRN',
-      'MISSED' => 'Missed',
-      'REVISIT' => 'Revisit',
-      _ => 'Visit',
-    };
+/// The code a Timesheet row shows for its visit type: the same code as the
+/// strip on the dashboard's Today's Visits (SOC, RECERT, PRN).
+String timesheetVisitWord(String? typeOfVisit) => todayVisitStripCode(typeOfVisit);
 
-/// The coloured strip on the left of a Timesheet row: the visit type's
-/// colour (as on Today's Visits) with its one word, dark on the pastel strip.
+/// The coloured strip on the left of a Timesheet row, drawn exactly like the
+/// strip on Today's Visits: same code, colours and lettering, the full visit
+/// type name in the tooltip.
 class TimesheetVisitTypeStrip extends StatelessWidget {
   final String? typeOfVisit;
   final double height;
@@ -29,29 +17,28 @@ class TimesheetVisitTypeStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = visitTypeColors(visitTypeCode(typeOfVisit));
+    final code = timesheetVisitWord(typeOfVisit);
+    final colors = visitTypeColors(code);
     return Tooltip(
       message: typeOfVisit ?? '',
       child: Container(
-        width: 22,
+        width: 18,
         height: height,
-        decoration: BoxDecoration(
-          color: colors.strip,
-          borderRadius: BorderRadius.circular(4),
-        ),
+        padding: const EdgeInsets.all(2),
+        color: colors.strip,
         alignment: Alignment.center,
         child: RotatedBox(
           quarterTurns: 3,
           child: Text(
-            timesheetVisitWord(typeOfVisit),
+            code,
             maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
+            overflow: TextOverflow.clip,
+            textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 8.5,
+              fontWeight: FontWeight.w800,
               color: colors.text,
-              letterSpacing: 0.3,
+              letterSpacing: 0.6,
             ),
           ),
         ),
