@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/timesheet_visit_parts.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/day_visits_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
@@ -1235,6 +1236,7 @@ class _SideVisitTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final timeRange = '${_formatTime(item.timeFrom)}–${_formatTime(item.timeTo)}';
     final date      = _formatDate(item.timeFrom);
+    final pay       = payrollRowPay(item);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -1280,11 +1282,11 @@ class _SideVisitTile extends StatelessWidget {
                 Expanded(
                   flex: 1,
                   child: Text(
-                    '\$${item.visitCharge?.toStringAsFixed(2) ?? '0.00'}',
+                    pay.driving,
                     style: TextStyle(
                       fontSize:   11,
                       fontWeight: FontWeight.w600,
-                      color:      ColorManager.greenDark,
+                      color:      pay.drivingColor,
                     ),
                   ),
                 ),
@@ -1300,7 +1302,7 @@ class _SideVisitTile extends StatelessWidget {
           // ── Visit detail ─────────────────────────────────────────
           Container(
             decoration: BoxDecoration(
-              color:        const Color(0xFFF7F9FC),
+              color:        pay.cardColor,
               borderRadius: BorderRadius.circular(8),
             ),
             padding: const EdgeInsets.all(10),
@@ -1321,11 +1323,12 @@ class _SideVisitTile extends StatelessWidget {
                                   fontSize: 10,
                                   color:    Colors.grey.shade500)),
                           const SizedBox(height: 5),
-                          Text(timeRange,
+                          // A missed visit shows "Missed Visit" where the time was.
+                          Text(pay.missed ? 'Missed Visit' : timeRange,
                               style: TextStyle(
                                 fontSize:   10,
-                                color:      Colors.grey.shade500,
-                                fontWeight: FontWeight.w500,
+                                color:      pay.missed ? ColorManager.red : Colors.grey.shade500,
+                                fontWeight: pay.missed ? FontWeight.w600 : FontWeight.w500,
                               )),
                         ],
                       ),
@@ -1404,16 +1407,13 @@ class _SideVisitTile extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     const Expanded(flex: 3, child: SizedBox()),
+                    // The visit's pay (none for a missed visit).
                     Text(
-                      (item.visitLabel ?? '').isEmpty ? '-' : item.visitLabel!,
+                      pay.visit,
                       style: TextStyle(
-                        fontSize:   10,
+                        fontSize:   11,
                         fontWeight: FontWeight.w600,
-                        color: item.visitLabel == 'Completed'
-                            ? ColorManager.greenDark
-                            : item.visitLabel == 'Pending'
-                            ? ColorManager.red
-                            : ColorManager.mediumgrey,
+                        color:      pay.visitColor,
                       ),
                     ),
                     const Spacer(),

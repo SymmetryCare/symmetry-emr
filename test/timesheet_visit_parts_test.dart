@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,5 +62,21 @@ void main() {
     await tester.scrollUntilVisible(find.text('Row 8'), 100,
         scrollable: find.byType(Scrollable));
     expect(find.text('Row 8'), findsOneWidget);
+  });
+
+  test('a payroll row pays the drive and the visit, nothing when missed', () {
+    final done = payrollRowPay(VisitRangeItemData(isVisitCompleted: true, drivingCost: 0.65, visitCharge: 80));
+    expect(done.driving, '\$0.65');
+    expect(done.visit, '\$80.00');
+    expect(done.missed, isFalse);
+
+    final pending = payrollRowPay(VisitRangeItemData(isVisitCompleted: false, drivingCost: 1.35, visitCharge: 55));
+    expect(pending.visit, '\$55.00');
+    expect(pending.cardColor, isNot(done.cardColor));
+
+    final missed = payrollRowPay(VisitRangeItemData(isVisitMissed: true, drivingCost: 2.5, visitCharge: 85));
+    expect(missed.missed, isTrue);
+    expect(missed.driving, '\$0.00');
+    expect(missed.visit, '\$0.00');
   });
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
@@ -200,4 +202,52 @@ class TimesheetDateIcon extends StatelessWidget {
         height: height,
         excludeFromSemantics: true,
       );
+}
+
+/// What a payroll row shows: the drive's pay, the visit's pay and the card
+/// colour (as in the Timesheet design: green done, pink still pending). A
+/// missed visit pays neither the drive nor the visit.
+class PayrollRowPay {
+  final bool missed;
+  final String driving;
+  final String visit;
+  final Color drivingColor;
+  final Color visitColor;
+  final Color cardColor;
+
+  const PayrollRowPay({
+    required this.missed,
+    required this.driving,
+    required this.visit,
+    required this.drivingColor,
+    required this.visitColor,
+    required this.cardColor,
+  });
+}
+
+const _payGreen = Color(0xFF1E7B3A);
+const _payRed = Color(0xFFC62828);
+
+PayrollRowPay payrollRowPay(VisitRangeItemData item) {
+  String money(double? v) => '\$${(v ?? 0).toStringAsFixed(2)}';
+  final missed = item.isVisitMissed == true;
+  final done = item.isVisitCompleted == true;
+  if (missed) {
+    return const PayrollRowPay(
+      missed: true,
+      driving: '\$0.00',
+      visit: '\$0.00',
+      drivingColor: _payRed,
+      visitColor: _payRed,
+      cardColor: Color(0xFFF1F8EE),
+    );
+  }
+  return PayrollRowPay(
+    missed: false,
+    driving: money(item.drivingCost),
+    visit: money(item.visitCharge),
+    drivingColor: _payGreen,
+    visitColor: done ? _payGreen : _payRed,
+    cardColor: done ? const Color(0xFFF1F8EE) : const Color(0xFFFDECEC),
+  );
 }
