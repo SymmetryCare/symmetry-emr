@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/day_visits_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
@@ -5,9 +6,7 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/add_event_popup.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/competed_visit_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/deaily_summery_popup.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/pending_visit_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/schedule_visit_popup.dart';
 
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
@@ -753,9 +752,27 @@ class _TimesheetCalendarCell extends StatelessWidget {
     return Colors.white;
   }
 
+  /// Whether the day has visits for [DayVisitsPopup] (pending or completed).
+  bool get _opensDay =>
+      data.date != null &&
+      !data.isOverflow &&
+      (data.pendingVisits > 0 || data.completedVisits > 0);
+
+  /// The day popup: title = date, Pending / Completed tabs, on [tab].
+  void _openDay(BuildContext context, DayVisitsTab tab) => showDialog(
+        context: context,
+        barrierColor: Colors.black26,
+        builder: (_) => DayVisitsPopup(
+          day: data.date!,
+          initialTab: tab,
+          pendingCount: data.pendingVisits,
+          completedCount: data.completedVisits,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final cell = Container(
       constraints: const BoxConstraints(minHeight: 90),
       decoration: BoxDecoration(
         color:  _bgColor,
@@ -763,6 +780,20 @@ class _TimesheetCalendarCell extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(5),
       child:   _buildDayCell(context),
+    );
+    if (!_opensDay) return cell;
+    // The whole day opens the day popup: on Pending when there are pending
+    // visits, else on Completed. The links inside (counts, $ summary,
+    // scheduled) keep their own taps.
+    return InkWell(
+      splashColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      onTap: () => _openDay(
+        context,
+        data.pendingVisits > 0 ? DayVisitsTab.pending : DayVisitsTab.completed,
+      ),
+      child: cell,
     );
   }
 
@@ -823,15 +854,11 @@ class _TimesheetCalendarCell extends StatelessWidget {
             InkWell( splashColor: Colors.transparent,
               hoverColor: Colors.transparent,
               highlightColor: Colors.transparent,
-              onTap: () => showDialog(
-                context:      context,
-                barrierColor: Colors.black26,
-                builder: (_) => PendingVisitsPopup(
-                  date: data.date != null
-                      ? '${data.date!.year.toString().padLeft(4, '0')}-${data.date!.month.toString().padLeft(2, '0')}-${data.date!.day.toString().padLeft(2, '0')}'
-                      : '',
-                ),
-              ),
+              // One popup for the day: title = date, Pending / Completed tabs.
+              // Was: PendingVisitsPopup(date: ...).
+              onTap: _opensDay
+                  ? () => _openDay(context, DayVisitsTab.pending)
+                  : null,
               child: _VisitLabel(
                   count: data.pendingVisits,
                   label: 'Pending Visits',
@@ -844,14 +871,11 @@ class _TimesheetCalendarCell extends StatelessWidget {
               splashColor: Colors.transparent,
               hoverColor: Colors.transparent,
               highlightColor: Colors.transparent,
-              onTap: () => showDialog(
-                context: context,
-                builder: (_) => CompletedVisitsPopup(
-                  date: data.date != null
-                      ? '${data.date!.year.toString().padLeft(4, '0')}-${data.date!.month.toString().padLeft(2, '0')}-${data.date!.day.toString().padLeft(2, '0')}'
-                      : '',
-                ),
-              ),
+              // Same day popup, opened on the Completed tab.
+              // Was: CompletedVisitsPopup(date: ...).
+              onTap: _opensDay
+                  ? () => _openDay(context, DayVisitsTab.completed)
+                  : null,
               child: _VisitLabel(
                   count: data.completedVisits,
                   label: 'Completed Visits',

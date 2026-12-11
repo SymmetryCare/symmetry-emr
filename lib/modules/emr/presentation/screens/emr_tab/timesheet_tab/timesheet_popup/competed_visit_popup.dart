@@ -1,7 +1,6 @@
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:flutter/material.dart';
-import 'dart:async';
 
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
@@ -9,33 +8,9 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/ti
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 
-class CompletedVisitsPopup extends StatefulWidget {
+class CompletedVisitsPopup extends StatelessWidget {
   final String date;
   const CompletedVisitsPopup({super.key, required this.date});
-
-  @override
-  State<CompletedVisitsPopup> createState() => _CompletedVisitsPopupState();
-}
-
-class _CompletedVisitsPopupState extends State<CompletedVisitsPopup> {
-  final _stream = StreamController<List<CompletedVisitsPopupData>>();
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  @override
-  void dispose() {
-    _stream.close();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    final data = await getCompletedVisitsPopup(context, widget.date);
-    _stream.add(data);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,47 +18,84 @@ class _CompletedVisitsPopupState extends State<CompletedVisitsPopup> {
       width: 450,
       height: 350,
       title: 'Completed Visits',
-      body: [
-        StreamBuilder<List<CompletedVisitsPopupData>>(
-          stream: _stream.stream,
-          builder: (context, snapshot) {
-            return EmrLoadSwitch(
-              loading: !snapshot.hasData,
-              skeleton: const SizedBox(height: 200, child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 3, padding: EdgeInsets.zero)),
-              builder: (context) {
-            if (snapshot.data!.isEmpty) {
-              return const SizedBox(
-                height: 200,
-                child: Center(
-                  child: Text(
-                    'No completed visits!',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                ),
-              );
-            }
-            final visits = snapshot.data!;
-            return SizedBox(
-              height: 260,
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                child: ListView.builder(
-                  itemCount: visits.length,
-                  itemBuilder: (_, i) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppPadding.p10),
-                    child: _CompletedVisitRow(
-                      visitNumber: i + 1,
-                      data: visits[i],
-                    ),
-                  ),
+      body: [CompletedVisitsList(date: date)],
+    );
+  }
+}
+
+/// A day's completed visits (loading, empty state and rows). Used by
+/// [CompletedVisitsPopup] and the Completed tab of the Timesheet day popup.
+class CompletedVisitsList extends StatefulWidget {
+  /// The day, as yyyy-MM-dd.
+  final String date;
+
+  /// Loads the visits; defaults to the timesheet API. Tests pass a fake.
+  final Future<List<CompletedVisitsPopupData>> Function(
+      BuildContext context, String date)? loader;
+
+  const CompletedVisitsList({super.key, required this.date, this.loader});
+
+  @override
+  State<CompletedVisitsList> createState() => _CompletedVisitsListState();
+}
+
+class _CompletedVisitsListState extends State<CompletedVisitsList>
+    with AutomaticKeepAliveClientMixin {
+  List<CompletedVisitsPopupData>? _visits;
+
+  // Kept alive so switching tabs doesn't reload the list.
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final data =
+        await (widget.loader ?? getCompletedVisitsPopup)(context, widget.date);
+    if (!mounted) return;
+    setState(() => _visits = data);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final visits = _visits;
+    return EmrLoadSwitch(
+      loading: visits == null,
+      skeleton: const SizedBox(height: 200, child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 3, padding: EdgeInsets.zero)),
+      builder: (context) {
+        if (visits!.isEmpty) {
+          return const SizedBox(
+            height: 200,
+            child: Center(
+              child: Text(
+                'No completed visits!',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ),
+          );
+        }
+        return SizedBox(
+          height: 260,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: ListView.builder(
+              itemCount: visits.length,
+              itemBuilder: (_, i) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppPadding.p10),
+                child: _CompletedVisitRow(
+                  visitNumber: i + 1,
+                  data: visits[i],
                 ),
               ),
-            );
-              },
-            );
-          },
-        ),
-      ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -203,12 +215,16 @@ class _CompletedVisitRow extends StatelessWidget {
                     Icon(Icons.calendar_today,
                         size: 11, color: Colors.blue.shade400),
                     const SizedBox(width: 4),
-                    Text(
-                      data.visitDate,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.blue.shade600,
+                    Flexible(
+                      child: Text(
+                        data.visitDate,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.blue.shade600,
+                        ),
                       ),
                     ),
                   ],

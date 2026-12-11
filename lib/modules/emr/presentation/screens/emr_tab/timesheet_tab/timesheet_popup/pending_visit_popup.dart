@@ -8,18 +8,46 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/ti
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 
-class PendingVisitsPopup extends StatefulWidget {
+class PendingVisitsPopup extends StatelessWidget {
   final String date;
 
   const PendingVisitsPopup({super.key, required this.date});
 
   @override
-  State<PendingVisitsPopup> createState() => _PendingVisitsPopupState();
+  Widget build(BuildContext context) {
+    return DialogueTemplateNoButtonsColoum(
+      width: 450,
+      height: 350,
+      title: 'Pending Visits',
+      body: [PendingVisitsList(date: date)],
+    );
+  }
 }
 
-class _PendingVisitsPopupState extends State<PendingVisitsPopup> {
+/// A day's pending visits (loading, empty state and rows). Used by
+/// [PendingVisitsPopup] and the Pending tab of the Timesheet day popup.
+class PendingVisitsList extends StatefulWidget {
+  /// The day, as yyyy-MM-dd.
+  final String date;
+
+  /// Loads the visits; defaults to the timesheet API. Tests pass a fake.
+  final Future<PendingVisitsPopupData?> Function(
+      BuildContext context, String date)? loader;
+
+  const PendingVisitsList({super.key, required this.date, this.loader});
+
+  @override
+  State<PendingVisitsList> createState() => _PendingVisitsListState();
+}
+
+class _PendingVisitsListState extends State<PendingVisitsList>
+    with AutomaticKeepAliveClientMixin {
   bool _isLoading = true;
   List<PendingVisitItemData> _visits = [];
+
+  // Kept alive so switching tabs doesn't reload the list.
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -28,7 +56,9 @@ class _PendingVisitsPopupState extends State<PendingVisitsPopup> {
   }
 
   Future<void> _load() async {
-    final data = await getPendingVisitsPopup(context, widget.date);
+    final data =
+        await (widget.loader ?? getPendingVisitsPopup)(context, widget.date);
+    if (!mounted) return;
     setState(() {
       _visits = data?.visits ?? [];
       _isLoading = false;
@@ -37,43 +67,37 @@ class _PendingVisitsPopupState extends State<PendingVisitsPopup> {
 
   @override
   Widget build(BuildContext context) {
-    return DialogueTemplateNoButtonsColoum(
-      width: 450,
-      height: 350,
-      title: 'Pending Visits',
-      body: [
-        EmrLoadSwitch(
-          loading: _isLoading,
-          skeleton: const SizedBox(
-            height: 200,
-            child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 3, padding: EdgeInsets.zero),
-          ),
-          builder: (_) => _visits.isEmpty
+    super.build(context);
+    return EmrLoadSwitch(
+      loading: _isLoading,
+      skeleton: const SizedBox(
+        height: 200,
+        child: EmrPanelShimmer(kind: EmrSkeleton.rows, count: 3, padding: EdgeInsets.zero),
+      ),
+      builder: (_) => _visits.isEmpty
           ? const SizedBox(
-            height: 200,
-            child: Center(
-              child: Text(
-                'No pending visits!',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+              height: 200,
+              child: Center(
+                child: Text(
+                  'No pending visits!',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
               ),
-            ),
-          )
+            )
           : SizedBox(
-            height: 260,
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-              child: ListView.builder(
-                padding: const EdgeInsets.only(bottom: AppPadding.p16),
-                itemCount: _visits.length,
-                itemBuilder: (_, i) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppPadding.p10),
-                  child: _PendingVisitRow(item: _visits[i], visitNumber: i + 1),
+              height: 260,
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: ListView.builder(
+                  padding: const EdgeInsets.only(bottom: AppPadding.p16),
+                  itemCount: _visits.length,
+                  itemBuilder: (_, i) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppPadding.p10),
+                    child: _PendingVisitRow(item: _visits[i], visitNumber: i + 1),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -188,12 +212,16 @@ class _PendingVisitRow extends StatelessWidget {
                     Icon(Icons.calendar_today,
                         size: 11, color: Colors.blue.shade400),
                     const SizedBox(width: 4),
-                    Text(
-                      item.visitDate,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.blue.shade600,
+                    Flexible(
+                      child: Text(
+                        item.visitDate,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.blue.shade600,
+                        ),
                       ),
                     ),
                   ],
