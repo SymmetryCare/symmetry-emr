@@ -339,30 +339,34 @@ class _DocItem extends StatelessWidget {
           Icon(Icons.circle, size: 5, color: blue),
           const SizedBox(width: AppSize.s8),
           Expanded(
-            child: Align(
-            alignment: Alignment.centerLeft,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: onTap,
-                child: Text(
-                  doc.label,
-                  style: TextStyle(
-                    fontSize: FontSize.s14,
-                    fontWeight: FontWeight.w500,
-                    color: blue,
-                    decoration: TextDecoration.underline,
-                    decorationColor: blue,
+            // The label, then the trailing icon right after it.
+            child: Row(
+              children: [
+                Flexible(
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: onTap,
+                      child: Text(
+                        doc.label,
+                        style: TextStyle(
+                          fontSize: FontSize.s14,
+                          fontWeight: FontWeight.w500,
+                          color: blue,
+                          decoration: TextDecoration.underline,
+                          decorationColor: blue,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppSize.s8),
+                  trailing!,
+                ],
+              ],
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: AppSize.s8),
-            trailing!,
-          ],
         ],
       ),
     );

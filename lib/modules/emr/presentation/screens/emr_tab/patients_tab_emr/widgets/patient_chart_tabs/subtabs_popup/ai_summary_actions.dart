@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/ai_summary_manager.dart';
 
@@ -57,8 +58,8 @@ Future<void> showCorrectionsAiSummary(BuildContext context, {required int patien
   );
 }
 
-/// The AI sparkle on a Need Correction row: opens the corrections summary.
-/// A sparkle, not a plus, so it doesn't read as "add".
+/// The AI summary "i" on a Need Correction row (the same icon as the other
+/// AI summaries, not a plus): opens the corrections summary.
 class CorrectionsAiIcon extends StatelessWidget {
   final int patientFormId;
   final double size;
@@ -75,7 +76,7 @@ class CorrectionsAiIcon extends StatelessWidget {
         onTap: () => showCorrectionsAiSummary(context, patientFormId: patientFormId),
         child: Padding(
           padding: const EdgeInsets.all(2),
-          child: Icon(Icons.auto_awesome, size: size, color: const Color(0xFF7B4FD6)),
+          child: Icon(Icons.info_outline, size: size, color: ColorManager.blueprime),
         ),
       ),
     );
