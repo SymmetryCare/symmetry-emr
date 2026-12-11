@@ -132,29 +132,15 @@ class _VisitTimelineNoteRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Status + QA badges top-right
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            StatusBadgeEMR(
-              status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
-            ),
-            const SizedBox(width: AppSize.s8),
-            if (_isCompleted && _hasQA)
-              QaBadgeEMR(
-                status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
-              ),
-          ],
-        ),
-
-        const SizedBox(height: AppSize.s4),
-
-        // Main content row
         NoteRowContentEMR(
-          deleteRightInset: _hasQA ? AppPadding.p60 : AppPadding.p28,
-          deleteButton: _isCompleted
-              ? DeleteButtonEMR(onTap: () {})
-              : null,
+          status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
+          leadingBadges: [
+            if (_isCompleted && _hasQA) ...[
+              const QaBadgeEMR(status: NoteStatus.completed),
+              const SizedBox(width: AppSize.s8),
+            ],
+          ],
+          deleteButton: _isCompleted ? null : const DeleteButtonEMR(),
           padding: const EdgeInsets.symmetric(
               vertical: AppPadding.p8, horizontal: AppPadding.p60),
           child: Row(
@@ -217,19 +203,24 @@ class _VisitTimelineNoteRow extends StatelessWidget {
               // AI Summary
               Expanded(
                 flex: 1,
-                child: GestureDetector(
-                  onTap: () => showFormAiSummary(context, patientFormId: note.patientFormId),
-                  child: Text(
-                    'AI Summary',
-                    style: TextStyle(
-                      fontSize:        FontSize.s12,
-                      color:           ColorManager.blueprime,
-                      fontWeight:      FontWeight.w500,
-                      decoration:      TextDecoration.underline,
-                      decorationColor: ColorManager.blueprime,
-                    ),
-                  ),
-                ),
+                child: _isCompleted
+                    ? GestureDetector(
+                        onTap: () => showFormAiSummary(
+                          context,
+                          patientFormId: note.patientFormId,
+                        ),
+                        child: Text(
+                          'AI Summary',
+                          style: TextStyle(
+                            fontSize:        FontSize.s12,
+                            color:           ColorManager.blueprime,
+                            fontWeight:      FontWeight.w500,
+                            decoration:      TextDecoration.underline,
+                            decorationColor: ColorManager.blueprime,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
 
               SizedBox(width: _isCompleted ? AppSize.s16 : AppSize.s28),

@@ -206,6 +206,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
 
           // ── Field widgets (built once, reused across both row layouts) ───
           final firstName = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.firstName.firstNameLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -218,6 +219,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'First Name*',
           );
           final middleInitial = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.middleInitial.middleInitialLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -230,6 +232,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Middle Initial',
           );
           final lastName = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.lastName.lastNameLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -242,6 +245,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Last Name*',
           );
           final suffix = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.suffix.suffixLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -254,6 +258,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Suffix',
           );
           final street = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.street.streetLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -267,6 +272,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Street*',
           );
           final suitApt = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.suite.suiteLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -279,6 +285,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Suit/Apt#',
           );
           final city = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.city.cityLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -291,6 +298,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'City*',
           );
           final zipCode = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.zipcode.zipcodeLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -329,6 +337,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             },
           );
           final facilityName = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.facilityName.facilityNameLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -366,6 +375,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             },
           );
           final locationNotes = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.locationNotes.locationNotesLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -378,6 +388,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Location Notes',
           );
           final primaryContact = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.primaryContact.primaryContactLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -390,6 +401,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Primary Contact*',
           );
           final primaryContactName = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.primaryContactName.primaryContactNameLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -402,6 +414,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Primary Contact Name*',
           );
           final primaryPhone = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.primaryPhone.primaryPhoneLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -415,6 +428,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             phoneField: true,
           );
           final primaryEmail = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.primaryEmail.primaryEmailLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -427,6 +441,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Primary Email',
           );
           final cahpsContact = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.cahpsContact.cahpsContactLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -439,6 +454,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'CAHPS Contact',
           );
           final secondaryContact = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.secondaryContact.secondaryContactLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -451,6 +467,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Secondary Contact*',
           );
           final secondaryContactName = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.secondaryContactName.secondaryContactNameLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -463,6 +480,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             labelText: 'Secondary Contact Name',
           );
           final secondaryPhone = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.secondaryPhone.secondaryPhoneLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -476,6 +494,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
             phoneField: true,
           );
           final secondaryEmail = SchedularTextField(
+            readOnly: true,
             isIconVisible: data.secondaryEmail.secondaryEmailLink.isEmpty,
             isIClicked: () {
               widget.isIButtonPressed();
@@ -526,10 +545,11 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   child: BlueBGHeadConst(
+                    collapsedHeight: 0,
                     HeadText: "Contact Information",
                     body: IntakeFlowContainerConst(
-                      // ✅ 8 rows needed at 3/row (sidebar open) vs 6 rows at 4/row (closed)
-                      height: sidebarOpen ? AppSize.s700 : AppSize.s600,
+                      fitContent: true,
+                      containerPadding: const EdgeInsets.fromLTRB(30, 12, 30, 18),
                       child: sidebarOpen
                           ? Column(
                         children: [
@@ -628,6 +648,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
                               const Flexible(child: SizedBox()),
                             ],
                           ),
+                          const SizedBox(height: AppSize.s24),
                         ],
                       )
                           : Column(
@@ -716,13 +737,12 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
                               const Flexible(child: SizedBox()),
                             ],
                           ),
+                          const SizedBox(height: AppSize.s24),
                         ],
                       ),
                     ),
                   ),
                 ),
-
-                const SizedBox(height: AppSize.s40),
 
                 // ══════════════════════════════════════════════════════════
                 // ADDITIONAL INFORMATION — stays fixed at 3/row (matches Intake's
@@ -731,9 +751,11 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: BlueBGHeadConst(
+                    collapsedHeight: 0,
                     HeadText: "Additional Information",
                     body: IntakeFlowContainerConst(
-                      height: AppSize.s180,
+                      fitContent: true,
+                      containerPadding: const EdgeInsets.fromLTRB(30, 12, 30, 28),
                       child: Column(
                         children: [
                           Row(
@@ -741,6 +763,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
                             children: [
                               Flexible(
                                 child: SchedularTextField(
+                                  readOnly: true,
                                   isIconVisible: true, // ✅ no source link for DOB — hide "i" button
                                   controller: ctlrDob,
                                   labelText: 'Date of Birth*',
@@ -811,6 +834,7 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
                             children: [
                               Flexible(
                                 child: SchedularTextField(
+                                  readOnly: true,
                                   isIconVisible: true, // ✅ no source link for Social Security — hide "i" button
                                   controller: ctlrSocialSecurity,
                                   labelText: 'Social Security',
@@ -875,12 +899,12 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
                               sidebarOpen ? const Offstage() : const Flexible(child: SizedBox()),
                             ],
                           ),
+                          const SizedBox(height: AppSize.s24),
                         ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSize.s30),
               ],
             );
             },

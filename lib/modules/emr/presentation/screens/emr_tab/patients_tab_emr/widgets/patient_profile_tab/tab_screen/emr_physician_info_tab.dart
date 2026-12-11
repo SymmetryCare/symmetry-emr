@@ -207,6 +207,7 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
   // ── Physician Form ────────────────────────────────────────────────────────
   Widget _buildPhysicianForm() {
     return BlueBGHeadConst(
+      collapsedHeight: 0,
       HeadText: 'Certifying F2F Physician Or Allowed Practitioner',
       body: Column(
         children: [
@@ -292,14 +293,10 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
                 _rowGap,
 
                 _buildPecosSection(),
-                _rowGap,
               ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Divider(),
-          ),
+          const Divider(height: AppSize.s56),
         ],
       ),
     );
@@ -312,6 +309,7 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return SchedularTextField(
+            readOnly: true,
             isIconVisible: false,
             controller: TextEditingController(text: selectedPhyName),
             labelText: 'Select from Database',
@@ -320,6 +318,7 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
         }
         if (!snapshot.hasData) return const Offstage();
         return CustomDropdownTextFieldsm(
+          readOnly: true,
           initialValue: selectedPhyName,
           headText: 'Select from Database',
           dropDownMenuList: snapshot.data!
@@ -368,39 +367,43 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 220,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Physician Verified',
-                      style: SMTextfieldHeadings.customTextStyle(context)),
-                  const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      Expanded(child: CustomRadioListTileSMp(title: 'No',  value: 'No',  groupValue: statustype, onChanged: (_) {})),
-                      Expanded(child: CustomRadioListTileSMp(title: 'Yes', value: 'Yes', groupValue: statustype, onChanged: (_) {})),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            _gap,
-            SizedBox(
-              width: 250,
-              child: SchedularTextField(
-                isIconVisible: false,
-                controller: pecosStatus,
-                labelText:  'PECOS Status',
-                enable:     false,
-                textStyle: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize:   FontSize.s12,
-                  color:      ColorManager.greenDark,
+            Flexible(
+              child: SizedBox(
+                width: 220,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Physician Verified',
+                        style: SMTextfieldHeadings.customTextStyle(context)),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Expanded(child: CustomRadioListTileSMp(title: 'No',  value: 'No',  groupValue: statustype, onChanged: null)),
+                        Expanded(child: CustomRadioListTileSMp(title: 'Yes', value: 'Yes', groupValue: statustype, onChanged: null)),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
-            const Spacer(),
+            _gap,
+            Flexible(
+              child: SizedBox(
+                width: 250,
+                child: SchedularTextField(
+                  readOnly: true,
+                  isIconVisible: false,
+                  controller: pecosStatus,
+                  labelText:  'PECOS Status',
+                  enable:     false,
+                  textStyle: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize:   FontSize.s12,
+                    color:      ColorManager.greenDark,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
         _rowGap,

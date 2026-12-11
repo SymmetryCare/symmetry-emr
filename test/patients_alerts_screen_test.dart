@@ -1,10 +1,113 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:symmetry_emr/app/services/api/api.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_details_alerts_section.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_alerts_screen.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 
 void main() {
+  testWidgets('Add Alert starts on the chart tab and saves the selected type',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+
+    Map<String, dynamic>? savedAlert;
+    final mock = InterceptorsWrapper(onRequest: (request, handler) {
+      final Object data;
+      switch (request.path) {
+        case '/alert/categories':
+          data = [{'key': 'Safety'}];
+        case '/alert/ByPatient/1/targets':
+          data = {
+            'visits': [
+              {'visit_id': 42, 'label': 'Skilled Nursing Visit'},
+            ],
+            'disciplines': [
+              {'discipline_id': 3, 'discipline': 'Nursing'},
+            ],
+          };
+        case '/alert':
+          expect(request.method, 'POST');
+          savedAlert = Map<String, dynamic>.from(request.data as Map);
+          data = {'alert_id': 1, ...savedAlert!};
+        case '/alert/ByPatient/1/visit':
+          data = [
+            if (savedAlert != null) {'alert_id': 1, ...savedAlert!},
+          ];
+        default:
+          data = [];
+      }
+      handler.resolve(Response(
+        requestOptions: request,
+        statusCode: 200,
+        data: {'data': data},
+      ));
+    });
+
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => EMRNavigationController(),
+      child: MaterialApp(
+        home: Scaffold(body: Builder(builder: (context) {
+          Api(context);
+          Api.dio.interceptors.add(mock);
+          return const PatientsAlertsScreen(ptId: 1);
+        })),
+      ),
+    ));
+    addTearDown(() => Api.dio.interceptors.remove(mock));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AddVisitAlertDialog);
+    ChoiceChip typeChip(String label) => tester.widget<ChoiceChip>(
+          find.widgetWithText(ChoiceChip, label),
+        );
+
+    await tester.tap(find.text('Add Alert'));
+    await tester.pumpAndSettle();
+    expect(dialog, findsOneWidget);
+    expect(typeChip('Patient Alert').selected, isTrue);
+    expect(typeChip('Discipline Alert').selected, isFalse);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Visit Alert'));
+    await tester.pumpAndSettle();
+    expect(typeChip('Visit Alert').selected, isTrue);
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skilled Nursing Visit').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Safety').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Gate code');
+    await tester.enterText(find.byType(TextField).at(1), 'Call before arrival');
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    expect(savedAlert, containsPair('fk_pt_id', 1));
+    expect(savedAlert, containsPair('alert_type', 'visit'));
+    expect(savedAlert, containsPair('visit_id', 42));
+    expect(savedAlert, isNot(contains('discipline_id')));
+    expect(dialog, findsNothing);
+    expect(find.text('Call before arrival'), findsOneWidget);
+
+    await tester.tap(find.text('Add Alert'));
+    await tester.pumpAndSettle();
+    expect(typeChip('Visit Alert').selected, isTrue);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discipline Alerts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Alert'));
+    await tester.pumpAndSettle();
+    expect(typeChip('Discipline Alert').selected, isTrue);
+  });
+
   for (final w in [1000.0, 1600.0]) {
     testWidgets('alerts screen tabs render at $w', (tester) async {
       tester.view.physicalSize = Size(w, 600);

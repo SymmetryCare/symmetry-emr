@@ -118,6 +118,7 @@ class _EmrRelatedPartyState extends State<EmrRelatedParty> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: BlueBGHeadConst(
+                collapsedHeight: 0,
                 HeadText: "Emergency Contact",
                 body: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 50),
@@ -149,12 +150,11 @@ class _EmrRelatedPartyState extends State<EmrRelatedParty> {
               ),
             ),
 
-            const SizedBox(height: AppSize.s40),
-
             // ── Patient Representatives ───────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: BlueBGHeadConst(
+                collapsedHeight: 0,
                 HeadText: "Patient Representative",
                 body: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 50),
@@ -186,7 +186,6 @@ class _EmrRelatedPartyState extends State<EmrRelatedParty> {
               ),
             ),
 
-            const SizedBox(height: AppSize.s30),
           ],
         ),
     );
@@ -262,22 +261,26 @@ class _EmergencyContactReadOnly extends StatelessWidget {
   Widget build(BuildContext context) {
     final fields = <Widget>[
       SchedularTextField(
+        readOnly: true,
         isIconVisible: (data.firstName.link ?? '').isEmpty,
         isIClicked: () => _openLink(data.firstName.link ?? '', data.firstName.pageNo ?? 0),
         controller: TextEditingController(text: data.firstName.value ?? ''),
         labelText: 'First Name*',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: (data.lastName.link ?? '').isEmpty,
         isIClicked: () => _openLink(data.lastName.link ?? '', data.lastName.pageNo ?? 0),
         controller: TextEditingController(text: data.lastName.value ?? ''),
         labelText: 'Last Name*',
       ),
       SchedularTextField(
+        readOnly: true,
         controller: TextEditingController(text: data.relationship.relationshipName),
         labelText: 'Relationship',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.street.streetLink.isEmpty,
         isIClicked: () => _openLink(data.street.streetLink, data.street.streetPgNo),
         controller: TextEditingController(text: data.street.street ?? ''),
@@ -285,24 +288,28 @@ class _EmergencyContactReadOnly extends StatelessWidget {
         labelText: 'Street*',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.suite.suiteLink.isEmpty,
         isIClicked: () => _openLink(data.suite.suiteLink, data.suite.suitePgNo),
         controller: TextEditingController(text: data.suite.suite ?? ''),
         labelText: 'Suite/Apt#',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.city.cityLink.isEmpty,
         isIClicked: () => _openLink(data.city.cityLink, data.city.cityPgNo),
         controller: TextEditingController(text: data.city.city ?? ''),
         labelText: 'City*',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.state.stateLink.isEmpty,
         isIClicked: () => _openLink(data.state.stateLink, data.state.statePgNo),
         controller: TextEditingController(text: data.state.state ?? ''),
         labelText: 'State*',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.zipcode.zipcodeLink.isEmpty,
         isIClicked: () => _openLink(data.zipcode.zipcodeLink, data.zipcode.zipcodePgNo),
         controller: TextEditingController(text: data.zipcode.zipcode ?? ''),
@@ -310,6 +317,7 @@ class _EmergencyContactReadOnly extends StatelessWidget {
         allowSSNBR: true,
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: (data.phoneNumber.link ?? '').isEmpty,
         isIClicked: () => _openLink(data.phoneNumber.link ?? '', data.phoneNumber.pageNo ?? 0),
         controller: TextEditingController(text: data.phoneNumber.value ?? ''),
@@ -317,6 +325,7 @@ class _EmergencyContactReadOnly extends StatelessWidget {
         phoneField: true,
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: (data.email.link ?? '').isEmpty,
         isIClicked: () => _openLink(data.email.link ?? '', data.email.pageNo ?? 0),
         controller: TextEditingController(text: data.email.value ?? ''),
@@ -327,10 +336,10 @@ class _EmergencyContactReadOnly extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (index > 0) const Divider(),
-        const SizedBox(height: AppSize.s16),
+        if (index > 0) const Divider(height: AppSize.s44),
+        SizedBox(height: index == 0 ? AppSize.s16 : AppSize.s8),
         _reflowRelatedPartyRows(fields: fields, perRow: perRow, gap: gap, rowGap: rowGap),
-        const SizedBox(height: AppSize.s16),
+        const SizedBox(height: AppSize.s8),
       ],
     );
   }
@@ -371,30 +380,36 @@ class _RepresentativeReadOnly extends StatelessWidget {
   Widget build(BuildContext context) {
     final fields = <Widget>[
       SchedularTextField(
+        readOnly: true,
         isIconVisible: (data.firstName.link ?? '').isEmpty,
         isIClicked: () => _openLink(data.firstName.link ?? '', data.firstName.pageNo ?? 0),
         controller: TextEditingController(text: data.firstName.value ?? ''),
         labelText: 'First Name*',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: (data.lastName.link ?? '').isEmpty,
         isIClicked: () => _openLink(data.lastName.link ?? '', data.lastName.pageNo ?? 0),
         controller: TextEditingController(text: data.lastName.value ?? ''),
         labelText: 'Last Name*',
       ),
       SchedularTextField(
+        readOnly: true,
         controller: TextEditingController(text: data.relationship.relationshipName),
         labelText: 'Relationship',
       ),
       SchedularTextField(
+        readOnly: true,
         controller: TextEditingController(text: data.role.roleName ?? ''),
         labelText: 'Role*',
       ),
       SchedularTextField(
+        readOnly: true,
         controller: TextEditingController(text: data.type.typeName ?? ''),
         labelText: 'Type*',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.street.streetLink.isEmpty,
         isIClicked: () => _openLink(data.street.streetLink, data.street.streetPgNo),
         controller: TextEditingController(text: data.street.street ?? ''),
@@ -402,24 +417,28 @@ class _RepresentativeReadOnly extends StatelessWidget {
         labelText: 'Street*',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.suite.suiteLink.isEmpty,
         isIClicked: () => _openLink(data.suite.suiteLink, data.suite.suitePgNo),
         controller: TextEditingController(text: data.suite.suite ?? ''),
         labelText: 'Suite/Apt#',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.city.cityLink.isEmpty,
         isIClicked: () => _openLink(data.city.cityLink, data.city.cityPgNo),
         controller: TextEditingController(text: data.city.city ?? ''),
         labelText: 'City*',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.state.stateLink.isEmpty,
         isIClicked: () => _openLink(data.state.stateLink, data.state.statePgNo),
         controller: TextEditingController(text: data.state.state ?? ''),
         labelText: 'State*',
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: data.zipcode.zipcodeLink.isEmpty,
         isIClicked: () => _openLink(data.zipcode.zipcodeLink, data.zipcode.zipcodePgNo),
         controller: TextEditingController(text: data.zipcode.zipcode ?? ''),
@@ -427,6 +446,7 @@ class _RepresentativeReadOnly extends StatelessWidget {
         allowSSNBR: true,
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: (data.phoneNumber.link ?? '').isEmpty,
         isIClicked: () => _openLink(data.phoneNumber.link ?? '', data.phoneNumber.pageNo ?? 0),
         controller: TextEditingController(text: data.phoneNumber.value ?? ''),
@@ -434,6 +454,7 @@ class _RepresentativeReadOnly extends StatelessWidget {
         phoneField: true,
       ),
       SchedularTextField(
+        readOnly: true,
         isIconVisible: (data.email.link ?? '').isEmpty,
         isIClicked: () => _openLink(data.email.link ?? '', data.email.pageNo ?? 0),
         controller: TextEditingController(text: data.email.value ?? ''),
@@ -444,10 +465,10 @@ class _RepresentativeReadOnly extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (index > 0) const Divider(),
-        const SizedBox(height: AppSize.s16),
+        if (index > 0) const Divider(height: AppSize.s44),
+        SizedBox(height: index == 0 ? AppSize.s16 : AppSize.s8),
         _reflowRelatedPartyRows(fields: fields, perRow: perRow, gap: gap, rowGap: rowGap),
-        const SizedBox(height: AppSize.s16),
+        const SizedBox(height: AppSize.s8),
       ],
     );
   }

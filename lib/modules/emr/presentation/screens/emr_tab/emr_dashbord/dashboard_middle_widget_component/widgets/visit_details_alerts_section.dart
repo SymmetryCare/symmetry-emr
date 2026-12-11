@@ -102,7 +102,7 @@ class _VisitDetailsAlertsSectionState extends State<VisitDetailsAlertsSection> {
   }
 
   Future<void> _addAlert() async {
-    final saved = await showDialog<bool>(
+    final savedKind = await showDialog<VisitAlertKind>(
       context: context,
       builder: (_) => AddVisitAlertDialog(
         patientId: widget.patientId!,
@@ -111,7 +111,7 @@ class _VisitDetailsAlertsSectionState extends State<VisitDetailsAlertsSection> {
         disciplineIds: widget.disciplineIds,
       ),
     );
-    if (saved == true && mounted) _load();
+    if (savedKind != null && mounted) _load();
   }
 
   @override
@@ -208,15 +208,15 @@ const List<String> _fallbackCategories = [
 ];
 const List<String> _priorities = ['High', 'Medium', 'Low'];
 
-/// Add Alert form of Visit Details: type (Patient / Visit / Discipline),
-/// priority, category, heading and text. A visit alert is about this visit;
-/// a discipline alert about the discipline picked (the visit's own by
-/// default). Saves through POST /alert and pops `true` once saved.
+/// Shared Add Alert form. A visit passed by Visit Details is fixed. From
+/// Patient Chart, the user can pick a visit and start on the active alert kind.
+/// Returns the saved alert kind.
 class AddVisitAlertDialog extends StatefulWidget {
   final int patientId;
   final int? visitId;
   final int? episodeId;
   final List<int> disciplineIds;
+  final VisitAlertKind? initialKind;
 
   const AddVisitAlertDialog({
     super.key,
@@ -224,6 +224,7 @@ class AddVisitAlertDialog extends StatefulWidget {
     this.visitId,
     this.episodeId,
     this.disciplineIds = const [],
+    this.initialKind,
   });
 
   @override
@@ -231,21 +232,27 @@ class AddVisitAlertDialog extends StatefulWidget {
 }
 
 class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
-  VisitAlertKind _kind = VisitAlertKind.visit;
+  late VisitAlertKind _kind;
   String _priority = 'Medium';
   String? _category;
   List<String> _categories = _fallbackCategories;
-  List<AlertDisciplineTarget>? _disciplines; // null until loaded
+  List<AlertVisitTarget>? _visits;
+  List<AlertDisciplineTarget> _disciplines = const [];
+  bool _loadingTargets = true;
+  int? _selectedVisitId;
   int? _disciplineId;
   final _heading = TextEditingController();
   final _text = TextEditingController();
   bool _saving = false;
   String? _error;
 
+  bool get _canPickVisit => widget.initialKind != null && widget.visitId == null;
+
   @override
   void initState() {
     super.initState();
-    if (widget.visitId == null) _kind = VisitAlertKind.patient;
+    _kind = widget.initialKind ??
+        (widget.visitId == null ? VisitAlertKind.patient : VisitAlertKind.visit);
     _loadOptions();
   }
 
@@ -266,15 +273,20 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
     final targets = results[1] as AlertTargets?;
     setState(() {
       if (cats != null && cats.isNotEmpty) _categories = [for (final c in cats) c.key];
+      _visits = targets?.visits;
       _disciplines = targets?.disciplines ?? const [];
-      final own = _disciplines!.where((d) => widget.disciplineIds.contains(d.disciplineId));
-      _disciplineId = (own.isNotEmpty ? own.first : _disciplines!.firstOrNull)?.disciplineId;
+      _loadingTargets = false;
+      final own = _disciplines.where((d) => widget.disciplineIds.contains(d.disciplineId));
+      _disciplineId = (own.firstOrNull ?? _disciplines.firstOrNull)?.disciplineId;
     });
   }
 
   String? _validate() {
     if (_category == null) return 'Select a category';
-    if (_kind == VisitAlertKind.visit && widget.visitId == null) return 'This alert needs a visit';
+    if (_kind == VisitAlertKind.visit &&
+        (widget.visitId ?? _selectedVisitId) == null) {
+      return 'Pick the visit this alert is about';
+    }
     if (_kind == VisitAlertKind.discipline && _disciplineId == null) {
       return 'Pick the discipline this alert is about';
     }
@@ -298,17 +310,19 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
       _saving = true;
       _error = null;
     });
+    final kind = _kind;
     final result = await createAlert(
       context: context,
       patientId: widget.patientId,
-      alertType: _kind.apiType,
+      alertType: kind.apiType,
       category: _category!,
       priority: _priority,
       alertHeading: _heading.text.trim(),
       alertBody: _text.text.trim(),
       episodeId: widget.episodeId,
-      visitId: _kind == VisitAlertKind.visit ? widget.visitId : null,
-      disciplineId: _kind == VisitAlertKind.discipline ? _disciplineId : null,
+      visitId:
+          kind == VisitAlertKind.visit ? widget.visitId ?? _selectedVisitId : null,
+      disciplineId: kind == VisitAlertKind.discipline ? _disciplineId : null,
     );
     if (!mounted) return;
     if (!result.success) {
@@ -319,8 +333,8 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
       return;
     }
     // The new alert isn't reviewed: its dot on Today's Visits fills again.
-    VisitAlertReviews.reopen(_kind);
-    Navigator.of(context).pop(true);
+    if (widget.initialKind == null) VisitAlertReviews.reopen(kind);
+    Navigator.of(context).pop(kind);
   }
 
   InputDecoration _decoration(String hint) => InputDecoration(
@@ -358,11 +372,45 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       );
 
+  Widget _visitPicker() {
+    final visits = _visits;
+    if (_loadingTargets) {
+      return Text('Loading…', style: emrT(12, FontWeight.w400, EmrC.ink3));
+    }
+    if (visits == null) {
+      return Text(
+        "Couldn't load this patient's visits.",
+        style: emrT(12, FontWeight.w400, EmrC.ink3),
+      );
+    }
+    if (visits.isEmpty) {
+      return Text(
+        'No visits available for this patient.',
+        style: emrT(12, FontWeight.w400, EmrC.ink3),
+      );
+    }
+    return DropdownButtonFormField<int>(
+      initialValue: _selectedVisitId,
+      isExpanded: true,
+      style: emrT(12.5),
+      decoration: _decoration('Pick the visit'),
+      items: [
+        for (final visit in visits)
+          DropdownMenuItem(
+            value: visit.visitId,
+            child: Text(visit.label, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (value) => setState(() => _selectedVisitId = value),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final kinds = [
       for (final k in VisitAlertKind.values)
-        if (k != VisitAlertKind.visit || widget.visitId != null) k,
+        if (k != VisitAlertKind.visit || widget.visitId != null || _canPickVisit)
+          k,
     ];
     return Dialog(
       backgroundColor: Colors.white,
@@ -394,12 +442,17 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
                   for (final k in kinds)
                     _chip(label: k.label, dot: k.color, selected: _kind == k, onTap: () => setState(() => _kind = k)),
                 ]),
+                if (_kind == VisitAlertKind.visit && _canPickVisit) ...[
+                  const SizedBox(height: 16),
+                  _label('Visit'),
+                  _visitPicker(),
+                ],
                 if (_kind == VisitAlertKind.discipline) ...[
                   const SizedBox(height: 16),
                   _label('Discipline'),
-                  if (_disciplines == null)
+                  if (_loadingTargets)
                     Text('Loading…', style: emrT(12, FontWeight.w400, EmrC.ink3))
-                  else if (_disciplines!.isEmpty)
+                  else if (_disciplines.isEmpty)
                     Text('No discipline on this patient\'s care team.', style: emrT(12, FontWeight.w400, EmrC.ink3))
                   else
                     DropdownButtonFormField<int>(
@@ -408,7 +461,7 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
                       style: emrT(12.5),
                       decoration: _decoration('Pick the discipline'),
                       items: [
-                        for (final d in _disciplines!)
+                        for (final d in _disciplines)
                           DropdownMenuItem(
                             value: d.disciplineId,
                             child: Text(d.abbreviation == null || d.abbreviation!.isEmpty

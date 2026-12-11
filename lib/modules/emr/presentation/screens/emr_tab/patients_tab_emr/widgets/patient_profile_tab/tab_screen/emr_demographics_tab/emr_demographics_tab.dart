@@ -259,7 +259,7 @@ class _EmrDemographicsTabState extends State<EmrDemographicsTab>
         Flexible(
           child: Column(
             children: [
-              const SizedBox(height: AppSize.s25),
+              const SizedBox(height: AppSize.s12),
               Container(
                 height: AppSize.s30,
                 width: AppSize.s315,
@@ -342,6 +342,7 @@ class _EmrDemographicsTabState extends State<EmrDemographicsTab>
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
                           return SchedularTextField(
+                            readOnly: true,
                               width: 350,
                               controller: dummyCtrl,
                               labelText: 'State*');
@@ -369,6 +370,7 @@ class _EmrDemographicsTabState extends State<EmrDemographicsTab>
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
                           return SchedularTextField(
+                            readOnly: true,
                               controller: dummyCtrl,
                               labelText: 'Country*');
                         }

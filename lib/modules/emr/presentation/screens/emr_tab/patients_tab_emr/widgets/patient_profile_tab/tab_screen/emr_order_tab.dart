@@ -20,7 +20,6 @@ import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_model_data/refer
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_model_data/sm_patient_refferal_data.dart';
 import 'package:symmetry_emr/data/appconfige_data/app_confige_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/constant_widgets/const_checckboxtile.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/r_p_eye_pageview_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/widgets/referral_Screen_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/textfield_dropdown_constant/schedular_textfield_const.dart';
@@ -431,11 +430,12 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 35),
                             child: BlueBGHeadConst(
+                              collapsedHeight: 0,
                               HeadText: 'Order Details',
                               body: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: AppPadding.p30,
-                                    vertical: AppPadding.p30),
+                                padding: const EdgeInsets.fromLTRB(
+                                    AppPadding.p30, AppPadding.p12,
+                                    AppPadding.p30, AppPadding.p24),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: AppPadding.p30),
@@ -465,6 +465,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                   .start,
                                               children: [
                                                 SchedularTextField(
+                                                  readOnly: true,
                                                   dateFormateMMDDYYYY:
                                                   true,
                                                   width: providerState
@@ -482,6 +483,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                     height:
                                                     AppSize.s14),
                                                 SchedularTextField(
+                                                  readOnly: true,
                                                   dateFormateMMDDYYYY:
                                                   true,
                                                   width: providerState
@@ -512,12 +514,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                         isInfoIconVisible:
                                                         false,
                                                         onChanged:
-                                                            (value) {
-                                                          setLocal(() {
-                                                            ordersSignAndDate =
-                                                            value!;
-                                                          });
-                                                        },
+                                                            null,
                                                       ),
                                                     );
                                                   },
@@ -639,6 +636,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                                         builder: (context,
                                                                             setTile) {
                                                                           return ExpCheckboxTile(
+                                                                            readOnly: true,
                                                                             title:
                                                                             title,
                                                                             initialValue:
@@ -700,6 +698,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                         ConnectionState
                                                             .waiting) {
                                                       return SchedularTextField(
+                                                        readOnly: true,
                                                         width: providerState
                                                             .isContactTrue
                                                             ? AppSize
@@ -740,6 +739,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                             4),
                                                         child:
                                                         CustomDropdownTextFieldsm(
+                                                          readOnly: true,
                                                           width: providerState
                                                               .isContactTrue
                                                               ? AppSize
@@ -791,6 +791,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                         ConnectionState
                                                             .waiting) {
                                                       return SchedularTextField(
+                                                        readOnly: true,
                                                         width: providerState
                                                             .isContactTrue
                                                             ? AppSize
@@ -831,6 +832,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                             4),
                                                         child:
                                                         CustomDropdownTextFieldsm(
+                                                          readOnly: true,
                                                           width: providerState
                                                               .isContactTrue
                                                               ? AppSize
@@ -871,6 +873,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
 
                                                 // Case Manager
                                                 SchedularTextField(
+                                                  readOnly: true,
                                                   isIClicked: providerContact
                                                       .isRightSliderOpen
                                                       ? () {}
@@ -919,6 +922,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                         MainAxisAlignment.start,
                                         children: [
                                           SchedularTextField(
+                                            readOnly: true,
                                             isIClicked: providerContact
                                                 .isRightSliderOpen
                                                 ? () {}
@@ -955,8 +959,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: AppSize.s20),
-
+                                      const SizedBox(height: AppSize.s24),
                                     ],
                                   ),
                                 ),
@@ -964,19 +967,19 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                             ),
                           ),
 
-                          const SizedBox(height: AppSize.s20),
+                          const SizedBox(height: AppSize.s5),
 
                           // ── Primary Diagnosis ─────────────────────
                           Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 35),
                             child: BlueBGHeadConst(
+                              collapsedHeight: 0,
                               HeadText: 'Primary Diagnosis',
                               body: Column(
                                 children: [
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 0, vertical: 10),
+                                    padding: const EdgeInsets.only(top: 10),
                                     child: StreamBuilder<
                                         List<
                                             PatientDiagnosisWithIdData>>(
@@ -1064,6 +1067,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                     Expanded(
                                                       child:
                                                       SchedularTextField(
+                                                        readOnly: true,
                                                         controller: possible,
                                                         isIconVisible: true,
                                                         labelText:
@@ -1076,6 +1080,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                     Expanded(
                                                       child:
                                                       SchedularTextField(
+                                                        readOnly: true,
                                                         controller: icd,
                                                         isIconVisible: true,
                                                         labelText:
@@ -1088,6 +1093,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                     Expanded(
                                                       child:
                                                       SchedularTextField(
+                                                        readOnly: true,
                                                         controller: pdgm,
                                                         isIconVisible: true,
                                                         textColor: item
@@ -1125,15 +1131,13 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                                   .s354)),
                                                     ],
                                                   ]),
-                                                  Divider(
-                                                    color: ColorManager
-                                                        .containerBorderGrey,
-                                                    thickness: 1,
-                                                    height: 2,
-                                                  ),
-                                                  const SizedBox(
-                                                      height:
-                                                      AppSize.s30),
+                                                  if (index + 1 < snapshotDiagnosis.data!.length)
+                                                    Divider(
+                                                      color: ColorManager
+                                                          .containerBorderGrey,
+                                                      thickness: 1,
+                                                      height: AppSize.s56,
+                                                    ),
                                                 ],
                                               ),
                                             );
@@ -1145,48 +1149,24 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                     ),
                                   ),
 
-                                  // Add Diagnosis button
-                                  Row(
-                                    mainAxisAlignment:
-                                    MainAxisAlignment.center,
-                                    children: [
-                                      SizedBox(
-                                        height: AppSize.s30,
-                                        child: CustomIconButton(
-                                          color: ColorManager.blueprime,
-                                          icon: Icons.add,
-                                          textWeight: FontWeight.w700,
-                                          textSize: FontSize.s12,
-                                          text: 'Add Diagnosis',
-                                          onPressed: () async{
-                                            showDialog(
-                                              context: context,
-                                              builder: (context) =>
-                                                  AddDiagnosisDialog(),
-                                            );
-                                          }, isNotPopUpButton: false,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: AppSize.s16),
                                   const Padding(
                                     padding: EdgeInsets.symmetric(
                                         horizontal: 50),
-                                    child: Divider(),
+                                    child: Divider(height: AppSize.s56),
                                   ),
                                 ],
                               ),
                             ),
                           ),
 
-                          const SizedBox(height: AppSize.s40),
+                          const SizedBox(height: AppSize.s5),
 
                           // ── Special Orders ────────────────────────
                           Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 35),
                             child: BlueBGHeadConst(
+                              collapsedHeight: 0,
                               HeadText: 'Special Orders',
                               body: Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -1239,6 +1219,7 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                                 return SizedBox(
                                                   width: 170,
                                                   child: ExpCheckboxTile(
+                                                    readOnly: true,
                                                     title: order
                                                         .spcialordername,
                                                     initialValue:
@@ -1273,17 +1254,13 @@ class _EmrOrderTabState extends State<EmrOrderTab>
                                         );
                                       },
                                     ),
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 10),
-                                      child: Divider(),
-                                    ),
+                                    const Divider(height: AppSize.s56),
                                   ],
                                 ),
                               ),
                             ),
                           ),
 
-                          const SizedBox(height: AppSize.s30),
                         ],
                       ),
                   );

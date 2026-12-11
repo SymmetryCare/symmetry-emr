@@ -12,6 +12,7 @@ import 'package:symmetry_emr/app/resources/theme_manager.dart';
 class CheckboxTile extends StatefulWidget {
   final String title;
   final bool initialValue;
+  final bool readOnly;
   final Function(bool)? onChanged;
   final bool? isInfoIconVisible;
   final Image? icon;
@@ -20,7 +21,8 @@ class CheckboxTile extends StatefulWidget {
     this.isInfoIconVisible = false,
     required this.title,
     this.initialValue = false,
-    this.onChanged, this.icon,
+    this.onChanged,
+    this.readOnly = false, this.icon,
   });
 
   @override
@@ -59,7 +61,7 @@ class _CheckboxTileState extends State<CheckboxTile> {
                 splashRadius: 0,
                 activeColor: ColorManager.blueprime,
                 value: _value,
-                onChanged: (value) {
+                onChanged: widget.readOnly ? null : (value) {
                   setState(() {
                     _value = value!;
                   });
@@ -159,6 +161,7 @@ class _CheckboxTileDetailsState extends State<CheckboxTileDetails> {
 class ExpCheckboxTile extends StatefulWidget {
   final String title;
   final bool initialValue;
+  final bool readOnly;
   final Function(bool)? onChanged;
   final bool? isInfoIconVisible;
   final Image? icon;
@@ -167,7 +170,8 @@ class ExpCheckboxTile extends StatefulWidget {
     this.isInfoIconVisible = false,
     required this.title,
     this.initialValue = false,
-    this.onChanged, this.icon,
+    this.onChanged,
+    this.readOnly = false, this.icon,
   });
 
   @override
@@ -203,7 +207,7 @@ class _ExpCheckboxTileState extends State<ExpCheckboxTile> {
                   splashRadius: 0,
                   activeColor: ColorManager.blueprime,
                   value: _value,
-                  onChanged: (value) {
+                  onChanged: widget.readOnly ? null : (value) {
                     setState(() {
                       _value = value!;
                     });

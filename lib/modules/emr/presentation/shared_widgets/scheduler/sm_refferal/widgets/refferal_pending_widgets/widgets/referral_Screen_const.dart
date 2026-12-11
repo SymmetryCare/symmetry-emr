@@ -21,9 +21,12 @@ class BlueBGHeadConst extends StatefulWidget {
   final String HeadText;
   final Widget body;
   final bool initiallyExpanded;
+  final double collapsedHeight;
   const BlueBGHeadConst({super.key, required this.HeadText,
     required this.body,
-    this.initiallyExpanded = false,});
+    this.initiallyExpanded = false,
+    this.collapsedHeight = 50,
+  });
 
   @override
   State<BlueBGHeadConst> createState() => _BlueBGHeadConstState();
@@ -70,7 +73,7 @@ class _BlueBGHeadConstState extends State<BlueBGHeadConst> {
             ),
             Container(
              child: _expanded
-                  ? const SizedBox(height: 50,)
+                  ? SizedBox(height: widget.collapsedHeight)
                   : widget.body,
             ),
             // AnimatedCrossFade(
