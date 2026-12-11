@@ -110,6 +110,7 @@ class _FrequencyDetailScreenState extends State<FrequencyDetailScreen> {
     final nav = context.read<EMRNavigationController>();
 
     return Container(
+      height: double.infinity,
       color: Colors.white,
       child: LayoutBuilder(builder: (context, c) {
         final hPad = c.maxWidth >= 1100
@@ -141,6 +142,7 @@ class _FrequencyDetailScreenState extends State<FrequencyDetailScreen> {
         );
 
         return Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // ── Top bar ────────────────────────────────────────────────
@@ -175,9 +177,9 @@ class _FrequencyDetailScreenState extends State<FrequencyDetailScreen> {
             ),
 
             // ── Calendar + buttons ─────────────────────────────────────
-            Expanded(
+            Flexible(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(hPad, AppPadding.p24, hPad, AppPadding.p24),
+                padding: EdgeInsets.fromLTRB(hPad, AppPadding.p24, hPad, 34),
                 child: Column(
                   children: [
                     LayoutBuilder(builder: (context, cc) {

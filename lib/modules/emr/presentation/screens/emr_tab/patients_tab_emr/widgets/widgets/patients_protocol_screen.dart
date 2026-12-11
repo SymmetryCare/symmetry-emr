@@ -46,6 +46,24 @@ class _PatientsProtocolScreenState extends State<PatientsProtocolScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const uploadLabel = 'Upload Protocol';
+    final uploadText = TextPainter(
+      text: TextSpan(
+        text: uploadLabel,
+        style: Theme.of(context)
+            .textTheme
+            .labelLarge
+            ?.merge(BlueButtonTextConst.customTextStyle(context)),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final uploadWidth = uploadText.width.ceilToDouble() +
+        IconSize.I20 + AppPadding.p8 + AppPadding.p15 + 2;
+    final uploadHeight = uploadText.height.ceilToDouble() + AppPadding.p5 * 2;
+    uploadText.dispose();
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppPadding.p70),
       color: Colors.white,
@@ -108,24 +126,26 @@ class _PatientsProtocolScreenState extends State<PatientsProtocolScreen> {
             ),
           ),
 
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              CustomIconButtonConst(
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: CustomIconButtonConst(
                 icon: Icons.file_upload_outlined,
-                text: 'Upload Protocol',
+                text: uploadLabel,
+                width: uploadWidth > AppSize.s145 ? uploadWidth : AppSize.s145,
+                height: uploadHeight > 32 ? uploadHeight : 32,
                 onPressed: () {
                   showDialog(
                     context: context,
                     builder: (_) => UploadProtocolPopup(
                       ptId: widget.ptId,
-                    onRefresh: (){
-                        _refreshProtocolList();
-                    },),
+                      onRefresh: _refreshProtocolList,
+                    ),
                   );
                 },
               ),
-            ],
+            ),
           ),
 
           // ── Body: PDF Grid ───────────────────────────────────────────
