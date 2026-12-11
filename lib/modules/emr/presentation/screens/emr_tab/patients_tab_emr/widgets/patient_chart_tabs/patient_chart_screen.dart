@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
 import 'package:flutter/material.dart';
 export 'outstanding_docs.dart' show OutstandingDoc, OutstandingDocStatus;
 
@@ -203,7 +204,11 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
                     ),
                     const SizedBox(height: AppSize.s10),
                     for (final d in needCorrection)
-                      _DocItem(doc: d, onTap: () => _open(d)),
+                      _DocItem(
+                        doc: d,
+                        onTap: () => _open(d),
+                        trailing: CorrectionsAiIcon(patientFormId: d.patientFormId ?? 0),
+                      ),
                     const SizedBox(height: AppSize.s40),
                   ],
                   if (late.isNotEmpty) ...[
@@ -319,7 +324,9 @@ class _GroupTitle extends StatelessWidget {
 class _DocItem extends StatelessWidget {
   final OutstandingDoc doc;
   final VoidCallback? onTap;
-  const _DocItem({required this.doc, this.onTap});
+  /// Shown after the label (Need Correction: the AI corrections summary).
+  final Widget? trailing;
+  const _DocItem({required this.doc, this.onTap, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -352,6 +359,10 @@ class _DocItem extends StatelessWidget {
             ),
             ),
           ),
+          if (trailing != null) ...[
+            const SizedBox(width: AppSize.s8),
+            trailing!,
+          ],
         ],
       ),
     );

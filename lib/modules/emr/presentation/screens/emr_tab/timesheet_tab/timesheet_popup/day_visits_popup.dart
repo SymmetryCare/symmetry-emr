@@ -12,15 +12,16 @@ enum DayVisitsTab { pending, completed }
 
 /// Timesheet: one day's visits. The title is the date (e.g. "December 1"),
 /// with Pending and Completed tabs, so the clinician can see both whichever
-/// count they clicked.
-class DayVisitsPopup extends StatelessWidget {
+/// count they clicked. Each tab's count is the number of rows it lists (the
+/// calendar's count until the list loads).
+class DayVisitsPopup extends StatefulWidget {
   /// The calendar day.
   final DateTime day;
 
   /// The tab shown first: the one whose count was clicked.
   final DayVisitsTab initialTab;
 
-  /// The counts from the calendar cell, shown in the tab labels.
+  /// The counts from the calendar cell, shown until the lists load.
   final int pendingCount;
   final int completedCount;
 
@@ -40,20 +41,36 @@ class DayVisitsPopup extends StatelessWidget {
     this.completedLoader,
   });
 
+  @override
+  State<DayVisitsPopup> createState() => _DayVisitsPopupState();
+}
+
+class _DayVisitsPopupState extends State<DayVisitsPopup> {
+  late int _pending = widget.pendingCount;
+  late int _completed = widget.completedCount;
+
   /// The day as the API wants it: yyyy-MM-dd.
-  String get _apiDate => DateFormat('yyyy-MM-dd').format(day);
+  String get _apiDate => DateFormat('yyyy-MM-dd').format(widget.day);
+
+  void _setPending(int n) {
+    if (mounted && n != _pending) setState(() => _pending = n);
+  }
+
+  void _setCompleted(int n) {
+    if (mounted && n != _completed) setState(() => _completed = n);
+  }
 
   @override
   Widget build(BuildContext context) {
     final blue = ColorManager.blueprime;
     return DialogueTemplateNoButtonsColoum(
-      width: 450,
-      height: 400,
-      title: DateFormat('MMMM d').format(day),
+      width: 480,
+      height: 520,
+      title: DateFormat('MMMM d').format(widget.day),
       body: [
         DefaultTabController(
           length: 2,
-          initialIndex: initialTab.index,
+          initialIndex: widget.initialTab.index,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -68,17 +85,25 @@ class DayVisitsPopup extends StatelessWidget {
                 unselectedLabelStyle:
                     const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                 tabs: [
-                  Tab(height: 34, text: 'Pending ($pendingCount)'),
-                  Tab(height: 34, text: 'Completed ($completedCount)'),
+                  Tab(height: 34, text: 'Pending ($_pending)'),
+                  Tab(height: 34, text: 'Completed ($_completed)'),
                 ],
               ),
               const SizedBox(height: 4),
               SizedBox(
-                height: 270,
+                height: 370,
                 child: TabBarView(
                   children: [
-                    PendingVisitsList(date: _apiDate, loader: pendingLoader),
-                    CompletedVisitsList(date: _apiDate, loader: completedLoader),
+                    PendingVisitsList(
+                      date: _apiDate,
+                      loader: widget.pendingLoader,
+                      onLoaded: _setPending,
+                    ),
+                    CompletedVisitsList(
+                      date: _apiDate,
+                      loader: widget.completedLoader,
+                      onLoaded: _setCompleted,
+                    ),
                   ],
                 ),
               ),

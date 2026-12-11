@@ -2,11 +2,11 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:flutter/material.dart';
 
-import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/timesheet_tab_manager/timesheet_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/timesheet_visit_parts.dart';
 
 class PendingVisitsPopup extends StatelessWidget {
   final String date;
@@ -17,7 +17,7 @@ class PendingVisitsPopup extends StatelessWidget {
   Widget build(BuildContext context) {
     return DialogueTemplateNoButtonsColoum(
       width: 450,
-      height: 350,
+      height: 460,
       title: 'Pending Visits',
       body: [PendingVisitsList(date: date)],
     );
@@ -34,7 +34,10 @@ class PendingVisitsList extends StatefulWidget {
   final Future<PendingVisitsPopupData?> Function(
       BuildContext context, String date)? loader;
 
-  const PendingVisitsList({super.key, required this.date, this.loader});
+  /// Told how many visits loaded, so the tab count matches the rows.
+  final ValueChanged<int>? onLoaded;
+
+  const PendingVisitsList({super.key, required this.date, this.loader, this.onLoaded});
 
   @override
   State<PendingVisitsList> createState() => _PendingVisitsListState();
@@ -63,6 +66,7 @@ class _PendingVisitsListState extends State<PendingVisitsList>
       _visits = data?.visits ?? [];
       _isLoading = false;
     });
+    widget.onLoaded?.call(_visits.length);
   }
 
   @override
@@ -84,19 +88,9 @@ class _PendingVisitsListState extends State<PendingVisitsList>
                 ),
               ),
             )
-          : SizedBox(
-              height: 260,
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                child: ListView.builder(
-                  padding: const EdgeInsets.only(bottom: AppPadding.p16),
-                  itemCount: _visits.length,
-                  itemBuilder: (_, i) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppPadding.p10),
-                    child: _PendingVisitRow(item: _visits[i], visitNumber: i + 1),
-                  ),
-                ),
-              ),
+          : TimesheetVisitListView(
+              itemCount: _visits.length,
+              itemBuilder: (_, i) => _PendingVisitRow(item: _visits[i], visitNumber: i + 1),
             ),
     );
   }
@@ -110,13 +104,6 @@ class _PendingVisitRow extends StatelessWidget {
 
   const _PendingVisitRow({required this.item, required this.visitNumber});
 
-  String get _initials {
-    final parts = item.patientName.trim().split(' ');
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    if (parts.isNotEmpty && parts[0].isNotEmpty) return parts[0][0].toUpperCase();
-    return '?';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -129,24 +116,7 @@ class _PendingVisitRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
 
-          // ── Colored left border indicator ──────────────────────────────
-          Container(
-            width: 18,
-            height: 80,
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            decoration: BoxDecoration(
-              color: ColorManager.incidentskin,
-              borderRadius: BorderRadius.circular(2),
-            ),
-            alignment: Alignment.center,
-            child: RotatedBox(
-              quarterTurns: 3,
-              child: SizedBox(
-                width: 76,
-                child: _VisitTypeLabel(text: item.visitTypeName),
-              ),
-            ),
-          ),
+          TimesheetVisitTypeStrip(typeOfVisit: item.visitTypeName),
           const SizedBox(width: 10),
 
           // ── Avatar ────────────────────────────────────────────────────
@@ -180,7 +150,14 @@ class _PendingVisitRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   item.visitTypeName,
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 4),
+                TimesheetStatusChips(
+                  status: item.status ?? 'Pending',
+                  paid: item.paid,
                 ),
               ],
             ),
@@ -247,51 +224,6 @@ class _PendingVisitRow extends StatelessWidget {
 
         ],
       ),
-    );
-  }
-}
-
-// ── Auto-fit visit type label: full text if it fits in 1 line, else initials ──
-
-class _VisitTypeLabel extends StatelessWidget {
-  final String text;
-
-  const _VisitTypeLabel({required this.text});
-
-  String get _initials {
-    final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    if (words.isEmpty) return '';
-    return words.map((w) => w[0].toUpperCase()).join();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const style = TextStyle(
-      fontSize: 9,
-      fontWeight: FontWeight.w800,
-      color: Colors.white,
-      letterSpacing: 0.5,
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          maxLines: 1,
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: constraints.maxWidth);
-
-        final fits = !painter.didExceedMaxLines;
-
-        return Text(
-          fits ? text : _initials,
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: style,
-        );
-      },
     );
   }
 }

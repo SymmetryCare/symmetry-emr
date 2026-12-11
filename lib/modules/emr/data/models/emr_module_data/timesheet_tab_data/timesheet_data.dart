@@ -17,12 +17,17 @@ class ClinicianCalendarDayData {
   final double earnedAmount;
   final double expectedAmount;
 
+  /// The day's completed visits, whatever its status (a Pending day can
+  /// have some done already): the day popup's Completed count.
+  final int completedCount;
+
   ClinicianCalendarDayData({
     required this.date,
     required this.visitStatus,
     required this.visitCount,
     required this.earnedAmount,
     required this.expectedAmount,
+    this.completedCount = 0,
   });
 }
 
@@ -293,6 +298,12 @@ class PendingVisitItemData {
   final int? reportedCompletionPercentage;
   int get completionPercentage => reportedCompletionPercentage ?? 0;
 
+  /// The row's status from the API: Pending, Note submitted, Needs correction.
+  final String? status;
+
+  /// Whether the visit was paid (completed and its payroll week is over).
+  final bool paid;
+
   PendingVisitItemData({
     required this.visitId,
     required this.patientId,
@@ -306,6 +317,8 @@ class PendingVisitItemData {
     required this.timeTo,
     this.visitCharge,
     required int? completionPercentage,
+    this.status,
+    this.paid = false,
   }) : reportedCompletionPercentage = completionPercentage;
 }
 
@@ -387,6 +400,12 @@ class CompletedVisitsPopupData {
   final double? visitCharge;
   final int completionPercentage;
 
+  /// The row's status from the API (Completed).
+  final String? status;
+
+  /// Whether the visit was paid (its payroll week is over).
+  final bool paid;
+
   CompletedVisitsPopupData({
     required this.visitId,
     required this.patientId,
@@ -400,6 +419,8 @@ class CompletedVisitsPopupData {
     required this.timeTo,
     this.visitCharge,
     required this.completionPercentage,
+    this.status,
+    this.paid = false,
   });
 }
 

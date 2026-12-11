@@ -31,6 +31,8 @@ class _CalendarCell {
   final int pendingVisits;
   final int completedVisits;
   final int scheduledVisits;
+  /// The day's completed visits, also on a Pending day (day popup count).
+  final int doneVisits;
   final double revenue;
   final double target;
   final bool isWeekend;
@@ -43,6 +45,7 @@ class _CalendarCell {
     this.pendingVisits   = 0,
     this.completedVisits = 0,
     this.scheduledVisits = 0,
+    this.doneVisits      = 0,
     this.revenue   = 0,
     this.target    = 0,
     this.isWeekend  = false,
@@ -94,6 +97,7 @@ List<List<_CalendarCell>> _buildWeeks(
           pendingVisits:   existing.pendingVisits,
           completedVisits: existing.completedVisits,
           scheduledVisits: existing.scheduledVisits,
+          doneVisits:      existing.doneVisits,
           revenue:         existing.revenue,
           target:          existing.target,
           isWeekend:       existing.isWeekend,
@@ -242,6 +246,7 @@ class _TimesheetScreenState extends State<TimesheetScreen> with EmrTabShown {
           scheduledVisits: day.visitStatus == 'Scheduled'
               ? (day.visitCount > 0 ? day.visitCount : (hasFallbackCount ? 1 : 0))
               : 0,
+          doneVisits:      day.completedCount,
           revenue:         day.earnedAmount,
           target:          day.expectedAmount,
         );
@@ -766,7 +771,9 @@ class _TimesheetCalendarCell extends StatelessWidget {
           day: data.date!,
           initialTab: tab,
           pendingCount: data.pendingVisits,
-          completedCount: data.completedVisits,
+          completedCount: data.doneVisits > data.completedVisits
+              ? data.doneVisits
+              : data.completedVisits,
         ),
       );
 

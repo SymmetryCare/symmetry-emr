@@ -17,6 +17,7 @@ PendingVisitsPopupData _pending(String date) => PendingVisitsPopupData(
           timeFrom: '09:00',
           timeTo: '10:00',
           completionPercentage: 40,
+          status: 'Pending',
         ),
       ],
     );
@@ -33,13 +34,16 @@ List<CompletedVisitsPopupData> _completed() => [
         timeFrom: '11:00',
         timeTo: '12:00',
         completionPercentage: 100,
+        status: 'Completed',
+        paid: true,
       ),
     ];
 
 void main() {
   final loadedDates = <String>[];
 
-  Future<void> pump(WidgetTester tester, DayVisitsTab tab) async {
+  Future<void> pump(WidgetTester tester, DayVisitsTab tab,
+      {int pendingCount = 1, int completedCount = 1, int completedRows = 1}) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -49,15 +53,15 @@ void main() {
         body: DayVisitsPopup(
           day: DateTime(2026, 12, 1),
           initialTab: tab,
-          pendingCount: 1,
-          completedCount: 1,
+          pendingCount: pendingCount,
+          completedCount: completedCount,
           pendingLoader: (_, date) async {
             loadedDates.add(date);
             return _pending(date);
           },
           completedLoader: (_, date) async {
             loadedDates.add(date);
-            return _completed();
+            return [for (var i = 0; i < completedRows; i++) ..._completed()];
           },
         ),
       ),
@@ -99,4 +103,25 @@ void main() {
     expect(find.text('Pat Pending'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('each row shows its status and whether it is paid',
+      (tester) async {
+    await pump(tester, DayVisitsTab.pending);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('Unpaid'), findsOneWidget);
+
+    await tester.tap(find.text('Completed (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('Paid'), findsOneWidget);
+  });
+
+  testWidgets('the tab count is the number of rows listed', (tester) async {
+    await pump(tester, DayVisitsTab.completed,
+        pendingCount: 0, completedCount: 3, completedRows: 8);
+    expect(find.text('Completed (8)'), findsOneWidget);
+    expect(find.byType(Scrollbar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
