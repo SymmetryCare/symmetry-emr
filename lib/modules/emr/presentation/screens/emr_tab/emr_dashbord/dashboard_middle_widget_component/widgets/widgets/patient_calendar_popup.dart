@@ -159,7 +159,8 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
 
   /// Opens [PatientVisitMoveDialog] for [v] at [start] (its own time when
   /// clicked, the drop's when dragged); once saved, reloads what is loaded.
-  Future<void> _reschedule(ClinicianCalendarVisitData v, DateTime start) async {
+  Future<void> _reschedule(ClinicianCalendarVisitData v, DateTime start,
+      {bool dragged = false}) async {
     final move = widget.moveVisit;
     if (move == null) return;
     if (!canMoveVisit(v)) {
@@ -181,6 +182,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
         dueLabel: widget.dueLabel,
         save: (s, e, reasonId) => move(context, v, s, e, reasonId),
         loadReasons: widget.loadReasons ?? noVisitMoveReasons,
+        dragged: dragged,
       ),
     );
     if (saved != true || !mounted) return;
@@ -302,7 +304,9 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                           final start = v == null ? null : _startOf(v);
                           if (v != null && start != null) _reschedule(v, start);
                         },
-                        onMoveVisit: _canMove ? _reschedule : null,
+                        onMoveVisit: _canMove
+                            ? (v, start) => _reschedule(v, start, dragged: true)
+                            : null,
                         canMove: canMoveVisit,
                         showRefresh: false,
                       ),
@@ -605,7 +609,8 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
     return DragTarget<ClinicianCalendarVisitData>(
       // A visit can go to today or later, not to a day already gone.
       onWillAcceptWithDetails: (d) => !day.isBefore(_today),
-      onAcceptWithDetails: (d) => _reschedule(d.data, sameTimeOn(d.data, day)),
+      onAcceptWithDetails: (d) =>
+          _reschedule(d.data, sameTimeOn(d.data, day), dragged: true),
       builder: (_, hovering, __) =>
           _dayCellBody(day, visits, isToday, isDue, isSelected, hovering.isNotEmpty),
     );

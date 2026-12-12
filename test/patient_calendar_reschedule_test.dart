@@ -87,6 +87,8 @@ void main() {
     expect(find.text(day.format(booked)), findsOneWidget);
     // Nothing changed yet: Save waits for a new date or time.
     expect(find.text('Pick a new date or time.'), findsOneWidget);
+    expect(find.text('Move this visit?'), findsNothing);
+    expect(find.text('Save'), findsOneWidget);
     // Booked after the due date: the dialog says so.
     expect(find.textContaining('After the reassessment due date'),
         findsOneWidget);
@@ -108,12 +110,14 @@ void main() {
 
     final newStart = DateTime(due.year, due.month, 8, 9);
     expect(find.text('Reschedule Visit'), findsOneWidget);
+    expect(find.text('Move this visit?'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
     expect(find.text(day.format(newStart)), findsOneWidget);
     expect(find.textContaining('On or before the reassessment due date'),
         findsOneWidget);
 
     final loadsBefore = loads;
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Yes, Move'));
     await tester.pumpAndSettle();
 
     expect(saved, [(newStart, newStart.add(const Duration(hours: 1)))]);
@@ -142,8 +146,8 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(find.text('Reschedule Visit'), findsOneWidget);
-    await tester.tap(find.text('Save'));
+    expect(find.text('Move this visit?'), findsOneWidget);
+    await tester.tap(find.text('Yes, Move'));
     await tester.pumpAndSettle();
 
     expect(saved, hasLength(1));
@@ -152,6 +156,26 @@ void main() {
     expect(start.isAfter(booked), isTrue);
     expect(start.minute % 15, 0);
     expect(end.difference(start), const Duration(hours: 1));
+  });
+
+  testWidgets('Cancel after a drop keeps the visit where it was',
+      (tester) async {
+    await open(tester);
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.text('8')));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Move this visit?'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move this visit?'), findsNothing);
+    expect(saved, isEmpty);
+    expect(movedCalls, 0);
+    expect(card, findsOneWidget);
   });
 
   testWidgets('a completed visit is not offered for a move', (tester) async {

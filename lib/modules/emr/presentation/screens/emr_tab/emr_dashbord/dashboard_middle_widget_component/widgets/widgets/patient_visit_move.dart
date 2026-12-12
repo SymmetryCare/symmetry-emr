@@ -106,6 +106,7 @@ class PatientVisitMoveDialog extends StatefulWidget {
     required this.dueLabel,
     required this.save,
     this.loadReasons = noVisitMoveReasons,
+    this.dragged = false,
   });
 
   final ClinicianCalendarVisitData visit;
@@ -126,6 +127,10 @@ class PatientVisitMoveDialog extends StatefulWidget {
 
   /// The reschedule reasons offered (optional to pick).
   final VisitMoveReasonLoader loadReasons;
+
+  /// Opened by a drag & drop: it asks "Move this visit?" with the old and
+  /// new time, and saves with "Yes, Move".
+  final bool dragged;
 
   @override
   State<PatientVisitMoveDialog> createState() => _PatientVisitMoveDialogState();
@@ -248,6 +253,10 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (widget.dragged && from != null) ...[
+                      _confirmQuestion(name, v.discipline, from),
+                      const SizedBox(height: 14),
+                    ],
                     Row(children: [
                       EmrAvatar(url: v.patientImgUrl, name: name, radius: 18),
                       const SizedBox(width: 10),
@@ -345,7 +354,11 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
                     ],
                     const SizedBox(height: 18),
                     Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      TextButton(
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: EmrC.ink2,
+                          side: const BorderSide(color: EmrC.cardBorder),
+                        ),
                         onPressed:
                             _saving ? null : () => Navigator.of(context).pop(),
                         child: const Text('Cancel'),
@@ -362,7 +375,7 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2, color: Colors.white),
                               )
-                            : const Text('Save'),
+                            : Text(widget.dragged ? 'Yes, Move' : 'Save'),
                       ),
                     ]),
                   ],
@@ -371,6 +384,42 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// "Move this visit?" and "Ryan Mendoza (RN) · Fri 12/11 9:00 AM →
+  /// Thu 12/05 9:00 AM" (the new time follows the fields below).
+  Widget _confirmQuestion(String name, String? discipline, DateTime from) {
+    final who = [
+      if (name.isNotEmpty) name,
+      if ((discipline ?? '').isNotEmpty) '($discipline)',
+    ].join(' ');
+    String when(DateTime d) =>
+        '${DateFormat('EEE MM/dd').format(d)} ${_time.format(d)}';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: EmrC.brand.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: EmrC.brand.withValues(alpha: .25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Move this visit?', style: emrT(15, FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text.rich(
+            TextSpan(children: [
+              TextSpan(text: '${who.isEmpty ? 'Visit' : who} · ${when(from)} → '),
+              TextSpan(
+                text: when(_start),
+                style: emrT(12.5, FontWeight.w800, EmrC.brand),
+              ),
+            ]),
+            style: emrT(12.5, FontWeight.w500, EmrC.ink2),
+          ),
+        ],
       ),
     );
   }
