@@ -87,11 +87,25 @@ class _PocManageDialogState extends State<PocManageDialog> {
   final TextEditingController _custom = TextEditingController();
   final ScrollController _scroll = ScrollController();
   int _current = 0;
+  bool _selectedOptionsExpanded = false;
 
   // Kept from the first build so a rebuild of the parent can't reset ticks.
   late final List<PocManageCategory> _cats = widget.categories;
 
   PocManageCategory get _cat => _cats[_current];
+
+  bool get _isFunctionalLimitations =>
+      widget.title == 'Manage Functional Limitations';
+
+  static const _compactDialogTitles = {
+    'Manage Functional Limitations',
+    'Manage Activities Permitted',
+    'Manage Mental Status',
+    'Manage Prognosis',
+    'Manage Advance Directives',
+    'Manage Rehab Potential',
+    'Manage Discharge Planning',
+  };
 
   @override
   void dispose() {
@@ -194,41 +208,88 @@ class _PocManageDialogState extends State<PocManageDialog> {
     final size = MediaQuery.sizeOf(context);
     final hPad = size.width > 1100 ? AppPadding.p150 : AppPadding.p20;
     final narrow = size.width < 760;
-    // DialogueTemplateNoButtons scrolls its body, so give it a fixed height
-    // (dialog padding + title bar ≈ 200 px).
-    final bodyHeight = (size.height - 200).clamp(260.0, 900.0);
+    final compact = _compactDialogTitles.contains(widget.title);
+    final maxBodyHeight = compact ? (narrow ? 540.0 : 368.0) : 900.0;
+    final bodyHeight = (size.height - 200).clamp(260.0, maxBodyHeight);
+    final categoryPanel = _categories(compact);
+    final contentPanel = _content(compact);
+    const sidebarWidth = 165.0;
+    const dividerWidth = AppPadding.p16 + 1.5 + AppPadding.p20;
+
+    final Widget body;
+    if (narrow) {
+      body = Column(
+        mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: compact ? 0 : 170,
+              maxHeight: 170,
+            ),
+            child: categoryPanel,
+          ),
+          const SizedBox(height: AppSize.s12),
+          Flexible(
+            fit: compact ? FlexFit.loose : FlexFit.tight,
+            child: contentPanel,
+          ),
+        ],
+      );
+    } else {
+      final row = Row(
+        crossAxisAlignment:
+            compact ? CrossAxisAlignment.start : CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: sidebarWidth, child: categoryPanel),
+          if (compact)
+            const SizedBox(width: dividerWidth)
+          else
+            Container(
+              width: 1.5,
+              margin: const EdgeInsets.only(
+                  left: AppPadding.p16, right: AppPadding.p20),
+              color: _kDivider,
+            ),
+          Expanded(child: contentPanel),
+        ],
+      );
+      body = compact
+          ? Stack(
+              children: [
+                row,
+                const Positioned(
+                  left: sidebarWidth + AppPadding.p16,
+                  top: 0,
+                  bottom: 0,
+                  width: 1.5,
+                  child: ColoredBox(color: _kDivider),
+                ),
+              ],
+            )
+          : row;
+    }
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: hPad, vertical: AppPadding.p30),
       child: DialogueTemplateNoButtons(
         width: double.infinity,
         height: double.infinity,
+        fitContent: compact,
+        bodyPadding: EdgeInsets.fromLTRB(
+          AppPadding.p30,
+          AppPadding.p18,
+          AppPadding.p30,
+          compact ? 34 : AppPadding.p18,
+        ),
         title: widget.title,
         body: [
-          SizedBox(
-            height: bodyHeight,
-            child: narrow
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(height: 170, child: _categories()),
-                      const SizedBox(height: AppSize.s12),
-                      Expanded(child: _content()),
-                    ],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(width: 165, child: _categories()),
-                      Container(
-                        width: 1.5,
-                        margin: const EdgeInsets.only(
-                            left: AppPadding.p16, right: AppPadding.p20),
-                        color: _kDivider,
-                      ),
-                      Expanded(child: _content()),
-                    ],
-                  ),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: compact ? 0 : bodyHeight,
+              maxHeight: bodyHeight,
+            ),
+            child: body,
           ),
         ],
       ),
@@ -236,8 +297,9 @@ class _PocManageDialogState extends State<PocManageDialog> {
   }
 
   // ── Left: categories ──────────────────────────────────────────────────────
-  Widget _categories() {
+  Widget _categories(bool compact) {
     return Column(
+      mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Categories',
@@ -246,14 +308,16 @@ class _PocManageDialogState extends State<PocManageDialog> {
                 fontWeight: FontWeight.w700,
                 color: ColorManager.blueprime)),
         const SizedBox(height: AppSize.s20),
-        Expanded(
+        Flexible(
+          fit: compact ? FlexFit.loose : FlexFit.tight,
           child: Container(
             color: _kPanel,
             child: ListView(
+              shrinkWrap: compact,
               padding: EdgeInsets.zero,
               children: [
                 for (int i = 0; i < _cats.length; i++)
-                  _categoryRow(i),
+                  _categoryRow(i, compact),
               ],
             ),
           ),
@@ -262,12 +326,43 @@ class _PocManageDialogState extends State<PocManageDialog> {
     );
   }
 
-  Widget _categoryRow(int i) {
+  Widget _categoryRow(int i, bool compact) {
     final c = _cats[i];
     final sel = i == _current;
     final ticked = c.options.where(c.selected.contains).toList();
+    final expanded = sel && _selectedOptionsExpanded;
+    final indicator = Container(
+      width: 13,
+      height: 13,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+            color: sel ? Colors.black : _kMuted, width: 1.5),
+      ),
+      child: sel
+          ? Container(
+              width: 6.5,
+              height: 6.5,
+              decoration: const BoxDecoration(
+                  color: Colors.black, shape: BoxShape.circle),
+            )
+          : null,
+    );
+    final indicatorButton = InkWell(
+      customBorder: const CircleBorder(),
+      onTap: () => setState(() {
+        if (!sel) {
+          _current = i;
+          _search.clear();
+        }
+        _selectedOptionsExpanded = !expanded;
+      }),
+      child: indicator,
+    );
     return InkWell(
       onTap: () => setState(() {
+        if (compact && !sel) _selectedOptionsExpanded = false;
         _current = i;
         _search.clear();
       }),
@@ -283,24 +378,17 @@ class _PocManageDialogState extends State<PocManageDialog> {
           children: [
             Row(
               children: [
-                Container(
-                  width: 13,
-                  height: 13,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: sel ? Colors.black : _kMuted, width: 1.5),
-                  ),
-                  child: sel
-                      ? Container(
-                          width: 6.5,
-                          height: 6.5,
-                          decoration: const BoxDecoration(
-                              color: Colors.black, shape: BoxShape.circle),
-                        )
-                      : null,
-                ),
+                if (!compact)
+                  indicator
+                else if (_isFunctionalLimitations)
+                  Tooltip(
+                    message: expanded
+                        ? 'Collapse selected options'
+                        : 'Expand selected options',
+                    child: indicatorButton,
+                  )
+                else
+                  indicatorButton,
                 const SizedBox(width: AppSize.s8),
                 Expanded(
                   child: Text(c.name,
@@ -325,7 +413,8 @@ class _PocManageDialogState extends State<PocManageDialog> {
                 ),
               ],
             ),
-            if (sel && widget.showTickedUnderCategory && ticked.isNotEmpty) ...[
+            if ((compact ? expanded : sel && widget.showTickedUnderCategory) &&
+                ticked.isNotEmpty) ...[
               const SizedBox(height: AppSize.s8),
               for (final t in ticked)
                 Padding(
@@ -344,7 +433,7 @@ class _PocManageDialogState extends State<PocManageDialog> {
   }
 
   // ── Right: search, checkbox grid, custom text ─────────────────────────────
-  Widget _content() {
+  Widget _content(bool compact) {
     final q = _search.text.trim().toLowerCase();
     final options = q.isEmpty
         ? _cat.options
@@ -371,6 +460,7 @@ class _PocManageDialogState extends State<PocManageDialog> {
         );
 
     return Column(
+      mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Align(
@@ -382,7 +472,8 @@ class _PocManageDialogState extends State<PocManageDialog> {
           ),
         ),
         const SizedBox(height: AppSize.s20),
-        Expanded(
+        Flexible(
+          fit: compact ? FlexFit.loose : FlexFit.tight,
           child: Scrollbar(
             controller: _scroll,
             thumbVisibility: true,

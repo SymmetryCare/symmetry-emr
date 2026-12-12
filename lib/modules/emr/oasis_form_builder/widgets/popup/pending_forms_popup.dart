@@ -49,11 +49,13 @@ class PendingReviewFormPopup extends StatefulWidget {
   final int patientId;
   final bool isLastEpisode;
   final VisitPrefillByIdModel visitData;
+  final bool allowChangeVisitType;
   const PendingReviewFormPopup({
     super.key,
     required this.visitId,
     required this.patientId,
     required this.isLastEpisode, required this.visitData,
+    this.allowChangeVisitType = false,
   });
 
   @override
@@ -318,6 +320,7 @@ class _PendingReviewFormPopupState extends State<PendingReviewFormPopup> {
                           ViewStartVisit(
                             visitData: widget.visitData,
                             onRefresh: (){},
+                            allowChangeVisitType: widget.allowChangeVisitType,
                           ));
                 },
               ),

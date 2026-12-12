@@ -14,14 +14,19 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.da
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/discharge_visit.dart';
 
 class ViewStartVisit extends StatefulWidget {
   final VisitPrefillByIdModel visitData;
   final VoidCallback onRefresh;
-   String? visitType;
-   ViewStartVisit(
-      {super.key, this.visitType,required this.visitData, required this.onRefresh});
+  final bool allowChangeVisitType;
+  String? visitType;
+  ViewStartVisit({
+    super.key,
+    this.visitType,
+    required this.visitData,
+    required this.onRefresh,
+    this.allowChangeVisitType = false,
+  });
 
   @override
   State<ViewStartVisit> createState() => _ViewStartVisitState();
@@ -29,6 +34,8 @@ class ViewStartVisit extends StatefulWidget {
 
 class _ViewStartVisitState extends State<ViewStartVisit> {
   bool _isStartingVisit = false;
+  bool _isChangingVisitType = false;
+  VisitListData? _updatedVisitType;
 
   PatientPrefillModel get _patient => widget.visitData.patient;
 
@@ -191,7 +198,7 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
 
   @override
   Widget build(BuildContext context) {
-    return DialogueTemplateNoButtonsColoum(
+    final dialog = DialogueTemplateNoButtonsColoum(
       title: 'View Start Visit',
       width: 400,
       height: 445, // room for a 2-line summary
@@ -335,16 +342,18 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
                          Icon(Icons.access_time,
                             size: 16, color: ColorManager.blueprime),
                         const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(_formattedDate,
-                                style: const TextStyle(
-                                    fontSize: 11, color: Colors.black87)),
-                            Text(_formattedTimeRange,
-                                style: const TextStyle(
-                                    fontSize: 11, color: Colors.black87)),
-                          ],
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_formattedDate,
+                                  style: const TextStyle(
+                                      fontSize: 11, color: Colors.black87)),
+                              Text(_formattedTimeRange,
+                                  style: const TextStyle(
+                                      fontSize: 11, color: Colors.black87)),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -359,9 +368,10 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
                             style: TextStyle(
                                 fontSize: 11, color: Colors.black54)),
                         Text(
-                          widget.visitData.typeOfVisitName.isNotEmpty
-                              ? widget.visitData.typeOfVisitName
-                              : '--',
+                          _updatedVisitType?.typeOfVisit ??
+                              (widget.visitData.typeOfVisitName.isNotEmpty
+                                  ? widget.visitData.typeOfVisitName
+                                  : '--'),
                           style: const TextStyle(
                               fontSize: 11, color: Colors.black87),
                         ),
@@ -403,155 +413,224 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
               const SizedBox(height: 20),
 
               // ── Buttons ───────────────────────────────────────────────
-              Row(
-                children: [
-                  // Cancel
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _isStartingVisit
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: ColorManager.blueprime),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                        padding:
-                        const EdgeInsets.symmetric(vertical: 10),
-                      ),
-                      child: Text('Cancel',
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Cancel
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _isStartingVisit
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: ColorManager.blueprime),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        child: Text(
+                          'Cancel',
                           style: TextStyle(
-                              color: ColorManager.blueprime,
-                              fontSize: 13)),
+                            color: ColorManager.blueprime,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
+                    const SizedBox(width: 8),
 
-                  // Yes — calls patchStartVisit
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: _isStartingVisit ? null : _handleStartVisit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: ColorManager.blueprime,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                        padding:
-                        const EdgeInsets.symmetric(vertical: 10),
+                    // Yes — calls patchStartVisit
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _isStartingVisit ? null : _handleStartVisit,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: ColorManager.blueprime,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        child: _isStartingVisit
+                            ? const SizedBox(
+                                height: 16,
+                                width: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Yes',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                ),
+                              ),
                       ),
-                      child: _isStartingVisit
-                          ? const SizedBox(
-                        height: 16,
-                        width: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                          : const Text('Yes',
-                          style: TextStyle(
-                              color: Colors.white, fontSize: 13)),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
+                    if (widget.allowChangeVisitType) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: _isStartingVisit
+                              ? null
+                              : _showChangeVisitTypeConfirm,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: ColorManager.blueprime,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                          child: const Text(
+                            'Change Visit Type',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    ] else
+                      const SizedBox(width: 8),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ],
     );
+    return Visibility(
+      visible: !_isChangingVisitType,
+      maintainState: true,
+      child: dialog,
+    );
   }
 
-  void _showChangeVisitTypeConfirm(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (_) => Dialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12)),
-        child: Container(
-          width: 300,
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Align(
-                alignment: Alignment.topRight,
-                child: GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: const Icon(Icons.close,
-                      size: 18, color: Colors.black54),
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Are you sure you want to change the visit type?',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.black87,
-                    fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+  Future<void> _showChangeVisitTypeConfirm() async {
+    if (_isChangingVisitType || _isStartingVisit) return;
+    setState(() => _isChangingVisitType = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierColor: Colors.transparent,
+        builder: (dialogContext) => Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: SizedBox(
+            width: 300,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: ColorManager.blueprime),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 10),
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: GestureDetector(
+                      onTap: () => Navigator.pop(dialogContext, false),
+                      child: const Icon(
+                        Icons.close,
+                        size: 18,
+                        color: Colors.black54,
+                      ),
                     ),
-                    child: Text('No',
-                        style: TextStyle(
-                            color: ColorManager.blueprime,
-                            fontSize: 13)),
                   ),
-                  const SizedBox(width: 12),
-                  ElevatedButton(
-                    onPressed: () {
-                      final rootContext = context;
-                      final future = getVisitList(rootContext);
-                      Navigator.pop(context);
-                      Future.microtask(() => showDialog(
-                        context: rootContext,
-                        builder: (_) => _ChangeVisitTypeDialog(
-                          currentVisitType:
-                          widget.visitData.typeOfVisitName,
-                          visitId: widget.visitData.visitId,
-                          ptId: widget.visitData.patient.ptId,
-                          visitListFuture: future,
-                        ),
-                      ));
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: ColorManager.blueprime,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 10),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Are you sure you want to change the visit type?',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.black87,
+                      fontWeight: FontWeight.w500,
                     ),
-                    child: const Text('Yes',
-                        style:
-                        TextStyle(color: Colors.white, fontSize: 13)),
+                  ),
+                  const SizedBox(height: 20),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: ColorManager.blueprime),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        child: Text(
+                          'No',
+                          style: TextStyle(
+                            color: ColorManager.blueprime,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: ColorManager.blueprime,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                        child: const Text(
+                          'Yes',
+                          style: TextStyle(color: Colors.white, fontSize: 13),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
-    );
+      );
+      if (!mounted || confirmed != true) return;
+
+      final visitListFuture = getVisitList(context);
+      final updatedType = await showDialog<VisitListData>(
+        context: context,
+        barrierColor: Colors.transparent,
+        builder: (_) => _ChangeVisitTypeDialog(
+          currentVisitTypeId:
+              _updatedVisitType?.visitId ??
+              (widget.visitData.typeOfVisitId > 0
+                  ? widget.visitData.typeOfVisitId
+                  : widget.visitData.visitType),
+          currentVisitType:
+              _updatedVisitType?.typeOfVisit ??
+              widget.visitData.typeOfVisitName,
+          visitId: widget.visitData.visitId,
+          ptId: widget.visitData.patient.ptId,
+          visitListFuture: visitListFuture,
+        ),
+      );
+      if (!mounted || updatedType == null) return;
+
+      setState(() => _updatedVisitType = updatedType);
+    } finally {
+      if (mounted) setState(() => _isChangingVisitType = false);
+    }
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _ChangeVisitTypeDialog extends StatefulWidget {
+  final int currentVisitTypeId;
   final String currentVisitType;
   final int visitId;
   final int ptId;
   final Future<List<VisitListData>> visitListFuture;
   const _ChangeVisitTypeDialog({
+    required this.currentVisitTypeId,
     required this.currentVisitType,
     required this.visitId,
     required this.ptId,
@@ -559,42 +638,31 @@ class _ChangeVisitTypeDialog extends StatefulWidget {
   });
 
   @override
-  State<_ChangeVisitTypeDialog> createState() =>
-      _ChangeVisitTypeDialogState();
+  State<_ChangeVisitTypeDialog> createState() => _ChangeVisitTypeDialogState();
 }
 
 class _ChangeVisitTypeDialogState extends State<_ChangeVisitTypeDialog> {
-  int? _selectedVisitId;
-  String? _selectedVisitType;
+  VisitListData? _selection;
   bool _isLoading = false;
 
-  Future<void> _onSubmit() async {
-    if (_selectedVisitId == null) return;
+  Future<void> _onSubmit(VisitListData selection) async {
+    if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
       final result = await updatePatientVisit(
         context,
         widget.visitId.toString(),
         widget.ptId,
-        _selectedVisitId!,
+        selection.visitId,
       );
-      if (!mounted) return;
-      Navigator.pop(context, _selectedVisitType);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (result.success) {
-        showDialog(
-          context: context,
-          builder: (_) => const EMRSuccessPopup(
-            title: 'Success',
-            message: 'Visit type updated successfully.',
-          ),
-        );
+        Navigator.pop(context, selection);
       } else {
-        showDialog(
+        await showDialog<void>(
           context: context,
-          builder: (_) => EMRFailedPopup(
-            title: 'Failed',
-            message: result.message,
-          ),
+          builder: (_) =>
+              EMRFailedPopup(title: 'Failed', message: result.message),
         );
       }
     } finally {
@@ -604,92 +672,95 @@ class _ChangeVisitTypeDialogState extends State<_ChangeVisitTypeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return DialogueTemplateNoButtonsColoum(
-      title: 'Change Visit Type',
-      width: 340,
-      height: 230,
-      body: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Visit Type',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.black87),
+    return PopScope(
+      canPop: !_isLoading,
+      child: AbsorbPointer(
+        absorbing: _isLoading,
+        child: DialogueTemplateNoButtonsColoum(
+          title: 'Change Visit Type',
+          width: 400,
+          height: 255,
+          body: [
+            const Text(
+              'Visit Type',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Colors.black87,
               ),
-              const SizedBox(height: 8),
-
-              // ── Visit Type Dropdown ───────────────────────────────────
-              FutureBuilder<List<VisitListData>>(
-                future: widget.visitListFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState ==
-                      ConnectionState.waiting) {
-                    return VisitTypeDropdown(
-                      hintText: "Loading...",
-                      items: const [],
+            ),
+            const SizedBox(height: 6),
+            FutureBuilder<List<VisitListData>>(
+              future: widget.visitListFuture,
+              builder: (context, snapshot) {
+                final list = snapshot.data ?? const <VisitListData>[];
+                final loading =
+                    snapshot.connectionState == ConnectionState.waiting;
+                final selection =
+                    _selection ??
+                    list
+                        .where(
+                          (item) => item.visitId == widget.currentVisitTypeId,
+                        )
+                        .firstOrNull ??
+                    list
+                        .where(
+                          (item) => item.typeOfVisit == widget.currentVisitType,
+                        )
+                        .firstOrNull;
+                return Column(
+                  children: [
+                    VisitTypeDropdown(
+                      hintText: loading
+                          ? 'Loading...'
+                          : list.isEmpty
+                          ? 'No visit types found'
+                          : selection?.typeOfVisit ?? 'Select',
+                      items: list,
+                      selectedVisitId: selection?.visitId,
                       height: 32,
-                      onChanged: (visitId, typeOfVisit) {
-
+                      onChanged: (visitId, _) {
+                        setState(() {
+                          _selection = list.firstWhere(
+                            (item) => item.visitId == visitId,
+                          );
+                        });
                       },
-                    );
-                  }
-                  final List<VisitListData> list =
-                      snapshot.data ?? [];
-                  if (list.isEmpty) {
-                    return const SizedBox(
-                      height: 32,
-                      child: Center(
-                        child: Text(
-                          'No visit types found',
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.black54),
+                    ),
+                    const SizedBox(height: 30),
+                    ElevatedButton(
+                      onPressed: _isLoading || selection == null
+                          ? null
+                          : () => _onSubmit(selection),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: ColorManager.blueprime,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 10,
                         ),
                       ),
-                    );
-                  }
-                  return VisitTypeDropdown(
-                    hintText: widget.currentVisitType,
-                    items: list,
-                    height: 32,
-                    onChanged: (visitId, typeOfVisit) {
-                      setState(() {
-                        _selectedVisitId = visitId;
-                        _selectedVisitType = typeOfVisit;
-                      });
-                    },
-                  );
-                },
-              ),
-
-              const SizedBox(height: 20),
-
-              // ── Submit ────────────────────────────────────────────────
-              Center(
-                child: _isLoading
-                    ? const CircularProgressIndicator()
-                    : ElevatedButton(
-                  onPressed: _onSubmit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ColorManager.blueprime,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 32, vertical: 10),
-                  ),
-                  child: const Text('Submit',
-                      style: TextStyle(
-                          color: Colors.white, fontSize: 13)),
-                ),
-              ),
-            ],
-          ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text(
+                              'Submit',
+                              style: TextStyle(fontSize: 13),
+                            ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -698,6 +769,7 @@ class _ChangeVisitTypeDialogState extends State<_ChangeVisitTypeDialog> {
 class VisitTypeDropdown extends StatefulWidget {
   final String hintText;
   final List<VisitListData> items;
+  final int? selectedVisitId;
   final void Function(int visitId, String typeOfVisit)? onChanged;
   final double? height;
   final double? width;
@@ -706,6 +778,7 @@ class VisitTypeDropdown extends StatefulWidget {
     Key? key,
     required this.hintText,
     required this.items,
+    this.selectedVisitId,
     this.onChanged,
     this.height,
     this.width,
@@ -724,35 +797,51 @@ class _VisitTypeDropdownState extends State<VisitTypeDropdown> {
     final size = renderBox.size;
 
     final int itemCount = widget.items.length;
-    final double itemHeight = 48.0;
-    final double maxHeight =
-    itemCount > 4 ? itemHeight * 4 : itemHeight * itemCount;
+    const itemHeight = 48.0;
+    final double maxHeight = itemCount > 4
+        ? itemHeight * 4
+        : itemHeight * itemCount;
 
     final result = await showDialog<VisitListData>(
       context: context,
       barrierColor: Colors.transparent,
+      useSafeArea: false,
       builder: (BuildContext context) {
+        final media = MediaQuery.of(context);
+        final spaceBelow =
+            media.size.height -
+            media.viewPadding.bottom -
+            offset.dy -
+            size.height;
+        final spaceAbove = offset.dy - media.viewPadding.top;
+        final openAbove = spaceBelow < maxHeight && spaceAbove > spaceBelow;
+        final menuHeight = (openAbove ? spaceAbove : spaceBelow)
+            .clamp(0.0, maxHeight)
+            .toDouble();
         return Stack(
           children: [
             Positioned(
               left: offset.dx,
-              top: offset.dy + size.height,
+              top: openAbove ? offset.dy - menuHeight : offset.dy + size.height,
               child: Material(
                 elevation: 4,
                 borderRadius: BorderRadius.circular(4),
                 child: Container(
                   width: widget.width ?? size.width,
-                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  constraints: BoxConstraints(maxHeight: menuHeight),
                   child: ListView.builder(
                     shrinkWrap: true,
                     itemCount: itemCount,
                     itemBuilder: (context, index) {
                       final item = widget.items[index];
                       return ListTile(
+                        selected: item.visitId == widget.selectedVisitId,
                         title: Text(
                           item.typeOfVisit,
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.black87),
+                            fontSize: 12,
+                            color: Colors.black87,
+                          ),
                           overflow: TextOverflow.ellipsis,
                         ),
                         onTap: () => Navigator.of(context).pop(item),
@@ -767,7 +856,7 @@ class _VisitTypeDropdownState extends State<VisitTypeDropdown> {
       },
     );
 
-    if (result != null) {
+    if (mounted && result != null) {
       setState(() => _selectedLabel = result.typeOfVisit);
       widget.onChanged?.call(result.visitId, result.typeOfVisit);
     }
@@ -780,11 +869,14 @@ class _VisitTypeDropdownState extends State<VisitTypeDropdown> {
       child: GestureDetector(
         onTap: widget.items.isEmpty ? null : _showDropdownDialog,
         child: Container(
-          padding:
-          const EdgeInsets.only(bottom: 3, top: 5, left: 12,right: 10),
+          padding: const EdgeInsets.only(
+            bottom: 3,
+            top: 5,
+            left: 12,
+            right: 10,
+          ),
           decoration: BoxDecoration(
-            border:
-            Border.all(color: Colors.grey.shade300),
+            border: Border.all(color: Colors.grey.shade300),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
@@ -793,13 +885,11 @@ class _VisitTypeDropdownState extends State<VisitTypeDropdown> {
               Expanded(
                 child: Text(
                   _selectedLabel ?? widget.hintText,
-                  style: const TextStyle(
-                      fontSize: 12, color: Colors.black87),
+                  style: const TextStyle(fontSize: 12, color: Colors.black87),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-               Icon(Icons.arrow_drop_down,
-                  color: ColorManager.blueprime),
+              Icon(Icons.arrow_drop_down, color: ColorManager.blueprime),
             ],
           ),
         ),
