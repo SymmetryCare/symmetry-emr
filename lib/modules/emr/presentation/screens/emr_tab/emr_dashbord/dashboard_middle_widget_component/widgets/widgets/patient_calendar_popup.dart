@@ -6,6 +6,8 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_e
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_visit_calendar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 
+import 'patient_visit_move.dart';
+
 /// The patient's own calendar, opened from Upcoming Reassessments' "Open
 /// Calendar". It shows every visit planned for the patient (all clinicians,
 /// each with its discipline) so a therapist can see who is scheduled closest
@@ -18,6 +20,11 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 /// (`GET /patient-visits/calendar-by-patient`), a month at a time as the
 /// calendar moves; each is named after its clinician (name,
 /// photo, role) with the discipline badge (RN, PT, OT ...).
+///
+/// With [moveVisit] the schedule can be rearranged to meet the due date: a
+/// visit still to be done is dragged to another day (Month) or day and time
+/// (Day / Week), or clicked to pick a new date and time; either way
+/// [PatientVisitMoveDialog] confirms it before it is saved.
 class PatientCalendarPopup extends StatefulWidget {
   const PatientCalendarPopup({
     super.key,
@@ -26,7 +33,11 @@ class PatientCalendarPopup extends StatefulWidget {
     this.mrn = '',
     this.imgUrl = '',
     this.dueDate,
+    this.dueLabel = 'Reassessment Due',
     required this.loadVisits,
+    this.moveVisit,
+    this.onVisitMoved,
+    this.loadReasons,
   });
 
   final int patientId;
@@ -37,6 +48,25 @@ class PatientCalendarPopup extends StatefulWidget {
   /// The reassessment due date, highlighted on the calendar (today when
   /// none is known).
   final DateTime? dueDate;
+
+  /// What the due date is for: "Reassessment Due" / "Supervisory Due".
+  final String dueLabel;
+
+  /// Saves a visit's new start / end (and optional reason id); returns an
+  /// error to show, or null once saved. Null: the calendar is view only.
+  final Future<String?> Function(
+    BuildContext context,
+    ClinicianCalendarVisitData visit,
+    DateTime start,
+    DateTime end,
+    int? reasonId,
+  )? moveVisit;
+
+  /// Called after each visit moved (the list behind reloads on close).
+  final VoidCallback? onVisitMoved;
+
+  /// The reschedule reasons (default: the server's list).
+  final VisitMoveReasonLoader? loadReasons;
 
   /// Loads the patient's visits from one day to another (both included),
   /// e.g. `getPatientCalendarVisits`; null when the load failed.
@@ -69,6 +99,11 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
   final _loadedMonths = <String>{};
   int _loading = 0;
   bool _failed = false;
+
+  /// A note after a move, e.g. the server moved it past a holiday.
+  String? _notice;
+
+  bool get _canMove => widget.moveVisit != null;
 
   static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
   static String _monthKey(DateTime d) =>
@@ -120,6 +155,63 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
       }
       _loadedMonths.addAll(months);
     });
+  }
+
+  /// Opens [PatientVisitMoveDialog] for [v] at [start] (its own time when
+  /// clicked, the drop's when dragged); once saved, reloads what is loaded.
+  Future<void> _reschedule(ClinicianCalendarVisitData v, DateTime start) async {
+    final move = widget.moveVisit;
+    if (move == null) return;
+    if (!canMoveVisit(v)) {
+      setState(() => _notice = v.isVisitCompleted == true
+          ? 'A completed visit can\'t be rescheduled.'
+          : v.isVisitMissed == true
+              ? 'A missed visit can\'t be rescheduled.'
+              : 'A visit in progress can\'t be rescheduled.');
+      return;
+    }
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black26,
+      builder: (_) => PatientVisitMoveDialog(
+        visit: v,
+        start: start,
+        others: _visits,
+        dueDate: _due,
+        dueLabel: widget.dueLabel,
+        save: (s, e, reasonId) => move(context, v, s, e, reasonId),
+        loadReasons: widget.loadReasons ?? noVisitMoveReasons,
+      ),
+    );
+    if (saved != true || !mounted) return;
+    widget.onVisitMoved?.call();
+    final id = v.visitId!;
+    setState(() {
+      _notice = null;
+      _visitsById.remove(id);
+    });
+    await _reloadLoaded();
+    if (!mounted) return;
+    // The server moves a visit off a company holiday to the next working day.
+    final landed = _visitsById[id] == null ? null : _startOf(_visitsById[id]!);
+    setState(() {
+      _notice = landed != null && !DateUtils.isSameDay(landed, start)
+          ? '${_date.format(start)} is a holiday: the visit was moved to '
+              '${_date.format(landed)}.'
+          : 'Visit rescheduled.';
+      _day = landed ?? start;
+    });
+  }
+
+  /// Reloads every month already loaded (the moved visit's old and new days).
+  Future<void> _reloadLoaded() async {
+    final months = [
+      for (final k in _loadedMonths)
+        DateTime(int.parse(k.substring(0, 4)), int.parse(k.substring(5)))
+    ]..sort();
+    if (months.isEmpty) return _retry();
+    await _load(DateTime(months.first.year, months.first.month, -6),
+        DateTime(months.last.year, months.last.month + 1, 7));
   }
 
   void _retry() => _load(DateTime(_day.year, _day.month, -6),
@@ -205,7 +297,13 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                         onView: _setView,
                         day: _day,
                         onDayChanged: _goTo,
-                        onOpenVisit: (_) {},
+                        onOpenVisit: (id) {
+                          final v = _visitsById[id];
+                          final start = v == null ? null : _startOf(v);
+                          if (v != null && start != null) _reschedule(v, start);
+                        },
+                        onMoveVisit: _canMove ? _reschedule : null,
+                        canMove: canMoveVisit,
                         showRefresh: false,
                       ),
               ),
@@ -271,7 +369,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
         _infoTile(
           icon: Icons.flag_outlined,
           color: EmrC.missed,
-          label: 'Reassessment Due',
+          label: widget.dueLabel,
           value: _date.format(_due),
         ),
         _infoTile(
@@ -282,6 +380,32 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
               ? 'Not Available'
               : '${_date.format(closestStart)} (${_short(closest)})',
         ),
+        if (_canMove)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.pan_tool_alt_outlined, size: 15, color: EmrC.ink3),
+            const SizedBox(width: 5),
+            Text('Drag a visit to another day or time, or click it to reschedule',
+                style: emrT(11.5, FontWeight.w500, EmrC.ink3)),
+          ]),
+        if (_notice case final notice?)
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 4, 2, 4),
+            decoration: BoxDecoration(
+              color: EmrC.brand.withValues(alpha: .08),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.info_outline, size: 15, color: EmrC.brand),
+              const SizedBox(width: 6),
+              Text(notice, style: emrT(12, FontWeight.w600, EmrC.brand)),
+              IconButton(
+                tooltip: 'Dismiss',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(() => _notice = null),
+                icon: const Icon(Icons.close, size: 14, color: EmrC.brand),
+              ),
+            ]),
+          ),
         if (_failed)
           TextButton.icon(
             onPressed: _retry,
@@ -401,9 +525,15 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
             ),
           ),
           const SizedBox(width: 4),
-          Text('Reassessment due', style: emrT(12, FontWeight.w500, EmrC.ink2)),
+          Text(_dueWords, style: emrT(12, FontWeight.w500, EmrC.ink2)),
         ],
       );
+
+  /// "Reassessment due" / "Supervisory due".
+  String get _dueWords {
+    final l = widget.dueLabel;
+    return l.isEmpty ? 'Due' : l[0] + l.substring(1).toLowerCase();
+  }
 
   Widget _monthGrid() {
     final first = DateTime(_day.year, _day.month);
@@ -471,8 +601,22 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
     final isDue = DateUtils.isSameDay(day, _due);
     final isSelected = DateUtils.isSameDay(day, _day);
     final visits = _on(day);
+    if (!_canMove) return _dayCellBody(day, visits, isToday, isDue, isSelected, false);
+    return DragTarget<ClinicianCalendarVisitData>(
+      // A visit can go to today or later, not to a day already gone.
+      onWillAcceptWithDetails: (d) => !day.isBefore(_today),
+      onAcceptWithDetails: (d) => _reschedule(d.data, sameTimeOn(d.data, day)),
+      builder: (_, hovering, __) =>
+          _dayCellBody(day, visits, isToday, isDue, isSelected, hovering.isNotEmpty),
+    );
+  }
+
+  Widget _dayCellBody(DateTime day, List<ClinicianCalendarVisitData> visits,
+      bool isToday, bool isDue, bool isSelected, bool dropHere) {
     return Material(
-      color: isSelected
+      color: dropHere
+          ? EmrC.brand.withValues(alpha: .12)
+          : isSelected
           ? EmrC.cardHeader
           : visits.isNotEmpty
               ? _visitDayBg
@@ -482,7 +626,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
         hoverColor: EmrC.soft,
         child: Container(
           decoration: BoxDecoration(
-            border: isSelected
+            border: isSelected || dropHere
                 ? Border.all(color: EmrC.brand, width: 2)
                 : isDue
                     ? Border.all(color: EmrC.missed, width: 1.6)
@@ -573,6 +717,36 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
         completed: v.isVisitCompleted == true,
         missed: v.isVisitMissed == true));
     final name = v.patientName ?? '';
+    final row = _cellVisitRow(v, start, look, name);
+    if (!_canMove) return row;
+    final tappable = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _reschedule(v, start),
+      child: MouseRegion(
+        cursor: canMoveVisit(v) ? SystemMouseCursors.grab : SystemMouseCursors.click,
+        child: row,
+      ),
+    );
+    if (!canMoveVisit(v)) return tappable;
+    return Draggable<ClinicianCalendarVisitData>(
+      data: v,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: Material(
+        elevation: 6,
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          child: SizedBox(width: 170, child: _cellVisitRow(v, start, look, name)),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: .35, child: row),
+      child: tappable,
+    );
+  }
+
+  Widget _cellVisitRow(ClinicianCalendarVisitData v, DateTime start,
+      ({Color color, String label}) look, String name) {
     return Tooltip(
       message: '$name · ${v.discipline ?? ''}'
           '${(v.primaryDiagnosis ?? '').isEmpty ? '' : ' (${v.primaryDiagnosis})'}\n'
@@ -639,7 +813,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
             const Icon(Icons.flag_outlined, size: 16, color: EmrC.missed),
             const SizedBox(width: 8),
             Expanded(
-              child: Text('Reassessment due on this day',
+              child: Text('$_dueWords on this day',
                   style: emrT(12, FontWeight.w600, EmrC.missed)),
             ),
           ]),
@@ -653,7 +827,13 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                 child: ListView(
                   padding: const EdgeInsets.only(left: 10, bottom: 8),
                   children: [
-                    for (final v in visits) EmrMonthListCard(visit: v),
+                    for (final v in visits)
+                      EmrMonthListCard(
+                        visit: v,
+                        onTap: _canMove && _startOf(v) != null
+                            ? () => _reschedule(v, _startOf(v)!)
+                            : null,
+                      ),
                   ],
                 ),
               ),

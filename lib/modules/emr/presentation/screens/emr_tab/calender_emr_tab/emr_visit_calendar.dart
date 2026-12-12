@@ -116,6 +116,12 @@ class EmrVisitCalendar extends StatefulWidget {
   /// visit type.
   final double heightPerMinute;
 
+  /// Drag & drop: a visit that [canMove] allows can be dragged to another
+  /// day / time; on drop this is called with the visit and the new start
+  /// (snapped to 15 minutes). Null (the Calendar tab): nothing moves.
+  final void Function(ClinicianCalendarVisitData visit, DateTime start)? onMoveVisit;
+  final bool Function(ClinicianCalendarVisitData visit)? canMove;
+
   const EmrVisitCalendar({
     super.key,
     required this.visits,
@@ -129,6 +135,8 @@ class EmrVisitCalendar extends StatefulWidget {
     this.showRefresh = true,
     this.showDiscipline = true,
     this.heightPerMinute = 1.6,
+    this.onMoveVisit,
+    this.canMove,
   });
 
   @override
@@ -305,6 +313,7 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
       timeLineBuilder: _timeLine,
       eventArranger: const MergeEventArranger<EmrCalVisit>(),
       eventTileBuilder: _tile,
+      weekDetectorBuilder: widget.onMoveVisit == null ? null : _dropColumn,
       showLiveTimeLineInAllDays: false,
       headerStringBuilder: (date, {secondaryDate}) => secondaryDate == null
           ? DateFormat('MMM d, yyyy').format(date)
@@ -330,6 +339,7 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
       timeLineBuilder: _timeLine,
       eventArranger: const MergeEventArranger<EmrCalVisit>(),
       eventTileBuilder: _tile,
+      dayDetectorBuilder: widget.onMoveVisit == null ? null : _dropColumn,
       dateStringBuilder: (date, {secondaryDate}) => DateFormat('EEEE, MMM d, yyyy').format(date),
       headerStyle: _headerStyle,
       onPageChange: (date, _) => _paged(date),
@@ -396,21 +406,79 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
     final ownMinutes = first.end.difference(first.start).inMinutes.clamp(15, 24 * 60);
     final cardHeight = (ownMinutes * _perMinute).clamp(0.0, boundary.height).toDouble();
     final key = '${boundary.width.round()}x${cardHeight.round()}|${shownVisits.map(_signatureOf).join(';')}';
-    return _tileMemo[key] ??= Align(
+    final movable = widget.onMoveVisit != null && (widget.canMove?.call(first.raw) ?? true);
+    return _tileMemo['$key|$movable'] ??= Align(
       alignment: Alignment.topCenter,
       child: SizedBox(
         height: cardHeight,
         width: boundary.width,
-        child: _SlotCard(
-          visits: shownVisits,
-          height: cardHeight,
-          width: boundary.width,
-          onOpen: _open,
-          onOpenSlot: (list) => _showSlotVisits(context, list),
+        child: _dropOnTile(
+          first,
+          _draggable(
+            first,
+            movable,
+            _SlotCard(
+              visits: shownVisits,
+              height: cardHeight,
+              width: boundary.width,
+              onOpen: _open,
+              onOpenSlot: (list) => _showSlotVisits(context, list),
+            ),
+          ),
         ),
       ),
     );
   }
+
+  /// A card that can be picked up (drag & drop); the card stays faded in
+  /// place while it is dragged.
+  Widget _draggable(EmrCalVisit v, bool movable, Widget card) {
+    if (!movable) return card;
+    return Draggable<EmrCalVisit>(
+      data: v,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: _DragFeedback(v),
+      childWhenDragging: Opacity(opacity: .35, child: card),
+      child: MouseRegion(cursor: SystemMouseCursors.grab, child: card),
+    );
+  }
+
+  /// Dropped on another visit's card: the visit moves to that card's start.
+  Widget _dropOnTile(EmrCalVisit target, Widget child) {
+    final move = widget.onMoveVisit;
+    if (move == null) return child;
+    return DragTarget<EmrCalVisit>(
+      onWillAcceptWithDetails: (d) => d.data.visitId != target.visitId,
+      onAcceptWithDetails: (d) => move(d.data.raw, target.start),
+      builder: (_, hovering, __) => hovering.isEmpty
+          ? child
+          : DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: Border.all(color: EmrC.brand, width: 2),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: child,
+            ),
+    );
+  }
+
+  /// A day column of the Day / Week grid that takes a dropped visit; the
+  /// drop's height there is its new start.
+  Widget _dropColumn({
+    required DateTime date,
+    required double height,
+    required double width,
+    required double heightPerMinute,
+    required MinuteSlotSize minuteSlotSize,
+  }) =>
+      _DropColumn(
+        date: date,
+        height: height,
+        width: width,
+        perMinute: heightPerMinute,
+        onDrop: (v, start) => widget.onMoveVisit?.call(v.raw, start),
+      );
 
   void _showSlotVisits(BuildContext context, List<EmrCalVisit> visits) {
     showDialog(
@@ -466,6 +534,115 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
       ),
     );
   }
+}
+
+/// The minute of the day at [dy] px down a day column, snapped to 15
+/// minutes and kept inside the day.
+int dropMinute(double dy, double perMinute, {int length = 15}) {
+  final raw = perMinute <= 0 ? 0.0 : dy / perMinute;
+  final snapped = (raw / 15).round() * 15;
+  return snapped.clamp(0, 24 * 60 - length.clamp(15, 24 * 60)).toInt();
+}
+
+/// One day column that takes a dropped visit: while one hovers it, a ghost
+/// card shows where (and at what time) it would land.
+class _DropColumn extends StatefulWidget {
+  final DateTime date;
+  final double height;
+  final double width;
+  final double perMinute;
+  final void Function(EmrCalVisit visit, DateTime start) onDrop;
+  const _DropColumn(
+      {required this.date, required this.height, required this.width, required this.perMinute, required this.onDrop});
+
+  @override
+  State<_DropColumn> createState() => _DropColumnState();
+}
+
+class _DropColumnState extends State<_DropColumn> {
+  int? _minute;
+
+  int _minuteAt(Offset global, EmrCalVisit v) {
+    final box = context.findRenderObject() as RenderBox?;
+    final dy = box == null ? 0.0 : box.globalToLocal(global).dy;
+    return dropMinute(dy, widget.perMinute, length: v.end.difference(v.start).inMinutes);
+  }
+
+  DateTime _at(int minute) => DateTime(widget.date.year, widget.date.month, widget.date.day, minute ~/ 60, minute % 60);
+
+  @override
+  Widget build(BuildContext context) {
+    return DragTarget<EmrCalVisit>(
+      onMove: (d) {
+        final m = _minuteAt(d.offset, d.data);
+        if (m != _minute) setState(() => _minute = m);
+      },
+      onLeave: (_) => setState(() => _minute = null),
+      onAcceptWithDetails: (d) {
+        final m = _minuteAt(d.offset, d.data);
+        setState(() => _minute = null);
+        widget.onDrop(d.data, _at(m));
+      },
+      builder: (_, hovering, __) {
+        final v = hovering.isEmpty ? null : hovering.first;
+        final m = _minute;
+        return SizedBox(
+          width: widget.width,
+          height: widget.height,
+          child: v == null || m == null
+              ? null
+              : Stack(children: [
+                  Positioned(
+                    top: m * widget.perMinute,
+                    left: 2,
+                    right: 2,
+                    height: (v.end.difference(v.start).inMinutes.clamp(15, 24 * 60) * widget.perMinute).toDouble(),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      alignment: Alignment.topLeft,
+                      decoration: BoxDecoration(
+                        color: EmrC.brand.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: EmrC.brand, width: 1.5),
+                      ),
+                      child: Text(_time(_at(m)),
+                          maxLines: 1, overflow: TextOverflow.clip, style: _t(11, FontWeight.w700, EmrC.brand)),
+                    ),
+                  ),
+                ]),
+        );
+      },
+    );
+  }
+}
+
+/// The card under the pointer while a visit is dragged.
+class _DragFeedback extends StatelessWidget {
+  final EmrCalVisit v;
+  const _DragFeedback(this.v);
+
+  @override
+  Widget build(BuildContext context) => Material(
+        elevation: 6,
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 190,
+          padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border(left: BorderSide(color: v.color, width: 4)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            EmrAvatar(url: v.photoUrl, name: v.patientName, radius: 12, color: v.color),
+            const SizedBox(width: 6),
+            if (v.discipline.isNotEmpty) ...[_Badge(v.discipline, v.disciplineColor), const SizedBox(width: 4)],
+            Flexible(
+              child: Text(v.patientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _t(12, FontWeight.w700)),
+            ),
+          ]),
+        ),
+      );
 }
 
 // ───────────────────────────── toolbar ─────────────────────────────

@@ -203,6 +203,44 @@ Future<ApiData> uploadVisitPhoto(
 
 
 
+/// Moves a visit to a new start / end (the patient calendar's reschedule and
+/// drag & drop). [reasonId] is optional. The server shifts a visit that lands
+/// on a company holiday to the next working day; the caller reloads to see it.
+Future<ApiData> moveVisit(
+  BuildContext context,
+  int visitId, {
+  required String from,
+  required String to,
+  int? reasonId,
+}) async {
+  try {
+    final response = await Api(context).patch(
+      path: PatientVisitRepository.reschedule(visitId: visitId),
+      data: {
+        'visiteDateTimeFrom': from,
+        'visitDateTimeTo': to,
+        if (reasonId != null) 'rescheduleReasonId': reasonId,
+      },
+    );
+    final ok = response.statusCode == 200 || response.statusCode == 201;
+    return ApiData(
+      statusCode: response.statusCode ?? 500,
+      success: ok,
+      message: ok
+          ? 'Visit rescheduled'
+          : friendlyStatusError(response.statusCode, response.data),
+    );
+  } catch (e) {
+    return ApiData(
+      statusCode: e is DioException ? (e.response?.statusCode ?? 500) : 500,
+      success: false,
+      message: e is DioException ? friendlyApiError(e) : AppString.somethingWentWrong,
+    );
+  }
+}
+
+
+
 class RescheduleReasonData {
   final int    rescheduleReasonId;
   final String reason;

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/calender_map_tab_manager/calender_map_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/emr_miss_visit_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/schedule_visit_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/schedule_visit_data.dart';
@@ -25,6 +26,7 @@ import 'dashboard_summary.dart';
 import 'supervision_rules.dart';
 import 'upcoming_dashboard_visits.dart';
 import 'widgets/patient_calendar_popup.dart';
+import 'widgets/patient_visit_move.dart';
 import 'widgets/recert_reassessment_popup.dart';
 
 const _ink = Color(0xFF686464);
@@ -203,16 +205,20 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   }
 
   /// Opens the patient's own calendar (all clinicians' visits for that
-  /// patient), not the clinician's Calendar page.
+  /// patient), not the clinician's Calendar page. Visits can be rescheduled
+  /// there (drag & drop or click) to meet the due date; once it closes after
+  /// a move, the lists reload so Closest Scheduled Visit shows the new date.
   Future<void> _openPatientCalendar(
     UpcomingVisitRow row,
     AssignedPatientData? patient,
     DateTime? lastAssessment, {
     int dueInDays = 30,
-  }) {
+    String dueLabel = 'Reassessment Due',
+  }) async {
     String first(Iterable<String?> values, bool Function(String) ok) =>
         values.whereType<String>().firstWhere(ok, orElse: () => '');
-    return showDialog<void>(
+    var moved = false;
+    await showDialog<void>(
       context: context,
       barrierColor: Colors.black26,
       builder: (_) => PatientCalendarPopup(
@@ -235,14 +241,34 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         // Same as the Due By column: last + 30 days (Supervisory: 14 with a
         // home health aide), else the visit booked.
         dueDate: followUpDueDate(lastAssessment, dueInDays, row.visit?.from),
+        dueLabel: dueLabel,
         loadVisits: (context, from, to) => getPatientCalendarVisits(
           context: context,
           patientId: row.patientRecord.patientId,
           dateFrom: ClinicTime.ymd(from),
           dateTo: ClinicTime.ymd(to),
         ),
+        moveVisit: (context, visit, start, end, reasonId) async {
+          final result = await moveVisit(
+            context,
+            visit.visitId!,
+            from: ClinicTime.toWire(start),
+            to: ClinicTime.toWire(end),
+            reasonId: reasonId,
+          );
+          return result.success ? null : result.message;
+        },
+        onVisitMoved: () => moved = true,
+        loadReasons: (context) async => [
+          for (final r in await getRescheduleReasonList(context))
+            (id: r.rescheduleReasonId, label: r.reason),
+        ],
       ),
     );
+    if (moved && mounted) {
+      _loadSummary();
+      _loadCalendar();
+    }
   }
 
   /// Document icon in Upcoming Supervisory Visits: opens the Supervisory
@@ -633,11 +659,28 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
             employeeTypeColor: next.employeeTypeColor,
           );
     final lastCompleted = kind == null ? null : _lastDone(kind, row, patient);
-    final closest = _value(
+    // Red when nothing is booked, or what is booked falls after Due By (it
+    // can be moved earlier from the calendar icon).
+    final rowDue = kind == null
+        ? null
+        : followUpDueDate(
+            lastCompleted,
+            kind == UpcomingVisitKind.supervisory
+                ? _rowInterval(row, clinician)
+                : 30,
+            scheduled,
+          );
+    final afterDue = scheduled != null &&
+        rowDue != null &&
+        !onOrBeforeDue(scheduled, rowDue);
+    final closestDate = _value(
       scheduled == null ? 'Not Available' : _dateFormat.format(scheduled),
       scale,
-      color: scheduled == null ? const Color(0xFFBF1010) : _ink,
+      color: scheduled == null || afterDue ? const Color(0xFFBF1010) : _ink,
     );
+    final Widget closest = afterDue
+        ? Tooltip(message: 'Scheduled after the due date', child: closestDate)
+        : closestDate;
     final unavailable = _value('—', scale);
     // Due by: the last one + 30 days; with none on record yet, the visit
     // scheduled to do it.
@@ -819,6 +862,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                     patient,
                     lastCompleted,
                     dueInDays: days,
+                    dueLabel: 'Supervisory Due',
                   );
                 },
                 color: _blue,
