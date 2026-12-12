@@ -967,14 +967,17 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
             visitId: snapshot.data!.visitId,
             patientId:snapshot.data!.ptId,
             visitData: snapshot.data!,
+            allowChangeVisitType: true,
             isLastEpisode: snapshot.data!.isSecoundLastEpisodeVisit ?? false,):
                 snapshot.data!.episodeTriggerType == "CALENDAR"?
                 snapshot.data!.remainingVisitsCount > 2 ?
                     RecertFormDialog(
                   visitId:  snapshot.data!.visitId,
-                  visitData:  snapshot.data!,):
+                  visitData:  snapshot.data!,
+                  allowChangeVisitType: true,):
                 DischargeVisitTypePopup(
                   visitData: snapshot.data!,
+                  allowChangeVisitType: true,
                   onNevigate: () {
                     showDialog(context: context,
                         builder: (_) =>
@@ -987,6 +990,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
               || snapshot.data!.episodeTriggerType == "POSITION"?
           DischargeVisitTypePopup(
             visitData: snapshot.data!,
+            allowChangeVisitType: true,
             onNevigate: () {
               showDialog(context: context,
                   builder: (_) =>
@@ -998,6 +1002,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
           ViewStartVisit(
             visitData: snapshot.data!,
             onRefresh: () => _loadAll(),
+            allowChangeVisitType: true,
           );
         },
       ),

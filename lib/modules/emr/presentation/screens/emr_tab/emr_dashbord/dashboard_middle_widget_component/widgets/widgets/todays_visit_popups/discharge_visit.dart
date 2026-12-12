@@ -12,7 +12,13 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_cons
 class DischargeVisitTypePopup extends StatefulWidget {
   final VisitPrefillByIdModel visitData;
   final VoidCallback onNevigate;
-  const DischargeVisitTypePopup({super.key, required this.visitData, required this.onNevigate});
+  final bool allowChangeVisitType;
+  const DischargeVisitTypePopup({
+    super.key,
+    required this.visitData,
+    required this.onNevigate,
+    this.allowChangeVisitType = false,
+  });
 
   @override
   State<DischargeVisitTypePopup> createState() =>
@@ -42,6 +48,7 @@ class _DischargeVisitTypePopupState extends State<DischargeVisitTypePopup> {
             ViewStartVisit(
               visitData: widget.visitData,
               onRefresh: (){},
+              allowChangeVisitType: widget.allowChangeVisitType,
               visitType: visitTypeString,
             ));
 

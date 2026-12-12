@@ -12,11 +12,13 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_cons
 class RecertFormDialog extends StatefulWidget {
   final int visitId;
   final VisitPrefillByIdModel visitData;
+  final bool allowChangeVisitType;
 
   const RecertFormDialog({
     super.key,
     required this.visitId,
     required this.visitData,
+    this.allowChangeVisitType = false,
   });
 
   @override
@@ -56,6 +58,7 @@ class _RecertFormDialogState extends State<RecertFormDialog> {
         builder: (_) => ViewStartVisit(
           visitData: widget.visitData,
           onRefresh: () {},
+          allowChangeVisitType: widget.allowChangeVisitType,
         ),
       );
     } else {
