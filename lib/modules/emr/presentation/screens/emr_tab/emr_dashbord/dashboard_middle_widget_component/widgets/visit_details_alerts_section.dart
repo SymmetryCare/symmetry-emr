@@ -180,7 +180,7 @@ class _VisitDetailsAlertsSectionState extends State<VisitDetailsAlertsSection> {
         Padding(
           padding: const EdgeInsets.only(left: 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (heading.isNotEmpty && body.isNotEmpty && heading != body)
+            if (a.data.headingToShow != null)
               Text(heading, style: emrT(11.5, FontWeight.w600, EmrC.ink)),
             Text(body.isNotEmpty ? body : heading, style: emrT(11.5, FontWeight.w400, EmrC.ink2)),
           ]),
@@ -196,19 +196,8 @@ Color _priorityColor(String priority) => switch (priority.toLowerCase()) {
       _ => const Color(0xFF188038),
     };
 
-/// Used when GET /alert/categories fails; the backend accepts these.
-const List<String> _fallbackCategories = [
-  'Safety',
-  'Medication',
-  'Infection Control',
-  'Vitals',
-  'Social',
-  'Legal',
-  'Nutrition',
-];
-const List<String> _priorities = ['High', 'Medium', 'Low'];
-
-/// Shared Add Alert form. A visit passed by Visit Details is fixed. From
+/// Shared Add Alert form: only the alert type and the alert text (plus the
+/// visit or discipline a visit / discipline alert is about). A visit passed by Visit Details is fixed. From
 /// Patient Chart, the user can pick a visit and start on the active alert kind.
 /// Returns the saved alert kind.
 class AddVisitAlertDialog extends StatefulWidget {
@@ -233,15 +222,11 @@ class AddVisitAlertDialog extends StatefulWidget {
 
 class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
   late VisitAlertKind _kind;
-  String _priority = 'Medium';
-  String? _category;
-  List<String> _categories = _fallbackCategories;
   List<AlertVisitTarget>? _visits;
   List<AlertDisciplineTarget> _disciplines = const [];
   bool _loadingTargets = true;
   int? _selectedVisitId;
   int? _disciplineId;
-  final _heading = TextEditingController();
   final _text = TextEditingController();
   bool _saving = false;
   String? _error;
@@ -258,21 +243,15 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
 
   @override
   void dispose() {
-    _heading.dispose();
     _text.dispose();
     super.dispose();
   }
 
   Future<void> _loadOptions() async {
-    final results = await Future.wait<Object?>([
-      getAlertCategories(context: context),
-      getAlertTargets(context: context, patientId: widget.patientId),
-    ]);
+    final targets =
+        await getAlertTargets(context: context, patientId: widget.patientId);
     if (!mounted) return;
-    final cats = results[0] as List<AlertCategory>?;
-    final targets = results[1] as AlertTargets?;
     setState(() {
-      if (cats != null && cats.isNotEmpty) _categories = [for (final c in cats) c.key];
       _visits = targets?.visits;
       _disciplines = targets?.disciplines ?? const [];
       _loadingTargets = false;
@@ -282,7 +261,6 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
   }
 
   String? _validate() {
-    if (_category == null) return 'Select a category';
     if (_kind == VisitAlertKind.visit &&
         (widget.visitId ?? _selectedVisitId) == null) {
       return 'Pick the visit this alert is about';
@@ -290,9 +268,6 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
     if (_kind == VisitAlertKind.discipline && _disciplineId == null) {
       return 'Pick the discipline this alert is about';
     }
-    final heading = _heading.text.trim();
-    if (heading.isEmpty) return 'Enter a heading for the alert';
-    if (heading.length > 120) return 'The heading can be at most 120 characters';
     final text = _text.text.trim();
     if (text.isEmpty) return 'Enter the alert text';
     if (text.length > 2000) return 'The alert text can be at most 2000 characters';
@@ -315,9 +290,6 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
       context: context,
       patientId: widget.patientId,
       alertType: kind.apiType,
-      category: _category!,
-      priority: _priority,
-      alertHeading: _heading.text.trim(),
       alertBody: _text.text.trim(),
       episodeId: widget.episodeId,
       visitId:
@@ -473,43 +445,15 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
                     ),
                 ],
                 const SizedBox(height: 16),
-                _label('Priority'),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final p in _priorities)
-                    _chip(
-                      label: p,
-                      dot: _priorityColor(p),
-                      selected: _priority == p,
-                      onTap: () => setState(() => _priority = p),
-                    ),
-                ]),
-                const SizedBox(height: 16),
-                _label('Category'),
-                DropdownButtonFormField<String>(
-                  initialValue: _category,
-                  isExpanded: true,
-                  style: emrT(12.5),
-                  decoration: _decoration('Select a category'),
-                  items: [for (final c in _categories) DropdownMenuItem(value: c, child: Text(c))],
-                  onChanged: (v) => setState(() => _category = v),
-                ),
-                const SizedBox(height: 16),
-                _label('Heading'),
-                TextField(
-                  controller: _heading,
-                  autofocus: true,
-                  maxLength: 120,
-                  style: emrT(12.5),
-                  decoration: _decoration('e.g. Gate code').copyWith(counterText: ''),
-                ),
-                const SizedBox(height: 16),
                 _label('Alert'),
                 TextField(
                   controller: _text,
-                  minLines: 3,
-                  maxLines: 5,
+                  autofocus: true,
+                  minLines: 4,
+                  maxLines: 8,
+                  maxLength: 2000,
                   style: emrT(12.5),
-                  decoration: _decoration('e.g. Gate code is 1234, call before arrival'),
+                  decoration: _decoration('e.g. Gate code is 1234, call before arrival').copyWith(counterText: ''),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 10),

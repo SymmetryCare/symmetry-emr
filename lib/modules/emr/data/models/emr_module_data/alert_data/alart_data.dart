@@ -61,6 +61,22 @@ class ClinicianAlertData {
     this.disciplineAbbreviation,
   });
 
+  /// The heading to show above the text, or null when it only repeats it.
+  /// Alerts are written without a heading now; the backend makes one from
+  /// the text (one line, cut at 120 characters with "…").
+  String? get headingToShow {
+    final h = alertHeading.trim();
+    final b = alertBody.trim();
+    if (h.isEmpty || b.isEmpty || h == b) return null;
+    final flat = b.replaceAll(RegExp(r'\s+'), ' ');
+    if (h == flat) return null;
+    if (h.endsWith('…') &&
+        flat.startsWith(h.substring(0, h.length - 1).trimRight())) {
+      return null;
+    }
+    return h;
+  }
+
   static int? asInt(dynamic v) =>
       v is num ? v.toInt() : int.tryParse('${v ?? ''}');
   static String? asStr(dynamic v) => v?.toString();
