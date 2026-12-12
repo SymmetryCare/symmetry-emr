@@ -1,6 +1,7 @@
 
 
 import 'package:symmetry_emr/app/services/api/api_error_message.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_form_tab/new_forms_menu.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/advance_beneficiary_notice_of_non_coverage/form_data_advance_beneficiary_notice_of_non_coverage.dart';
@@ -570,6 +571,52 @@ class FormBuilderManager {
       }
     } catch (e) {
       print("Error $e");
+      return null;
+    }
+  }
+
+  /// GET the forms the clinician may start from Patient Chart > Patient
+  /// Forms, by discipline. Null when the call fails.
+  Future<NewFormsMenu?> getNewFormsMenu(BuildContext context) async {
+    try {
+      final response = await Api(context).get(path: FormBuilderRepository.newFormsMenu);
+      if (response.statusCode == 200) return NewFormsMenu.fromJson(response.data);
+      return null;
+    } catch (e) {
+      debugPrint('getNewFormsMenu: $e');
+      return null;
+    }
+  }
+
+  /// POST Init a new form from Patient Chart > Patient Forms: always a new
+  /// form, its first section filled from the chart. Answers its
+  /// patient_form_id, or null when it could not be started.
+  Future<int?> startNewPatientForm(
+    BuildContext context, {
+    required int patientID,
+    required int chartID,
+    required int episodeID,
+    required int formID,
+  }) async {
+    try {
+      final response = await Api(context).post(
+        path: FormBuilderRepository.initPatientForm,
+        data: {
+          "patient_id": patientID,
+          "formId": formID,
+          "chart_id": chartID,
+          "episode_id": episodeID,
+          "newForm": true,
+        },
+      );
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final id = response.data is Map ? response.data['patient_form_id'] : null;
+        final n = id is int ? id : int.tryParse('$id');
+        return n != null && n > 0 ? n : null;
+      }
+      return null;
+    } catch (e) {
+      debugPrint('startNewPatientForm: $e');
       return null;
     }
   }

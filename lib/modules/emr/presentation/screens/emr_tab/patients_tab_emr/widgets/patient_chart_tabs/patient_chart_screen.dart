@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
 import 'package:flutter/material.dart';
 export 'outstanding_docs.dart' show OutstandingDoc, OutstandingDocStatus;
 
@@ -9,11 +10,13 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/outstanding_docs.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/patient_chart_view_old_auth_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_authorization_card.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_authorizations_api.dart';
 
 /// Patient Chart landing page (Patient Chart selected, no sub-tab picked).
 /// Left: Outstanding Documentation — Need Correction, Late Documentation,
 /// Pending (live, see outstanding_docs.dart).
-/// Right: Active Authorization (still sample data).
+/// Right: Active Authorization, the authorizations in effect (not expired,
+/// not used up) from Billing, or RIS's first one (chart_authorizations_api.dart).
 class PatientChartScreen extends StatefulWidget {
   final int? patientId;
   final int? chartId;
@@ -29,10 +32,11 @@ class PatientChartScreen extends StatefulWidget {
   final Future<void> Function(BuildContext context, OutstandingDoc doc)?
       openDoc;
 
-  /// TODO(backend): load the active authorization for the episode.
-  /// `null` uses the sample; pass [showNoActiveAuth] for the empty state.
-  final ChartAuthorization? activeAuth;
-  final bool showNoActiveAuth;
+  /// Fixed authorizations instead of loading (tests, previews).
+  final ChartAuthorizations? authorizations;
+
+  /// Replaces the authorizations API loader (tests).
+  final ChartAuthorizationsLoader? loadAuths;
 
   const PatientChartScreen({
     super.key,
@@ -42,8 +46,8 @@ class PatientChartScreen extends StatefulWidget {
     this.docs,
     this.loadDocs,
     this.openDoc,
-    this.activeAuth,
-    this.showNoActiveAuth = false,
+    this.authorizations,
+    this.loadAuths,
   });
 
   @override
@@ -55,12 +59,18 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
   bool _loading = false;
   String? _error;
   int _request = 0;
+  ChartAuthorizations _auths = ChartAuthorizations.empty;
+  bool _authsLoading = false;
+  int _authRequest = 0;
 
   @override
   void initState() {
     super.initState();
     // After the first frame: the loader uses the context (Api, providers).
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load();
+      _loadAuths();
+    });
   }
 
   @override
@@ -71,6 +81,7 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
         old.chartId != widget.chartId ||
         old.episodeId != widget.episodeId) {
       _load();
+      _loadAuths();
     }
   }
 
@@ -102,6 +113,30 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
         _loading = false;
       });
     }
+  }
+
+  Future<void> _loadAuths() async {
+    final patientId = widget.patientId ?? 0;
+    if (widget.authorizations != null || patientId <= 0) return;
+    final request = ++_authRequest;
+    setState(() => _authsLoading = true);
+    ChartAuthorizations auths;
+    try {
+      auths = await (widget.loadAuths ?? loadChartAuthorizations)(
+        context,
+        patientId: patientId,
+        chartId: widget.chartId ?? 0,
+        episodeId: widget.episodeId ?? 0,
+      );
+    } catch (e) {
+      debugPrint('PatientChartScreen: authorizations failed — $e');
+      auths = ChartAuthorizations.empty;
+    }
+    if (!mounted || request != _authRequest) return;
+    setState(() {
+      _auths = auths;
+      _authsLoading = false;
+    });
   }
 
   Future<void> _open(OutstandingDoc doc) async {
@@ -169,7 +204,11 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
                     ),
                     const SizedBox(height: AppSize.s10),
                     for (final d in needCorrection)
-                      _DocItem(doc: d, onTap: () => _open(d)),
+                      _DocItem(
+                        doc: d,
+                        onTap: () => _open(d),
+                        trailing: CorrectionsAiIcon(patientFormId: d.patientFormId ?? 0),
+                      ),
                     const SizedBox(height: AppSize.s40),
                   ],
                   if (late.isNotEmpty) ...[
@@ -202,9 +241,8 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
           ),
           Expanded(
             child: _ActiveAuthorization(
-              auth: widget.showNoActiveAuth
-                  ? null
-                  : (widget.activeAuth ?? sampleActiveAuthorization),
+              auths: widget.authorizations ?? _auths,
+              loading: widget.authorizations == null && _authsLoading,
             ),
           ),
         ],
@@ -286,7 +324,9 @@ class _GroupTitle extends StatelessWidget {
 class _DocItem extends StatelessWidget {
   final OutstandingDoc doc;
   final VoidCallback? onTap;
-  const _DocItem({required this.doc, this.onTap});
+  /// Shown after the label (Need Correction: the AI corrections summary).
+  final Widget? trailing;
+  const _DocItem({required this.doc, this.onTap, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -299,24 +339,32 @@ class _DocItem extends StatelessWidget {
           Icon(Icons.circle, size: 5, color: blue),
           const SizedBox(width: AppSize.s8),
           Expanded(
-            child: Align(
-            alignment: Alignment.centerLeft,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: onTap,
-                child: Text(
-                  doc.label,
-                  style: TextStyle(
-                    fontSize: FontSize.s14,
-                    fontWeight: FontWeight.w500,
-                    color: blue,
-                    decoration: TextDecoration.underline,
-                    decorationColor: blue,
+            // The label, then the trailing icon right after it.
+            child: Row(
+              children: [
+                Flexible(
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: onTap,
+                      child: Text(
+                        doc.label,
+                        style: TextStyle(
+                          fontSize: FontSize.s14,
+                          fontWeight: FontWeight.w500,
+                          color: blue,
+                          decoration: TextDecoration.underline,
+                          decorationColor: blue,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppSize.s8),
+                  trailing!,
+                ],
+              ],
             ),
           ),
         ],
@@ -326,8 +374,9 @@ class _DocItem extends StatelessWidget {
 }
 
 class _ActiveAuthorization extends StatelessWidget {
-  final ChartAuthorization? auth;
-  const _ActiveAuthorization({required this.auth});
+  final ChartAuthorizations auths;
+  final bool loading;
+  const _ActiveAuthorization({required this.auths, this.loading = false});
 
   @override
   Widget build(BuildContext context) {
@@ -344,28 +393,41 @@ class _ActiveAuthorization extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSize.s40),
-        if (auth == null)
+        if (loading)
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        else if (auths.active.isEmpty) ...[
           Text(
             'No active authorization',
             style: TextStyle(
               fontSize: FontSize.s13,
               color: ColorManager.mediumgrey,
             ),
-          )
-        else
-          ChartAuthorizationCard(
-            auth: auth!,
-            trailing: _ViewOldAuthButton(
-              onTap: () => showDialog(
-                context: context,
-                // TODO(backend): pass the patient's old authorizations.
-                builder: (_) => const PatientChartViewOldAuthPopup(),
-              ),
-            ),
           ),
+          if (auths.old.isNotEmpty) ...[
+            const SizedBox(height: AppSize.s16),
+            _ViewOldAuthButton(onTap: () => _showOld(context)),
+          ],
+        ] else
+          for (final (i, a) in auths.active.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSize.s20),
+            ChartAuthorizationCard(
+              auth: a,
+              // One View Old Auth button, under the first card.
+              trailing: i == 0 ? _ViewOldAuthButton(onTap: () => _showOld(context)) : null,
+            ),
+          ],
       ],
     );
   }
+
+  void _showOld(BuildContext context) => showDialog(
+        context: context,
+        builder: (_) => PatientChartViewOldAuthPopup(oldAuths: auths.old),
+      );
 }
 
 class _ViewOldAuthButton extends StatelessWidget {

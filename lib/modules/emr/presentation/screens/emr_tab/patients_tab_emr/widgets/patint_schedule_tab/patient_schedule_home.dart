@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/app/services/token/token_manager.dart';
 
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_schedule_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_schedule_data.dart';
+import 'schedule_calendar_rules.dart';
 
 // ─── Episode Dropdown Widget ──────────────────────────────────────────────────
 class EpisodeChartDropdown extends StatefulWidget {
@@ -165,10 +165,6 @@ String _dateKey(DateTime d) =>
 
 const _calendarBlue = Color(0xFF008ABD);
 const _calendarCheck = Color(0xFF008000);
-const _episodeStartColor = Color(0xFFE7F3E7);
-const _first30Color = Color(0xFFFFF3F2);
-const _second30Color = Color(0xFFFFF6E6);
-const _recertColor = Color(0xFFF9EDFF);
 const _calendarDisciplineColors = {
   'PT': Color(0xFFF33A94),
   'PTA': Color(0xFFF33A94),
@@ -179,8 +175,6 @@ const _calendarWeekdayHeight = 28.0;
 const _calendarCellHeight = 80.0;
 const _calendarRowGap = 6.0;
 const _calendarColumnGap = 3.0;
-// Matches the episode-end fallback used by the dashboard's recert window.
-const _recertWindowLeadDays = 4;
 
 // ─── CalEvent model ───────────────────────────────────────────────────────────
 class CalEvent {
@@ -232,13 +226,6 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
   // LUPA numbers only apply to whichever episode is picked in the dropdown.
   LupaData? _lupaData;
 
-  // ── Episode date ranges (drives calendar cell coloring) ─────────────────────
-  // One _EpisodeRange per episode, derived from _schedules. We keep every
-  // episode's range around — not just the selected one — because the
-  // calendar grid needs to know the *last* episode's end date so it can
-  // extend that far, even though only the selected episode gets colored.
-  List<_EpisodeRange> _episodeRanges = [];
-
   // ── Daily visit list (right panel) ─────────────────────────────────────────
   final _dailyStream =
   StreamController<List<PatientDailyVisitData>>();
@@ -286,7 +273,6 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     setState(() {
       _loadingSchedules = true;
       _schedules = [];
-      _episodeRanges = [];
       _selected = null;
     });
 
@@ -298,21 +284,8 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     );
     final schedules = results.whereType<PatientScheduleData>().toList();
 
-    // One _EpisodeRange per episode, sorted chronologically by start date —
-    // used only to find the true last episode's end date for the grid span.
-    final ranges = schedules
-        .map((s) => _EpisodeRange(
-      ptEpisodeId: s.episode.ptEpisodeId,
-      from: ClinicTime.parse(s.episode.episodeFrom)!,
-      mid: ClinicTime.parse(s.episode.mid30DayDate)!,
-      to: ClinicTime.parse(s.episode.episodeTo)!,
-    ))
-        .toList()
-      ..sort((a, b) => a.from.compareTo(b.from));
-
     setState(() {
       _schedules = schedules;
-      _episodeRanges = ranges;
       _loadingSchedules = false;
     });
 
@@ -393,7 +366,9 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
       result.putIfAbsent(key, () => []);
       result[key]!.add(
         CalEvent(
-          '${discipline.abbreviation} ${visit.visitTypeName}',
+          // Short names, as in the design: "OT Revisit", "PTA Missed Visit".
+          scheduleVisitLabel(
+              discipline.abbreviation, visit.visitTypeName, visit.status),
           _calendarDisciplineColors[discipline.abbreviation.toUpperCase()] ??
               Color(int.parse(discipline.color.replaceFirst('#', '0xFF'))),
           hasCheck: visit.status.toLowerCase() == 'completed',
@@ -412,36 +387,21 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     _dailyStream.add(data);
   }
 
-  // ── Base month: the SELECTED episode's start month ──────────────────────────
-  // Only the selected episode is colored/shown, so the grid starts where that
-  // episode starts. (Falls back to the earliest episode, or today, if no
-  // schedule has loaded yet.)
-  DateTime get _baseMonth {
+  // ── The weeks shown: only those of the selected episode ─────────────────
+  // From the Sunday of the week the episode starts to the Saturday of the
+  // week it ends (the current month until an episode has loaded).
+  DateTime get _gridStart {
     final sel = _selectedRange;
-    if (sel != null) return DateTime(sel.from.year, sel.from.month);
-    if (_episodeRanges.isNotEmpty) {
-      final earliest = _episodeRanges.first.from;
-      return DateTime(earliest.year, earliest.month);
-    }
-    return DateTime(DateTime.now().year, DateTime.now().month);
+    if (sel != null) return scheduleGridStart(DateUtils.dateOnly(sel.from));
+    final now = DateTime.now();
+    return scheduleGridStart(DateTime(now.year, now.month, 1));
   }
 
-  // How many consecutive calendar months the grid needs to cover, starting
-  // at the selected episode's start month and running all the way through
-  // the LAST episode's end month overall — not stopping right after the
-  // selected episode's own end date. This lets the calendar reach into
-  // future episodes (uncolored, since only the selected one is highlighted)
-  // instead of cutting off.
-  int get _monthsCount {
-    final start = _baseMonth;
-    if (_episodeRanges.isEmpty) return 2;
-    final latestTo = _episodeRanges
-        .map((r) => r.to)
-        .reduce((a, b) => a.isAfter(b) ? a : b);
-    final months = (latestTo.year * 12 + latestTo.month) -
-        (start.year * 12 + start.month) +
-        1;
-    return months.clamp(1, 36);
+  DateTime get _gridEnd {
+    final sel = _selectedRange;
+    if (sel != null) return scheduleGridEnd(DateUtils.dateOnly(sel.to));
+    final now = DateTime.now();
+    return scheduleGridEnd(DateTime(now.year, now.month + 1, 0));
   }
 
   @override
@@ -450,7 +410,7 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     // grid's actual row count — this row no longer sits under a bounded
     // Expanded ancestor, so it needs to size itself explicitly rather than
     // relying on CrossAxisAlignment.stretch against an unbounded parent.
-    final gridRows = _MultiMonthGrid.rowCountFor(_baseMonth, _monthsCount);
+    final gridRows = _MultiMonthGrid.rowCountFor(_gridStart, _gridEnd);
     const double calendarHeaderH = 44;
     final double calendarBlockHeight = calendarHeaderH +
         _calendarWeekdayHeight +
@@ -514,8 +474,8 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
                                     height: 30 + 6 * 95,
                                     child: EmrCalendarGridShimmer(rows: 6))),
                             builder: (_) => _MultiMonthGrid(
-                          baseMonth: _baseMonth,
-                          monthsCount: _monthsCount,
+                          gridStart: _gridStart,
+                          gridEnd: _gridEnd,
                           events: _selectedEvents,
                           selected: _selected,
                           selectedRange: _selectedRange,
@@ -587,62 +547,45 @@ class _CalendarHeader extends StatelessWidget {
             onChanged: onEpisodeChanged,
           ),
           Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
+            child: Center(
               child: lupaData == null
                   ? const SizedBox()
-                  : RichText(
-                text: TextSpan(
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600),
-                  children: [
-                    const TextSpan(
-                      text: 'LUPA:  ',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF333333)),
+                  : _LupaLine(
+                      first30: f30?.completedVisits ?? 0,
+                      second30: s30?.completedVisits ?? 0,
                     ),
-                    const TextSpan(
-                      text: '1st 30',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF2E7D32)),
-                    ),
-                    TextSpan(
-                      text:
-                      ' - ${f30?.completedVisits ?? 0}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF2E7D32)),
-                    ),
-                    const TextSpan(
-                      text: ',  ',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF2E7D32)),
-                    ),
-                    const TextSpan(
-                      text: '2nd 30',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFD32F2F)),
-                    ),
-                    TextSpan(
-                      text:
-                      ' - ${s30?.completedVisits ?? 0}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFD32F2F)),
-                    ),
-                    const TextSpan(
-                        text: '                        '),
-                  ],
-                ),
-              ),
             ),
           ),
+          // Balances the dropdown, so the LUPA line sits in the middle.
+          const SizedBox(width: 275),
         ],
+      ),
+    );
+  }
+}
+
+/// "LUPA: 1st 30 - 6, 2nd 30 - 2", as in the design: bold, the first 30
+/// days green and the second red.
+class _LupaLine extends StatelessWidget {
+  final int first30;
+  final int second30;
+  const _LupaLine({required this.first30, required this.second30});
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF008000);
+    const red = Color(0xFFD32F2F);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text.rich(
+        TextSpan(
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          children: [
+            const TextSpan(text: 'LUPA: ', style: TextStyle(color: Color(0xFF333333))),
+            TextSpan(text: '1st 30 - $first30, ', style: const TextStyle(color: green)),
+            TextSpan(text: '2nd 30 - $second30', style: const TextStyle(color: red)),
+          ],
+        ),
       ),
     );
   }
@@ -682,15 +625,12 @@ class _VisitListHeader extends StatelessWidget {
   }
 }
 
-// ─── Multi-Month Grid ─────────────────────────────────────────────────────────
-// Renders baseMonth through baseMonth + (monthsCount - 1), all in one
-// continuous grid. Only the SELECTED episode gets colored (see
-// _zoneColor()), but the grid's month span can extend further than that
-// episode's own end date — all the way to the true last episode overall —
-// so switching the dropdown to a later episode doesn't require a reload.
+// ─── Episode Grid ─────────────────────────────────────────────────────────────
+// The weeks of the selected episode, Sunday first, coloured by zone (eval
+// window, 1st 30, 2nd 30, recert window).
 class _MultiMonthGrid extends StatelessWidget {
-  final DateTime baseMonth;
-  final int monthsCount;
+  final DateTime gridStart;
+  final DateTime gridEnd;
   final Map<String, List<CalEvent>> events;
   final DateTime? selected;
   final _EpisodeRange? selectedRange;
@@ -701,71 +641,34 @@ class _MultiMonthGrid extends StatelessWidget {
   ];
 
   const _MultiMonthGrid({
-    required this.baseMonth,
-    required this.monthsCount,
+    required this.gridStart,
+    required this.gridEnd,
     required this.events,
     required this.selected,
     required this.selectedRange,
     required this.onDateTap,
   });
 
-  // Row count for a given base month + span — used by the parent to compute
-  // a concrete height for this grid, since it no longer relies on an
-  // Expanded ancestor to size itself.
-  //
-  // `DateTime(baseMonth.year, baseMonth.month + monthsCount, 0)` is the
-  // classic Dart "day 0" trick: month (N + monthsCount), day 0, rolls back to
-  // the last day of month (N + monthsCount - 1) — i.e. the last day of the
-  // final month in the span. That's what makes this a genuine
-  // `monthsCount`-calendar-month span, which can reach beyond the selected
-  // episode's own end date to cover the true last episode.
-  static int rowCountFor(DateTime baseMonth, int monthsCount) {
-    final m1Start = DateTime(baseMonth.year, baseMonth.month, 1);
-    final mEnd = DateTime(baseMonth.year, baseMonth.month + monthsCount, 0);
-    final gridStart = m1Start.subtract(Duration(days: m1Start.weekday % 7));
-    final daysToSat = (6 - mEnd.weekday % 7) % 7;
-    final gridEnd = mEnd.add(Duration(days: daysToSat));
-    final totalDays = gridEnd.difference(gridStart).inDays + 1;
-    return totalDays ~/ 7;
-  }
+  /// The weeks from [start] (a Sunday) to [end] (a Saturday).
+  static int rowCountFor(DateTime start, DateTime end) =>
+      (DateTime.utc(end.year, end.month, end.day)
+                  .difference(DateTime.utc(start.year, start.month, start.day))
+                  .inDays +
+              1) ~/
+          7;
 
   List<DateTime> _buildDays() {
-    final m1Start =
-    DateTime(baseMonth.year, baseMonth.month, 1);
-    final mEnd =
-    DateTime(baseMonth.year, baseMonth.month + monthsCount, 0);
-    final gridStart =
-    m1Start.subtract(Duration(days: m1Start.weekday % 7));
-    final daysToSat = (6 - mEnd.weekday % 7) % 7;
-    final gridEnd = mEnd.add(Duration(days: daysToSat));
-    final days = <DateTime>[];
-    for (var d = gridStart;
-    !d.isAfter(gridEnd);
-    d = d.add(const Duration(days: 1))) {
-      days.add(d);
-    }
-    return days;
+    final count = rowCountFor(gridStart, gridEnd) * 7;
+    return [
+      for (var i = 0; i < count; i++)
+        DateTime(gridStart.year, gridStart.month, gridStart.day + i),
+    ];
   }
 
-  bool _isInRange(DateTime d) {
-    final m1 = DateTime(baseMonth.year, baseMonth.month, 1);
-    final mEnd =
-    DateTime(baseMonth.year, baseMonth.month + monthsCount, 0);
-    return !d.isBefore(m1) && !d.isAfter(mEnd);
-  }
-
-  Color _zoneColor(DateTime date, DateTime? recertStart) {
+  ScheduleZone _zoneOf(DateTime date) {
     final range = selectedRange;
-    if (range == null) return Colors.white;
-    final from = DateUtils.dateOnly(range.from);
-    final mid = DateUtils.dateOnly(range.mid);
-    final to = DateUtils.dateOnly(range.to);
-    if (date.isBefore(from) || date.isAfter(to)) return Colors.white;
-    if (recertStart != null && !date.isBefore(recertStart)) return _recertColor;
-    if (!date.isBefore(mid)) return _second30Color;
-    final openingMonday =
-        DateTime(from.year, from.month, from.day + 8 - from.weekday);
-    return date.isBefore(openingMonday) ? _episodeStartColor : _first30Color;
+    if (range == null) return ScheduleZone.outside;
+    return scheduleZoneOf(date, range.from, range.mid, range.to);
   }
 
   @override
@@ -774,10 +677,10 @@ class _MultiMonthGrid extends StatelessWidget {
     final days = _buildDays();
     final rows = days.length ~/ 7;
     final range = selectedRange;
-    final recertStart = range == null
+    final to = range == null ? null : DateUtils.dateOnly(range.to);
+    final recertStart = to == null
         ? null
-        : DateTime(
-            range.to.year, range.to.month, range.to.day - _recertWindowLeadDays);
+        : DateTime(to.year, to.month, to.day - (scheduleRecertWindowDays - 1));
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 7),
@@ -827,28 +730,23 @@ class _MultiMonthGrid extends StatelessWidget {
   }
 
   Widget _dayCell(DateTime date, DateTime today, DateTime? recertStart) {
-    final inRange = _isInRange(date);
+    final zone = _zoneOf(date);
+    final inEpisode = zone != ScheduleZone.outside;
     final dayEvents =
-        (inRange ? events[_dateKey(date)] : null) ?? const <CalEvent>[];
-    final isWeekend = date.weekday == DateTime.saturday ||
-        date.weekday == DateTime.sunday;
-    final zoneColor = _zoneColor(date, recertStart);
-    final range = selectedRange;
+        (inEpisode ? events[_dateKey(date)] : null) ?? const <CalEvent>[];
     return _DayCell(
       date: date,
-      isMuted: !inRange ||
-          (range != null && date.isBefore(DateUtils.dateOnly(range.from))),
+      isMuted: !inEpisode,
       isToday: DateUtils.isSameDay(date, today),
       isSelected: DateUtils.isSameDay(date, selected),
       milestones: [
         ...dayEvents.where((event) => event.isMilestone),
-        if (date == recertStart && zoneColor == _recertColor)
+        if (recertStart != null && DateUtils.isSameDay(date, recertStart))
           const CalEvent('Recert Window Starts', _calendarBlue, isMilestone: true),
       ],
-      visits: isWeekend
-          ? const []
-          : dayEvents.where((event) => !event.isMilestone).toList(),
-      zoneColor: inRange ? zoneColor : Colors.white,
+      // Every visit of the day, weekends too (the design has a Saturday visit).
+      visits: dayEvents.where((event) => !event.isMilestone).toList(),
+      zoneColor: scheduleZoneColors[zone]!,
       onTap: () => onDateTap(date),
     );
   }

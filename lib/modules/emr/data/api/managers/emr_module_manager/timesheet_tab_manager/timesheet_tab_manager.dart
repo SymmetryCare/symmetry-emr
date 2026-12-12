@@ -35,6 +35,7 @@ Future<ClinicianMonthlyCalendarData?> getClinicianMonthlyCalendar(
             visitCount:     day['visitCount'] ?? 0,
             earnedAmount:   (day['earnedAmount'] ?? 0).toDouble(),
             expectedAmount: (day['expectedAmount'] ?? 0).toDouble(),
+            completedCount: (day['completedCount'] as num?)?.toInt() ?? 0,
           ),
         );
       }
@@ -570,6 +571,8 @@ Future<PendingVisitsPopupData?> getPendingVisitsPopup(
               ? (item['visit_charge'] as num).toDouble()
               : null,
           completionPercentage: (item['completionPercentage'] as num?)?.toInt(),
+          status:               item['status'] as String?,
+          paid:                 item['paid'] == true,
         ));
       }
 
@@ -618,6 +621,8 @@ Future<List<CompletedVisitsPopupData>> getCompletedVisitsPopup(
                 ? (item['visit_charge'] as num).toDouble()
                 : null,
             completionPercentage: item['completionPercentage'],
+            status:               item['status'] as String?,
+            paid:                 item['paid'] == true,
           ),
         );
       }

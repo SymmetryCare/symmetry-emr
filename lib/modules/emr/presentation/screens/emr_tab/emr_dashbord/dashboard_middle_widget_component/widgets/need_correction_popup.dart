@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -619,19 +620,31 @@ class _CorrectionRow extends StatelessWidget {
                 dimension: 16,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : InkWell(
-                splashColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                onTap: onTap,
-                child: Text(
-                  item.formType.isEmpty ? '—' : item.formType,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 2,
-                  style: _label(9 * scale,
-                      weight: FontWeight.w600, color: ColorManager.blueprime),
-                ),
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: InkWell(
+                      splashColor: Colors.transparent,
+                      highlightColor: Colors.transparent,
+                      hoverColor: Colors.transparent,
+                      onTap: onTap,
+                      child: Text(
+                        item.formType.isEmpty ? '—' : item.formType,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
+                        style: _label(9 * scale,
+                            weight: FontWeight.w600, color: ColorManager.blueprime),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 6 * scale),
+                  CorrectionsAiIcon(
+                    patientFormId: item.patientFormId,
+                    size: 15 * scale,
+                  ),
+                ],
               ),
 
         _text(usDateFromString(item.formDate)),

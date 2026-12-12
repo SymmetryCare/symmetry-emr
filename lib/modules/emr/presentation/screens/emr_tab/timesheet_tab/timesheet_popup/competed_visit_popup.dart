@@ -2,11 +2,11 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:flutter/material.dart';
 
-import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/timesheet_tab_manager/timesheet_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/timesheet_tab_data/timesheet_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_tab/timesheet_popup/timesheet_visit_parts.dart';
 
 class CompletedVisitsPopup extends StatelessWidget {
   final String date;
@@ -16,7 +16,7 @@ class CompletedVisitsPopup extends StatelessWidget {
   Widget build(BuildContext context) {
     return DialogueTemplateNoButtonsColoum(
       width: 450,
-      height: 350,
+      height: 460,
       title: 'Completed Visits',
       body: [CompletedVisitsList(date: date)],
     );
@@ -33,7 +33,20 @@ class CompletedVisitsList extends StatefulWidget {
   final Future<List<CompletedVisitsPopupData>> Function(
       BuildContext context, String date)? loader;
 
-  const CompletedVisitsList({super.key, required this.date, this.loader});
+  /// Told how many visits loaded, so the tab count matches the rows.
+  final ValueChanged<int>? onLoaded;
+
+  /// Called with a row's visit id when the row is tapped (opens Visit
+  /// Details). Null = rows are not tappable.
+  final ValueChanged<int>? onOpenVisit;
+
+  const CompletedVisitsList({
+    super.key,
+    required this.date,
+    this.loader,
+    this.onLoaded,
+    this.onOpenVisit,
+  });
 
   @override
   State<CompletedVisitsList> createState() => _CompletedVisitsListState();
@@ -58,6 +71,7 @@ class _CompletedVisitsListState extends State<CompletedVisitsList>
         await (widget.loader ?? getCompletedVisitsPopup)(context, widget.date);
     if (!mounted) return;
     setState(() => _visits = data);
+    widget.onLoaded?.call(data.length);
   }
 
   @override
@@ -79,19 +93,14 @@ class _CompletedVisitsListState extends State<CompletedVisitsList>
             ),
           );
         }
-        return SizedBox(
-          height: 260,
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-            child: ListView.builder(
-              itemCount: visits.length,
-              itemBuilder: (_, i) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppPadding.p10),
-                child: _CompletedVisitRow(
-                  visitNumber: i + 1,
-                  data: visits[i],
-                ),
-              ),
+        return TimesheetVisitListView(
+          itemCount: visits.length,
+          itemBuilder: (_, i) => TimesheetVisitTapTarget(
+            visitId: visits[i].visitId,
+            onOpenVisit: widget.onOpenVisit,
+            child: _CompletedVisitRow(
+              visitNumber: i + 1,
+              data: visits[i],
             ),
           ),
         );
@@ -113,13 +122,6 @@ class _CompletedVisitRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = data.patientName.trim().split(' ').length >= 2
-        ? '${data.patientName.trim().split(' ').first[0]}${data.patientName.trim().split(' ').last[0]}'
-        .toUpperCase()
-        : data.patientName.trim().isNotEmpty
-        ? data.patientName.trim()[0].toUpperCase()
-        : '?';
-
     return Container(
       decoration: BoxDecoration(
         border: Border(
@@ -130,24 +132,7 @@ class _CompletedVisitRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
 
-          // ── Colored left border indicator ─────────────────────────────────
-          Container(
-            width: 18,
-            height: 80,
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            decoration: BoxDecoration(
-              color: ColorManager.incidentskin,
-              borderRadius: BorderRadius.circular(2),
-            ),
-            alignment: Alignment.center,
-            child: RotatedBox(
-              quarterTurns: 3,
-              child: SizedBox(
-                width: 76,
-                child: _VisitTypeLabel(text: data.visitTypeName),
-              ),
-            ),
-          ),
+          TimesheetVisitTypeStrip(typeOfVisit: data.visitTypeName),
           const SizedBox(width: 10),
 
           // ── Avatar ────────────────────────────────────────────────────────
@@ -179,11 +164,18 @@ class _CompletedVisitRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${data.visitTypeName} Visit',
+                  data.visitTypeName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11,
-                    color: Colors.grey.shade500,
+                    color: Colors.grey.shade600,
                   ),
+                ),
+                const SizedBox(height: 4),
+                TimesheetStatusChips(
+                  status: data.status ?? 'Completed',
+                  paid: data.paid,
                 ),
               ],
             ),
@@ -212,8 +204,8 @@ class _CompletedVisitRow extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.calendar_today,
-                        size: 11, color: Colors.blue.shade400),
+                    // Was: Icon(Icons.calendar_today, size: 11, blue.shade400).
+                    const TimesheetDateIcon(),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
@@ -249,51 +241,6 @@ class _CompletedVisitRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-// ── Auto-fit visit type label: full text if it fits in 1 line, else initials ──
-
-class _VisitTypeLabel extends StatelessWidget {
-  final String text;
-
-  const _VisitTypeLabel({required this.text});
-
-  String get _initials {
-    final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    if (words.isEmpty) return '';
-    return words.map((w) => w[0].toUpperCase()).join();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const style = TextStyle(
-      fontSize: 9,
-      fontWeight: FontWeight.w800,
-      color: Colors.white,
-      letterSpacing: 0.5,
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          maxLines: 1,
-          textDirection: TextDirection.ltr,
-        )..layout(maxWidth: constraints.maxWidth);
-
-        final fits = !painter.didExceedMaxLines;
-
-        return Text(
-          fits ? text : _initials,
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: style,
-        );
-      },
     );
   }
 }

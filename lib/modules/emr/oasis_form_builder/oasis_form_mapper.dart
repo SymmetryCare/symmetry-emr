@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_top_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -33,6 +34,9 @@ class OasisFormMapper extends StatefulWidget {
   int visitId;
   final String appBarString;
   String formStatus;
+  /// Why the document opens view-only (not the signed-in clinician's, or no
+  /// longer Pending); null when it can be edited.
+  final String? viewOnlyReason;
 
    OasisFormMapper({
     super.key,
@@ -41,6 +45,7 @@ class OasisFormMapper extends StatefulWidget {
     required this.patient,
     this.userRole = "",
      this.formStatus = "",
+     this.viewOnlyReason,
      required this.appBarString,
      this.lastFormFillByAssist = "Clinitian",
       this.visitId = 0,
@@ -147,7 +152,9 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
     ScreenUtil.init(context);
     final width = MediaQuery.of(context).size.width;
     final loadError = _loadError;
-    return Scaffold(
+    return FormReadOnly(
+      reason: widget.viewOnlyReason,
+      child: Scaffold(
       key: _scaffoldKey,
       drawer: Container(
         padding: const EdgeInsets.all(15),
@@ -352,6 +359,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
               ),
             ),
       ),
+    ),
     );
   }
 

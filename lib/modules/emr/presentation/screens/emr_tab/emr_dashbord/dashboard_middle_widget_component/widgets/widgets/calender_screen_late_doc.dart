@@ -272,7 +272,9 @@ class _LateCalendarState extends State<_LateCalendar>
     final current = day.month == month.month;
     final isSelected = day == selected;
     final isToday = day == today;
-    final hovered = widget.pending && _hoveredDay == day && count > 0;
+    // Hovering a day with visits flips it to the purple per-type breakdown,
+    // in both Today's and Late Documentation.
+    final hovered = _hoveredDay == day && count > 0;
     final kind = widget.pending ? 'pending' : 'late';
     return Semantics(
       label: _dateFormat.format(day),
@@ -280,7 +282,7 @@ class _LateCalendarState extends State<_LateCalendar>
       child: InkWell(
         key: ValueKey('$kind-day-${ClinicTime.ymd(day)}'),
         onTap: () => _select(day),
-        onHover: widget.pending && count > 0
+        onHover: count > 0
             ? (value) => setState(() {
                   if (value || _hoveredDay == day) {
                     _hoveredDay = value ? day : null;
@@ -305,7 +307,7 @@ class _LateCalendarState extends State<_LateCalendar>
                     width: .6),
           ),
           child: hovered
-              ? _pendingDayBreakdown(rows)
+              ? _dayBreakdown(rows)
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -364,7 +366,10 @@ class _LateCalendarState extends State<_LateCalendar>
     );
   }
 
-  Widget _pendingDayBreakdown(List<_LateRow> rows) {
+  /// The hovered day's visits counted by type (SOC / Recert / PRN, the rest
+  /// as Pending or Late visits). Types come from the per-day visits API,
+  /// else the visit's own type from the dashboard summary.
+  Widget _dayBreakdown(List<_LateRow> rows) {
     return FutureBuilder<Map<int, PendingVisitItemData>>(
       future: widget.details(rows.first.visit),
       builder: (_, snapshot) {
@@ -380,11 +385,11 @@ class _LateCalendarState extends State<_LateCalendar>
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final (badge, label) in const [
+              for (final (badge, label) in [
                 ('SOC', 'SOC Visits'),
                 ('RECERT', 'Recert Visits'),
                 ('PRN', 'PRN Visits'),
-                ('', 'Pending Visits'),
+                ('', widget.pending ? 'Pending Visits' : 'Late Visits'),
               ])
                 if (counts.containsKey(badge))
                   Text('${counts[badge]} $label',

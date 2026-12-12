@@ -1,3 +1,5 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/not_attempted_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -185,6 +187,24 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             final outerContext = context;
                             final formProvider = Provider.of<FormBuilderProvider>(
                                 outerContext, listen: false);
+                            // Submit needs every question of the section answered
+                            // (the Not Attempted Questions list); Save does not.
+                            // Other sections are checked by the server: each must
+                            // have been saved.
+                            final notAttempted = formProvider.notAttempted;
+                            if (!_isLocalForm &&
+                                widget.lastFormFillByAssist != "assistant" &&
+                                notAttempted.isNotEmpty) {
+                              await showDialog(
+                                context: outerContext,
+                                builder: (_) => AddErrorPopup(
+                                  message: notAttemptedMessage(
+                                    notAttempted.map(formProvider.titleOf).toList(),
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
                             await showDialog(
                               context: outerContext,
                               builder: (context) =>
@@ -387,10 +407,13 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                                 }
                                               } else {
                                                 // ── Error response ──
+                                                // The server says why (e.g. a section not saved yet).
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => const AddErrorPopup(
-                                                    message: 'Something went wrong!',
+                                                  builder: (ctx) => AddErrorPopup(
+                                                    message: response.message.trim().isNotEmpty
+                                                        ? response.message
+                                                        : 'Something went wrong!',
                                                   ),
                                                 );
                                               }
@@ -970,7 +993,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
 
                     ],
                   ),
-                ):Padding(
+                ): FormReadOnly.of(context) ? const FormViewOnlyBanner() : Padding(
                     padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 10.w),
                     child: Row(
                        mainAxisAlignment: MainAxisAlignment.end,
@@ -1179,7 +1202,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                       children: [
                         Expanded(
                           child: ListView(
-                            children: [
+                            children: lockedForView(context, [
                               ...wideWidgets,
                         Responsive(
                           tablet: Column(
@@ -1211,7 +1234,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             ],
                           ),
                         ),
-                              widget.userRole == "DME" || widget.userRole == "Clinical Manager" ?
+                              widget.userRole == "DME" || widget.userRole == "Clinical Manager" || FormReadOnly.of(context) ?
                               const Offstage() :
                               Container(
                           height: 200,
@@ -1284,7 +1307,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             ],
                           ),
                         )
-                            ],
+                            ]),
                           ),
                         ),
                         if (_selectedQuestionId != null)

@@ -19,6 +19,13 @@ Future<AiSummaryData> getFormAiSummary(BuildContext context, int patientFormId, 
   return _parse(r.data);
 }
 
+/// The corrections a reviewer asked for on a form, and whether it is a
+/// quick fix (Need Correction). Throws when the call fails.
+Future<AiSummaryData> getCorrectionsAiSummary(BuildContext context, int patientFormId, {bool refresh = false}) async {
+  final r = await Api(context).get(path: '/ai-summary/corrections/$patientFormId${refresh ? '?refresh=true' : ''}');
+  return _parse(r.data);
+}
+
 /// A document of the patient chart (Patient Data). Throws when the call fails.
 Future<AiSummaryData> getDocumentAiSummary(
   BuildContext context, {

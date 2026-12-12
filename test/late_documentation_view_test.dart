@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/doc_filter_panel.dart';
@@ -237,6 +238,54 @@ void main() {
     expect(openedForms, [18]);
     expect(find.text('Note :'), findsNothing);
     expect(find.text('No Note here'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('hovering a late day shows its visits by type, like Today\'s',
+      (tester) async {
+    tester.view.physicalSize = const Size(1100, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 880,
+          height: 560,
+          child: LateDocumentationView(
+            visits: [
+              visit(21, 'Soc Case', '2026-11-05', 'Start of Care'),
+              visit(22, 'Nurse Case', '2026-11-05', 'Skilled Nursing'),
+              visit(23, 'Other Nurse', '2026-11-05', 'Skilled Nursing'),
+            ],
+            patients: const [],
+            loadPendingVisits: (day) async =>
+                PendingVisitsPopupData(date: day, visits: []),
+            dueLabel: (_) => null,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Late Visits 3').hitTestable(), findsOneWidget);
+    expect(find.text('1 SOC Visits'), findsNothing);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester
+        .getCenter(find.byKey(const ValueKey('late-day-2026-11-05'))));
+    await tester.pumpAndSettle();
+    expect(find.text('1 SOC Visits'), findsOneWidget);
+    expect(find.text('2 Late Visits'), findsOneWidget);
+    expect(find.text('Late Visits 3'), findsNothing);
+
+    // Leaving the day flips it back to the count.
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(find.text('1 SOC Visits'), findsNothing);
+    expect(find.text('Late Visits 3').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
