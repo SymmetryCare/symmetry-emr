@@ -32,6 +32,17 @@ void main() {
     expect(auths.old.every((a) => !a.isActive), isTrue);
   });
 
+  test('active authorizations come oldest first', () {
+    final auths = ChartAuthorizations.fromApi({
+      'active_all': [
+        row(4, '2026-11-26', '2027-01-24'),
+        row(3, '2026-11-26', '2027-01-24'),
+        row(2, '2026-11-20', '2027-01-24'),
+      ],
+    }, today);
+    expect(auths.active.map((a) => a.number), [2, 3, 4]);
+  });
+
   test('reads dates, counts, added by and last updated', () {
     final a = ChartAuthorization.fromJson(row(4, '2026-11-15', '2027-01-13'))!;
     expect(a.effectiveLabel, 'Effective: 11/15/2026 - 01/13/2027');

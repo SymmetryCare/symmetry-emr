@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/app/router/emr_routes.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
@@ -103,8 +104,11 @@ class _EmrFormTopMenuState extends State<EmrFormTopMenu> {
         _ => '',
       };
 
-  static Future<void> _leaveTo(BuildContext context, EmrPage to) async {
-    final bool leave = await showDialog<bool>(
+  /// Asks "Leave this form?" first, unless the form is view only: nothing
+  /// can be changed there, so there is nothing to lose.
+  static Future<void> _leaveTo(BuildContext context, EmrPage to, {required bool viewOnly}) async {
+    final bool leave = viewOnly ||
+        (await showDialog<bool>(
           context: context,
           builder: (dialogContext) => ConfirmPopup(
             title: 'Leave this form?',
@@ -115,7 +119,7 @@ class _EmrFormTopMenuState extends State<EmrFormTopMenu> {
             onCancel: () => Navigator.of(dialogContext).pop(false),
           ),
         ) ??
-        false;
+            false);
     if (!leave || !context.mounted) return;
     // Close the form and anything pushed over it, down to the desktop's own
     // page (a router page; forms and popups are pushed without one).
@@ -126,6 +130,7 @@ class _EmrFormTopMenuState extends State<EmrFormTopMenu> {
   @override
   Widget build(BuildContext context) {
     final List<EmrPage> tabs = _tabs;
+    final bool viewOnly = FormReadOnly.of(context);
     return ValueListenableBuilder<EmrPage?>(
       valueListenable: EmrDesktopTabs.page,
       builder: (context, current, _) {
@@ -139,7 +144,7 @@ class _EmrFormTopMenuState extends State<EmrFormTopMenu> {
                   height: AppSize.s30,
                   width: AppSize.s100,
                   text: _label(tab),
-                  onPressed: () => _leaveTo(context, tab),
+                  onPressed: () => _leaveTo(context, tab, viewOnly: viewOnly),
                   isSelected: current == tab,
                 ),
               ),

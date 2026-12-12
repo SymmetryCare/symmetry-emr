@@ -380,6 +380,7 @@ class _ActiveAuthorization extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final active = [...auths.active]..sort(ChartAuthorization.chronological);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -412,12 +413,15 @@ class _ActiveAuthorization extends StatelessWidget {
             _ViewOldAuthButton(onTap: () => _showOld(context)),
           ],
         ] else
-          for (final (i, a) in auths.active.indexed) ...[
+          for (final (i, a) in active.indexed) ...[
             if (i > 0) const SizedBox(height: AppSize.s20),
             ChartAuthorizationCard(
               auth: a,
-              // One View Old Auth button, under the first card.
-              trailing: i == 0 ? _ViewOldAuthButton(onTap: () => _showOld(context)) : null,
+              // One View Old Auth button, at the bottom of the whole list
+              // (under the last card).
+              trailing: i == active.length - 1
+                  ? _ViewOldAuthButton(onTap: () => _showOld(context))
+                  : null,
             ),
           ],
       ],

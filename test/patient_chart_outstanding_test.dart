@@ -238,6 +238,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('several active auths: oldest first, View Old Auth under the last',
+      (tester) async {
+    final today = DateTime.now();
+    ChartAuthorization auth(int number, {int startedDaysAgo = 5}) => ChartAuthorization(
+          number: number,
+          addedAt: '12/3/2026, 10:59 PM',
+          addedBy: 'Mendoza, Ryan',
+          effectiveStart: today.subtract(Duration(days: startedDaysAgo)),
+          effectiveEnd: today.add(const Duration(days: 50)),
+          authorized: 4,
+          used: 0,
+          remaining: 4,
+          isActive: true,
+        );
+    await pump(
+      tester,
+      PatientChartScreen(
+        docs: const [],
+        // Newest first, as the screenshot showed them; #1 started earliest.
+        authorizations: ChartAuthorizations(
+          active: [auth(4), auth(3), auth(1, startedDaysAgo: 20), auth(2)],
+        ),
+      ),
+    );
+    double y(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(y('Authorization #1'), lessThan(y('Authorization #2')));
+    expect(y('Authorization #2'), lessThan(y('Authorization #3')));
+    expect(y('Authorization #3'), lessThan(y('Authorization #4')));
+    expect(find.text('View Old Auth'), findsOneWidget);
+    expect(y('View Old Auth'), greaterThan(y('Authorization #4')));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('empty state', (tester) async {
     await pump(tester, const PatientChartScreen(docs: [], authorizations: ChartAuthorizations.empty));
     expect(find.text('No outstanding documentation'), findsOneWidget);

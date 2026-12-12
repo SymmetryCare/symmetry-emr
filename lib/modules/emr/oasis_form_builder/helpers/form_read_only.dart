@@ -20,7 +20,8 @@ bool canEditForm({
     ownerEmployeeId == myEmployeeId &&
     editableFormStatuses.contains(status.trim().toUpperCase());
 
-/// Why a document opens view-only, shown above it; null when it can be edited.
+/// Why a document opens view-only (the "View Only" tooltip); null when it
+/// can be edited.
 String? viewOnlyReason({
   required String status,
   required int ownerEmployeeId,
@@ -30,9 +31,9 @@ String? viewOnlyReason({
   if (canEditForm(status: status, ownerEmployeeId: ownerEmployeeId, myEmployeeId: myEmployeeId)) return null;
   if (myEmployeeId <= 0 || ownerEmployeeId != myEmployeeId) {
     final who = ownerName.trim().isEmpty ? 'another clinician' : ownerName.trim();
-    return 'View only: this document was created by $who.';
+    return 'This document was created by $who.';
   }
-  return 'View only: this document is no longer Pending.';
+  return 'This document is no longer Pending.';
 }
 
 /// Tells the form screens below it that the open document is view-only.
@@ -58,34 +59,43 @@ List<Widget> lockedForView(BuildContext context, List<Widget> rows) {
   return [for (final row in rows) IgnorePointer(child: row)];
 }
 
-/// The bar above a view-only document, in place of Submit / Restart.
+/// Shown above a view-only document, in place of Submit / Restart: just
+/// "View Only" (hover for why). The form itself cannot be changed.
 class FormViewOnlyBanner extends StatelessWidget {
   const FormViewOnlyBanner({super.key});
+
+  static const label = 'View Only';
 
   @override
   Widget build(BuildContext context) {
     final reason = FormReadOnly.reasonOf(context);
     if (reason == null) return const SizedBox.shrink();
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF4E0),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFF2C46D)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.lock_outline, size: 18, color: Color(0xFF8A5A00)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              reason,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF8A5A00)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Tooltip(
+          message: reason,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF2F2F2),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFD0D0D0)),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_outline, size: 14, color: Color(0xFF6B6B6B)),
+                SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF6B6B6B)),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

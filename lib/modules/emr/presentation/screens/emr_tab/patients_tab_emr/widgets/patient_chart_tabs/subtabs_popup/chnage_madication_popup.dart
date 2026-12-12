@@ -225,7 +225,7 @@ class _ChnageMadicationPopupState extends State<ChnageMadicationPopup> {
                           const SizedBox(width: AppSize.s10),
                           SizedBox(
                             width: AppSize.s60,
-                            child: Text('End Date*', style: _labelStyle),
+                            child: Text('End Date', style: _labelStyle),
                           ),
                           const SizedBox(width: AppSize.s6),
                           SizedBox(

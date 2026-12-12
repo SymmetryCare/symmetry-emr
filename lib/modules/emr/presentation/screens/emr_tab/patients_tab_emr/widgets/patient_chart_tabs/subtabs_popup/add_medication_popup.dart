@@ -658,7 +658,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                               children: [
                                                 SizedBox(
                                                   width: AppSize.s60,
-                                                  child: Text('End Date*',
+                                                  child: Text('End Date',
                                                       style: MedicationTextConst.customTextStyle()),
                                                 ),
                                                 const SizedBox(width: AppSize.s6),

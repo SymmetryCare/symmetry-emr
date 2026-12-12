@@ -39,7 +39,13 @@ void main() {
     expect(medicationFormError(full, MedicationStatusType.new_), isNull);
     const blank = MedicationForm(name: '', startDate: '', endDate: '', dose: '', frequency: '', indication: '');
     expect(medicationFormError(blank, MedicationStatusType.existing),
-        'Enter Medication, Start Date, End Date, Dose, Frequency, Indication.');
+        'Enter Medication, Start Date, Dose, Frequency, Indication.');
+  });
+
+  test('end date is optional', () {
+    const f = MedicationForm(name: 'A', startDate: '12/01/2026', endDate: '', dose: '1', frequency: 'd', indication: 'x');
+    expect(medicationFormError(f, MedicationStatusType.new_), isNull);
+    expect(medicationBody(f, MedicationStatusType.new_, ptId: 1).containsKey('endDate'), isFalse);
   });
 
   test('end date before start date is refused', () {

@@ -15,9 +15,9 @@ void main() {
   test('the view-only reason names who created it, or that it is done', () {
     expect(viewOnlyReason(status: 'ASSIGNED_TO_CLINICIAN', ownerEmployeeId: 7, myEmployeeId: 7), isNull);
     expect(viewOnlyReason(status: 'ASSIGNED_TO_CLINICIAN', ownerEmployeeId: 8, myEmployeeId: 7, ownerName: 'Sofia Patel'),
-        'View only: this document was created by Sofia Patel.');
+        'This document was created by Sofia Patel.');
     expect(viewOnlyReason(status: 'QA_APPROVED', ownerEmployeeId: 7, myEmployeeId: 7),
-        'View only: this document is no longer Pending.');
+        'This document is no longer Pending.');
   });
 
   testWidgets('a view-only document cannot be tapped but still scrolls', (tester) async {
@@ -25,7 +25,7 @@ void main() {
     final controller = ScrollController();
     await tester.pumpWidget(MaterialApp(
       home: FormReadOnly(
-        reason: 'View only: this document is no longer Pending.',
+        reason: 'This document is no longer Pending.',
         child: Builder(
           builder: (context) => Column(children: [
             const FormViewOnlyBanner(),
@@ -42,7 +42,9 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('View only: this document is no longer Pending.'), findsOneWidget);
+    // The bar only says "View Only"; the reason is its tooltip.
+    expect(find.text('View Only'), findsOneWidget);
+    expect(find.text('This document is no longer Pending.'), findsNothing);
     await tester.tap(find.text('Row 0'), warnIfMissed: false);
     expect(taps, 0);
     await tester.drag(find.byType(ListView), const Offset(0, -300));

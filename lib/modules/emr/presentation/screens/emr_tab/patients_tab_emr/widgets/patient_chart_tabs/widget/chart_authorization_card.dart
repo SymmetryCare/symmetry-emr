@@ -37,6 +37,13 @@ class ChartAuthorization {
   String get addedLabel =>
       addedBy.trim().isEmpty ? 'Added $addedAt' : 'Added $addedAt By $addedBy';
 
+  /// Chronological: earliest effective start first; authorizations with the
+  /// same start in the order they were added (by number).
+  static int chronological(ChartAuthorization a, ChartAuthorization b) {
+    final byStart = a.effectiveStart.compareTo(b.effectiveStart);
+    return byStart != 0 ? byStart : a.number.compareTo(b.number);
+  }
+
   /// In effect on [today] and with visits left: not expired, not used up,
   /// and already started.
   bool isCurrentOn(DateTime today) {
@@ -108,7 +115,8 @@ class ChartAuthorizations {
                 if (ChartAuthorization.fromJson(Map<String, dynamic>.from(r), isActive: isActive) case final a?) a,
         ];
     final inEffect = rows(data['active_all'] ?? [if (data['active'] != null) data['active']], isActive: true);
-    final active = inEffect.where((a) => a.isCurrentOn(today)).toList();
+    final active = inEffect.where((a) => a.isCurrentOn(today)).toList()
+      ..sort(ChartAuthorization.chronological);
     final old = [
       for (final a in inEffect)
         if (!a.isCurrentOn(today)) a.asOld(),

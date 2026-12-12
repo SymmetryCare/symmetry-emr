@@ -132,6 +132,16 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
     });
   }
 
+  /// Save in a section opens the next one in the side drawer (the last
+  /// section stays where it is).
+  void _goToNextSection() {
+    if (!mounted) return;
+    final provider = context.read<SideDrawerProvider>();
+    final index = sideDrawerItems.indexOf(provider.activeSideDrawerItem);
+    if (index < 0 || index + 1 >= sideDrawerItems.length) return;
+    provider.updateSideBarItem(sideDrawerItems[index + 1]);
+  }
+
   void _finishWithError(String message) {
     final hasPreviousForm = sideDrawerItems.isNotEmpty;
     setState(() {
@@ -418,6 +428,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
             formStatus: widget.formStatus,
             lastFormFillByAssist: widget.lastFormFillByAssist,
             visitId: widget.visitId,
+            onGoToNextSection: _goToNextSection,
             onFormChange: (nextFormId){
               _reloadFormMapper(nextFormId);
               widget.lastFormFillByAssist = "Clinician";

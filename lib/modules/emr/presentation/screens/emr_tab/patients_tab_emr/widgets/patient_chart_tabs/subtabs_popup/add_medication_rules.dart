@@ -51,6 +51,9 @@ String usFromIsoDate(String iso) {
 
 /// The problem with the form, or null when it can be saved. A new medication
 /// needs every starred field; a change keeps the dates it has when left blank.
+/// End Date is optional (long-term medications have none).
+/// TODO: require End Date when the medication is an antibiotic, once the form
+/// can tell (no antibiotic flag or drug class yet).
 String? medicationFormError(MedicationForm f, MedicationStatusType status, {int? changingId}) {
   if (status == MedicationStatusType.changed && changingId == null) {
     return 'Tick the one current medication you are changing.';
@@ -58,7 +61,6 @@ String? medicationFormError(MedicationForm f, MedicationStatusType status, {int?
   final missing = <String>[
     if (f.name.trim().isEmpty) 'Medication',
     if (status != MedicationStatusType.changed && f.startDate.trim().isEmpty) 'Start Date',
-    if (status != MedicationStatusType.changed && f.endDate.trim().isEmpty) 'End Date',
     if (f.dose.trim().isEmpty) 'Dose',
     if (f.frequency.trim().isEmpty) 'Frequency',
     if (f.indication.trim().isEmpty) 'Indication',

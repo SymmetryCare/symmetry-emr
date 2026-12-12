@@ -1,23 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:symmetry_emr/app/router/emr_routes.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_top_menu.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 
 /// A router-style page (the desktop) with a form pushed over it without a
 /// page, as the EMR pushes OASIS forms.
-Widget _app() => MaterialApp(
+Widget _app({String? viewOnlyReason}) => MaterialApp(
       home: Navigator(
-        pages: const <Page<void>>[
-          MaterialPage<void>(child: _Desktop()),
+        pages: <Page<void>>[
+          MaterialPage<void>(child: _Desktop(viewOnlyReason: viewOnlyReason)),
         ],
         onDidRemovePage: (_) {},
       ),
     );
 
 class _Desktop extends StatelessWidget {
-  const _Desktop();
+  const _Desktop({this.viewOnlyReason});
+
+  final String? viewOnlyReason;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -27,12 +30,15 @@ class _Desktop extends StatelessWidget {
             TextButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => const Scaffold(
-                    body: Column(
-                      children: <Widget>[
-                        SizedBox(height: 40, child: EmrFormTopMenu()),
-                        Text('form'),
-                      ],
+                  builder: (_) => FormReadOnly(
+                    reason: viewOnlyReason,
+                    child: const Scaffold(
+                      body: Column(
+                        children: <Widget>[
+                          SizedBox(height: 40, child: EmrFormTopMenu()),
+                          Text('form'),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -102,6 +108,22 @@ void main() {
     expect(find.text('form'), findsNothing);
     expect(find.text('desktop'), findsOneWidget);
     expect(picked, <EmrPage>[EmrPage.timesheet]);
+  });
+
+  testWidgets('a view-only form leaves at once, without asking',
+      (tester) async {
+    EmrDesktopTabs.register(owner, picked.add);
+    EmrDesktopTabs.show(const EmrLocation(EmrPage.dashboard));
+    await tester.pumpWidget(_app(viewOnlyReason: 'This document is no longer Pending.'));
+    await tester.tap(find.text('open form'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(CustomTitleButtonemr, 'Calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave this form?'), findsNothing);
+    expect(find.text('form'), findsNothing);
+    expect(find.text('desktop'), findsOneWidget);
+    expect(picked, <EmrPage>[EmrPage.calendar]);
   });
 
   testWidgets('browser Back / Forward under an open form closes the form',

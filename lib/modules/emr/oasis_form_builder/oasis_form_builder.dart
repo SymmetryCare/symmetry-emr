@@ -47,6 +47,9 @@ class OasisFormBuilder extends StatefulWidget {
   final ValueChanged<int>? onOrderAdded;
   final ValueChanged<int>? onFormChange;
 
+  /// Called after a successful Save: the form opens its next section.
+  final VoidCallback? onGoToNextSection;
+
   OasisFormBuilder({
     super.key,
     required this.subFormId,
@@ -59,6 +62,7 @@ class OasisFormBuilder extends StatefulWidget {
     this.formStatus = "",
     this.onOrderAdded,
     this.onFormChange,
+    this.onGoToNextSection,
     this.lastFormFillByAssist = "Clinitian",
   });
 
@@ -425,8 +429,10 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             );
   }
 
-  /// Save (bottom button on every form but the Supervisory Note).
-  Future<void> _onSaveTap() async {
+  /// Save (bottom button on every form but the Supervisory Note). After a
+  /// successful save the form moves on to its next section, unless
+  /// [goToNext] is false (Save and Close).
+  Future<void> _onSaveTap({bool goToNext = true}) async {
                                   if (_isLocalForm) {
                                     LocalNotificationManager.showSuccessNotification(
                                         context, 'Saved!',
@@ -507,6 +513,11 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                       if (_pendingComments.isNotEmpty) {
                                         _reloadForm();
                                       }
+                                      // Then open the next section (the
+                                      // last one stays where it is).
+                                      if (goToNext) {
+                                        widget.onGoToNextSection?.call();
+                                      }
                                     } else {
                                       LocalNotificationManager
                                           .showErrorNotification(
@@ -522,7 +533,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   /// the server yet) has nothing to save, so it only closes.
   /// TODO(backend): save the supervisory note once it has a patient form id.
   Future<void> _onSaveAndCloseTap() async {
-    if (!_isLocalForm) await _onSaveTap();
+    if (!_isLocalForm) await _onSaveTap(goToNext: false);
     if (mounted) Navigator.pop(context);
   }
 
