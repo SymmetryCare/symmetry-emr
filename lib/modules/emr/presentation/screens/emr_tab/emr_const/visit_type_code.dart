@@ -30,14 +30,16 @@ String visitTypeCode(String? typeOfVisit) {
   return t.split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).map((w) => w[0]).join().toUpperCase();
 }
 
-/// The code on the Today's Visits strip, one of three as in the ProHealth
-/// design: SOC (start or resumption of care, a discipline's first
-/// evaluation), RECERT (recertification and reassessments / re-evaluations)
-/// and PRN (every other visit). The full visit type stays in the tooltip.
+/// The code on the Today's Visits strip: SOC (start or resumption of care, a
+/// discipline's first evaluation), RECERT (recertification and reassessments
+/// / re-evaluations), PRN only for a visit booked as PRN (they are rare), and
+/// REVISIT for every other (routine) visit. The full visit type stays in the
+/// tooltip.
 String todayVisitStripCode(String? typeOfVisit) => switch (visitTypeCode(typeOfVisit)) {
       'SOC' || 'ROC' || 'EVAL' => 'SOC',
       'RECERT' || 'REEVAL' => 'RECERT',
-      _ => 'PRN',
+      'PRN' => 'PRN',
+      _ => 'REVISIT',
     };
 
 /// Strip colours of a visit type code (pastel strip, dark text), as in the
@@ -47,6 +49,7 @@ String todayVisitStripCode(String? typeOfVisit) => switch (visitTypeCode(typeOfV
       'ROC' => (strip: const Color(0xFFDCD4F7), text: const Color(0xFF3F3391)),
       'RECERT' => (strip: const Color(0xFFFCE0C2), text: const Color(0xFF8A4B0F)),
       'PRN' => (strip: const Color(0xFFDAF2A8), text: const Color(0xFF3D5A0B)),
+      'REVISIT' => (strip: const Color(0xFFDDEBFB), text: const Color(0xFF1F4E87)),
       'EVAL' || 'REEVAL' => (strip: const Color(0xFFCFE4FA), text: const Color(0xFF16508C)),
       'SUP' => (strip: const Color(0xFFC9EEE7), text: const Color(0xFF145C50)),
       'DC' => (strip: const Color(0xFFE4E4E4), text: const Color(0xFF4A4A4A)),

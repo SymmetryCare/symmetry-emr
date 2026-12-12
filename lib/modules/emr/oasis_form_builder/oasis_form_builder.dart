@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/saved_comments.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/not_attempted_message.dart';
 import 'package:dio/dio.dart';
@@ -1349,7 +1350,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                     deletedImageUrls: formProvider
                                         .consumeDeletedImageUrlsQueue());
                                 if (!context.mounted) return;
-                                await FormBuilderManager().savePatientForm(
+                                // A comment is saved as soon as it is sent.
+                                final saved = await FormBuilderManager().savePatientForm(
                                   context,
                                   patientFormID: widget.patientFormID,
                                   formData: {
@@ -1360,6 +1362,28 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                     }
                                   },
                                 );
+                                if (!mounted) return;
+                                if (saved == true) {
+                                  final userName = await TokenManager.getUserName();
+                                  if (!mounted) return;
+                                  // Saved: the comments are now the form's own, so the
+                                  // panel shows them as saved (no "Unsaved" tag) and a
+                                  // later Save doesn't send them twice.
+                                  setState(() {
+                                    _preloadedCommentsByQuestion = savedCommentsByQuestion(
+                                        _preloadedCommentsByQuestion, _pendingComments);
+                                    _pendingComments = [];
+                                    _commentUsers = {
+                                      ..._commentUsers,
+                                      '$usrId': _commentUsers['$usrId'] ?? {'name': userName.isEmpty ? 'You' : userName},
+                                    };
+                                    _commentReloadToken++;
+                                  });
+                                } else if (context.mounted) {
+                                  LocalNotificationManager.showErrorNotification(
+                                      context, 'Comment not saved',
+                                      subtitle: 'Please check your connection and send it again.');
+                                }
                               },
                             ),
                           ),

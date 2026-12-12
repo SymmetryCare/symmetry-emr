@@ -19,7 +19,7 @@ void main() {
     }
     expect(timesheetVisitWord('OASIS RN Recert'), 'RECERT');
     expect(timesheetVisitWord('Speech Therapy Reassessment'), 'RECERT');
-    expect(timesheetVisitWord('Supervisory Notes'), 'PRN');
+    expect(timesheetVisitWord('Supervisory Notes'), 'REVISIT');
   });
 
   testWidgets('the strip shows the word in the visit type colour',
@@ -29,7 +29,7 @@ void main() {
         body: TimesheetVisitTypeStrip(typeOfVisit: 'Skilled Nursing Visit Note'),
       ),
     ));
-    expect(find.text('PRN'), findsOneWidget);
+    expect(find.text('REVISIT'), findsOneWidget);
     expect(find.text('SNVN'), findsNothing);
     expect(tester.takeException(), isNull);
   });

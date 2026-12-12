@@ -233,9 +233,11 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
         context: context,
         searchFilter: 'all',
       );
-      EmrDataCache.put(_kVisitsKey, result.visits);
+      // A completed visit is done: it is not on Today's Visits (it can't be started again).
+      final open = result.visits.where((v) => !v.isVisitCompleted).toList();
+      EmrDataCache.put(_kVisitsKey, open);
       _safeSetState(() {
-        _allVisits = result.visits;
+        _allVisits = open;
         _errorMessage = null;
       });
       return true;

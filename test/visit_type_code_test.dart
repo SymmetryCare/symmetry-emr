@@ -22,7 +22,7 @@ void main() {
     }
   });
 
-  group("todayVisitStripCode: only SOC, RECERT or PRN on Today's Visits", () {
+  group("todayVisitStripCode: SOC, RECERT, PRN (booked as PRN) or REVISIT on Today's Visits", () {
     for (final (name, code) in [
       ('OASIS RN Start Of Care', 'SOC'),
       ('Resumption of Care', 'SOC'),
@@ -30,11 +30,11 @@ void main() {
       ('OASIS RN Recert', 'RECERT'),
       ('Speech Therapy Reassessment', 'RECERT'),
       ('PRN Visit', 'PRN'),
-      ('Skilled Nursing Visit Note', 'PRN'),
-      ('Supervisory Notes', 'PRN'),
-      ('Discharge (Non-Visit)', 'PRN'),
-      ('Home Safety Check', 'PRN'),
-      ('', 'PRN'),
+      ('Skilled Nursing Visit Note', 'REVISIT'),
+      ('Supervisory Notes', 'REVISIT'),
+      ('Discharge (Non-Visit)', 'REVISIT'),
+      ('Home Safety Check', 'REVISIT'),
+      ('', 'REVISIT'),
     ]) {
       test('"$name" -> $code', () => expect(todayVisitStripCode(name), code));
     }
