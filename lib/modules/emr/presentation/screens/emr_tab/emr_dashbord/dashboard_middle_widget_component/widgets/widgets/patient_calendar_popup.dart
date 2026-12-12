@@ -308,6 +308,8 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                             ? (v, start) => _reschedule(v, start, dragged: true)
                             : null,
                         canMove: canMoveVisit,
+                        // Every visit its own card, even at the same time.
+                        sideBySide: true,
                         showRefresh: false,
                       ),
               ),

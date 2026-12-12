@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:calendar_view/calendar_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -122,6 +124,11 @@ class EmrVisitCalendar extends StatefulWidget {
   final void Function(ClinicianCalendarVisitData visit, DateTime start)? onMoveVisit;
   final bool Function(ClinicianCalendarVisitData visit)? canMove;
 
+  /// Visits at the same time side by side, each its own card (the patient
+  /// calendar: every one can be seen, clicked and dragged). False (the
+  /// Calendar tab): a time slot shows its first visit only.
+  final bool sideBySide;
+
   const EmrVisitCalendar({
     super.key,
     required this.visits,
@@ -137,6 +144,7 @@ class EmrVisitCalendar extends StatefulWidget {
     this.heightPerMinute = 1.6,
     this.onMoveVisit,
     this.canMove,
+    this.sideBySide = false,
   });
 
   @override
@@ -242,6 +250,10 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
 
   void _open(EmrCalVisit v) => widget.onOpenVisit(v.visitId);
 
+  EventArranger<EmrCalVisit> get _arranger => widget.sideBySide
+      ? const SideEventArranger<EmrCalVisit>()
+      : const MergeEventArranger<EmrCalVisit>();
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
@@ -311,7 +323,7 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
       scrollOffset: _anchor ?? _scrollOffset,
       timeLineWidth: width < 900 ? 56 : 72,
       timeLineBuilder: _timeLine,
-      eventArranger: const MergeEventArranger<EmrCalVisit>(),
+      eventArranger: _arranger,
       eventTileBuilder: _tile,
       weekDetectorBuilder: widget.onMoveVisit == null ? null : _dropColumn,
       showLiveTimeLineInAllDays: false,
@@ -337,7 +349,7 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
       scrollOffset: _anchor ?? _scrollOffset,
       timeLineWidth: width < 900 ? 56 : 72,
       timeLineBuilder: _timeLine,
-      eventArranger: const MergeEventArranger<EmrCalVisit>(),
+      eventArranger: _arranger,
       eventTileBuilder: _tile,
       dayDetectorBuilder: widget.onMoveVisit == null ? null : _dropColumn,
       dateStringBuilder: (date, {secondaryDate}) => DateFormat('EEEE, MMM d, yyyy').format(date),
@@ -562,6 +574,64 @@ class _DropColumn extends StatefulWidget {
 class _DropColumnState extends State<_DropColumn> {
   int? _minute;
 
+  /// Auto-scroll while a visit is held near the top / bottom of the grid,
+  /// so hours off screen can be reached.
+  ScrollableState? _scrollable;
+  Timer? _scrollTimer;
+  double _scrollSpeed = 0;
+  Offset? _pointer;
+  EmrCalVisit? _held;
+
+  static const _edge = 56.0;
+  static const _maxSpeed = 18.0;
+
+  /// Pixels a frame to scroll for a pointer [dy] px down a viewport
+  /// [height] tall: negative (up) near the top, positive near the bottom.
+  static double scrollSpeedAt(double dy, double height) {
+    if (dy < _edge) return -(4 + (_edge - dy.clamp(0, _edge)) / _edge * _maxSpeed);
+    if (dy > height - _edge) {
+      return 4 + (dy.clamp(height - _edge, height) - (height - _edge)) / _edge * _maxSpeed;
+    }
+    return 0;
+  }
+
+  void _follow(Offset global, EmrCalVisit v) {
+    _pointer = global;
+    _held = v;
+    final box = _scrollable?.context.findRenderObject() as RenderBox?;
+    _scrollSpeed = box == null || !box.hasSize ? 0 : scrollSpeedAt(box.globalToLocal(global).dy, box.size.height);
+    if (_scrollSpeed == 0) {
+      _stopScroll();
+    } else {
+      _scrollTimer ??= Timer.periodic(const Duration(milliseconds: 16), (_) => _scrollTick());
+    }
+  }
+
+  void _scrollTick() {
+    final position = _scrollable?.position;
+    if (position == null || !mounted) return _stopScroll();
+    final to = (position.pixels + _scrollSpeed).clamp(position.minScrollExtent, position.maxScrollExtent).toDouble();
+    if (to == position.pixels) return;
+    position.jumpTo(to);
+    // The pointer holds still while the grid moves: the ghost follows.
+    final p = _pointer, v = _held;
+    if (p != null && v != null) {
+      final m = _minuteAt(p, v);
+      if (m != _minute) setState(() => _minute = m);
+    }
+  }
+
+  void _stopScroll() {
+    _scrollTimer?.cancel();
+    _scrollTimer = null;
+  }
+
+  @override
+  void dispose() {
+    _stopScroll();
+    super.dispose();
+  }
+
   int _minuteAt(Offset global, EmrCalVisit v) {
     final box = context.findRenderObject() as RenderBox?;
     final dy = box == null ? 0.0 : box.globalToLocal(global).dy;
@@ -572,13 +642,19 @@ class _DropColumnState extends State<_DropColumn> {
 
   @override
   Widget build(BuildContext context) {
+    _scrollable = Scrollable.maybeOf(context, axis: Axis.vertical);
     return DragTarget<EmrCalVisit>(
       onMove: (d) {
+        _follow(d.offset, d.data);
         final m = _minuteAt(d.offset, d.data);
         if (m != _minute) setState(() => _minute = m);
       },
-      onLeave: (_) => setState(() => _minute = null),
+      onLeave: (_) {
+        _stopScroll();
+        setState(() => _minute = null);
+      },
       onAcceptWithDetails: (d) {
+        _stopScroll();
         final m = _minuteAt(d.offset, d.data);
         setState(() => _minute = null);
         widget.onDrop(d.data, _at(m));

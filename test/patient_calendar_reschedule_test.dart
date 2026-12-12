@@ -39,7 +39,8 @@ void main() {
         isVisitMissed: false,
       );
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester,
+      {List<ClinicianCalendarVisitData> others = const []}) async {
     ignoreOverflow();
     tester.view.physicalSize = const Size(1500, 1000);
     tester.view.devicePixelRatio = 1;
@@ -53,7 +54,7 @@ void main() {
           dueLabel: 'Reassessment Due',
           loadVisits: (_, __, ___) async {
             loads++;
-            return [visit()];
+            return [visit(), ...others];
           },
           moveVisit: (_, v, start, end, reasonId) async {
             saved.add((start, end));
@@ -176,6 +177,81 @@ void main() {
     expect(saved, isEmpty);
     expect(movedCalls, 0);
     expect(card, findsOneWidget);
+  });
+
+  Future<void> openDay(WidgetTester tester,
+      {List<ClinicianCalendarVisitData> others = const []}) async {
+    await open(tester, others: others);
+    await tester.tap(find.text('20'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Day view: visits at the same time are all shown',
+      (tester) async {
+    await openDay(tester, others: [
+      ClinicianCalendarVisitData(
+        visitId: 8,
+        patientName: 'Jackie Ross',
+        discipline: 'PTA',
+        visitTypeName: 'Revisit',
+        visiteDateTimeFrom: ClinicTime.toWire(booked),
+        visitDateTimeTo:
+            ClinicTime.toWire(booked.add(const Duration(hours: 1))),
+        isVisitCompleted: false,
+        isVisitMissed: false,
+      ),
+    ]);
+    expect(find.text('Ryan Mendoza'), findsOneWidget);
+    expect(find.text('Jackie Ross'), findsOneWidget);
+    // Each its own card: the second one can be picked up too.
+    final gesture =
+        await tester.startGesture(tester.getCenter(find.text('Jackie Ross')));
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 172));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Move this visit?'), findsOneWidget);
+    expect(find.textContaining('Jackie Ross (PTA)'), findsOneWidget);
+  });
+
+  testWidgets('Day view: holding a visit at the bottom edge scrolls the grid',
+      (tester) async {
+    await openDay(tester);
+    final tile = find.text('Ryan Mendoza').first;
+    final grid = find
+        .ancestor(of: tile, matching: find.byType(Scrollable))
+        .evaluate()
+        .map((e) => (e as StatefulElement).state as ScrollableState)
+        .firstWhere((s) => s.axisDirection == AxisDirection.down);
+    final before = grid.position.pixels;
+    final box = grid.context.findRenderObject() as RenderBox;
+    final bottom = box.localToGlobal(Offset(box.size.width / 2, box.size.height - 8));
+
+    final gesture = await tester.startGesture(tester.getCenter(tile));
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await gesture.moveTo(bottom);
+    await tester.pump();
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(grid.position.pixels, greaterThan(before + 100));
+
+    // Moving off the edge stops it.
+    await gesture.moveTo(box.localToGlobal(box.size.center(Offset.zero)));
+    await tester.pump();
+    final stopped = grid.position.pixels;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(grid.position.pixels, stopped);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Move this visit?'), findsOneWidget);
   });
 
   testWidgets('a completed visit is not offered for a move', (tester) async {
