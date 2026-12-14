@@ -457,309 +457,314 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
 
   @override
   Widget build(BuildContext context) {
-    return DialogueTemplate(
-      width: AppSize.s660,
-      isScrollable: true,
-      footerPadding: const EdgeInsets.only(bottom: AppPadding.p18),
-      title: "Approve",
-      body: [
-        Text(
-          "Are you sure you want to approve the request?",
-          textAlign: TextAlign.center,
-          style: _kLabel,
+    const maxDetailsWidth = 522.0;
+    final actionTextStyle = BlueButtonTextConst.customTextStyle(context);
+    final fontSize = actionTextStyle.fontSize!;
+    final scaledFontSize = MediaQuery.textScalerOf(context).scale(fontSize);
+    final actionScale = (scaledFontSize / fontSize).clamp(1.0, double.infinity);
+    final actionHeight = 34.0 * actionScale;
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      child: Container(
+        width: 580,
+        height: 452,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: ColorManager.white,
+          borderRadius: BorderRadius.circular(8),
         ),
-        const SizedBox(height: 16),
-
-        // ── Start Time & End Time ────────────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0),
-          child: Row(
-            children: [
-
-              // ── Start Time ──────────────────────────────────────────────────
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Start Time',
-                    style: _kLabel,
-                  ),
-                  const SizedBox(height: 6),
-                  GestureDetector(
-                    onTap: _pickStartTime,
-                    child: Container(
-                      width: 270,
-                      height: 28,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.black45),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            _startTime != null
-                                ? _startTime!.format(context)
-                                : 'Select',
-                            style: _startTime != null ? _kValue : _kHint,
-                          ),
-                          const Icon(Icons.access_time,
-                              size: 18, color: Colors.black45),
-                        ],
-                      ),
-                    ),
-                  ),
-                  startTimeError != null
-                      ? Text(startTimeError!,
-                      style: CommonErrorMsg.customTextStyle(context))
-                      : const SizedBox(height: AppSize.s12),
-                ],
-              ),
-              const SizedBox(width: 20),
-
-              // ── End Time ────────────────────────────────────────────────────
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'End Time',
-                    style: _kLabel,
-                  ),
-                  const SizedBox(height: 6),
-                  GestureDetector(
-                    onTap: _pickEndTime,
-                    child: Container(
-                      width: 270,
-                      height: 28,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.black45),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            _endTime != null
-                                ? _endTime!.format(context)
-                                : 'Select',
-                            style: _endTime != null ? _kValue : _kHint,
-                          ),
-                          const Icon(Icons.access_time,
-                              size: 18, color: Colors.black45),
-                        ],
-                      ),
-                    ),
-                  ),
-                  endTimeError != null
-                      ? Text(endTimeError!,
-                      style: CommonErrorMsg.customTextStyle(context))
-                      : const SizedBox(height: AppSize.s12),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        // ── Patient Details label ────────────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              "Patient Details",
-              style: _kLabel,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-
-              // ── ROW 1: Avatar + info | Address ──────────────────────────────
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 270,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        EmrAvatar(
-                            url: widget.patientImage,
-                            name: widget.patientName,
-                            radius: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(widget.patientName, style: _kLabel),
-                              const SizedBox(height: 3),
-                              Text('MRN: ${widget.mrn}', style: _kDetail),
-                              const SizedBox(height: 3),
-                              Text(
-                                  '${_formatDate(widget.visitTimeframeFrom)} | ${widget.patientAge}y | ${widget.genderName}',
-                                  style: _kDetail),
-                              const SizedBox(height: 3),
-                              Text(widget.primaryDiagnosisName,
-                                  style: _kDetail.copyWith(
-                                      fontWeight: FontWeight.w300)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.location_on,
-                            color: ColorManager.blueprime, size: 16),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            widget.patientAddress.isNotEmpty
-                                ? widget.patientAddress
-                                : 'Address not available',
-                            style: _kDetail,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // ── ROW 2: Visit Date | Visit Type ──────────────────────────────
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          children: [
+            ColoredBox(
+              color: ColorManager.blueprime,
+              child: SizedBox(
+                height: 35,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Visit Date',
-                        style: _kLabel,
+                        "Approve",
+                        style: PopupBlueBarText.customTextStyle(context),
                       ),
-                      const SizedBox(height: 6),
-                      GestureDetector(
-                        onTap: () async {
-                          final picked = await CalendarDialogHelperFeturedate.show(
-                            context: context,
-                            selectedDate: _visitDate ?? DateTime.now(),
-                            firstDate: DateTime.now(),
-                          );
-                          if (picked != null) {
-                            setState(() => _visitDate = picked);
-                          }
-                        },
-                        child: Container(
-                          width: 270,
-                          height: 28,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.black45),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                _visitDate != null
-                                    ? '${_visitDate!.month.toString().padLeft(2, '0')}/'
-                                    '${_visitDate!.day.toString().padLeft(2, '0')}/'
-                                    '${_visitDate!.year}'
-                                    : 'Select',
-                                style: _visitDate != null ? _kValue : _kHint,
-                              ),
-                              const Icon(Icons.calendar_month_sharp,
-                                  size: 18, color: Colors.black45),
-                            ],
-                          ),
+                      IconButton(
+                        constraints: const BoxConstraints.tightFor(
+                          width: 48,
+                          height: 35,
                         ),
+                        padding: EdgeInsets.zero,
+                        splashColor: Colors.transparent,
+                        highlightColor: Colors.transparent,
+                        hoverColor: Colors.transparent,
+                        onPressed: () => Navigator.pop(context),
+                        icon: Icon(Icons.close, color: ColorManager.white),
                       ),
                     ],
                   ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 18),
-                      child: _infoColumn("Visit Type:", widget.visitType),
-                    ),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 18),
-
-              // ── ROW 3: Request Type | Visit Timeframe ───────────────────────
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 270,
-                    child: _infoColumn("Request Type:", widget.requestType),
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: _infoColumn(
-                      "Visit Time Frame:",
-                      _formatTimeframe(
-                          widget.visitTimeframeFrom, widget.visitTimeframeTo),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final detailsWidth =
+                      constraints.maxWidth.clamp(0.0, maxDetailsWidth);
+                  final horizontalInset =
+                      (constraints.maxWidth - detailsWidth) / 2 +
+                          detailsWidth * .112;
+                  return ScrollConfiguration(
+                    behavior: const ScrollBehavior().copyWith(scrollbars: false),
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalInset,
+                        26,
+                        horizontalInset,
+                        12,
+                      ),
+                      child: _buildDetails(context),
                     ),
-                  ),
-                ],
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 37),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 12,
+                  children: [
+                    CustomButtonTransparent(
+                      text: "Cancel",
+                      width: 100.0 * actionScale,
+                      height: actionHeight,
+                      verticalPadding: 2,
+                      style: actionTextStyle.copyWith(
+                        color: ColorManager.blueprime,
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                    CustomElevatedButton(
+                      width: 240.0 * actionScale,
+                      height: actionHeight,
+                      paddingHorizontal: AppSize.s12,
+                      paddingVertical: 2,
+                      onPressed: _approveForDifferentDay,
+                      isLoading: _isLoadingDifferentDay,
+                      child: Text(
+                        "Approve for a Different Day",
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: actionTextStyle,
+                      ),
+                    ),
+                    CustomElevatedButton(
+                      width: 100.0 * actionScale,
+                      height: actionHeight,
+                      paddingHorizontal: AppSize.s12,
+                      paddingVertical: 2,
+                      text: "Approve",
+                      style: actionTextStyle,
+                      onPressed: _approve,
+                      isLoading: _isLoadingApprove,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  TextStyle get _labelStyle => _kLabel.copyWith(fontSize: FontSize.s13);
+  TextStyle get _valueStyle => _kValue.copyWith(fontSize: FontSize.s13);
+  TextStyle get _hintStyle => _kHint.copyWith(fontSize: FontSize.s13);
+  TextStyle get _detailStyle => _kDetail.copyWith(fontSize: FontSize.s12);
+
+  Widget _buildDetails(BuildContext context) {
+    const rightLabelInset = EdgeInsetsDirectional.only(start: 8);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          "Are you sure you want to approve the request?",
+          textAlign: TextAlign.center,
+          style: _labelStyle,
+        ),
+        const SizedBox(height: 10),
+        _detailRow(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          left: _timeField(context, 'Start Time', _startTime, startTimeError,
+              _pickStartTime),
+          right: _timeField(
+              context, 'End Time', _endTime, endTimeError, _pickEndTime),
+        ),
+        const SizedBox(height: 7),
+        Text("Patient Details", style: _labelStyle),
+        const SizedBox(height: 9),
+        _detailRow(
+          left: Row(
+            children: [
+              EmrAvatar(
+                url: widget.patientImage,
+                name: widget.patientName,
+                radius: 16.5,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(widget.patientName, style: _labelStyle),
+                    const SizedBox(height: 3),
+                    Text('MRN: ${widget.mrn}', style: _detailStyle),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${_formatDate(widget.visitTimeframeFrom)} | ${widget.patientAge}y | ${widget.genderName}',
+                      style: _detailStyle,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      widget.primaryDiagnosisName,
+                      style: _detailStyle.copyWith(fontWeight: FontWeight.w300),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          right: Row(
+            children: [
+              Icon(Icons.location_on, color: ColorManager.blueprime, size: 16),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  widget.patientAddress.isNotEmpty
+                      ? widget.patientAddress
+                      : 'Address not available',
+                  style: _detailStyle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
         ),
-      ],
-
-      // ── Bottom buttons ────────────────────────────────────────────────────────
-      bottomButtons: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CustomButtonTransparent(
-            text: "Cancel",
-            onPressed: () => Navigator.pop(context),
-          ),
-          const SizedBox(width: AppSize.s15),
-          CustomElevatedButton(
-            width: 174,
-            paddingHorizontal: AppSize.s10,
-            paddingVertical: AppSize.s6,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                "Approve for a Different Day",
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                softWrap: false,
-                style: BlueButtonTextConst.customTextStyle(context),
+        const SizedBox(height: 11),
+        _detailRow(
+          left: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Visit Date', style: _labelStyle),
+              const SizedBox(height: 4),
+              _pickerField(
+                value: _visitDate != null
+                    ? '${_visitDate!.month.toString().padLeft(2, '0')}/'
+                        '${_visitDate!.day.toString().padLeft(2, '0')}/'
+                        '${_visitDate!.year}'
+                    : 'Select',
+                hasValue: _visitDate != null,
+                icon: Icons.calendar_month_sharp,
+                onTap: () async {
+                  final picked = await CalendarDialogHelperFeturedate.show(
+                    context: context,
+                    selectedDate: _visitDate ?? DateTime.now(),
+                    firstDate: DateTime.now(),
+                  );
+                  if (picked != null) {
+                    setState(() => _visitDate = picked);
+                  }
+                },
               ),
+            ],
+          ),
+          right: Padding(
+            padding: rightLabelInset,
+            child: _infoColumn("Visit Type:", widget.visitType),
+          ),
+        ),
+        const SizedBox(height: 20),
+        _detailRow(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          left: _infoColumn("Request Type:", widget.requestType),
+          right: Padding(
+            padding: rightLabelInset,
+            child: _infoColumn(
+              "Visit Time Frame:",
+              _formatTimeframe(widget.visitTimeframeFrom, widget.visitTimeframeTo),
             ),
-            onPressed: _approveForDifferentDay,
-            isLoading: _isLoadingDifferentDay,
           ),
-          const SizedBox(width: AppSize.s15),
-          CustomElevatedButton(
-            width: AppSize.s100,
-            text: "Approve",
-            onPressed: _approve,
-            isLoading: _isLoadingApprove,
-          ),
-        ],
+        ),
+      ],
+    );
+  }
+
+  Widget _detailRow({
+    required Widget left,
+    required Widget right,
+    CrossAxisAlignment crossAxisAlignment = CrossAxisAlignment.center,
+  }) {
+    return Row(
+      crossAxisAlignment: crossAxisAlignment,
+      children: [
+        Expanded(child: left),
+        const SizedBox(width: 22),
+        Expanded(child: right),
+      ],
+    );
+  }
+
+  Widget _timeField(BuildContext context, String label, TimeOfDay? time,
+      String? error, VoidCallback onTap) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: _labelStyle),
+        const SizedBox(height: 4),
+        _pickerField(
+          value: time?.format(context) ?? 'Select',
+          hasValue: time != null,
+          icon: Icons.access_time,
+          onTap: onTap,
+        ),
+        if (error != null)
+          Text(error, style: CommonErrorMsg.customTextStyle(context))
+        else
+          const SizedBox(height: 6),
+      ],
+    );
+  }
+
+  Widget _pickerField({
+    required String value,
+    required bool hasValue,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 26,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.black45),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Text(value, style: hasValue ? _valueStyle : _hintStyle),
+            ),
+            Icon(icon, size: 18, color: Colors.black45),
+          ],
+        ),
       ),
     );
   }
@@ -770,10 +775,10 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: _kLabel),
+          Text(label, style: _labelStyle),
           const SizedBox(height: 2),
           Text(value,
-              style: _kValue,
+              style: _valueStyle,
               maxLines: 2,
               overflow: TextOverflow.ellipsis),
         ],

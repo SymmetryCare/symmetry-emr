@@ -17,8 +17,9 @@ class AddReminderPopup extends StatefulWidget {
 }
 
 class _AddReminderPopupState extends State<AddReminderPopup> {
+  static const _latestEnd = TimeOfDay(hour: 23, minute: 59);
+
   TimeOfDay? _selectedTime;
-  TimeOfDay? _selectedEndTime;
   DateTime? _selectedDate;
   final TextEditingController _dateCtrl = TextEditingController();
   final TextEditingController _noteCtrl = TextEditingController();
@@ -29,7 +30,6 @@ class _AddReminderPopupState extends State<AddReminderPopup> {
   String? _titleError;
   String? _dateError;
   String? _startTimeError;
-  String? _endTimeError;
 
   // ── Pickers ───────────────────────────────────────────────────────────────
   Future<void> _pickTime() async {
@@ -47,29 +47,6 @@ class _AddReminderPopupState extends State<AddReminderPopup> {
       setState(() {
         _selectedTime = t;
         _startTimeError = null;
-        // End time follows the start: start + 1 hour (user can still change it).
-        _selectedEndTime = t.defaultEnd;
-        _endTimeError = null;
-      });
-    }
-  }
-
-  Future<void> _pickEndTime() async {
-    final t = await showTimePicker(
-      context: context,
-      initialTime:
-          _selectedEndTime ?? (_selectedTime ?? TimeOfDay.now()).defaultEnd,
-      builder: (_, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: ColorScheme.light(primary: ColorManager.blueprime),
-        ),
-        child: child!,
-      ),
-    );
-    if (t != null) {
-      setState(() {
-        _selectedEndTime = t;
-        _endTimeError = null;
       });
     }
   }
@@ -135,24 +112,11 @@ class _AddReminderPopupState extends State<AddReminderPopup> {
     if (_selectedTime == null) {
       _startTimeError = "Please select a start time";
       valid = false;
-    } else {
-      _startTimeError = null;
-    }
-
-    if (_selectedEndTime == null) {
-      _endTimeError = "Please select an end time";
+    } else if (_selectedTime == _latestEnd) {
+      _startTimeError = "Start time must be before 11:59 PM";
       valid = false;
     } else {
-      _endTimeError = null;
-    }
-
-    if (_selectedTime != null && _selectedEndTime != null) {
-      final startMinutes = _selectedTime!.hour * 60 + _selectedTime!.minute;
-      final endMinutes   = _selectedEndTime!.hour * 60 + _selectedEndTime!.minute;
-      if (endMinutes <= startMinutes) {
-        _endTimeError = "End time must be after start time";
-        valid = false;
-      }
+      _startTimeError = null;
     }
 
     setState(() {});
@@ -163,14 +127,18 @@ class _AddReminderPopupState extends State<AddReminderPopup> {
   Future<void> _onSetReminder() async {
     if (!_validate()) return;
 
+    final startTime = _selectedTime!;
+    final defaultEnd = startTime.defaultEnd;
+    final endTime = defaultEnd.isAfter(startTime) ? defaultEnd : _latestEnd;
+
     setState(() => _isLoading = true);
 
     final result = await addToDoReminder(
       context: context,
       title: _noteCtrl.text.trim(),
       date: _formatDateForApi(_selectedDate!),
-      startTime: _formatTimeForApi(_selectedTime!),
-      endTime: _formatTimeForApi(_selectedEndTime!),
+      startTime: _formatTimeForApi(startTime),
+      endTime: _formatTimeForApi(endTime),
       priority: _priority,
       isCompleted: false,
     );
@@ -228,7 +196,8 @@ class _AddReminderPopupState extends State<AddReminderPopup> {
       padding: const EdgeInsets.symmetric(horizontal: 210),
       child: DialogueTemplateNoButtons(
         width: AppSize.s700,
-        height: AppSize.s380,
+        height: AppSize.s350,
+        fitContent: true,
         title: "Add Reminder",
         body: [
           Column(
@@ -297,7 +266,7 @@ class _AddReminderPopupState extends State<AddReminderPopup> {
 
                 const SizedBox(width: 30),
 
-                // ── Right Column — Date, Start Time, End Time ─────
+                // ── Right Column — Date and Start Time ────────────
                 Expanded(
                   flex: 3,
                   child: Column(
@@ -379,51 +348,13 @@ class _AddReminderPopupState extends State<AddReminderPopup> {
                         ),
                       ),
                       _errorText(_startTimeError),
-                      const SizedBox(height: AppSize.s10),
-                      Text("End Time",
-                          style: AllPopupHeadings.customTextStyle(context)),
-                      const SizedBox(height: 6),
-                      InkWell(
-                        splashColor: Colors.transparent,
-                        hoverColor: Colors.transparent,
-                        focusColor: Colors.transparent,
-                        onTap: _pickEndTime,
-                        child: Container(
-                          height: 35,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: _fieldDecoration(_endTimeError),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _selectedEndTime != null
-                                      ? _selectedEndTime!.format(context)
-                                      : '10:00 AM',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: FontSize.s13,
-                                    color: _selectedEndTime != null
-                                        ? ColorManager.mediumgrey
-                                        : Colors.grey.shade400,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Icon(Icons.access_time,
-                                  size: 18,
-                                  color: ColorManager.blueprime),
-                            ],
-                          ),
-                        ),
-                      ),
-                      _errorText(_endTimeError),
                     ],
                   ),
                 ),
               ],
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSize.s24),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.end,

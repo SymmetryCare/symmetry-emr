@@ -43,7 +43,6 @@ class _DiscontinueMadicationPopupState
       backgroundColor: Colors.transparent,
       child: Container(
         width: AppSize.s350,
-        height: AppSize.s350,
         decoration: BoxDecoration(
           color: ColorManager.white,
           borderRadius: BorderRadius.circular(AppSize.s8),
@@ -82,8 +81,8 @@ class _DiscontinueMadicationPopupState
             ),
 
             // ── Body ─────────────────────────────────────────────────
-            Expanded(
-              child: Padding(
+            Flexible(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppPadding.p20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,7 +113,7 @@ class _DiscontinueMadicationPopupState
                       ),
                     ),
 
-                    const Spacer(),
+                    const SizedBox(height: AppSize.s32),
 
                     // ── Buttons ──────────────────────────────────────
                     Row(

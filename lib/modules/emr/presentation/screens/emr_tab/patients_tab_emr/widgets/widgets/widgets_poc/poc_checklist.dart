@@ -92,6 +92,8 @@ class _PocChecklistState extends State<PocChecklist> {
   PocSectionOptions? _options;
   bool _opening = false;
 
+  bool get _isDmeSupplies => widget.sectionKey == 'dme-supplies';
+
   Future<void> _openManage(
     int ptId,
     PocSectionData data,
@@ -115,7 +117,7 @@ class _PocChecklistState extends State<PocChecklist> {
     await showDialog<void>(
       context: context,
       builder: (_) => PocManageDialog(
-        title: widget.manageTitle,
+        title: _isDmeSupplies ? 'Manage Supplies' : widget.manageTitle,
         showTickedUnderCategory: widget.showTickedUnderCategory,
         categories: [for (final d in drafts) d.manage],
       ),
@@ -238,7 +240,7 @@ class _PocChecklistState extends State<PocChecklist> {
                   title: widget.categoryLabels[c.categoryKey]?.$2 ?? c.name,
                   rows: _rows(c.items),
                   onInfo: info,
-                  onAdd: add,
+                  onAdd: _isDmeSupplies && c.categoryKey == 'dme' ? null : add,
                 ),
             ];
           case PocChecklistLayout.multi:

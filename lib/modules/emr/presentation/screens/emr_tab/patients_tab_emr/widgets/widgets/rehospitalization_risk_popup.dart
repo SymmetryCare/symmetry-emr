@@ -71,7 +71,7 @@ class _RehospitalizationRiskPopupState
         width: double.infinity,
         height: double.infinity,
         fitContent: true,
-        title: "Risk for Rehospitalization / Emergency Room Visit",
+        title: "RISK FOR REHOSPITALIZATION / EMERGENCY ROOM VISIT",
         body: [
           EmrLoadSwitch(
             loading: _loading,
