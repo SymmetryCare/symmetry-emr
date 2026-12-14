@@ -169,16 +169,18 @@ Future<AlertTargets?> getAlertTargets({
 }
 
 /// POST /alert. Creates an EMR patient alert (no `user_id`: the creator is the
-/// signed-in user). Heading, body, category and priority are required;
+/// signed-in user). Only the type and the body are required; the backend
+/// makes the heading from the body when none is sent. Category and priority
+/// are optional;
 /// `visitId` for visit alerts, `disciplineId` for discipline alerts.
 /// `data` of the result is the created alert.
 Future<ApiData> createAlert({
   required BuildContext context,
   required int patientId,
   required String alertType,
-  required String category,
-  required String priority,
-  required String alertHeading,
+  String? category,
+  String? priority,
+  String? alertHeading,
   required String alertBody,
   List<int> clinicianIds = const [],
   int? episodeId,
@@ -191,9 +193,10 @@ Future<ApiData> createAlert({
       data: {
         'fk_pt_id': patientId,
         'alert_type': alertType,
-        'category': category,
-        'priority': priority,
-        'alert_heading': alertHeading,
+        if (category != null) 'category': category,
+        if (priority != null) 'priority': priority,
+        if (alertHeading != null && alertHeading.trim().isNotEmpty)
+          'alert_heading': alertHeading,
         'alert_body': alertBody,
         'clinician_id': clinicianIds,
         if (episodeId != null && episodeId > 0) 'episode_id': episodeId,

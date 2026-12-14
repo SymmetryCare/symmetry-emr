@@ -9,19 +9,8 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/alert_data/
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/dialogue_template.dart';
 
-/// Used when GET /alert/categories fails; the backend accepts these.
-const List<String> _fallbackCategories = [
-  'Safety',
-  'Medication',
-  'Infection Control',
-  'Vitals',
-  'Social',
-  'Legal',
-  'Nutrition',
-];
-const List<String> _priorities = ['High', 'Medium', 'Low'];
-
-/// Add Alert / Edit Alert form for one tab of EMR → patient → Alerts.
+/// Add Alert / Edit Alert form for one tab of EMR → patient → Alerts: only
+/// the alert text (the tab is the alert type).
 ///
 /// [alertType] is the tab: 'patient' | 'visit' | 'discipline'. Visit alerts
 /// need a visit and discipline alerts a discipline. Pass [alert] to edit an
@@ -46,15 +35,11 @@ class AddAlertPopup extends StatefulWidget {
 }
 
 class _AddAlertPopupState extends State<AddAlertPopup> {
-  final _heading = TextEditingController();
   final _body = TextEditingController();
 
-  List<String> _categories = _fallbackCategories;
   AlertTargets? _targets;
   bool _loadingTargets = false;
 
-  String? _category;
-  String? _priority;
   int? _visitId;
   int? _disciplineId;
   PlatformFile? _file;
@@ -71,27 +56,18 @@ class _AddAlertPopupState extends State<AddAlertPopup> {
     super.initState();
     final a = widget.alert;
     if (a != null) {
-      _heading.text = a.alertHeading;
-      _body.text = a.alertBody;
-      _category = a.category;
-      _priority = a.priority;
+      _body.text = a.alertBody.trim().isNotEmpty ? a.alertBody : a.alertHeading;
     }
     _loadOptions();
   }
 
   @override
   void dispose() {
-    _heading.dispose();
     _body.dispose();
     super.dispose();
   }
 
   Future<void> _loadOptions() async {
-    final cats = await getAlertCategories(context: context);
-    if (!mounted) return;
-    if (cats != null && cats.isNotEmpty) {
-      setState(() => _categories = [for (final c in cats) c.key]);
-    }
     if (!_isEdit && (_needsVisit || _needsDiscipline)) {
       setState(() => _loadingTargets = true);
       final targets =
@@ -123,17 +99,12 @@ class _AddAlertPopupState extends State<AddAlertPopup> {
   }
 
   String? _validate() {
-    if (_category == null) return 'Select an alert type';
-    if (_priority == null) return 'Select a priority';
     if (!_isEdit && _needsVisit && _visitId == null) {
       return 'Pick the visit this alert is about';
     }
     if (!_isEdit && _needsDiscipline && _disciplineId == null) {
       return 'Pick the discipline this alert is about';
     }
-    final heading = _heading.text.trim();
-    if (heading.isEmpty) return 'Enter a heading for the alert';
-    if (heading.length > 120) return 'The heading can be at most 120 characters';
     final body = _body.text.trim();
     if (body.isEmpty) return 'Enter the alert text';
     if (body.length > 2000) return 'The alert text can be at most 2000 characters';
@@ -152,7 +123,6 @@ class _AddAlertPopupState extends State<AddAlertPopup> {
       _error = null;
     });
 
-    final heading = _heading.text.trim();
     final body = _body.text.trim();
     final a = widget.alert;
     final result = a == null
@@ -160,9 +130,6 @@ class _AddAlertPopupState extends State<AddAlertPopup> {
             context: context,
             patientId: widget.ptId,
             alertType: widget.alertType,
-            category: _category!,
-            priority: _priority!,
-            alertHeading: heading,
             alertBody: body,
             episodeId: widget.episodeId,
             visitId: _needsVisit ? _visitId : null,
@@ -172,10 +139,7 @@ class _AddAlertPopupState extends State<AddAlertPopup> {
             context: context,
             alertId: a.alertId,
             updatedAt: a.updatedAt,
-            alertHeading: heading != a.alertHeading ? heading : null,
             alertBody: body != a.alertBody ? body : null,
-            category: _category != a.category ? _category : null,
-            priority: _priority != a.priority ? _priority : null,
           );
     if (!mounted) return;
     if (!result.success) {
@@ -347,68 +311,13 @@ class _AddAlertPopupState extends State<AddAlertPopup> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = {
-      ..._categories,
-      if (_category != null) _category!,
-    }.toList();
     return DialogueTemplate(
       width: AppSize.s450,
-      height: 620,
+      height: 480,
       isScrollable: true,
       title: _isEdit ? 'Edit Alert' : 'Add Alert',
       body: [
-        Row(
-          children: [
-            Expanded(
-              child: _field(Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _label('Alert Type'),
-                  _dropdown<String>(
-                    hint: 'Select Alert Type',
-                    value: _category,
-                    items: [
-                      for (final c in categories)
-                        DropdownMenuItem(value: c, child: Text(c)),
-                    ],
-                    onChanged: (v) => setState(() => _category = v),
-                  ),
-                ],
-              )),
-            ),
-            Expanded(
-              child: _field(Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _label('Priority'),
-                  _dropdown<String>(
-                    hint: 'Select Priority',
-                    value: _priority,
-                    items: [
-                      for (final p in _priorities)
-                        DropdownMenuItem(value: p, child: Text(p)),
-                    ],
-                    onChanged: (v) => setState(() => _priority = v),
-                  ),
-                ],
-              )),
-            ),
-          ],
-        ),
         if (_needsVisit || _needsDiscipline) _targetField(),
-        _field(Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _label('Heading'),
-            TextField(
-              controller: _heading,
-              enabled: !_saving,
-              maxLength: 120,
-              style: const TextStyle(fontSize: FontSize.s12),
-              decoration: _decoration('e.g. Gate code is 012345#'),
-            ),
-          ],
-        )),
         _field(Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -417,8 +326,9 @@ class _AddAlertPopupState extends State<AddAlertPopup> {
               controller: _body,
               enabled: !_saving,
               maxLength: 2000,
-              minLines: 3,
-              maxLines: 5,
+              autofocus: true,
+              minLines: 4,
+              maxLines: 8,
               style: const TextStyle(fontSize: FontSize.s12),
               decoration: _decoration('Write the alert for the care team'),
             ),

@@ -737,17 +737,15 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         final windowTo = row.patientRecord.recertWindowTo ?? episodeEnd;
         final windowFrom = row.patientRecord.recertWindowFrom ??
             windowTo?.subtract(const Duration(days: _recertWindowLeadDays));
-        // Only the date the window opens is shown, not the whole range.
-        // Was: '${_dateFormat.format(windowFrom)} - ${_dateFormat.format(windowTo)}'
+        // The recert window is a range: the last days of the episode.
+        final window = _recertWindowLabel(windowFrom, windowTo);
         return [
           patientCell,
           _value(_formatDate(episodeEnd), scale),
           _value(
-            windowFrom == null
-                ? 'Not Available'
-                : _dateFormat.format(windowFrom),
+            window ?? 'Not Available',
             scale,
-            color: windowFrom == null ? const Color(0xFFBF1010) : _ink,
+            color: window == null ? const Color(0xFFBF1010) : _ink,
           ),
           Wrap(
             alignment: WrapAlignment.center,
@@ -1229,6 +1227,13 @@ class _DecisionButton extends StatelessWidget {
 /// Days before the episode end its recert window opens (backend RECERT_WINDOW_LEAD_DAYS).
 const _recertWindowLeadDays = 4;
 
+
+/// The Recert Window cell: "01/09/2027 - 01/13/2027", or null when the
+/// episode end isn't known.
+String? _recertWindowLabel(DateTime? from, DateTime? to) {
+  if (from == null || to == null) return null;
+  return '${_dateFormat.format(from)} - ${_dateFormat.format(to)}';
+}
 
 String _formatDate(DateTime? date) =>
     date == null ? '—' : _dateFormat.format(date);

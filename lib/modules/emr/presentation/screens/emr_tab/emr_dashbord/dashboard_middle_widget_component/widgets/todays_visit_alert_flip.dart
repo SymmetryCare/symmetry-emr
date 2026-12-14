@@ -359,7 +359,7 @@ class _VisitAlertFlipCardState extends State<VisitAlertFlipCard> {
           ],
         ]),
         const SizedBox(height: 8),
-        if (heading.isNotEmpty && text.isNotEmpty && heading != text) ...[
+        if (alert.data.headingToShow != null) ...[
           Text(heading, style: emrT(12.5, FontWeight.w600, EmrC.ink)),
           const SizedBox(height: 2),
         ],

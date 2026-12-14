@@ -80,12 +80,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Skilled Nursing Visit').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Safety').last);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'Gate code');
-    await tester.enterText(find.byType(TextField).at(1), 'Call before arrival');
+    // Only the alert type and the text: no priority, category or heading.
+    expect(find.text('Priority'), findsNothing);
+    expect(find.text('Category'), findsNothing);
+    expect(find.text('Heading'), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Call before arrival');
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
 
@@ -93,6 +93,10 @@ void main() {
     expect(savedAlert, containsPair('alert_type', 'visit'));
     expect(savedAlert, containsPair('visit_id', 42));
     expect(savedAlert, isNot(contains('discipline_id')));
+    expect(savedAlert, containsPair('alert_body', 'Call before arrival'));
+    for (final k in ['category', 'priority', 'alert_heading']) {
+      expect(savedAlert, isNot(contains(k)));
+    }
     expect(dialog, findsNothing);
     expect(find.text('Call before arrival'), findsOneWidget);
 
