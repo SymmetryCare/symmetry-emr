@@ -9,6 +9,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_tab_constants.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/header_detail_value.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/em_dashboard_theme.dart';
@@ -261,7 +262,6 @@ class PatientConstantHeader extends StatelessWidget {
                           context: context,
                           builder: (_) => RehospitalizationRiskPopup(
                             ptId: patient.patientId,
-                            onSaved: (_) => onHeaderChanged?.call(),
                           ),
                         ),
                         borderRadius: BorderRadius.circular(4),
@@ -435,13 +435,16 @@ class PatientConstantHeader extends StatelessWidget {
                 color: ColorManager.blackfaint,
                 fontWeight: FontWeight.w500
             ),),
+        // Cut-off values show in full on hover (tooltip) and click (popup).
         Flexible(
-          child: Text(value,
-              style: TextStyle(
-                  fontSize: FontSize.s12,
-                  fontWeight: FontWeight.w600,
-                  color: ColorManager.textBlack),
-              overflow: TextOverflow.ellipsis),
+          child: HeaderDetailValue(
+            label: label,
+            value: value,
+            style: TextStyle(
+                fontSize: FontSize.s12,
+                fontWeight: FontWeight.w600,
+                color: ColorManager.textBlack),
+          ),
         ),
       ],
     );

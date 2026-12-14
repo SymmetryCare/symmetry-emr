@@ -109,7 +109,7 @@ class _PatientDataScreenState extends State<PatientDataScreen> {
       // ✅ f2f_doc_created_at is now kept as raw ISO in the manager
       // (no longer pre-formatted), so _formatDate here works correctly.
       final f2fItems = f2fDocs
-          .expand((record) => record.documents!)
+          .expand((record) => record.documents ?? const [])
           .map(
             (doc) => _DocItem(
           name: doc.f2f_doc_name,

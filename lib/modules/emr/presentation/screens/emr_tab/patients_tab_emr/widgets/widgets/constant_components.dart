@@ -149,6 +149,47 @@ class NoteRowContentEMR extends StatelessWidget {
   }
 }
 
+// ── AI Summary link ──────────────────────────────────────────────────────────
+/// "AI Summary" in a note row. Always shown so the column lines up; when
+/// [onTap] is null (note not submitted yet) it is greyed out and its tooltip
+/// says why.
+class AiSummaryLinkEMR extends StatelessWidget {
+  final VoidCallback? onTap;
+  const AiSummaryLinkEMR({super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    final color = enabled ? ColorManager.blueprime : Colors.grey.shade400;
+    final label = Text(
+      'AI Summary',
+      style: TextStyle(
+        fontSize:        FontSize.s12,
+        fontWeight:      FontWeight.w500,
+        color:           color,
+        decoration:      enabled ? TextDecoration.underline : TextDecoration.none,
+        decorationColor: color,
+      ),
+    );
+    if (!enabled) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Tooltip(
+          message: 'Available once the note is submitted',
+          child: MouseRegion(cursor: SystemMouseCursors.forbidden, child: label),
+        ),
+      );
+    }
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(onTap: onTap, child: label),
+      ),
+    );
+  }
+}
+
 // ── List View Container ───────────────────────────────────────────────────────
 class ListViewContainerConstantEMR extends StatelessWidget {
   final Widget child;
@@ -185,15 +226,30 @@ class CircleAvatarListViewData extends StatelessWidget {
   final String abrivation;
    const CircleAvatarListViewData({super.key, required this.name, required this.bgColor, required this.abrivation});
 
+  // Split on any whitespace and drop empty pieces, so "John  Doe" or a
+  // trailing space can't index an empty string.
   String get _initials {
-    final parts = name.trim().split(' ');
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    return name.isNotEmpty ? name[0].toUpperCase() : '?';
+    return parts.isNotEmpty ? parts[0][0].toUpperCase() : '?';
   }
 
+  // Backend colours come as "RRGGBB" (with or without '#'); empty or
+  // malformed values fall back to grey instead of throwing.
+  Color get _badgeColor {
+    final hex = bgColor.replaceAll('#', '').trim();
+    final value = hex.length == 6 ? int.tryParse('FF$hex', radix: 16) : null;
+    return value == null ? ColorManager.darkgrey : Color(value);
+  }
 
   @override
   Widget build(BuildContext context) {
+    // No assigned provider (row passes empty values) → no avatar, but keep
+    // its size: rows get their height from it, and the delete icon (a
+    // Positioned overlay) gets clipped on a shorter row.
+    if (name.trim().isEmpty && abrivation.trim().isEmpty) {
+      return const SizedBox(width: AppSize.s35, height: AppSize.s28);
+    }
     return SizedBox(
       width: AppSize.s35,
       height: AppSize.s28,
@@ -212,6 +268,7 @@ class CircleAvatarListViewData extends StatelessWidget {
               ),
             ),
           ),
+          if (abrivation.trim().isNotEmpty)
           Positioned(
             top: 15,
             bottom: -5,
@@ -221,7 +278,7 @@ class CircleAvatarListViewData extends StatelessWidget {
               height: AppSize.s15,
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: Color(int.parse('0xFF$bgColor')),
+                color: _badgeColor,
                 shape: BoxShape.rectangle,
                 borderRadius: BorderRadius.circular(4),
               ),

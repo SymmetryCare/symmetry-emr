@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_medications/medication_profile_pdf.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_allergies/poc_allergies_popup.dart';
@@ -38,6 +41,46 @@ class MedicationItem {
     this.isPrn = false,
   });
 }
+
+String _tagLabel(MedicationTag t) => switch (t) {
+      MedicationTag.new_ => 'New',
+      MedicationTag.existing => 'Existing',
+      MedicationTag.changed => 'Changed',
+      MedicationTag.none => '',
+    };
+
+/// The patient's name from the EMR navigation state ('' when there is none).
+String _patientName(BuildContext context) {
+  try {
+    final nav = context.read<EMRNavigationController>();
+    return nav.pocPatientName.isNotEmpty
+        ? nav.pocPatientName
+        : (nav.selectedPatient?.name ?? '');
+  } catch (_) {
+    return '';
+  }
+}
+
+MedicationProfileReport _report(BuildContext context, _MedicationsBundle b,
+        List<MedicationItem> medications) =>
+    MedicationProfileReport(
+      patientName: _patientName(context),
+      updatedAt: b.meds.updatedAt.isEmpty ? '' : pocDateTime(b.meds.updatedAt),
+      allergies: [for (final a in b.allergies) a.text],
+      medications: [
+        for (final m in medications)
+          MedicationProfileRow(
+            status: _tagLabel(m.tag),
+            name: m.name,
+            dose: m.dose,
+            frequency: m.frequency,
+            route: m.route,
+            specialInstructions: m.specialInstructions,
+            isPrn: m.isPrn,
+            isHighRisk: m.isHighRisk,
+          ),
+      ],
+    );
 
 class _MedicationsBundle {
   final PocMedicationList meds;
@@ -104,6 +147,10 @@ class PocMedications extends StatelessWidget {
                 _AllergiesAndActions(
                   stacked: stacked,
                   allergies: b.allergies,
+                  onPrint: () => printMedicationProfile(
+                      context, _report(context, b, medications)),
+                  onDownload: () => downloadMedicationProfile(
+                      context, _report(context, b, medications)),
                   onAddMedication: () async {
                     final saved = await showDialog<bool>(
                       context: context,
@@ -145,7 +192,11 @@ class _AllergiesAndActions extends StatelessWidget {
   final List<PocAllergyData> allergies;
   final VoidCallback onEditAllergies;
   final VoidCallback onAddMedication;
+  final VoidCallback onPrint;
+  final VoidCallback onDownload;
   const _AllergiesAndActions({
+    required this.onPrint,
+    required this.onDownload,
     required this.stacked,
     required this.allergies,
     required this.onEditAllergies,
@@ -205,17 +256,17 @@ class _AllergiesAndActions extends StatelessWidget {
       ],
     );
 
-    // TODO: send / print / download have no action yet (the backend only has
-    // GET /patient-medications/profile.pdf; "send" is undefined).
+    // Print / Download build the PDF from this list (medication_profile_pdf.dart).
+    // TODO: Send has no action yet ("send" is undefined on the backend).
     final icons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         _IconAction(icon: Icons.send_outlined, tooltip: 'Send', onTap: () {}),
-        _IconAction(icon: Icons.print_outlined, tooltip: 'Print', onTap: () {}),
+        _IconAction(icon: Icons.print_outlined, tooltip: 'Print', onTap: onPrint),
         _IconAction(
             icon: Icons.file_download_outlined,
             tooltip: 'Download',
-            onTap: () {}),
+            onTap: onDownload),
       ],
     );
 

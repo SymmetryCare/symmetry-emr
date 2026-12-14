@@ -120,6 +120,9 @@ class _CareCoordinationRow extends StatelessWidget {
       note.status != 'QA_APPROVED'            &&
       note.status != 'ASSIGNED_TO_CODER';
 
+  bool get _hasQA =>
+      note.assignedTo.any((a) => a.role == 'QA Coordinator');
+
   AssignedTo? get _provider =>
       note.assignedTo.isNotEmpty ? note.assignedTo.first : null;
 
@@ -132,7 +135,13 @@ class _CareCoordinationRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           NoteRowContentEMR(
-            status: _isPending ? NoteStatus.pending : null,
+            status: _isPending ? NoteStatus.pending : NoteStatus.completed,
+            leadingBadges: [
+              if (!_isPending && _hasQA) ...[
+                const QaBadgeEMR(status: NoteStatus.completed),
+                const SizedBox(width: AppSize.s8),
+              ],
+            ],
             deleteButton: _isPending
                 ? DeleteButtonEMR(onTap: () {}, color: ColorManager.red)
                 : null,
@@ -168,8 +177,8 @@ class _CareCoordinationRow extends StatelessWidget {
                     children: [
                       CircleAvatarListViewData(
                         name:        _provider?.name ?? '',
-                        bgColor:     _provider!.color.replaceAll("#", ""),
-                        abrivation: _provider!.abbreviation,
+                        bgColor:     _provider?.color.replaceAll("#", "") ?? '',
+                        abrivation: _provider?.abbreviation ?? '',
                       ),
                       const SizedBox(width: AppSize.s6),
                       Flexible(
@@ -199,27 +208,17 @@ class _CareCoordinationRow extends StatelessWidget {
                   ),
                 ),
 
-                // AI Summary (only when not pending)
+                // AI Summary (greyed out until submitted)
                 Expanded(
                   flex: 2,
-                  child: !_isPending
-                      ? GestureDetector(
-                    onTap: () => showFormAiSummary(context, patientFormId: note.patientFormId),
-                    child: Text(
-                      'AI Summary',
-                      style: TextStyle(
-                        fontSize:        FontSize.s12,
-                        fontWeight:      FontWeight.w500,
-                        color:           ColorManager.blueprime,
-                        decoration:      TextDecoration.underline,
-                        decorationColor: ColorManager.blueprime,
-                      ),
-                    ),
-                  )
-                      : const SizedBox(),
+                  child: AiSummaryLinkEMR(
+                  onTap: !_isPending
+                      ? () => showFormAiSummary(context, patientFormId: note.patientFormId)
+                      : null,
+                ),
                 ),
 
-                SizedBox(width: _isPending ? AppSize.s16 : AppSize.s28),
+                const SizedBox(width: AppSize.s16), // fixed: delete is an overlay, so rows stay aligned
               ],
             ),
           ),

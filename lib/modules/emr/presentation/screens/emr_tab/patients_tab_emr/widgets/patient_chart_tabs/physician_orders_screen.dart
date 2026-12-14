@@ -205,8 +205,8 @@ class _OasisNoteRow extends StatelessWidget {
                     children: [
                       CircleAvatarListViewData(
                         name:    provider?.name ?? '',
-                        bgColor: provider!.color.replaceAll("#", ""),
-                        abrivation: provider!.abbreviation,
+                        bgColor: provider?.color.replaceAll("#", "") ?? '',
+                        abrivation: provider?.abbreviation ?? '',
                       ),
                       const SizedBox(width: AppSize.s6),
                       Flexible(
@@ -234,27 +234,14 @@ class _OasisNoteRow extends StatelessWidget {
                 // AI Summary
                 Expanded(
                   flex: 2,
-                  child: _isCompleted
-                      ? GestureDetector(
-                          onTap: () => showFormAiSummary(
-                            context,
-                            patientFormId: note.patientFormId,
-                          ),
-                          child: Text(
-                            'AI Summary',
-                            style: TextStyle(
-                              fontSize:        FontSize.s12,
-                              color:           ColorManager.blueprime,
-                              fontWeight:      FontWeight.w500,
-                              decoration:      TextDecoration.underline,
-                              decorationColor: ColorManager.blueprime,
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
+                  child: AiSummaryLinkEMR(
+                  onTap: _isCompleted
+                      ? () => showFormAiSummary(context, patientFormId: note.patientFormId)
+                      : null,
+                ),
                 ),
 
-                SizedBox(width: !_isCompleted ? AppSize.s16 : AppSize.s28),
+                const SizedBox(width: AppSize.s16), // fixed: delete is an overlay, so rows stay aligned
               ],
             ),
           ),

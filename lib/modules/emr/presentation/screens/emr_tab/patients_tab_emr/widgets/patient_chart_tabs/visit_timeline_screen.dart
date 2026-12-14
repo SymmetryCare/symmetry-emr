@@ -13,6 +13,26 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 
 
+/// The timeline in date order, earliest first (the date each row shows,
+/// [FormEMRData.createdAt]). Rows with the same date keep the API's order;
+/// rows whose date can't be read go last.
+List<FormEMRData> visitTimelineEarliestFirst(List<FormEMRData> rows) {
+  final indexed = [
+    for (var i = 0; i < rows.length; i++)
+      (i: i, row: rows[i], at: DateTime.tryParse(rows[i].createdAt)),
+  ];
+  indexed.sort((a, b) {
+    if (a.at == null || b.at == null) {
+      if (a.at != null) return -1;
+      if (b.at != null) return 1;
+      return a.i.compareTo(b.i);
+    }
+    final byDate = a.at!.compareTo(b.at!);
+    return byDate != 0 ? byDate : a.i.compareTo(b.i);
+  });
+  return [for (final e in indexed) e.row];
+}
+
 class VisitTimelineScreen extends StatefulWidget {
   final int patientId;
   final int chartId;
@@ -51,7 +71,15 @@ class _VisitTimelineScreenState extends State<VisitTimelineScreen> {
     );
     if (mounted) {
       setState(() {
-        _emrData   = result;
+        _emrData   = result == null
+            ? null
+            : PatientFormEmrData(
+                category: result.category,
+                data:     visitTimelineEarliestFirst(result.data),
+                total:    result.total,
+                page:     result.page,
+                limit:    result.limit,
+              );
         _isLoading = false;
       });
     }
@@ -174,8 +202,8 @@ class _VisitTimelineNoteRow extends StatelessWidget {
                   children: [
                     CircleAvatarListViewData(
                       name:       _provider?.name ?? '',
-                      bgColor:    _provider!.color.replaceAll("#", ""),
-                      abrivation: _provider!.abbreviation,
+                      bgColor:    _provider?.color.replaceAll("#", "") ?? '',
+                      abrivation: _provider?.abbreviation ?? '',
                     ),
                     const SizedBox(width: AppSize.s6),
                     Flexible(
@@ -203,27 +231,14 @@ class _VisitTimelineNoteRow extends StatelessWidget {
               // AI Summary
               Expanded(
                 flex: 1,
-                child: _isCompleted
-                    ? GestureDetector(
-                        onTap: () => showFormAiSummary(
-                          context,
-                          patientFormId: note.patientFormId,
-                        ),
-                        child: Text(
-                          'AI Summary',
-                          style: TextStyle(
-                            fontSize:        FontSize.s12,
-                            color:           ColorManager.blueprime,
-                            fontWeight:      FontWeight.w500,
-                            decoration:      TextDecoration.underline,
-                            decorationColor: ColorManager.blueprime,
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+                child: AiSummaryLinkEMR(
+                  onTap: _isCompleted
+                      ? () => showFormAiSummary(context, patientFormId: note.patientFormId)
+                      : null,
+                ),
               ),
 
-              SizedBox(width: _isCompleted ? AppSize.s16 : AppSize.s28),
+              const SizedBox(width: AppSize.s16), // fixed: delete is an overlay, so rows stay aligned
             ],
           ),
         ),

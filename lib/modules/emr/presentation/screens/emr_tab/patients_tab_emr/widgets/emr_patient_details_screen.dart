@@ -31,6 +31,7 @@ import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_scrollbar.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_header_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/intake/all_intake_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_header_data.dart';
 
@@ -59,6 +60,19 @@ const _chartSubTabIcons = [
   'images/emr_clinician/patients_tab/file-document-outline 1.svg',           // Visit Timeline
 ];
 
+/// The discipline notes sub-tabs (index in [_chartSubTabs]) and the form
+/// category their screen loads. A tab whose category has no notes for the
+/// chosen chart/episode is greyed out in the left panel.
+const _notesCategoryBySubTab = <int, String>{
+  5:  'skilled_nursing_notes',
+  6:  'physical_therapy_notes',
+  7:  'occupational_therapy_notes',
+  8:  'speech_therapy_notes',
+  9:  'home_health_aide_notes',
+  10: 'social_service_notes',
+  11: 'registered_dietician_notes',
+};
+
 // ── Main screen ───────────────────────────────────────────────────────────────
 class EMRPatientDetailsScreen extends StatefulWidget {
   const EMRPatientDetailsScreen({super.key});
@@ -84,6 +98,12 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
   // ── Clinical group chat visibility (Care Team Chat button) ─────────────────
   bool _clinicalChatVisible = false;
 
+  // ── Discipline notes with nothing in them (greyed in the left panel) ───────
+  /// Sub-tab indexes known to have no notes. A tab whose count hasn't loaded
+  /// or failed to load is not in here, so it stays normal.
+  final Set<int> _emptyNotesTabs = {};
+  String? _notesCountKey;
+
   @override
   void dispose() {
     _demographicsRequest?.dispose();
@@ -95,8 +115,9 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final patientId = Provider.of<EMRNavigationController>(context)
-        .selectedPatient?.patientId;
+    final selected = Provider.of<EMRNavigationController>(context).selectedPatient;
+    _loadNoteCounts(selected);
+    final patientId = selected?.patientId;
     if (patientId == _demographicsRequest?.patientId) return;
 
     _demographicsRequest?.dispose();
@@ -119,6 +140,37 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
       _headerData    = data;
       _headerLoading = false;
     });
+  }
+
+  /// Asks for one note per discipline (limit 1) to learn which notes tabs
+  /// are empty. Runs again when the patient, chart or episode changes.
+  void _loadNoteCounts(EMRSelectedPatient? patient) {
+    final key = patient == null
+        ? null
+        : '${patient.patientId}/${patient.chartId}/${patient.episodeId}';
+    if (key == _notesCountKey) return;
+    _notesCountKey = key;
+    _emptyNotesTabs.clear();
+    if (patient == null) return;
+
+    for (final entry in _notesCategoryBySubTab.entries) {
+      getPatientFormEMR(
+        context:      context,
+        patientId:    patient.patientId,
+        chartId:      patient.chartId,
+        episodeId:    patient.episodeId,
+        formCategory: entry.value,
+        page:         1,
+        limit:        1,
+      ).then((result) {
+        // null = the request failed: leave the tab as it is.
+        if (!mounted || key != _notesCountKey || result == null) return;
+        final empty = result.data.isEmpty && result.total <= 0;
+        setState(() {
+          empty ? _emptyNotesTabs.add(entry.key) : _emptyNotesTabs.remove(entry.key);
+        });
+      });
+    }
   }
 
   void _showGroupIdMissingDialog() {
@@ -342,6 +394,7 @@ class _EMRPatientDetailsScreenState extends State<EMRPatientDetailsScreen> {
                                 isSelected: _selectedMainTab == 0 &&
                                     _subTabActive &&
                                     _selectedSubTab == i,
+                                noNotes: _emptyNotesTabs.contains(i),
                                 onTap: () => setState(() {
                                   _selectedMainTab = 0;
                                   _selectedSubTab  = i;
@@ -735,18 +788,31 @@ class _SubNavItem extends StatelessWidget {
   final bool         isSelected;
   final VoidCallback onTap;
 
+  /// A discipline notes tab with no notes: greyed out and not clickable
+  /// (unless it is the open one).
+  final bool         noNotes;
+
   const _SubNavItem({
     required this.svgPath,
     required this.label,
     required this.isSelected,
     required this.onTap,
+    this.noNotes = false,
   });
+
+  static const Color _greyedOut = Color(0xFFC4C4C4);
 
   @override
   Widget build(BuildContext context) {
-    final color = isSelected ? ColorManager.blueprime : ColorManager.mediumgrey;
-    return InkWell(
-      onTap: onTap,
+    final greyed = noNotes && !isSelected;
+    final color = isSelected
+        ? ColorManager.blueprime
+        : greyed
+            ? _greyedOut
+            : ColorManager.mediumgrey;
+    final item = InkWell(
+      onTap: greyed ? null : onTap,
+      mouseCursor: greyed ? SystemMouseCursors.basic : null,
       child: Container(
         padding: const EdgeInsets.only(
             left:   AppPadding.p30,
@@ -778,6 +844,12 @@ class _SubNavItem extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (!greyed) return item;
+    return Tooltip(
+      message: 'No notes for this episode',
+      waitDuration: const Duration(milliseconds: 300),
+      child: item,
     );
   }
 }

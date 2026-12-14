@@ -200,13 +200,13 @@ class _OasisNoteRow extends StatelessWidget {
                     children: [
                       CircleAvatarListViewData(
                         name:    provider?.name ?? '',
-                        bgColor: provider!.color.replaceAll("#", ""),
-                        abrivation: provider!.abbreviation,
+                        bgColor: provider?.color.replaceAll("#", "") ?? '',
+                        abrivation: provider?.abbreviation ?? '',
                       ),
                       const SizedBox(width: AppSize.s6),
                       Flexible(
                         child: Text(
-                          provider.name ?? '-',
+                          provider?.name ?? '-',
                           style: const TextStyle(
                               fontSize: FontSize.s12, color: Colors.black87),
                           overflow: TextOverflow.ellipsis,

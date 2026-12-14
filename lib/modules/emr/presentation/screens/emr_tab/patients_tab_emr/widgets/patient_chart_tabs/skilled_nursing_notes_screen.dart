@@ -168,8 +168,8 @@ class _NursingNoteRow extends StatelessWidget {
                   children: [
                     CircleAvatarListViewData(
                       name:       _provider?.name ?? '',
-                      bgColor:    _provider!.color.replaceAll("#", ""),
-                      abrivation: _provider!.abbreviation,
+                      bgColor:    _provider?.color.replaceAll("#", "") ?? '',
+                      abrivation: _provider?.abbreviation ?? '',
                     ),
                     const SizedBox(width: AppSize.s6),
                     Flexible(
@@ -197,27 +197,14 @@ class _NursingNoteRow extends StatelessWidget {
               // AI Summary
               Expanded(
                 flex: 1,
-                child: _isCompleted
-                    ? GestureDetector(
-                        onTap: () => showFormAiSummary(
-                          context,
-                          patientFormId: note.patientFormId,
-                        ),
-                        child: Text(
-                          'AI Summary',
-                          style: TextStyle(
-                            fontSize:        FontSize.s12,
-                            color:           ColorManager.blueprime,
-                            fontWeight:      FontWeight.w500,
-                            decoration:      TextDecoration.underline,
-                            decorationColor: ColorManager.blueprime,
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+                child: AiSummaryLinkEMR(
+                  onTap: _isCompleted
+                      ? () => showFormAiSummary(context, patientFormId: note.patientFormId)
+                      : null,
+                ),
               ),
 
-              SizedBox(width: !_isCompleted ? AppSize.s16 : AppSize.s28),
+              const SizedBox(width: AppSize.s16), // fixed: delete is an overlay, so rows stay aligned
             ],
           ),
         ),
