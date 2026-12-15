@@ -502,7 +502,8 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
       backgroundColor: Colors.transparent,
       child: Container(
         width: 580,
-        height: 452,
+        // Room for the dashboard popups' (+1) text without scrolling.
+        height: 500,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: ColorManager.white,
