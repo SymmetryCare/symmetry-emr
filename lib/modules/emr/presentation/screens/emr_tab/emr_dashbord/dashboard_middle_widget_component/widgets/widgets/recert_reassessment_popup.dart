@@ -78,26 +78,24 @@ class _RecertPopupState extends State<RecertPopup> {
         actionLabel: 'Save',
         onSubmit: _save,
         message: _message,
+        bodyTopPadding: 22,
+        actionGap: 18,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text('Skilled Need for Recertification', style: _labelStyle),
-            SizedBox(
-              height: _fieldHeight(context) + 6,
-              child: Padding(
-                // Keep the space reserved above the existing action row.
-                padding: const EdgeInsets.only(top: 4, bottom: 7),
-                child: TextField(
-                  controller: _reason,
-                  style: _inputStyle,
-                  textAlignVertical: TextAlignVertical.center,
-                  decoration: _inputDecoration('Type here'),
-                  onChanged: (_) {
-                    if (_message != null) setState(() => _message = null);
-                  },
-                  onSubmitted: (_) => _save(),
-                ),
+            const SizedBox(height: 4),
+            TextField(
+              controller: _reason,
+              style: _inputStyle,
+              textAlignVertical: TextAlignVertical.center,
+              decoration: _inputDecoration('Type here').copyWith(
+                constraints: BoxConstraints(minHeight: _fieldHeight(context)),
               ),
+              onChanged: (_) {
+                if (_message != null) setState(() => _message = null);
+              },
+              onSubmitted: (_) => _save(),
             ),
           ],
         ),
@@ -225,7 +223,7 @@ InputDecoration _inputDecoration(String hint) {
     hintText: hint,
     hintStyle: _inputStyle,
     isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
     border: border,
     enabledBorder: border,
     focusedBorder: border.copyWith(
@@ -246,6 +244,8 @@ class _DecisionDialog extends StatelessWidget {
     required this.body,
     required this.onSubmit,
     this.message,
+    this.bodyTopPadding = 16,
+    this.actionGap = 14,
   });
 
   final String title;
@@ -253,6 +253,8 @@ class _DecisionDialog extends StatelessWidget {
   final Widget body;
   final VoidCallback? onSubmit;
   final String? message;
+  final double bodyTopPadding;
+  final double actionGap;
 
   static const _actionLabelStyle = TextStyle(
     fontSize: 12,
@@ -324,7 +326,7 @@ class _DecisionDialog extends StatelessWidget {
                   child: FractionallySizedBox(
                     widthFactor: .775,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 16, bottom: 12),
+                      padding: EdgeInsets.only(top: bodyTopPadding, bottom: 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -341,7 +343,7 @@ class _DecisionDialog extends StatelessWidget {
                               ),
                             ),
                           ],
-                          const SizedBox(height: 14),
+                          SizedBox(height: actionGap),
                           Wrap(
                             alignment: WrapAlignment.center,
                             spacing: 10,

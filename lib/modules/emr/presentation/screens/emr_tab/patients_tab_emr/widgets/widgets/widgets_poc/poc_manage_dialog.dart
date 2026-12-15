@@ -97,6 +97,18 @@ class _PocManageDialogState extends State<PocManageDialog> {
   bool get _isFunctionalLimitations =>
       widget.title == 'Manage Functional Limitations';
 
+  bool get _isPrognosis => widget.title == 'Manage Prognosis';
+
+  bool get _isSafetyMeasures => widget.title == 'Manage Safety Measures';
+
+  bool get _usesBorderedOptions =>
+      _isPrognosis ||
+      _isSafetyMeasures ||
+      widget.title == 'Manage Activities Permitted';
+
+  static const _optionSpacing = 12.0;
+  static const _prognosisOrder = ['excellent', 'fair', 'good', 'guarded', 'poor'];
+
   static const _compactDialogTitles = {
     'Manage Functional Limitations',
     'Manage Activities Permitted',
@@ -206,14 +218,17 @@ class _PocManageDialogState extends State<PocManageDialog> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final hPad = size.width > 1100 ? AppPadding.p150 : AppPadding.p20;
-    final narrow = size.width < 760;
-    final compact = _compactDialogTitles.contains(widget.title);
+    final hPad = _usesBorderedOptions
+        ? 0.0
+        : (size.width > 1100 ? AppPadding.p150 : AppPadding.p20);
+    final narrow = size.width < (_isPrognosis ? 820 : 760);
+    final compact =
+        _isSafetyMeasures || _compactDialogTitles.contains(widget.title);
     final maxBodyHeight = compact ? (narrow ? 540.0 : 368.0) : 900.0;
     final bodyHeight = (size.height - 200).clamp(260.0, maxBodyHeight);
     final categoryPanel = _categories(compact);
     final contentPanel = _content(compact);
-    const sidebarWidth = 165.0;
+    final sidebarWidth = _usesBorderedOptions ? 185.0 : 165.0;
     const dividerWidth = AppPadding.p16 + 1.5 + AppPadding.p20;
 
     final Widget body;
@@ -258,12 +273,12 @@ class _PocManageDialogState extends State<PocManageDialog> {
           ? Stack(
               children: [
                 row,
-                const Positioned(
+                Positioned(
                   left: sidebarWidth + AppPadding.p16,
                   top: 0,
                   bottom: 0,
                   width: 1.5,
-                  child: ColoredBox(color: _kDivider),
+                  child: const ColoredBox(color: _kDivider),
                 ),
               ],
             )
@@ -273,15 +288,17 @@ class _PocManageDialogState extends State<PocManageDialog> {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: hPad, vertical: AppPadding.p30),
       child: DialogueTemplateNoButtons(
-        width: double.infinity,
+        width: _usesBorderedOptions ? 784.0 : double.infinity,
         height: double.infinity,
         fitContent: compact,
-        bodyPadding: EdgeInsets.fromLTRB(
-          AppPadding.p30,
-          AppPadding.p18,
-          AppPadding.p30,
-          compact ? 34 : AppPadding.p18,
-        ),
+        bodyPadding: _usesBorderedOptions
+            ? const EdgeInsets.symmetric(horizontal: 24, vertical: 22)
+            : EdgeInsets.fromLTRB(
+                AppPadding.p30,
+                AppPadding.p18,
+                AppPadding.p30,
+                compact ? 34 : AppPadding.p18,
+              ),
         title: widget.title,
         body: [
           ConstrainedBox(
@@ -317,7 +334,7 @@ class _PocManageDialogState extends State<PocManageDialog> {
               padding: EdgeInsets.zero,
               children: [
                 for (int i = 0; i < _cats.length; i++)
-                  _categoryRow(i, compact),
+                  _categoryRow(i, compact && !_isSafetyMeasures),
               ],
             ),
           ),
@@ -326,11 +343,13 @@ class _PocManageDialogState extends State<PocManageDialog> {
     );
   }
 
-  Widget _categoryRow(int i, bool compact) {
+  Widget _categoryRow(int i, bool collapsible) {
     final c = _cats[i];
     final sel = i == _current;
     final ticked = c.options.where(c.selected.contains).toList();
     final expanded = sel && _selectedOptionsExpanded;
+    final showTicked =
+        collapsible ? expanded : sel && widget.showTickedUnderCategory;
     final indicator = Container(
       width: 13,
       height: 13,
@@ -362,7 +381,7 @@ class _PocManageDialogState extends State<PocManageDialog> {
     );
     return InkWell(
       onTap: () => setState(() {
-        if (compact && !sel) _selectedOptionsExpanded = false;
+        if (collapsible && !sel) _selectedOptionsExpanded = false;
         _current = i;
         _search.clear();
       }),
@@ -378,7 +397,7 @@ class _PocManageDialogState extends State<PocManageDialog> {
           children: [
             Row(
               children: [
-                if (!compact)
+                if (!collapsible)
                   indicator
                 else if (_isFunctionalLimitations)
                   Tooltip(
@@ -413,8 +432,7 @@ class _PocManageDialogState extends State<PocManageDialog> {
                 ),
               ],
             ),
-            if ((compact ? expanded : sel && widget.showTickedUnderCategory) &&
-                ticked.isNotEmpty) ...[
+            if (showTicked && ticked.isNotEmpty) ...[
               const SizedBox(height: AppSize.s8),
               for (final t in ticked)
                 Padding(
@@ -433,6 +451,45 @@ class _PocManageDialogState extends State<PocManageDialog> {
   }
 
   // ── Right: search, checkbox grid, custom text ─────────────────────────────
+  Widget _borderedOption(String option) => PocCheck(
+        label: _cat.display(option),
+        value: _cat.selected.contains(option),
+        onTap: () => _toggle(option),
+        bordered: true,
+      );
+
+  Widget _prognosisOptions(List<String> options) {
+    String normalized(String option) => option.trim().toLowerCase();
+
+    final ordered = [
+      for (final label in _prognosisOrder)
+        ...options.where((option) => normalized(option) == label),
+      ...options.where((option) => !_prognosisOrder.contains(normalized(option))),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const minOptionWidth = 104.0;
+        final columns = ((constraints.maxWidth + _optionSpacing) ~/
+                (minOptionWidth + _optionSpacing))
+            .clamp(1, 4);
+        final optionWidth =
+            (constraints.maxWidth - _optionSpacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: _optionSpacing,
+          runSpacing: _optionSpacing,
+          children: [
+            for (final option in ordered)
+              SizedBox(
+                width: optionWidth,
+                child: _borderedOption(option),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _content(bool compact) {
     final q = _search.text.trim().toLowerCase();
     final options = q.isEmpty
@@ -467,11 +524,11 @@ class _PocManageDialogState extends State<PocManageDialog> {
           alignment: Alignment.centerLeft,
           child: CustomSearchFieldSM(
             searchController: _search,
-            width: 156,
+            width: _usesBorderedOptions ? 174 : 156,
             onPressed: () => setState(() {}),
           ),
         ),
-        const SizedBox(height: AppSize.s20),
+        SizedBox(height: _usesBorderedOptions ? AppSize.s14 : AppSize.s20),
         Flexible(
           fit: compact ? FlexFit.loose : FlexFit.tight,
           child: Scrollbar(
@@ -479,21 +536,34 @@ class _PocManageDialogState extends State<PocManageDialog> {
             thumbVisibility: true,
             child: SingleChildScrollView(
               controller: _scroll,
-              padding: const EdgeInsets.only(right: AppPadding.p20),
+              padding: EdgeInsets.only(
+                right: _usesBorderedOptions ? AppPadding.p12 : AppPadding.p20,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  LayoutBuilder(builder: (context, c) {
-                    if (c.maxWidth < 360) return column(options);
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: column(left)),
-                        const SizedBox(width: AppSize.s16),
-                        Expanded(child: column(right)),
-                      ],
-                    );
-                  }),
+                  if (_usesBorderedOptions) ...[
+                    if (_isPrognosis)
+                      _prognosisOptions(options)
+                    else
+                      Wrap(
+                        spacing: _optionSpacing,
+                        runSpacing: _optionSpacing,
+                        children: options.map(_borderedOption).toList(),
+                      ),
+                    const SizedBox(height: AppSize.s10),
+                  ] else
+                    LayoutBuilder(builder: (context, c) {
+                      if (c.maxWidth < 360) return column(options);
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: column(left)),
+                          const SizedBox(width: AppSize.s16),
+                          Expanded(child: column(right)),
+                        ],
+                      );
+                    }),
                   if (widget.customLabel != null) ...[
                     const SizedBox(height: AppSize.s4),
                     Text(widget.customLabel!,
@@ -541,6 +611,7 @@ class PocCheck extends StatelessWidget {
   final String label;
   final bool value;
   final bool small;
+  final bool bordered;
   final VoidCallback onTap;
 
   const PocCheck({
@@ -549,45 +620,60 @@ class PocCheck extends StatelessWidget {
     required this.value,
     required this.onTap,
     this.small = false,
+    this.bordered = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final box = small ? 12.0 : 14.0;
+    final borderRadius = bordered ? BorderRadius.circular(8) : null;
+    final check = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          bordered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Container(
+            width: box,
+            height: box,
+            decoration: BoxDecoration(
+              color: value ? _kCheck : Colors.white,
+              border: Border.all(color: _kCheck, width: 1.6),
+              borderRadius: BorderRadius.circular(1.5),
+            ),
+            child: value
+                ? Icon(Icons.check, size: box - 3, color: Colors.white)
+                : null,
+          ),
+        ),
+        SizedBox(width: small || bordered ? AppSize.s8 : AppSize.s14),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 210),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: small ? FontSize.s10 : FontSize.s11,
+                    fontWeight: FontWeight.w600,
+                    color: _kText)),
+          ),
+        ),
+      ],
+    );
     return InkWell(
       onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Container(
-              width: box,
-              height: box,
+      borderRadius: borderRadius,
+      child: bordered
+          ? Container(
+              constraints: const BoxConstraints(minHeight: 34),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: value ? _kCheck : Colors.white,
-                border: Border.all(color: _kCheck, width: 1.6),
-                borderRadius: BorderRadius.circular(1.5),
+                borderRadius: borderRadius,
+                border: Border.all(color: _kLine),
               ),
-              child: value
-                  ? Icon(Icons.check, size: box - 3, color: Colors.white)
-                  : null,
-            ),
-          ),
-          SizedBox(width: small ? AppSize.s8 : AppSize.s14),
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 210),
-              child: Text(label,
-                  style: TextStyle(
-                      fontSize: small ? FontSize.s10 : FontSize.s11,
-                      fontWeight: FontWeight.w600,
-                      color: _kText)),
-            ),
-          ),
-        ],
-      ),
+              child: Align(widthFactor: 1, child: check),
+            )
+          : check,
     );
   }
 }
