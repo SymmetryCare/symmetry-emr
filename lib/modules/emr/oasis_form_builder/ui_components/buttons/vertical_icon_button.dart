@@ -37,8 +37,12 @@ class VerticalIconButton extends StatelessWidget {
         margin: margin,
         width: width ?? double.maxFinite,
         alignment: Alignment.center,
+        // Fixed logical px: ScreenUtil runs on a 360-wide design, so `25.w`
+        // was ~100 px per side on desktop. In a 166 px card that left the
+        // icon and label 0 width, so the cards rendered empty.
         padding: padding ??
-            EdgeInsets.symmetric(vertical: (7.5).h, horizontal:Responsive.isMobile(context) ? 10.w:25.w),
+            EdgeInsets.symmetric(
+                vertical: 8, horizontal: Responsive.isMobile(context) ? 8 : 16),
         decoration: BoxDecoration(
             color: buttonColor ?? Colors.white,
             borderRadius: BorderRadius.circular(borderRadius ?? 15.r),
@@ -47,7 +51,7 @@ class VerticalIconButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[icon!, customHeight(13.h)],
+            if (icon != null) ...[icon!, const SizedBox(height: 10)],
             Flexible(
               child: Text(
                 label,

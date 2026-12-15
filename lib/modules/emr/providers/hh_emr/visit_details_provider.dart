@@ -57,6 +57,25 @@ class EMRNavigationController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ── Visit Details opened from a patient chart (Schedule tab list) ──────
+  /// Its own screen, stacked over the chart (the calendar's Visit Details
+  /// sits under it), so Back returns to the chart's Schedule tab.
+  bool _isViewingChartVisit = false;
+  int _chartVisitId = 0;
+  bool get isViewingChartVisit => _isViewingChartVisit;
+  int get chartVisitId => _chartVisitId;
+
+  void openChartVisit(int visitId) {
+    _chartVisitId = visitId;
+    _isViewingChartVisit = true;
+    notifyListeners();
+  }
+
+  void closeChartVisit() {
+    _isViewingChartVisit = false;
+    notifyListeners();
+  }
+
   // ── Dashboard today visit tab ─────────────────────────────────────────────
   bool _isScheduleVisit = false;
   bool get isScheduleVisit => _isScheduleVisit;
@@ -214,6 +233,8 @@ class EMRNavigationController extends ChangeNotifier {
     _isViewingAlerts          = false;
     _isViewingPlanOfCare      = false;
     _isViewingFrequencyDetail = false;
+    _isViewingChartVisit      = false;
+    _chartVisitId             = 0;
     _visitId                  = 0;
     _selectedPatient          = null;
     notifyListeners();
@@ -238,6 +259,8 @@ class EMRNavigationController extends ChangeNotifier {
         pocImgUrl: _pocImgUrl,
         pocCareTeam: List.of(_pocCareTeam),
         isViewingFrequencyDetail: _isViewingFrequencyDetail,
+        isViewingChartVisit: _isViewingChartVisit,
+        chartVisitId: _chartVisitId,
       );
 
   /// Puts back what [snapshot] took, replacing whatever is open now.
@@ -256,6 +279,8 @@ class EMRNavigationController extends ChangeNotifier {
     _pocImgUrl = s.pocImgUrl;
     _pocCareTeam = List.of(s.pocCareTeam);
     _isViewingFrequencyDetail = s.isViewingFrequencyDetail;
+    _isViewingChartVisit = s.isViewingChartVisit;
+    _chartVisitId = s.chartVisitId;
     notifyListeners();
   }
 }
@@ -277,6 +302,8 @@ class EmrNavSnapshot {
     required this.pocImgUrl,
     required this.pocCareTeam,
     required this.isViewingFrequencyDetail,
+    required this.isViewingChartVisit,
+    required this.chartVisitId,
   });
 
   final bool isViewingVisit;
@@ -293,6 +320,8 @@ class EmrNavSnapshot {
   final String pocImgUrl;
   final List<String> pocCareTeam;
   final bool isViewingFrequencyDetail;
+  final bool isViewingChartVisit;
+  final int chartVisitId;
 }
 
 // ── Filter drawer provider ────────────────────────────────────────────────────

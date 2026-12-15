@@ -113,15 +113,20 @@ class FlagOverlayWidget extends StatelessWidget {
                     },
                     child: AppHoverTooltip(
                         tooltipTxt: CommonData.getBedgeIconData(e).label,
+                        // Fixed logical px: ScreenUtil runs on a 360-wide
+                        // design, so `15.w` was ~70 px per flag on desktop.
+                        // Four flags then took the whole answer column and
+                        // squeezed the Expanded beside them to 0 width,
+                        // crashing layout (Html can't lay out at w=0).
                         child: Image.asset(
                           CommonData.getBedgeIconData(e).iconPath,
-                          width: 15.w,
-                          height: 18.h,
+                          width: 18,
+                          height: 18,
                           fit: BoxFit.contain,
                         )),
                   ),
                 ),
-                customWidth(2.w),
+                const SizedBox(width: 4),
               ],
             );
           },

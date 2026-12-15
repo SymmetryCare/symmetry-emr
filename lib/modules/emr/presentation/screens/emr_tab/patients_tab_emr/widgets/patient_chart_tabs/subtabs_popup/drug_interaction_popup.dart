@@ -6,6 +6,9 @@ import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/dialogue_template.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/physician_order/physician_order_screen.dart'
+    show openPhysicianOrderForm;
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/start_patient_visit.dart';
 
 // Colours from the ProHealth "Drug Interactions" design.
 const _kText = Color(0xFF575757);
@@ -105,7 +108,9 @@ class DrugInteractionPopup extends StatelessWidget {
               fontWeight: FontWeight.w600,
               color: Colors.white,
             ),
-            onPressed: () => Navigator.pop(context),
+            // Done → Start Visit for this patient (ProHealth design); the
+            // interactions stay open underneath.
+            onPressed: () => showStartPatientVisit(context),
           ),
         ],
       ),
@@ -132,11 +137,15 @@ class _InteractionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(item.heading,
-              style: TextStyle(
-                  fontSize: FontSize.s10,
-                  fontWeight: FontWeight.w700,
-                  color: item.color)),
+          // Heading and the "Label - detail" line open the Physician Order
+          // screen, like the medication name in Discontinued Medications.
+          _OpensPhysicianOrder(
+            child: Text(item.heading,
+                style: TextStyle(
+                    fontSize: FontSize.s10,
+                    fontWeight: FontWeight.w700,
+                    color: item.color)),
+          ),
           const SizedBox(height: AppSize.s30),
           Center(
             child: Text.rich(
@@ -152,19 +161,42 @@ class _InteractionCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSize.s30),
-          Padding(
-            padding: const EdgeInsets.only(left: AppPadding.p20),
-            child: Text.rich(
-              TextSpan(
-                style: const TextStyle(fontSize: FontSize.s9, color: _kSoft),
-                children: [
-                  TextSpan(text: item.label, style: bold),
-                  TextSpan(text: ' - ${item.detail}'),
-                ],
+          _OpensPhysicianOrder(
+            child: SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.only(left: AppPadding.p20),
+                child: Text.rich(
+                  TextSpan(
+                    style: const TextStyle(fontSize: FontSize.s9, color: _kSoft),
+                    children: [
+                      TextSpan(text: item.label, style: bold),
+                      TextSpan(text: ' - ${item.detail}'),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Clickable area (hand cursor) that opens the Physician Order screen.
+class _OpensPhysicianOrder extends StatelessWidget {
+  final Widget child;
+  const _OpensPhysicianOrder({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openPhysicianOrderForm(context),
+        child: child,
       ),
     );
   }

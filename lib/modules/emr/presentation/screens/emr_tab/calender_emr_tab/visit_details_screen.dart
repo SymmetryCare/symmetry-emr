@@ -32,7 +32,10 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 
 class VisitDetailsScreen extends StatefulWidget {
   final int visitId;
-  const VisitDetailsScreen({super.key, required this.visitId});
+
+  /// The top bar's back arrow. Default: close the calendar's Visit Details.
+  final VoidCallback? onBack;
+  const VisitDetailsScreen({super.key, required this.visitId, this.onBack});
 
   @override
   State<VisitDetailsScreen> createState() => _VisitDetailsScreenState();
@@ -442,8 +445,8 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                 splashColor: Colors.transparent,
                 highlightColor: Colors.transparent,
                 hoverColor: Colors.transparent,
-                onTap: () =>
-                    context.read<EMRNavigationController>().closeVisit(),
+                onTap: widget.onBack ??
+                    () => context.read<EMRNavigationController>().closeVisit(),
                 child: const Icon(Icons.arrow_back_outlined,
                     size: 16, color: Colors.black87),
               ),

@@ -148,6 +148,8 @@ void main() {
       expect(find.text('Alert #1:'), findsOneWidget);
       expect(find.text('Alert #2:'), findsOneWidget);
       expect(find.text('Gate code is 012345#'), findsOneWidget);
+      // No photo in the sample rows: initials show instead of a blank circle.
+      expect(find.text('ET'), findsNWidgets(2));
       expect(find.text('Add Alert'), findsOneWidget);
 
       // Visit tab

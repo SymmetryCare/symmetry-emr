@@ -1,6 +1,8 @@
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 
@@ -973,7 +975,7 @@ class _DailyVisitList extends StatelessWidget {
             itemCount: snapshot.data!.length,
             separatorBuilder: (_, __) => const SizedBox(height: 6),
             itemBuilder: (_, i) =>
-                _VisitCard(visit: snapshot.data![i]),
+                ScheduleVisitCard(visit: snapshot.data![i]),
           ),
         );
       },
@@ -982,9 +984,10 @@ class _DailyVisitList extends StatelessWidget {
 }
 
 // ─── Visit Card ───────────────────────────────────────────────────────────────
-class _VisitCard extends StatelessWidget {
+@visibleForTesting
+class ScheduleVisitCard extends StatelessWidget {
   final PatientDailyVisitData visit;
-  const _VisitCard({required this.visit});
+  const ScheduleVisitCard({super.key, required this.visit});
 
   @override
   Widget build(BuildContext context) {
@@ -1001,11 +1004,20 @@ class _VisitCard extends StatelessWidget {
         ? '${parts.first[0]}${parts.last[0]}'.toUpperCase()
         : visit.clinician.name.substring(0, 1).toUpperCase();
 
-    return Container(
+    // Tap → Visit Details over the chart; Back returns here.
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+      key: ValueKey('schedule-visit-${visit.visitId}'),
+      onTap: visit.visitId > 0
+          ? () => context
+              .read<EMRNavigationController>()
+              .openChartVisit(visit.visitId)
+          : null,
+      child: Container(
       padding:
       const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: const BoxDecoration(
-        color: Colors.white,
         border: Border(
           bottom:
           BorderSide(color: Color(0xFFEEEEEE), width: 0.5),
@@ -1137,6 +1149,8 @@ class _VisitCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }

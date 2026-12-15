@@ -6,6 +6,7 @@ import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/dialogue_template.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/physician_order/physician_order_screen.dart';
 
 class DiscontinuedMedicationPopup extends StatelessWidget {
   const DiscontinuedMedicationPopup({super.key});
@@ -26,15 +27,21 @@ class DiscontinuedMedicationPopup extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Medication name (blue link style)
-          Text(
-            'Apixaban (Eliquis) 5 Mg Tablet',
-            style: TextStyle(
-              fontSize: FontSize.s13,
-              fontWeight: FontWeight.w600,
-              color: ColorManager.blueprime,
-              decoration: TextDecoration.underline,
-              decorationColor: ColorManager.blueprime,
+          // Medication name (blue link): opens the Physician Order screen.
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: () => openPhysicianOrderForm(context),
+              child: Text(
+                'Apixaban (Eliquis) 5 Mg Tablet',
+                style: TextStyle(
+                  fontSize: FontSize.s13,
+                  fontWeight: FontWeight.w600,
+                  color: ColorManager.blueprime,
+                  decoration: TextDecoration.underline,
+                  decorationColor: ColorManager.blueprime,
+                ),
+              ),
             ),
           ),
 

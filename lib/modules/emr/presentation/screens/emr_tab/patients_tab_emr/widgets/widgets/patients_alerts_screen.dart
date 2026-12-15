@@ -616,27 +616,34 @@ class _ClinicianAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasImg = clinician.imgUrl.isNotEmpty;
+    final hasImg = clinician.imgUrl.trim().isNotEmpty;
+    // No photo (or it fails to load): initials on the discipline colour,
+    // never white on light grey (that read as an empty circle).
+    final initials = CircleAvatar(
+      radius: 14,
+      backgroundColor: _badgeColor(clinician, badge),
+      child: Text(
+        _initials,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+      ),
+    );
     return SizedBox(
-      width: 28,
-      height: 28,
+      width: 32,
+      height: 32,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          CircleAvatar(
-            radius: 12,
-            backgroundColor: ColorManager.faintGrey,
-            child: hasImg
-                ? EmrFadeInImage(
-                    url: clinician.imgUrl,
-                    size: 24,
-                    error: const SizedBox(width: 24, height: 24),
-                  )
-                : Text(
-                    _initials,
-                    style: const TextStyle(fontSize: 9, color: Colors.white),
-                  ),
-          ),
+          hasImg
+              ? EmrFadeInImage(
+                  url: clinician.imgUrl.trim(),
+                  size: 28,
+                  error: initials,
+                )
+              : initials,
           if (badge.isNotEmpty)
             Positioned(
               right: 0,

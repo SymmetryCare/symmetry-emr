@@ -34,7 +34,9 @@ class SignatureUploadPopup extends StatelessWidget {
           decoration: BoxDecoration(
               color: Colors.white, borderRadius: BorderRadius.circular(20.r)),
           child: SizedBox(
-            height: 100,
+            // Matches the card height below; it was 100 while the cards
+            // asked for 150, which clipped them.
+            height: Responsive.isMobile(context) ? 80 : 110,
             child: ListView.separated(
               itemCount: 3,
               shrinkWrap: true,
@@ -51,7 +53,7 @@ class SignatureUploadPopup extends StatelessWidget {
                 ];
                 return VerticalIconButton(
                   width: Responsive.isMobile(context) ? 85 : 166,
-                  height: Responsive.isMobile(context) ? 48 : 150,
+                  height: Responsive.isMobile(context) ? 80 : 110,
                   onTap: () {
                     switch (index) {
                       case 0:
@@ -74,6 +76,9 @@ class SignatureUploadPopup extends StatelessWidget {
                   },
                   icon: SvgPicture.asset(
                     iconList[index],
+                    // Source SVGs are 18 px; show them a bit larger.
+                    width: 28,
+                    height: 28,
                     colorFilter: const ColorFilter.mode(
                         AppColors.textGreyColor, BlendMode.srcIn),
                   ),

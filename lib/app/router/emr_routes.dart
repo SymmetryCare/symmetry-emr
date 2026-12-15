@@ -82,7 +82,10 @@ enum EmrOverlay {
   planOfCare('plan-of-care'),
   frequency('frequency'),
   alerts('alerts'),
-  protocol('protocol');
+  protocol('protocol'),
+
+  /// Visit Details opened from a patient chart's Schedule tab.
+  chartVisit('chart-visit');
 
   const EmrOverlay(this.slug);
 

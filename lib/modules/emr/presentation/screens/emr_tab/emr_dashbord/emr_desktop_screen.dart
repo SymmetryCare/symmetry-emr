@@ -353,6 +353,7 @@ class _OverlayState {
   final bool isViewingAlerts;
   final bool isViewingPlanOfCare;
   final bool isViewingFrequencyDetail;
+  final bool isViewingChartVisit;
 
   const _OverlayState({
     required this.isViewingVisit,
@@ -363,6 +364,7 @@ class _OverlayState {
     required this.isViewingAlerts,
     required this.isViewingPlanOfCare,
     required this.isViewingFrequencyDetail,
+    required this.isViewingChartVisit,
   });
 
   bool get any =>
@@ -373,7 +375,8 @@ class _OverlayState {
           isViewingProtocol ||
           isViewingAlerts ||
           isViewingPlanOfCare ||
-          isViewingFrequencyDetail;
+          isViewingFrequencyDetail ||
+          isViewingChartVisit;
 
   @override
   bool operator ==(Object other) =>
@@ -385,7 +388,8 @@ class _OverlayState {
           isViewingProtocol == other.isViewingProtocol &&
           isViewingAlerts == other.isViewingAlerts &&
           isViewingPlanOfCare == other.isViewingPlanOfCare &&
-          isViewingFrequencyDetail == other.isViewingFrequencyDetail;
+          isViewingFrequencyDetail == other.isViewingFrequencyDetail &&
+          isViewingChartVisit == other.isViewingChartVisit;
 
   @override
   int get hashCode => Object.hash(
@@ -397,6 +401,7 @@ class _OverlayState {
     isViewingAlerts,
     isViewingPlanOfCare,
     isViewingFrequencyDetail,
+    isViewingChartVisit,
   );
 }
 
@@ -507,6 +512,7 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
         if (_b(_nav.isViewingFrequencyDetail)) EmrOverlay.frequency,
         if (_b(_nav.isViewingAlerts)) EmrOverlay.alerts,
         if (_b(_nav.isViewingProtocol)) EmrOverlay.protocol,
+        if (_b(_nav.isViewingChartVisit)) EmrOverlay.chartVisit,
       ];
 
   void _close(EmrOverlay overlay) {
@@ -527,6 +533,8 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
         _nav.closeAlerts();
       case EmrOverlay.protocol:
         _nav.closeProtocol();
+      case EmrOverlay.chartVisit:
+        _nav.closeChartVisit();
     }
   }
 
@@ -850,6 +858,7 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
         isViewingAlerts:          _b(nav.isViewingAlerts),
         isViewingPlanOfCare:      _b(nav.isViewingPlanOfCare),
         isViewingFrequencyDetail: _b(nav.isViewingFrequencyDetail),
+        isViewingChartVisit:      _b(nav.isViewingChartVisit),
       ),
       builder: (context, overlay, _) {
         final anyOverlay = overlay.any;
@@ -917,40 +926,6 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
                         child: QACommunicationChat(onTap: (_) => _jumpTo(0)),
                       ),
 
-                      // ── Notification panel ─────────────────────────
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: FractionallySizedBox(
-                          widthFactor: 0.4,
-                          heightFactor: 1.0,
-                          child: ValueListenableBuilder<bool>(
-                            valueListenable: _showNotification,
-                            builder: (_, visible, __) =>
-                                ValueListenableBuilder<int>(
-                                  valueListenable: _notifPanelKey,
-                                  builder: (_, panelKey, __) => AnimatedSlide(
-                                    offset: visible
-                                        ? Offset.zero
-                                        : const Offset(1.0, 0.0),
-                                    duration: const Duration(milliseconds: 300),
-                                    curve: Curves.easeInOut,
-                                    child: AnimatedOpacity(
-                                      opacity: visible ? 1.0 : 0.0,
-                                      duration: const Duration(milliseconds: 300),
-                                      child: KeyedSubtree(
-                                        key: ValueKey(panelKey),
-                                        child: EMRNotificationPanel(
-                                          onClose: () =>
-                                          _showNotification.value = false,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                          ),
-                        ),
-                      ),
-
                       // ── Overlays ───────────────────────────────────
                       ///calender visit
                       if (overlay.isViewingVisit)
@@ -974,6 +949,67 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
                             ptId: nav.selectedPatient!.patientId),
                       if (overlay.isViewingFrequencyDetail)
                         const FrequencyDetailScreen(),
+                      ///patient chart Schedule tab visit — over the chart
+                      if (overlay.isViewingChartVisit)
+                        VisitDetailsScreen(
+                          key: ValueKey('chart-visit-${nav.chartVisitId}'),
+                          visitId: nav.chartVisitId,
+                          onBack: nav.closeChartVisit,
+                        ),
+
+                      // ── Notification popup ─────────────────────────
+                      // Last in the stack, so it opens over the patient
+                      // and visit screens too. A tap outside closes it.
+                      ValueListenableBuilder<bool>(
+                        valueListenable: _showNotification,
+                        builder: (_, visible, __) => visible
+                            ? Positioned.fill(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => _showNotification.value = false,
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      Positioned(
+                        top: 6,
+                        right: 16,
+                        bottom: 16,
+                        width: widget.screenWidth - 32 < 560
+                            ? widget.screenWidth - 32
+                            : 560,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: _showNotification,
+                            builder: (_, visible, __) =>
+                                ValueListenableBuilder<int>(
+                                  valueListenable: _notifPanelKey,
+                                  builder: (_, panelKey, __) => IgnorePointer(
+                                    ignoring: !visible,
+                                    child: AnimatedSlide(
+                                      offset: visible
+                                          ? Offset.zero
+                                          : const Offset(0, -0.03),
+                                      duration: const Duration(milliseconds: 200),
+                                      curve: Curves.easeOut,
+                                      child: AnimatedOpacity(
+                                        opacity: visible ? 1.0 : 0.0,
+                                        duration: const Duration(milliseconds: 200),
+                                        child: KeyedSubtree(
+                                          key: ValueKey(panelKey),
+                                          child: EMRNotificationPanel(
+                                            onClose: () =>
+                                                _showNotification.value = false,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
