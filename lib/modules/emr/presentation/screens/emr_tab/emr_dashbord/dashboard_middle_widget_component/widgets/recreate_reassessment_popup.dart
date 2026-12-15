@@ -335,11 +335,25 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     ));
   }
 
-  Future<void> _showRecert() => showDialog<void>(
-        context: context,
-        barrierColor: Colors.black26,
-        builder: (_) => const RecertPopup(),
-      );
+  Future<void> _showRecert(SummaryVisit visit) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black26,
+      builder: (_) => RecertPopup(visitId: visit.visitId),
+    );
+    if (saved != true || !mounted) return;
+    // Recertified: the patient leaves Recert/DC Decisions.
+    _loadSummary();
+    _loadCalendar();
+    final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
+    await showDialog<void>(
+      context: context,
+      builder: (_) => StatusPopup.success(
+        '$name is marked for recertification.',
+        title: 'Marked As Recert',
+      ),
+    );
+  }
 
   Future<void> _showDischarge(SummaryVisit visit) async {
     // The popup closes with the discharge date once it is saved.
@@ -757,7 +771,11 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
             runSpacing: 4,
             children: [
               _DecisionButton(
-                  label: 'Recert', scale: scale, onPressed: _showRecert),
+                  label: 'Recert',
+                  scale: scale,
+                  onPressed: row.patientRecord.visitId > 0
+                      ? () => _showRecert(row.patientRecord)
+                      : null),
               _DecisionButton(
                 label: 'Discharge',
                 scale: scale,

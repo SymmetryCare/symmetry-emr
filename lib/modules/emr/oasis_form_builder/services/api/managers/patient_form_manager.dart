@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -128,5 +129,20 @@ Future<PatientByPtIdFormModel> getPatientFormByPatientID(BuildContext context,
     return itemData;
   } catch (e) {
     return itemData;
+  }
+}
+
+/// The date of the visit a visit note belongs to (null for forms without
+/// a visit, or when it can't be read). Wall-clock, as the visit's times.
+Future<DateTime?> getPatientFormVisitDate(BuildContext context, int patientFormId) async {
+  try {
+    final response = await Api(context).get(
+        path: FormBuilderRepository.getPatientFormByPatientFormID(
+            patientFormID: patientFormId));
+    final data = response.data;
+    if (response.statusCode != 200 || data is! Map) return null;
+    return ClinicTime.parse(data['visit_date']?.toString());
+  } catch (_) {
+    return null;
   }
 }

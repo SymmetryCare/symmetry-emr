@@ -34,6 +34,34 @@ Future<String?> dischargePatientOnDate(
   }
 }
 
+/// Marks the recert [visitId] as decided: the patient is recertified for
+/// [skilledNeed]. Null when saved, else the message to show.
+Future<String?> markVisitAsRecert(
+  BuildContext context, {
+  required int visitId,
+  required String skilledNeed,
+}) async {
+  const failed = 'Could not save the skilled need. Please try again.';
+  try {
+    final res = await Api(context).post(
+      path: '/patient-visits/$visitId/recert',
+      data: {'skilledNeed': skilledNeed},
+    );
+    final code = res.statusCode ?? 0;
+    if (code >= 200 && code < 300) return null;
+    final data = res.data;
+    return data is Map && data['message'] is String ? data['message'] as String : failed;
+  } on DioException catch (e) {
+    final data = e.response?.data;
+    final m = data is Map ? data['message'] : null;
+    if (m is String && m.trim().isNotEmpty) return m;
+    if (m is List && m.isNotEmpty) return m.join('\n');
+    return failed;
+  } catch (_) {
+    return failed;
+  }
+}
+
 const _ink = Color(0xFF686464);
 const _header = Color(0xFF2EA3D4);
 const _blue = Color(0xFF50B5E5);
@@ -49,8 +77,12 @@ double _fieldHeight(BuildContext context) =>
     (MediaQuery.textScalerOf(context).scale(_inputStyle.fontSize!) * 1.25 + 14)
         .ceilToDouble();
 
+/// Mark As Recert: the skilled need for recertification, saved on the
+/// recert visit. Closes with true once saved.
 class RecertPopup extends StatefulWidget {
-  const RecertPopup({super.key});
+  const RecertPopup({super.key, required this.visitId});
+
+  final int visitId;
 
   @override
   State<RecertPopup> createState() => _RecertPopupState();
@@ -59,6 +91,7 @@ class RecertPopup extends StatefulWidget {
 class _RecertPopupState extends State<RecertPopup> {
   final _reason = TextEditingController();
   String? _message;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -66,17 +99,38 @@ class _RecertPopupState extends State<RecertPopup> {
     super.dispose();
   }
 
-  void _save() => setState(() {
-        _message = _reason.text.trim().isEmpty
-            ? 'Enter the skilled need for recertification.'
-            : 'Saving the skilled need from this popup is unavailable.';
-      });
+  Future<void> _save() async {
+    if (_saving) return;
+    final need = _reason.text.trim();
+    if (need.isEmpty) {
+      setState(() => _message = 'Enter the skilled need for recertification.');
+      return;
+    }
+    if (widget.visitId <= 0) {
+      setState(() => _message = 'This recert has no visit to save it on.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _message = null;
+    });
+    final error = await markVisitAsRecert(context, visitId: widget.visitId, skilledNeed: need);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _message = error;
+    });
+  }
 
   @override
   Widget build(BuildContext context) => _DecisionDialog(
         title: 'Mark As Recert',
         actionLabel: 'Save',
-        onSubmit: _save,
+        onSubmit: _saving ? null : _save,
         message: _message,
         bodyTopPadding: 22,
         actionGap: 18,

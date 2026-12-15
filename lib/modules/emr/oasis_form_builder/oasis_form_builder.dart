@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/saved_comments.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/not_attempted_message.dart';
@@ -196,8 +197,24 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             // (the Not Attempted Questions list); Save does not.
                             // Other sections are checked by the server: each must
                             // have been saved.
+                            // The Supervisory Note is one question of many rows:
+                            // every row but the follow-up text is required, also
+                            // when it opens from the dashboard (no saved record).
+                            final supervisoryMissing = _isSupervisoryNote
+                                ? supervisoryNoteMissing(formProvider.wrapperQuestions)
+                                : const <String>[];
+                            if (supervisoryMissing.isNotEmpty) {
+                              await showDialog(
+                                context: outerContext,
+                                builder: (_) => AddErrorPopup(
+                                  message: notAttemptedMessage(supervisoryMissing),
+                                ),
+                              );
+                              return;
+                            }
                             final notAttempted = formProvider.notAttempted;
-                            if (!_isLocalForm &&
+                            if (!_isSupervisoryNote &&
+                                !_isLocalForm &&
                                 widget.lastFormFillByAssist != "assistant" &&
                                 notAttempted.isNotEmpty) {
                               await showDialog(

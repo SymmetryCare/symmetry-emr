@@ -15,7 +15,11 @@ class PatientProfileWidget extends StatelessWidget {
   final DateTime dob;
   String? chartNumber;
 
-  PatientProfileWidget(this.name,this.imageUrl, this.dob, {super.key,this.chartNumber});
+  /// A visit note shows its visit date instead of the chart number, so the
+  /// clinician documents on the intended day.
+  final DateTime? visitDate;
+
+  PatientProfileWidget(this.name,this.imageUrl, this.dob, {super.key,this.chartNumber, this.visitDate});
 
   @override
   Widget build(BuildContext context) {
@@ -136,13 +140,15 @@ class PatientProfileWidget extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Chart Number',
+                          visitDate != null ? 'Visit Date' : 'Chart Number',
                           style: FormBuilderTextStyle.normal10style.copyWith(
                             color: AppColors.textGreyColor,
                           ),
                         ),
                         Text(
-                          chartNumber == null ? "1234": chartNumber!,
+                          visitDate != null
+                              ? DateFormat('MM/dd/yyyy').format(visitDate!)
+                              : chartNumber ?? '',
                           style: FormBuilderTextStyle.normal10style
                               .copyWith(color: Colors.black),
                         ),

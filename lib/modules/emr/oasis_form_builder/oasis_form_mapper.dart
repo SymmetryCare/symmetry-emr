@@ -61,6 +61,9 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
   String? _loadError;
   late int _patientFormId;
 
+  /// The visit date of a visit note, shown instead of the chart number.
+  DateTime? _visitDate;
+
   ChartPatientReferral get patient => widget.patient;
 
   @override
@@ -69,6 +72,11 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
     _patientFormId = widget.subForm.patientFormID;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (_patientFormId > 0) {
+        getPatientFormVisitDate(context, _patientFormId).then((date) {
+          if (mounted && date != null) setState(() => _visitDate = date);
+        });
+      }
       try {
         _buildSidebarAndInit(widget.form);
       } catch (_) {
@@ -338,6 +346,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
                           patient.dateOfBirth,
                           chartNumber:
                           patient.chartNo.toString(),
+                          visitDate: _visitDate,
                         ),
                         Expanded(
                           flex: 12,
