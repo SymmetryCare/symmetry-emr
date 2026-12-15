@@ -69,6 +69,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    Color? arrowColor(IconData icon) =>
+        tester.widget<Icon>(find.byIcon(icon)).color;
+
     List<String> order() {
       final names = ['Middle Case', 'Newest Case', 'Oldest Case'];
       names.sort((a, b) => tester
@@ -79,21 +82,25 @@ void main() {
     }
 
     expect(order(), ['Middle Case', 'Newest Case', 'Oldest Case']);
-    expect(find.byIcon(Icons.unfold_more), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_upward), findsNothing);
+    expect(find.byIcon(Icons.arrow_downward), findsNothing);
 
     await tester.tap(find.text('Form Date'));
     await tester.pumpAndSettle();
     expect(order(), ['Oldest Case', 'Middle Case', 'Newest Case']);
-    expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+    expect(arrowColor(Icons.arrow_upward), EmrSortableHeading.activeColor);
+    expect(arrowColor(Icons.arrow_downward), EmrSortableHeading.idleColor);
 
     await tester.tap(find.text('Form Date'));
     await tester.pumpAndSettle();
     expect(order(), ['Newest Case', 'Middle Case', 'Oldest Case']);
-    expect(find.byIcon(Icons.arrow_downward), findsOneWidget);
+    expect(arrowColor(Icons.arrow_upward), EmrSortableHeading.idleColor);
+    expect(arrowColor(Icons.arrow_downward), EmrSortableHeading.activeColor);
 
     await tester.tap(find.text('Form Date'));
     await tester.pumpAndSettle();
     expect(order(), ['Middle Case', 'Newest Case', 'Oldest Case']);
-    expect(find.byIcon(Icons.unfold_more), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_upward), findsNothing);
+    expect(find.byIcon(Icons.arrow_downward), findsNothing);
   });
 }

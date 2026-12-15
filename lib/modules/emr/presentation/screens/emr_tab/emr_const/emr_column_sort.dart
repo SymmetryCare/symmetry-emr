@@ -52,9 +52,10 @@ class EmrColumnSort {
   int get hashCode => Object.hash(column, ascending);
 }
 
-/// A clickable date heading: a faint ⇅ while the table isn't sorted by it,
-/// a blue ↑ (oldest first) or ↓ (newest first) while it is.
-class EmrSortableHeading extends StatefulWidget {
+/// A clickable date heading. No arrows while the table isn't sorted by it;
+/// while it is, both ↑ and ↓ show beside the blue heading, and only the
+/// active one is blue: ↑ oldest first, ↓ newest first.
+class EmrSortableHeading extends StatelessWidget {
   const EmrSortableHeading({
     super.key,
     required this.label,
@@ -73,19 +74,16 @@ class EmrSortableHeading extends StatefulWidget {
   final double iconSize;
 
   static const activeColor = Color(0xFF0089B3);
-  static const idleColor = Color(0xFFB0B0B0);
-
-  @override
-  State<EmrSortableHeading> createState() => _EmrSortableHeadingState();
-}
-
-class _EmrSortableHeadingState extends State<EmrSortableHeading> {
-  bool _hovered = false;
+  static const idleColor = Color(0xFFC4C4C4);
 
   @override
   Widget build(BuildContext context) {
-    final ascending = widget.ascending;
-    final active = ascending != null;
+    final ascending = this.ascending;
+    Widget arrow(IconData icon, bool on) => Icon(
+          icon,
+          size: iconSize,
+          color: on ? activeColor : idleColor,
+        );
     return Tooltip(
       message: ascending == null
           ? 'Sort oldest first'
@@ -95,36 +93,26 @@ class _EmrSortableHeadingState extends State<EmrSortableHeading> {
       waitDuration: const Duration(milliseconds: 400),
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
+          onTap: onTap,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Flexible(
                 child: Text(
-                  widget.label,
+                  label,
                   textAlign: TextAlign.center,
-                  style: active
-                      ? widget.style
-                          .copyWith(color: EmrSortableHeading.activeColor)
-                      : widget.style,
+                  style: ascending == null
+                      ? style
+                      : style.copyWith(color: activeColor),
                 ),
               ),
-              SizedBox(width: widget.iconSize * .2),
-              Icon(
-                ascending == null
-                    ? Icons.unfold_more
-                    : ascending
-                        ? Icons.arrow_upward
-                        : Icons.arrow_downward,
-                size: widget.iconSize,
-                color: active || _hovered
-                    ? EmrSortableHeading.activeColor
-                    : EmrSortableHeading.idleColor,
-              ),
+              if (ascending != null) ...[
+                SizedBox(width: iconSize * .25),
+                arrow(Icons.arrow_upward, ascending),
+                arrow(Icons.arrow_downward, !ascending),
+              ],
             ],
           ),
         ),
