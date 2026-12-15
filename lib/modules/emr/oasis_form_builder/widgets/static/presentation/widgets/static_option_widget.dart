@@ -93,8 +93,10 @@ class StaticOptionWidget extends StatelessWidget {
         hint: option.hint,
         popupCode: option.popupCode,
         questionTitle: subQuestion.title,
+        // Only the text: the tap that follows selects the option
+        // (selecting it here too toggled it off).
         onPopupValueChange: (newValue){
-          subQuestionWrapper.updateTextFieldValue(option.index, newValue);
+          subQuestionWrapper.addNotesToOption(option.index, newValue);
         },
       );
     }).toList();

@@ -38,8 +38,10 @@ class DynamicOptionSection extends StatelessWidget {
                       optionsAlignment: OptionsAlignment.horizontal,
                       popupCode: option.popupCode,
                       questionTitle: question.title,
+                      // Only the text: the tap that follows selects the
+                      // option (selecting it here too toggled it off).
                       onPopupValueChange: (newValue) {
-                        questionWrapper.updateTextFieldValue(
+                        questionWrapper.addNotesToOption(
                             option.index, newValue);
                       },
                     );
@@ -60,8 +62,10 @@ class DynamicOptionSection extends StatelessWidget {
                       optionsAlignment: OptionsAlignment.vertical,
                       popupCode: option.popupCode,
                       questionTitle: question.title,
+                      // Only the text: the tap that follows selects the
+                      // option (selecting it here too toggled it off).
                       onPopupValueChange: (newValue) {
-                        questionWrapper.updateTextFieldValue(
+                        questionWrapper.addNotesToOption(
                             option.index, newValue);
                       },
                     );
