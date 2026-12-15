@@ -39,4 +39,16 @@ void main() {
     }
     expect(supervisoryNoteMissing([q]), isEmpty);
   });
+
+  test('showRequired notifies once per change', () {
+    final q = note();
+    var calls = 0;
+    q.addListener(() => calls++);
+    q.showRequired = true;
+    q.showRequired = true;
+    expect(calls, 1);
+    expect(supervisoryRowMissing(q.subQuestionWrappers.first), isTrue);
+    q.subQuestionWrappers.first.toggleOption(0);
+    expect(supervisoryRowMissing(q.subQuestionWrappers.first), isFalse);
+  });
 }

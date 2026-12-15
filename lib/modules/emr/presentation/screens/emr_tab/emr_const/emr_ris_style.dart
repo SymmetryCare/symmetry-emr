@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/resources/color.dart';
+import 'package:symmetry_emr/app/resources/font_manager.dart';
 export 'emr_scrollbar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
@@ -24,6 +26,40 @@ class EmrC {
 
 TextStyle emrT(double size, [FontWeight weight = FontWeight.w400, Color color = EmrC.ink]) =>
     TextStyle(fontSize: size, fontWeight: weight, color: color, decoration: TextDecoration.none);
+
+/// The app's popup text (Approve / Reject / Missed Visit popups), for
+/// popups built on DialogueTemplate.
+class EmrAppText {
+  /// Field labels and questions ("Reason for Rejection").
+  static TextStyle get label =>
+      TextStyle(fontSize: FontSize.s12, fontWeight: FontWeight.w600, color: ColorManager.mediumgrey);
+
+  /// Typed values and body sentences.
+  static TextStyle get value => TextStyle(fontSize: FontSize.s12, color: ColorManager.mediumgrey);
+
+  /// Placeholder text.
+  static TextStyle get hint => TextStyle(fontSize: FontSize.s12, color: ColorManager.faintGrey);
+}
+
+/// The app's popup text box (Reject's "Add Note To Scheduler", Missed
+/// Visit): 6 px corners, grey border, blue when focused, 12 px text. Use
+/// with `style: EmrAppText.value` and a label in [EmrAppText.label].
+InputDecoration emrFieldDecoration(String hint) => InputDecoration(
+      hintText: hint,
+      hintStyle: EmrAppText.hint,
+      counterText: '',
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: const BorderSide(color: Colors.black45),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: BorderSide(color: ColorManager.blueprime),
+      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+    );
 
 /// One type scale for the dialogs that open from the dashboard cards
 /// (New Visit Requests, Recerts/Reassessments/Supervisory, Waiting for Auth,
@@ -60,6 +96,50 @@ class EmrDialogText {
   static TextStyle _t(double size, [FontWeight weight = FontWeight.w400, Color color = ink]) =>
       TextStyle(fontSize: size, height: 1.4, fontWeight: weight, color: color, decoration: TextDecoration.none);
 }
+
+/// How much bigger text is in every popup opened from the six dashboard
+/// cards (and the popups opened inside them) than elsewhere: about +1 px
+/// on their 12-15 px text.
+const double kEmrCardPopupTextBoost = 1.08;
+
+/// Applies [kEmrCardPopupTextBoost] to [child]'s text. Use through
+/// [showEmrCardDialog].
+class EmrCardPopupText extends StatelessWidget {
+  const EmrCardPopupText({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        textScaler: TextScaler.linear(media.textScaler.scale(1) * kEmrCardPopupTextBoost),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Side margin of the large dashboard card popups: 200 px on wide screens,
+/// less on smaller ones so the (+1) text keeps its room.
+double emrCardPopupSideMargin(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width * .08).clamp(40.0, 200.0).toDouble();
+
+/// [showDialog] for the dashboard card popups and every popup they open, so
+/// all of them share the same (+1) text size.
+Future<T?> showEmrCardDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  Color? barrierColor,
+}) =>
+    showDialog<T>(
+      context: context,
+      barrierDismissible: barrierDismissible,
+      barrierColor: barrierColor,
+      builder: (dialogContext) => EmrCardPopupText(child: builder(dialogContext)),
+    );
 
 /// Largest text/layout scale for dashboard card dialogs (see [EmrDialogText]).
 const double kEmrDialogMaxScale = 1.35;

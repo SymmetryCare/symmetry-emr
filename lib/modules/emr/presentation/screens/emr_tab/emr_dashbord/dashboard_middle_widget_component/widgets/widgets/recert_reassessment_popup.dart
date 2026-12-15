@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 
 /// Discharges the patient on [date] (YYYY-MM-DD). Null when done, else the
 /// message to show.
@@ -137,15 +138,18 @@ class _RecertPopupState extends State<RecertPopup> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Skilled Need for Recertification', style: _labelStyle),
-            const SizedBox(height: 4),
+            // The app's popup label and text box (as Visit Delayed, Reject).
+            Text('Skilled Need for Recertification', style: EmrAppText.label),
+            const SizedBox(height: 6),
             TextField(
+              key: const ValueKey('recert-skilled-need'),
               controller: _reason,
-              style: _inputStyle,
-              textAlignVertical: TextAlignVertical.center,
-              decoration: _inputDecoration('Type here').copyWith(
-                constraints: BoxConstraints(minHeight: _fieldHeight(context)),
-              ),
+              autofocus: true,
+              maxLength: 2000,
+              style: EmrAppText.value,
+              textInputAction: TextInputAction.done,
+              decoration: emrFieldDecoration(
+                  'e.g. Wound care and medication teaching continue'),
               onChanged: (_) {
                 if (_message != null) setState(() => _message = null);
               },
@@ -271,21 +275,6 @@ class _DischargePopupState extends State<DischargePopup> {
   }
 }
 
-InputDecoration _inputDecoration(String hint) {
-  final border = _fieldBorder.copyWith(borderRadius: BorderRadius.circular(8));
-  return InputDecoration(
-    hintText: hint,
-    hintStyle: _inputStyle,
-    isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-    border: border,
-    enabledBorder: border,
-    focusedBorder: border.copyWith(
-      borderSide: const BorderSide(color: _blue),
-    ),
-  );
-}
-
 const _fieldBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(7)),
   borderSide: BorderSide(color: Color(0xFFB1B1B1), width: .8),
@@ -337,8 +326,8 @@ class _DecisionDialog extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
         child: SizedBox(
           width: 396,
-          height: 204,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               ColoredBox(
                 color: _header,
@@ -375,7 +364,7 @@ class _DecisionDialog extends StatelessWidget {
                   ),
                 ),
               ),
-              Expanded(
+              Flexible(
                 child: SingleChildScrollView(
                   child: FractionallySizedBox(
                     widthFactor: .775,

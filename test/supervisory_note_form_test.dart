@@ -41,6 +41,14 @@ Widget _supervisoryNote() {
   );
 }
 
+/// Rows tinted red by Submit's required check.
+int _redRows(WidgetTester tester) => tester
+    .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+    .where((c) =>
+        c.decoration is BoxDecoration &&
+        (c.decoration as BoxDecoration).color == const Color(0xFFFDECEA))
+    .length;
+
 /// The form's own list (the side menu has another one).
 Finder _formList() => find
     .ancestor(
@@ -144,9 +152,41 @@ void main() {
     // No saved record to restart.
     expect(find.text('Restart Visit'), findsNothing);
 
-    // Submit → confirm → form closes without calling the API.
+    // Only "Supervisory visit for" answered: Submit lists every empty
+    // required row (not "Something went wrong") and tints those rows red.
+    final rows = Provider.of<FormBuilderProvider>(
+      tester.element(find.text('Supervisory visit for:')),
+      listen: false,
+    ).wrapperQuestions.first;
+    rows.subQuestionWrappers.first.toggleOption(0);
+    await tester.pump();
+    expect(_redRows(tester), 0);
     await tester.ensureVisible(find.text('Submit'));
     await tester.pump();
+    await tester.tap(find.text('Submit'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Answer all questions'), findsOneWidget);
+    expect(find.textContaining('Something went wrong'), findsNothing);
+    expect(find.textContaining('these 11 questions'), findsOneWidget);
+    expect(find.text('Submit Form'), findsNothing);
+    await tester.tap(find.text('OK'));
+    await tester.pump(const Duration(milliseconds: 500));
+    // 10 Yes/No rows + Name; not the answered first row or the follow-up text.
+    expect(_redRows(tester), 11);
+
+    // Answering a row clears its red; all answered → confirm → closes
+    // without calling the API.
+    for (final row in rows.subQuestionWrappers.skip(1)) {
+      if (row.subQuestion.title.startsWith('Indicate details')) continue;
+      if (row.subQuestion.title == 'Name:') {
+        row.updateTextFieldValue(0, 'Maria');
+      } else {
+        row.toggleOption(0);
+      }
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_redRows(tester), 0);
     await tester.tap(find.text('Submit'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

@@ -233,7 +233,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
     }
   }
 
-  Future<void> _showFormError(String message) => showDialog<void>(
+  Future<void> _showFormError(String message) => showEmrCardDialog<void>(
         context: context,
         builder: (_) => EMRFailedPopup(
           title: 'Could not open form',
@@ -301,7 +301,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
     // Same frame as Today's Documentation (SummaryPopup): margins, padding,
     // search box, filter icon, header row, gutter and scrollbar.
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 200),
+      padding: EdgeInsets.symmetric(vertical: 20.0, horizontal: emrCardPopupSideMargin(context)),
       child: DialogueTemplateNoButtons(
         width: double.infinity,
         height: double.infinity,
@@ -400,7 +400,8 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                         color: _headerFill,
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: _CorrectionColumns(cells: [
+                      // Headings at the dashboard's size, as the rows.
+                      child: EmrDialogFullText(scale: scale, child: _CorrectionColumns(cells: [
                         for (final heading in const [
                           'Patient Name',
                           'Form Name',
@@ -410,7 +411,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                           Text(heading,
                               textAlign: TextAlign.center,
                               style: _label(10 * scale, weight: FontWeight.w600)),
-                      ]),
+                      ])),
                     ),
                   ),
                   SizedBox(height: 18 * scale),

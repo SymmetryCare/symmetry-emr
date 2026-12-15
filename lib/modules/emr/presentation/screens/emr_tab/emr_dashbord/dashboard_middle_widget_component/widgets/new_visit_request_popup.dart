@@ -72,7 +72,7 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
   Future<void> _approveAll(List<RequestVisitData> visits) async {
     final visitIds = visits.map((v) => v.visitId).toList();
 
-    showDialog(
+    showEmrCardDialog(
       context: context,
       builder: (BuildContext ctx) {
         return ConfirmPopup(
@@ -91,7 +91,7 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
               if (result.success) {
                 await _load();
                 if (mounted) {
-                  showDialog(
+                  showEmrCardDialog(
                     context: context,
                     builder: (_) => const EMRSuccessPopup(
                       title: 'Approved',
@@ -101,7 +101,7 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
                 }
               } else {
                 if (mounted) {
-                  showDialog(
+                  showEmrCardDialog(
                     context: context,
                     builder: (_) => EMRFailedPopup(
                       title: 'Failed',
@@ -115,7 +115,7 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
             } catch (e) {
               print("Error $e");
               if (mounted) {
-                showDialog(
+                showEmrCardDialog(
                   context: context,
                   builder: (_) => EMRFailedPopup(
                     title: "Couldn't approve",
@@ -138,7 +138,7 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
     // Documentation, Needs Correction, Auth): the screen less 200 px a side
     // and 20 px top and bottom.
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 200),
+      padding: EdgeInsets.symmetric(vertical: 20.0, horizontal: emrCardPopupSideMargin(context)),
       child: StreamBuilder<RequestVisitResponseData?>(
         stream: _stream.stream,
         builder: (context, snapshot) {
@@ -159,15 +159,18 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
                       if (visits.isNotEmpty) ...[
                         Align(
                           alignment: Alignment.centerRight,
-                          child: CustomButtonTransparent(
-                            width: 92 * scale,
-                            height: 29 * scale,
-                            verticalPadding: 0,
-                            text: "Approve all",
-                            // Same font as the dialog's rows (EmrDialogText).
-                            style: EmrDialogText.cell(scale,
-                                color: ColorManager.blueprime),
-                            onPressed: () => _approveAll(visits),
+                          // Same font and size as the dialog's rows.
+                          child: EmrDialogFullText(
+                            scale: scale,
+                            child: CustomButtonTransparent(
+                              width: math.max(92 * scale, 104),
+                              height: 29 * scale,
+                              verticalPadding: 0,
+                              text: "Approve all",
+                              style: EmrDialogText.cell(scale,
+                                  color: ColorManager.blueprime),
+                              onPressed: () => _approveAll(visits),
+                            ),
                           ),
                         ),
                         SizedBox(height: 12 * scale),
@@ -258,7 +261,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
   bool _addressHover = false;
 
   void _openAddressMap(RequestVisitData v) {
-    showDialog(
+    showEmrCardDialog(
       context: context,
       builder: (_) => VisitRequestAddressMapPopup(
         load: (date) => getVisitRequestMap(context, v.visitId, date),
@@ -473,7 +476,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
           label: 'Approve',
           bg: ColorManager.blueprime,
           fg: Colors.white,
-          onTap: () => showDialog(
+          onTap: () => showEmrCardDialog(
             context: context,
             builder: (_) => VisitRequestApprovePopup(
               visitId: widget.visit.visitId,
@@ -503,7 +506,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
           border: const Color(0xFFDC2626),
           onTap: _isRejecting
               ? () {}
-              : () => showDialog(
+              : () => showEmrCardDialog(
             context: context,
             builder: (_) => VisitRequestRejectPopup(
               visitId: widget.visit.visitId,

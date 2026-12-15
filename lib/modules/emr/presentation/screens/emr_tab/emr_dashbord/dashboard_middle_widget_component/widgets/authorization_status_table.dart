@@ -107,10 +107,12 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
                       child: TextField(
                         controller: _search,
                         onChanged: (_) => _filter(),
-                        style: EmrDialogText.search(scale),
+                        // 13 px, as the Late Documentation / Needs
+                        // Correction search boxes.
+                        style: EmrDialogText.search(scale).copyWith(fontSize: 13),
                         decoration: InputDecoration(
                           hintText: 'Search',
-                          hintStyle: EmrDialogText.search(scale),
+                          hintStyle: EmrDialogText.search(scale).copyWith(fontSize: 13),
                           prefixIcon:
                               Icon(Icons.search, size: 17 * scale, color: _ink),
                           prefixIconConstraints:
@@ -445,7 +447,7 @@ class _AuthStatusFilter extends StatelessWidget {
             'Status: ${value ?? 'All'}',
             style: TextStyle(
               color: _ink,
-              fontSize: 10 * scale,
+              fontSize: 13,
               fontWeight: value == null ? FontWeight.w500 : FontWeight.w600,
             ),
           ),

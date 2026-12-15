@@ -400,7 +400,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                         ColorManager.blueprime,
                         'images/emr_clinician/account_plus.png',
                             () {
-                          showDialog(
+                          showEmrCardDialog(
                             context: context,
                             builder: (_) => const NewVisitRequestPopup(),
                           ).then((_) => _loadAll());
@@ -413,7 +413,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                         _recertCounts(),
                         ColorManager.purpleBlack,
                         'images/emr_clinician/text_box.png',
-                            () => showDialog(
+                            () => showEmrCardDialog(
                           context: context,
                           builder: (_) => const RecertReassessmentPopup(),
                         ),
@@ -425,7 +425,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                         _summaryCount((s) => s.authorizationCount),
                         ColorManager.skini,
                         'images/emr_clinician/check_all.png',
-                            () => showDialog(
+                            () => showEmrCardDialog(
                           context: context,
                           builder: (_) => const AuthorizationStatusPopup(),
                         ),
@@ -445,7 +445,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                         _summaryCount((s) => s.lateCount),
                         Colors.redAccent,
                         'images/emr_clinician/clock_alert.png',
-                            () => showDialog(
+                            () => showEmrCardDialog(
                           context: context,
                           builder: (_) => const LateDocumentationPopup(),
                         ),
@@ -457,7 +457,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                         '$_needCorrectionCount',
                         ColorManager.purpleBlack,
                         'images/emr_clinician/circle_edit.png',
-                            () => showDialog(
+                            () => showEmrCardDialog(
                           context: context,
                           builder: (_) => const NeedCorrectionPopup(),
                         ),
@@ -470,7 +470,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                         ColorManager.pink,
                         'images/emr_clinician/clock.png',
                             () =>
-                                showDialog(
+                                showEmrCardDialog(
                           context: context,
                           builder: (_) => const PendingDocumentationPopup(),
                         ),

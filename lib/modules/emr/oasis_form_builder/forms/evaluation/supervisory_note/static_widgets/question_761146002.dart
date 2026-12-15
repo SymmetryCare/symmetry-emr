@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_radio_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
@@ -31,10 +32,10 @@ class Question761146002 extends StatelessWidget {
     final questions = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        StaticRadioWidget(subQuestionWrapper: rows[0]),
+        _required(0, StaticRadioWidget(subQuestionWrapper: rows[0])),
         if (isMobile) _name(),
         for (var i = 1; i <= 10; i++)
-          StaticRadioWidget(subQuestionWrapper: rows[i]),
+          _required(i, StaticRadioWidget(subQuestionWrapper: rows[i])),
         StaticTextFieldWidget(subQuestionWrapper: rows[11]),
       ],
     );
@@ -55,9 +56,39 @@ class Question761146002 extends StatelessWidget {
   }
 
   /// "Name:" label next to a wide text box.
-  Widget _name() => StaticTextFieldWidget(
-        subQuestionWrapper: questionWrapper.subQuestionWrappers[12],
-        titleFlex: 1,
-        valueFlex: 3,
+  Widget _name() => _required(
+        12,
+        StaticTextFieldWidget(
+          subQuestionWrapper: questionWrapper.subQuestionWrappers[12],
+          titleFlex: 1,
+          valueFlex: 3,
+        ),
+      );
+
+  static const _missingTint = Color(0xFFFDECEA);
+  static const _missingLine = Color(0x80E5372B);
+
+  /// Row [index], tinted red while Submit has flagged it as empty. The
+  /// wrapper is always there (only its colour changes), so typing in a
+  /// row never rebuilds or refocuses it.
+  Widget _required(int index, Widget row) => ListenableBuilder(
+        listenable: questionWrapper,
+        child: row,
+        builder: (context, child) {
+          final missing = questionWrapper.showRequired &&
+              supervisoryRowMissing(questionWrapper.subQuestionWrappers[index]);
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.only(left: 6),
+            decoration: BoxDecoration(
+              color: missing ? _missingTint : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: missing ? _missingLine : Colors.transparent,
+              ),
+            ),
+            child: child,
+          );
+        },
       );
 }

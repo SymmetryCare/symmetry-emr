@@ -105,7 +105,7 @@ class _SummaryPopupState extends State<SummaryPopup> {
   Widget build(BuildContext context) {
     final height = (MediaQuery.of(context).size.height - 240).clamp(240.0, 900.0);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 200),
+      padding: EdgeInsets.symmetric(vertical: 20.0, horizontal: emrCardPopupSideMargin(context)),
       child: DialogueTemplateNoButtons(
         width: double.infinity,
         height: double.infinity,

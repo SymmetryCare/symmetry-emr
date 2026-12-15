@@ -37,6 +37,11 @@ class StatusPopup extends StatefulWidget {
   /// null = the default for [kind]; Duration.zero = never.
   final Duration? autoClose;
 
+  /// Shown as a bullet list under the message, as given: not tidied like
+  /// the message, so a long list (e.g. unanswered questions) is never
+  /// mistaken for developer text.
+  final List<String> items;
+
   const StatusPopup({
     super.key,
     required this.kind,
@@ -44,6 +49,7 @@ class StatusPopup extends StatefulWidget {
     this.title,
     this.buttonText,
     this.autoClose,
+    this.items = const [],
   });
 
   /// Success. The title is guessed from the message ("Zone Added
@@ -211,13 +217,40 @@ class _StatusPopupState extends State<StatusPopup> with TickerProviderStateMixin
               ),
               const SizedBox(height: 8),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 220),
+                constraints: BoxConstraints(maxHeight: widget.items.isEmpty ? 220 : 340),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 28),
-                  child: SelectableText(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: _style(14, FontWeight.w500, _body, height: 1.45),
+                  child: Column(
+                    children: [
+                      SelectableText(
+                        message,
+                        textAlign: TextAlign.center,
+                        style: _style(14, FontWeight.w500, _body, height: 1.45),
+                      ),
+                      if (widget.items.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        for (final item in widget.items)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 7, right: 8),
+                                  child: Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(item, style: _style(13, FontWeight.w500, _title, height: 1.4)),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ],
                   ),
                 ),
               ),

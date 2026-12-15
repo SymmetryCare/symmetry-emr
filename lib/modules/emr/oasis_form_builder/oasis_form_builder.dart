@@ -203,13 +203,14 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             final supervisoryMissing = _isSupervisoryNote
                                 ? supervisoryNoteMissing(formProvider.wrapperQuestions)
                                 : const <String>[];
+                            if (_isSupervisoryNote) {
+                              // Unanswered rows turn red until answered.
+                              for (final q in formProvider.wrapperQuestions) {
+                                q.showRequired = supervisoryMissing.isNotEmpty;
+                              }
+                            }
                             if (supervisoryMissing.isNotEmpty) {
-                              await showDialog(
-                                context: outerContext,
-                                builder: (_) => AddErrorPopup(
-                                  message: notAttemptedMessage(supervisoryMissing),
-                                ),
-                              );
+                              await showNotAttemptedPopup(outerContext, supervisoryMissing);
                               return;
                             }
                             final notAttempted = formProvider.notAttempted;
@@ -217,13 +218,9 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                 !_isLocalForm &&
                                 widget.lastFormFillByAssist != "assistant" &&
                                 notAttempted.isNotEmpty) {
-                              await showDialog(
-                                context: outerContext,
-                                builder: (_) => AddErrorPopup(
-                                  message: notAttemptedMessage(
-                                    notAttempted.map(formProvider.titleOf).toList(),
-                                  ),
-                                ),
+                              await showNotAttemptedPopup(
+                                outerContext,
+                                notAttempted.map(formProvider.titleOf).toList(),
                               );
                               return;
                             }

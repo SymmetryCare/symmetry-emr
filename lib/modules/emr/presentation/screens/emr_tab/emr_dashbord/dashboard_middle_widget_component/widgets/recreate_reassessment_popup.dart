@@ -218,7 +218,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     String first(Iterable<String?> values, bool Function(String) ok) =>
         values.whereType<String>().firstWhere(ok, orElse: () => '');
     var moved = false;
-    await showDialog<void>(
+    await showEmrCardDialog<void>(
       context: context,
       barrierColor: Colors.black26,
       builder: (_) => PatientCalendarPopup(
@@ -336,7 +336,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   }
 
   Future<void> _showRecert(SummaryVisit visit) async {
-    final saved = await showDialog<bool>(
+    final saved = await showEmrCardDialog<bool>(
       context: context,
       barrierColor: Colors.black26,
       builder: (_) => RecertPopup(visitId: visit.visitId),
@@ -346,7 +346,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     _loadSummary();
     _loadCalendar();
     final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
-    await showDialog<void>(
+    await showEmrCardDialog<void>(
       context: context,
       builder: (_) => StatusPopup.success(
         '$name is marked for recertification.',
@@ -357,7 +357,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
 
   Future<void> _showDischarge(SummaryVisit visit) async {
     // The popup closes with the discharge date once it is saved.
-    final dischargedOn = await showDialog<DateTime>(
+    final dischargedOn = await showEmrCardDialog<DateTime>(
       context: context,
       barrierColor: Colors.black26,
       builder: (_) => DischargePopup(
@@ -371,7 +371,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     _loadSummary();
     _loadCalendar();
     final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
-    await showDialog<void>(
+    await showEmrCardDialog<void>(
       context: context,
       builder: (_) => StatusPopup.success(
         '$name will be discharged on ${_dateFormat.format(dischargedOn)}.',
@@ -439,7 +439,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
               SizedBox(height: compact ? 12 : 35 * scale),
               SizedBox(
                 width: 474 * scale,
-                child: TabBar(
+                // Tab text at the dashboard's size, as the tables.
+                child: EmrDialogFullText(
+                  scale: scale,
+                  child: TabBar(
                   indicatorColor: _teal,
                   indicatorSize: TabBarIndicatorSize.tab,
                   dividerColor: Colors.transparent,
@@ -454,6 +457,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                         child: Text(tab.label, textAlign: TextAlign.center),
                       ),
                   ],
+                ),
                 ),
               ),
               SizedBox(height: 17 * scale),

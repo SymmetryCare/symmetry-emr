@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:flutter/material.dart';
 
 const _blue = Color(0xFF0089B3);
@@ -39,13 +40,16 @@ Future<void> showDocFilterPanel(
     barrierLabel: 'Close filters',
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (_, __, ___) => Align(
-      alignment: Alignment.centerRight,
-      child: DocFilterPanel(
-        forms: forms,
-        insurances: insurances,
-        selection: selection,
-        onChanged: onChanged,
+    // Same (+1) text size as the dashboard card popup it opens from.
+    pageBuilder: (_, __, ___) => EmrCardPopupText(
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: DocFilterPanel(
+          forms: forms,
+          insurances: insurances,
+          selection: selection,
+          onChanged: onChanged,
+        ),
       ),
     ),
     transitionBuilder: (_, animation, __, child) => SlideTransition(

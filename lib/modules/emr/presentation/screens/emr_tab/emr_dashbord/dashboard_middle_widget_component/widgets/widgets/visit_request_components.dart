@@ -90,7 +90,7 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
       if (result.success) {
         widget.onRefresh();
         Navigator.pop(context);
-        showDialog(
+        showEmrCardDialog(
           context: context,
           builder: (_) => const EMRSuccessPopup(
             title: 'Rejected',
@@ -99,7 +99,7 @@ class _VisitRequestRejectPopupState extends State<VisitRequestRejectPopup> {
         );
       } else {
         Navigator.pop(context);
-        showDialog(
+        showEmrCardDialog(
           context: context,
           builder: (_) => EMRFailedPopup(
             title: 'Failed',
@@ -373,7 +373,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
       if (result.success) {
         widget.onRefresh();
         Navigator.pop(context);
-        showDialog(
+        showEmrCardDialog(
           context: context,
           builder: (_) => const EMRSuccessPopup(
             title: 'Approved',
@@ -382,7 +382,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
         );
       } else {
         Navigator.pop(context);
-        showDialog(
+        showEmrCardDialog(
           context: context,
           builder: (_) => EMRFailedPopup(
             title: 'Failed',
@@ -458,7 +458,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
               patientFormId: orderFormId, patientId: widget.patientId);
           return;
         }
-        showDialog(
+        showEmrCardDialog(
           context: outer,
           builder: (_) => EMRSuccessPopup(
             title: 'Approved',
@@ -471,7 +471,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
       } else {
         print("approveForDifferentDay — FAILED: ${result.statusCode} | ${result.message}");
         Navigator.pop(context);
-        showDialog(
+        showEmrCardDialog(
           context: context,
           builder: (_) => EMRFailedPopup(
             title: 'Failed',

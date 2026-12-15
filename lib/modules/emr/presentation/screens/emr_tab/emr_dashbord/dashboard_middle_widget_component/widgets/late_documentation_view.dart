@@ -220,17 +220,21 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                     const Spacer(),
                     Expanded(
                       flex: 3,
-                      child: TabBar(
-                        dividerColor: Colors.transparent,
-                        indicatorColor: _blue,
-                        indicatorSize: TabBarIndicatorSize.tab,
-                        labelColor: _blue,
-                        unselectedLabelColor: _ink,
-                        labelStyle: _label(10 * scale, weight: FontWeight.w700),
-                        tabs: [
-                          Tab(height: 32 * scale, text: 'List'),
-                          Tab(height: 32 * scale, text: 'Calendar'),
-                        ],
+                      // Tab text at the dashboard's size, as the list.
+                      child: EmrDialogFullText(
+                        scale: scale,
+                        child: TabBar(
+                          dividerColor: Colors.transparent,
+                          indicatorColor: _blue,
+                          indicatorSize: TabBarIndicatorSize.tab,
+                          labelColor: _blue,
+                          unselectedLabelColor: _ink,
+                          labelStyle: _label(10 * scale, weight: FontWeight.w700),
+                          tabs: [
+                            Tab(height: 32 * scale, text: 'List'),
+                            Tab(height: 32 * scale, text: 'Calendar'),
+                          ],
+                        ),
                       ),
                     ),
                     const Spacer(),

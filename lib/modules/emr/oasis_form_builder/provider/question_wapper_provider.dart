@@ -11,6 +11,17 @@ class QuestionWrapper extends ChangeNotifier {
   String resolvedTitle = "";
   bool isAnswered = false;
 
+  bool _showRequired = false;
+
+  /// Set when Submit found required rows empty: layouts that support it
+  /// (the Supervisory Visit note) mark those rows red until answered.
+  bool get showRequired => _showRequired;
+  set showRequired(bool value) {
+    if (_showRequired == value) return;
+    _showRequired = value;
+    notifyListeners();
+  }
+
   late final List<SubQuestionWrapper> subQuestionWrappers;
 
   QuestionWrapper({required this.question})
