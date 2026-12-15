@@ -53,8 +53,8 @@ class EmrColumnSort {
 }
 
 /// A clickable date heading. No arrows while the table isn't sorted by it;
-/// while it is, both ↑ and ↓ show beside the blue heading, and only the
-/// active one is blue: ↑ oldest first, ↓ newest first.
+/// while it is, a vertical pair ▲ over ▼ shows beside the blue heading, and
+/// only the active one is blue: ▲ oldest first, ▼ newest first.
 class EmrSortableHeading extends StatelessWidget {
   const EmrSortableHeading({
     super.key,
@@ -79,10 +79,16 @@ class EmrSortableHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ascending = this.ascending;
-    Widget arrow(IconData icon, bool on) => Icon(
-          icon,
-          size: iconSize,
-          color: on ? activeColor : idleColor,
+    // The caret glyphs sit mid-box (▲ at 9–14/24, ▼ at 10–15/24), so each
+    // is offset to meet just above / below the pair's centre line.
+    final glyph = iconSize * 1.9;
+    final height = glyph * .55;
+    final gap = glyph * .035;
+    Widget caret(IconData icon, bool on, double top) => Positioned(
+          left: -glyph * .25,
+          top: top,
+          child: Icon(icon,
+              size: glyph, color: on ? activeColor : idleColor),
         );
     return Tooltip(
       message: ascending == null
@@ -109,9 +115,20 @@ class EmrSortableHeading extends StatelessWidget {
                 ),
               ),
               if (ascending != null) ...[
-                SizedBox(width: iconSize * .25),
-                arrow(Icons.arrow_upward, ascending),
-                arrow(Icons.arrow_downward, !ascending),
+                SizedBox(width: iconSize * .2),
+                SizedBox(
+                  width: glyph * .5,
+                  height: height,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      caret(Icons.arrow_drop_up, ascending,
+                          height / 2 - gap - glyph * 14 / 24),
+                      caret(Icons.arrow_drop_down, !ascending,
+                          height / 2 + gap - glyph * 10 / 24),
+                    ],
+                  ),
+                ),
               ],
             ],
           ),

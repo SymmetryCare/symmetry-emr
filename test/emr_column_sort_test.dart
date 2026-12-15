@@ -82,25 +82,25 @@ void main() {
     }
 
     expect(order(), ['Middle Case', 'Newest Case', 'Oldest Case']);
-    expect(find.byIcon(Icons.arrow_upward), findsNothing);
-    expect(find.byIcon(Icons.arrow_downward), findsNothing);
+    expect(find.byIcon(Icons.arrow_drop_up), findsNothing);
+    expect(find.byIcon(Icons.arrow_drop_down), findsNothing);
 
     await tester.tap(find.text('Form Date'));
     await tester.pumpAndSettle();
     expect(order(), ['Oldest Case', 'Middle Case', 'Newest Case']);
-    expect(arrowColor(Icons.arrow_upward), EmrSortableHeading.activeColor);
-    expect(arrowColor(Icons.arrow_downward), EmrSortableHeading.idleColor);
+    expect(arrowColor(Icons.arrow_drop_up), EmrSortableHeading.activeColor);
+    expect(arrowColor(Icons.arrow_drop_down), EmrSortableHeading.idleColor);
 
     await tester.tap(find.text('Form Date'));
     await tester.pumpAndSettle();
     expect(order(), ['Newest Case', 'Middle Case', 'Oldest Case']);
-    expect(arrowColor(Icons.arrow_upward), EmrSortableHeading.idleColor);
-    expect(arrowColor(Icons.arrow_downward), EmrSortableHeading.activeColor);
+    expect(arrowColor(Icons.arrow_drop_up), EmrSortableHeading.idleColor);
+    expect(arrowColor(Icons.arrow_drop_down), EmrSortableHeading.activeColor);
 
     await tester.tap(find.text('Form Date'));
     await tester.pumpAndSettle();
     expect(order(), ['Middle Case', 'Newest Case', 'Oldest Case']);
-    expect(find.byIcon(Icons.arrow_upward), findsNothing);
-    expect(find.byIcon(Icons.arrow_downward), findsNothing);
+    expect(find.byIcon(Icons.arrow_drop_up), findsNothing);
+    expect(find.byIcon(Icons.arrow_drop_down), findsNothing);
   });
 }
