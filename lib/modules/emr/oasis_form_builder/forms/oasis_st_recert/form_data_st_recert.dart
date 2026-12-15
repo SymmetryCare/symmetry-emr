@@ -616,6 +616,7 @@ class FormDataSTRecert {
             "index": 1,
             "label": 'Yes',
             "value": 'Yes',
+            "popup_code": "TEXTFIELDPOPUP",
           }
         ]
       },
@@ -640,6 +641,7 @@ class FormDataSTRecert {
             "index": 1,
             "label": 'Yes',
             "value": 'Yes',
+            "popup_code": "TEXTFIELDPOPUP",
           }
         ]
       },

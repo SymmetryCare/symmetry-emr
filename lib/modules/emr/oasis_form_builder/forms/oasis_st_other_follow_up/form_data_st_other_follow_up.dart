@@ -127,6 +127,7 @@ class FormDataSTOtherFollowUp {
             "index": 1,
             "label": 'Yes',
             "value": 'Yes',
+            "popup_code": "TEXTFIELDPOPUP",
           }
         ]
       },
@@ -151,6 +152,7 @@ class FormDataSTOtherFollowUp {
             "index": 1,
             "label": 'Yes',
             "value": 'Yes',
+            "popup_code": "TEXTFIELDPOPUP",
           }
         ]
       },

@@ -42,7 +42,7 @@ class FormDataSpeechTherapyVisitNote {
         "question_options": generateOptions([
           "No",
           "Yes",
-        ])
+        ], textFieldPopup: [1])
       },
       {
         'question_type_id': 390645003,//0651105003,
@@ -56,7 +56,7 @@ class FormDataSpeechTherapyVisitNote {
         "question_options": generateOptions([
           "No",
           "Yes",
-        ])
+        ], textFieldPopup: [1])
       },
     ]
   };

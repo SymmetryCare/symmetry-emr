@@ -509,7 +509,7 @@ class FormDataMedicalSocialServicesDischargeVisitNote {
         "question_options": generateOptions([
           "No",
           "Yes",
-        ])
+        ], textFieldPopup: [1])
       },
       {
         'question_type_id': 671111003,//0651105003,
@@ -523,7 +523,7 @@ class FormDataMedicalSocialServicesDischargeVisitNote {
         "question_options": generateOptions([
           "No",
           "Yes",
-        ])
+        ], textFieldPopup: [1])
       },
     ]
   };

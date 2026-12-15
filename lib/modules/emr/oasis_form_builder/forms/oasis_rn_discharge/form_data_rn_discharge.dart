@@ -1711,7 +1711,7 @@ class FormDataRnDischarge {
         "group_options": true,
         "dynamic_type": true,
         "answer_id": 0,
-        "options": generateOptions(["No", "Yes"], selectedIndexes: [1])
+        "options": generateOptions(["No", "Yes"], textFieldPopup: [1])
       },
       {
         'question_type_id': 550984005,
@@ -1721,7 +1721,7 @@ class FormDataRnDischarge {
         "group_options": true,
         "dynamic_type": true,
         "answer_id": 0,
-        "options": generateOptions(["No", "Yes"], selectedIndexes: [1])
+        "options": generateOptions(["No", "Yes"], textFieldPopup: [1])
       },
       {
         'question_type_id': 550984006,
@@ -1732,7 +1732,7 @@ class FormDataRnDischarge {
         "group_options": true,
         "dynamic_type": true,
         "answer_id": 0,
-        "options": generateOptions(["No", "Yes"], selectedIndexes: [1])
+        "options": generateOptions(["No", "Yes"], textFieldPopup: [1])
       },
     ]
   };

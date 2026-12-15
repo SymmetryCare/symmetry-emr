@@ -57,7 +57,7 @@ class FormDataOccupationalTherapyVisitNote {
         "question_options": generateOptions([
           "No",
           "Yes",
-        ])
+        ], textFieldPopup: [1])
       },
     ]
   };

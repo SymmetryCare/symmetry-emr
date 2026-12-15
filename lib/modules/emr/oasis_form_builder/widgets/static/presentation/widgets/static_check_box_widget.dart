@@ -220,6 +220,7 @@ class StaticCheckBoxWidget extends StatelessWidget {
       index: option.index,
       optionsAlignment: OptionsAlignment.horizontal,
       popupCode: option.popupCode,
+      questionTitle: subQuestionWrapper.subQuestion.title,
       onPopupValueChange: (popupValue) {
         subQuestionWrapper.addNotesToOption(option.index, popupValue);
       },

@@ -983,6 +983,7 @@ class FormDataPtDischarge {
             "index": 1,
             "label": 'Yes',
             "value": 'Yes',
+            "popup_code": "TEXTFIELDPOPUP",
           }
         ]
       },
@@ -1007,6 +1008,7 @@ class FormDataPtDischarge {
             "index": 1,
             "label": 'Yes',
             "value": 'Yes',
+            "popup_code": "TEXTFIELDPOPUP",
           }
         ]
       },

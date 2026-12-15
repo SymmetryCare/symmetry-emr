@@ -12,6 +12,13 @@ void main() {
         'Please describe the signs, symptoms or new diagnosis of infection');
   });
 
+  test('the same questions as other forms word them', () {
+    expect(textPopupTitle('<b>Any MD/ER visits/hospitalization since last visit?</b>', 'Yes'),
+        'Please describe the MD/ER visits or hospitalizations');
+    expect(textPopupTitle('<b>Sign or symptoms or new diagnosis of infection since last visit?</b>', 'Yes'),
+        'Please describe the signs, symptoms or new diagnosis of infection');
+  });
+
   test('any other question is never blank', () {
     expect(textPopupTitle('Honors patient&nbsp;rights?', 'No (specify details)'),
         'Honors patient rights?<br>No (specify details): please specify details');

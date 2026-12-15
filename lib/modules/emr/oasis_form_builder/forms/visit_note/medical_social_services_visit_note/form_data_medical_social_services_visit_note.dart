@@ -39,7 +39,7 @@ class FormDataMedicalSocialServicesVisitNote {
         "question_options": generateOptions([
           "No",
           "Yes",
-        ])
+        ], textFieldPopup: [1])
       },
       {
         'question_type_id': 0651105003,
@@ -53,7 +53,7 @@ class FormDataMedicalSocialServicesVisitNote {
         "question_options": generateOptions([
           "No",
           "Yes",
-        ])
+        ], textFieldPopup: [1])
       },
     ]
   };

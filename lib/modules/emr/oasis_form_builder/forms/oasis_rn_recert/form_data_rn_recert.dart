@@ -570,7 +570,7 @@ class FormDataRnRecert {
         "group_options": true,
         "dynamic_type": true,
         "answer_id": 0,
-        "options": generateOptions(["No", "Yes"], selectedIndexes: [1])
+        "options": generateOptions(["No", "Yes"], textFieldPopup: [1])
       },
       {
         'question_type_id': 0470744005,
@@ -580,7 +580,7 @@ class FormDataRnRecert {
         "group_options": true,
         "dynamic_type": true,
         "answer_id": 0,
-        "options": generateOptions(["No", "Yes"], selectedIndexes: [1])
+        "options": generateOptions(["No", "Yes"], textFieldPopup: [1])
       },
       {
         'question_type_id': 0470744006,
@@ -591,7 +591,7 @@ class FormDataRnRecert {
         "group_options": true,
         "dynamic_type": true,
         "answer_id": 0,
-        "options": generateOptions(["No", "Yes"], selectedIndexes: [1])
+        "options": generateOptions(["No", "Yes"], textFieldPopup: [1])
       },
     ]
   };
