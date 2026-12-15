@@ -2,6 +2,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
@@ -68,6 +69,10 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
   /// Filters from the right-side Filters panel (the same panel as Late /
   /// Today's Documentation). Insurance goes to the API; form is matched here.
   DocFilterSelection _filters = const DocFilterSelection();
+
+  /// Form Date header sort (column 2) over the rows loaded so far; null =
+  /// the server's order.
+  EmrColumnSort? _sort;
 
   /// Every form and insurance the panel offers, loaded once on first open
   /// (the list itself is paged, so its rows don't hold every option).
@@ -247,7 +252,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
   List<PhysicianOrderData> _applyFilters(List<PhysicianOrderData> items) {
     final terms = _search.text.toLowerCase().split(' ')
       ..removeWhere((t) => t.isEmpty);
-    return items.where((item) {
+    final matches = items.where((item) {
       final formMatch =
           _filters.forms.isEmpty || _filters.forms.contains(item.formType);
       final text = [
@@ -258,6 +263,10 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
       ].join(' ').toLowerCase();
       return formMatch && terms.every(text.contains);
     }).toList();
+    final sort = _sort;
+    return sort == null
+        ? matches
+        : sort.apply(matches, (item) => ClinicTime.parse(item.formDate));
   }
 
   Future<void> _showFilters() async {
@@ -405,12 +414,26 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                         for (final heading in const [
                           'Patient Name',
                           'Form Name',
-                          'Form Date',
-                          'Insurance',
                         ])
                           Text(heading,
                               textAlign: TextAlign.center,
                               style: _label(10 * scale, weight: FontWeight.w600)),
+                        EmrSortableHeading(
+                          label: 'Form Date',
+                          style: _label(10 * scale, weight: FontWeight.w600),
+                          ascending: _sort?.on(2),
+                          iconSize: 13 * scale,
+                          onTap: () {
+                            if (_scrollController.hasClients) {
+                              _scrollController.jumpTo(0);
+                            }
+                            setState(() =>
+                                _sort = EmrColumnSort.next(_sort, 2));
+                          },
+                        ),
+                        Text('Insurance',
+                            textAlign: TextAlign.center,
+                            style: _label(10 * scale, weight: FontWeight.w600)),
                       ])),
                     ),
                   ),

@@ -9,6 +9,8 @@ class _LateList extends StatelessWidget {
     required this.pending,
     required this.dueLabel,
     required this.empty,
+    required this.sort,
+    required this.onSort,
     this.onOpenPatient,
     this.onOpenForm,
   });
@@ -22,6 +24,11 @@ class _LateList extends StatelessWidget {
     'Insurance',
     '% Complete'
   ];
+
+  /// The headings that sort on click: Form Date.
+  static const _dateColumns = {2};
+  final EmrColumnSort? sort;
+  final ValueChanged<int> onSort;
   final List<_LateRow> rows;
   final double scale;
   final ScrollController controller;
@@ -65,10 +72,20 @@ class _LateList extends StatelessWidget {
                       color: _headerFill,
                       borderRadius: BorderRadius.circular(4)),
                   child: _columns([
-                    for (final heading in _headings)
-                      Text(heading,
-                          textAlign: TextAlign.center,
-                          style: _label(10 * scale, weight: FontWeight.w600)),
+                    for (var i = 0; i < _headings.length; i++)
+                      _dateColumns.contains(i)
+                          ? EmrSortableHeading(
+                              label: _headings[i],
+                              style: _label(10 * scale,
+                                  weight: FontWeight.w600),
+                              ascending: sort?.on(i),
+                              iconSize: 13 * scale,
+                              onTap: () => onSort(i),
+                            )
+                          : Text(_headings[i],
+                              textAlign: TextAlign.center,
+                              style:
+                                  _label(10 * scale, weight: FontWeight.w600)),
                   ]),
                 ),
               ),

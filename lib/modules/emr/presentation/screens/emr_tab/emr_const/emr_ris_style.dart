@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 export 'emr_scrollbar.dart';
+export 'emr_column_sort.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 
 /// The look of the RIS screens (calendar, patient lists, dashboard cards),

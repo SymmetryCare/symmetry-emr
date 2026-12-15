@@ -101,6 +101,22 @@ enum _VisitTab {
   final double widthFraction;
   final double minimumWidth;
 
+  /// The date headings, which sort the tab on click.
+  static const _dateHeadings = {
+    'End of Episode',
+    'Recert Window',
+    'Last Assessment Date',
+    'Last Supervisory Date',
+    'Closest Scheduled Visit',
+    'Due By Date',
+  };
+
+  /// Indexes of [headings] that are dates.
+  Set<int> get dateColumns => {
+        for (var i = 0; i < headings.length; i++)
+          if (_dateHeadings.contains(headings[i])) i,
+      };
+
   UpcomingVisitKind? get upcomingKind => switch (this) {
         decisions => null,
         reassessments => UpcomingVisitKind.reassessment,
@@ -132,6 +148,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   /// supervised clinician as soon as the team is known.
   final _teams = <int, List<VisitClinicianData>>{};
   late final _today = ClinicTime.today();
+
+  /// Date header sort per tab (ascending → descending → off); none = the
+  /// order the rows came in.
+  final _sorts = <_VisitTab, EmrColumnSort>{};
   UpcomingDashboardVisits? _calendar;
   bool _loadFailed = false;
   bool _calendarFailed = false;
@@ -495,6 +515,14 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     final rows = tab == _VisitTab.supervisory
         ? supervisoryRows(patientRows, (row) => _teams[_teamVisitId(row)])
         : [for (final row in patientRows) SupervisoryRow(row, null)];
+    final sort = _sorts[tab];
+    final shown = sort == null
+        ? rows
+        : sort.apply(
+            rows,
+            (r) => _columnDate(tab, sort.column, r.row,
+                clinician: r.clinician),
+          );
     final waitingForSummary = _summary == null && !_loadFailed;
     final waitingForCalendar =
         kind != null && _calendar == null && !_calendarFailed;
@@ -503,7 +531,16 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       key: ValueKey(tab),
       tab: tab,
       scale: scale,
-      rowCount: rows.length,
+      rowCount: shown.length,
+      sort: sort,
+      onSort: (column) => setState(() {
+        final next = EmrColumnSort.next(_sorts[tab], column);
+        if (next == null) {
+          _sorts.remove(tab);
+        } else {
+          _sorts[tab] = next;
+        }
+      }),
       emptyState: waitingForSummary || waitingForCalendar
           ? const EmrTableShimmer(rows: 4, columns: 3)
           : failed
@@ -522,10 +559,45 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                 )
               : EmrEmptyState(tab.emptyMessage, icon: Icons.event_available),
       cells: (index) =>
-          _cells(tab, rows[index].row, scale, clinician: rows[index].clinician),
+          _cells(tab, shown[index].row, scale, clinician: shown[index].clinician),
       overdue: (index) =>
-          _rowPastDue(tab, rows[index].row, clinician: rows[index].clinician),
+          _rowPastDue(tab, shown[index].row, clinician: shown[index].clinician),
     );
+  }
+
+  /// The date a row shows in [tab]'s date [column], worked out as in
+  /// [_cells], for the header sort. Null = "Not Available" (sorted last).
+  DateTime? _columnDate(
+    _VisitTab tab,
+    int column,
+    UpcomingVisitRow row, {
+    VisitClinicianData? clinician,
+  }) {
+    final patient = _patients[row.patientRecord.patientId];
+    final heading = tab.headings[column];
+    final kind = tab.upcomingKind;
+    if (kind == null) {
+      final episodeEnd =
+          ClinicTime.parse(patient?.currentEpisode?.episodeTo) ??
+              row.patientRecord.episodeTo;
+      if (heading == 'End of Episode') return episodeEnd;
+      final windowTo = row.patientRecord.recertWindowTo ?? episodeEnd;
+      return row.patientRecord.recertWindowFrom ??
+          windowTo?.subtract(const Duration(days: _recertWindowLeadDays));
+    }
+    final last = _lastDone(kind, row, patient);
+    final scheduled = _scheduled(kind, row);
+    return switch (heading) {
+      'Closest Scheduled Visit' => scheduled,
+      'Due By Date' => followUpDueDate(
+          last,
+          kind == UpcomingVisitKind.supervisory
+              ? _rowInterval(row, clinician)
+              : 30,
+          scheduled,
+        ),
+      _ => last,
+    };
   }
 
   /// The last reassessment / supervisory visit: the later of this
@@ -907,10 +979,18 @@ class _VisitTable extends StatefulWidget {
     required this.rowCount,
     required this.emptyState,
     required this.cells,
+    required this.sort,
+    required this.onSort,
     this.overdue,
   });
 
   final _VisitTab tab;
+
+  /// The tab's date sort (its arrow shows), or null.
+  final EmrColumnSort? sort;
+
+  /// A date heading was clicked (its column index).
+  final ValueChanged<int> onSort;
   final double scale;
   final int rowCount;
   final Widget emptyState;
@@ -969,12 +1049,23 @@ class _VisitTableState extends State<_VisitTable> {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: _columns([
-                  for (final heading in widget.tab.headings)
-                    Text(
-                      heading,
-                      textAlign: TextAlign.center,
-                      style: EmrDialogText.header(scale),
-                    ),
+                  for (var i = 0; i < widget.tab.headings.length; i++)
+                    widget.tab.dateColumns.contains(i)
+                        ? EmrSortableHeading(
+                            label: widget.tab.headings[i],
+                            style: EmrDialogText.header(scale),
+                            ascending: widget.sort?.on(i),
+                            iconSize: 13 * scale,
+                            onTap: () {
+                              if (_vertical.hasClients) _vertical.jumpTo(0);
+                              widget.onSort(i);
+                            },
+                          )
+                        : Text(
+                            widget.tab.headings[i],
+                            textAlign: TextAlign.center,
+                            style: EmrDialogText.header(scale),
+                          ),
                 ]),
               ),
               Expanded(

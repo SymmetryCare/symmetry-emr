@@ -70,6 +70,9 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
   final _dayDetails = <String, Future<Map<int, PendingVisitItemData>>>{};
   DocFilterSelection _filters = const DocFilterSelection();
 
+  /// Form Date header sort (column 2); null = the order they came in.
+  EmrColumnSort? _sort;
+
   String get _kind => widget.pending ? 'pending' : 'late';
 
   @override
@@ -136,6 +139,9 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
               form: row.visit.visitType, insurance: row.insurance) &&
           terms.every(row.searchText.contains);
     }).toList();
+    final sort = _sort;
+    final sorted =
+        sort == null ? filtered : sort.apply(filtered, (row) => row.visit.from);
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = math
@@ -246,7 +252,12 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                 child: EmrDialogFullText(scale: scale, child: TabBarView(
                   children: [
                     _LateList(
-                      rows: filtered,
+                      rows: sorted,
+                      sort: _sort,
+                      onSort: (column) {
+                        _sort = EmrColumnSort.next(_sort, column);
+                        _refreshList();
+                      },
                       scale: scale,
                       controller: _listScroll,
                       details: _details,
