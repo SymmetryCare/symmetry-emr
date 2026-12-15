@@ -416,7 +416,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
 
                   // ── List body ───────────────────────────────────────
                   Expanded(
-                    child: EmrLoadSwitch(
+                    child: EmrDialogFullText(scale: scale, child: EmrLoadSwitch(
                       loading: _isLoading && _items.isEmpty,
                       skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 6),
                       builder: (context) => _error != null && _items.isEmpty
@@ -503,7 +503,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                         );
                       },
                     ),
-                    ),
+                    )),
                   ),
                 ],
             );

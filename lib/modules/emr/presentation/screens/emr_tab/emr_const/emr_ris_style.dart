@@ -64,6 +64,31 @@ class EmrDialogText {
 /// Largest text/layout scale for dashboard card dialogs (see [EmrDialogText]).
 const double kEmrDialogMaxScale = 1.35;
 
+/// Dashboard card dialogs shrink with the screen ([scale] below
+/// [kEmrDialogMaxScale]), and their text shrank with them until it was much
+/// smaller than the dashboard's. This keeps the text at its full size (what
+/// a large screen shows, about the dashboard's 12-14 px) and lets only the
+/// layout shrink: the text alone is scaled back up by max / [scale].
+class EmrDialogFullText extends StatelessWidget {
+  const EmrDialogFullText({super.key, required this.scale, required this.child});
+
+  final double scale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final boost = scale <= 0 ? 1.0 : kEmrDialogMaxScale / scale;
+    if (boost <= 1.001) return child;
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        textScaler: TextScaler.linear(media.textScaler.scale(1) * boost),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// Where a visit stands, for its colour and label (RIS `CalendarVisitStatus`).
 enum EmrVisitStatus { completed, onTheWay, missed, scheduled }
 

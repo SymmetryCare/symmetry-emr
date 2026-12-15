@@ -239,7 +239,7 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
               ),
               SizedBox(height: 21 * scale),
               Expanded(
-                child: TabBarView(
+                child: EmrDialogFullText(scale: scale, child: TabBarView(
                   children: [
                     _LateList(
                       rows: filtered,
@@ -265,7 +265,7 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                       onOpenForm: widget.onOpenForm,
                     ),
                   ],
-                ),
+                )),
               ),
             ],
           ),

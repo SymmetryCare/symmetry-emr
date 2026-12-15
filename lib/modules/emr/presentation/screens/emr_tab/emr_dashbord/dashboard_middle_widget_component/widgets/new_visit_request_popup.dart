@@ -173,7 +173,7 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
                         SizedBox(height: 12 * scale),
                       ],
                       Expanded(
-                        child: !snapshot.hasData
+                        child: EmrDialogFullText(scale: scale, child: !snapshot.hasData
                             ? EmrLoadSwitch(
                                 loading: true,
                                 skeleton: const EmrPanelShimmer(
@@ -204,7 +204,7 @@ class _NewVisitRequestPopupState extends State<NewVisitRequestPopup> {
                                         onRefresh: _load,
                                       ),
                                     ),
-                                  ),
+                                  )),
                       ),
                     ],
                   );
@@ -356,7 +356,10 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
           flex: 3,
           child: Row(
             children: [
-              EmrAvatar(url: v.patientImage, name: v.patientName, radius: 20 * _r),
+              EmrPatientTap(
+                patientId: v.ptId,
+                child: EmrAvatar(url: v.patientImage, name: v.patientName, radius: 20 * _r),
+              ),
               SizedBox(width: 8,),
               Expanded(
                 child: Column(
@@ -365,10 +368,13 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(v.patientName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: EmrDialogText.name(_kScale)),
+                          child: EmrPatientTap(
+                            patientId: v.ptId,
+                            child: Text(v.patientName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: EmrDialogText.name(_kScale)),
+                          ),
                         ),
                         const SizedBox(width: 4),
                         _aiSummaryButton(v),
@@ -471,6 +477,7 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
             context: context,
             builder: (_) => VisitRequestApprovePopup(
               visitId: widget.visit.visitId,
+              patientId: v.ptId,
               onRefresh: widget.onRefresh,
               patientName: v.patientName,
               mrn: v.mrn,

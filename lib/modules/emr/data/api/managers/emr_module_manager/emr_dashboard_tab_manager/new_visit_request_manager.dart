@@ -261,8 +261,9 @@ Future<ApiData> approveVisitForDifferentDay(
     int visitId,
     String newDate,
     String startTime,
-    String endTime,
-    ) async {
+    String endTime, {
+    String? delayReason,
+  }) async {
   try {
     var response = await Api(context).post(
       path: RequestVisitRepository.approveForDifferentDay,
@@ -271,6 +272,10 @@ Future<ApiData> approveVisitForDifferentDay(
         "newDate": newDate,
         "startTime": startTime,
         "endTime": endTime,
+        // Outside the requested dates: why it is delayed (a Physician Order
+        // is started with it; `data.delayOrder` names it).
+        if (delayReason != null && delayReason.trim().isNotEmpty)
+          "delayReason": delayReason.trim(),
       },
     );
     print(response);
@@ -279,7 +284,8 @@ Future<ApiData> approveVisitForDifferentDay(
       return ApiData(
         statusCode: response.statusCode!,
         success: true,
-        message: response.statusMessage!,
+        message: response.statusMessage ?? '',
+        data: response.data,
       );
     } else {
       print("Error 1");

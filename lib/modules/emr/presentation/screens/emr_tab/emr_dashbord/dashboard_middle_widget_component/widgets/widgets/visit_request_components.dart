@@ -14,6 +14,8 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/dropdown_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+import 'visit_delay.dart';
+import 'visit_delay_dialogs.dart';
 
 // Text styles of the Approve / Reject popups: the same as the other visit
 // action popups (Missed Visit, Reschedule).
@@ -240,9 +242,13 @@ class VisitRequestApprovePopup extends StatefulWidget {
   final String visitTimeframeTo;
   final String? patientImage;
 
+  /// The patient, for the Physician Order a delayed visit starts.
+  final int patientId;
+
   const VisitRequestApprovePopup({
     super.key,
     required this.visitId,
+    this.patientId = 0,
     required this.onRefresh,
     required this.patientName,
     required this.mrn,
@@ -401,6 +407,19 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
       firstDate: DateTime.now(),
     );
     if (picked == null) return;
+    // Outside the requested dates the visit is delayed: ask why first (a
+    // Physician Order is created with the reason).
+    String? delayReason;
+    if (isVisitDelayed(widget.visitTimeframeFrom, widget.visitTimeframeTo, picked)) {
+      if (!mounted) return;
+      delayReason = await askVisitDelayReason(
+        context,
+        requested: _formatTimeframe(widget.visitTimeframeFrom, widget.visitTimeframeTo),
+        approvedFor: '${picked.month.toString().padLeft(2, '0')}/'
+            '${picked.day.toString().padLeft(2, '0')}/${picked.year}',
+      );
+      if (delayReason == null || !mounted) return;
+    }
     setState(() {
       _selectedDifferentDay = picked;
       _isLoadingDifferentDay = true;
@@ -419,6 +438,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
         newDate,
         _to24h(_startTime!),
         _to24h(_endTime!),
+        delayReason: delayReason,
       );
 
       print("approveForDifferentDay — result.success: ${result.success}");
@@ -426,12 +446,26 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
 
       if (result.success) {
         widget.onRefresh();
-        Navigator.pop(context);
+        final order = result.data is Map ? (result.data as Map)['delayOrder'] : null;
+        final orderFormId =
+            order is Map ? (order['patientFormId'] as num?)?.toInt() : null;
+        final navigator = Navigator.of(context);
+        final outer = navigator.context;
+        navigator.pop();
+        if (delayReason != null && orderFormId != null && orderFormId > 0) {
+          // Fill the order in now, or leave it for later.
+          await showDelayOrderCreated(outer,
+              patientFormId: orderFormId, patientId: widget.patientId);
+          return;
+        }
         showDialog(
-          context: context,
-          builder: (_) => const EMRSuccessPopup(
+          context: outer,
+          builder: (_) => EMRSuccessPopup(
             title: 'Approved',
-            message: 'Visit approved for different day.',
+            message: delayReason == null
+                ? 'Visit approved for different day.'
+                : "Visit approved for different day. The Physician Order couldn't be "
+                    "created; start one from the patient's Patient Forms.",
           ),
         );
       } else {

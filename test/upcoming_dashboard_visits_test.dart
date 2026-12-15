@@ -106,4 +106,22 @@ void main() {
     expect(data.lastCompleted(supervisory, supervisoryRows.last.patientRecord),
         DateTime(2026, 11, 23, 9));
   });
+
+  test('counts the patients of each Recerts popup tab for the card', () {
+    final data = UpcomingDashboardVisits([
+      calendar(1, '2026-12-06'),
+      calendar(2, '2026-12-08', patientId: 200),
+      calendar(3, '2026-12-05', type: 'Supervisory Visit', patientId: 300),
+    ], today);
+    final recert = SummaryVisit.fromJson({
+      'visitId': 9,
+      'patientId': 400,
+      'visitType': 'Recertification',
+    });
+    final counts = recertTabCounts([recert], data);
+    expect(counts.recerts, 1);
+    // Two reassessment patients plus the recert patient, as the tab lists.
+    expect(counts.reassessments, 3);
+    expect(counts.supervisory, 2);
+  });
 }

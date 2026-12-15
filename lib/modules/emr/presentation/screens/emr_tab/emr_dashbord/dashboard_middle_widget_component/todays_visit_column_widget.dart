@@ -3,6 +3,8 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary.dart';
 import 'package:symmetry_emr/app/services/api/emr_data_version.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/upcoming_dashboard_visits.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
 import 'dart:async';
@@ -68,6 +70,9 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
   bool _countsLoaded = false; // false until the stat counts are known
   bool _summaryDone = false;
   DashboardSummary? _summary; // recerts / authorization / documentation counts
+  /// The visits the Recerts popup builds its tabs from, for the card's #/#/#.
+  List<ClinicianCalendarVisitData>? _recertCalendar;
+  bool _recertCalendarDone = false;
   bool _isRefreshing = false; // silent background refresh flag
   String? _errorMessage;
 
@@ -112,6 +117,8 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
       _isLoading = false;
     }
     _summary = EmrDataCache.peek<DashboardSummary>(kDashboardSummaryKey);
+    _recertCalendar =
+        EmrDataCache.peek<List<ClinicianCalendarVisitData>>(kRecertCalendarKey);
     if (cachedCounts != null) {
       _newVisitRequestCount = cachedCounts[0];
       _needCorrectionCount = cachedCounts[1];
@@ -205,6 +212,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
       _loadVisits(last: false),
       _loadStatCounts(),
       _loadSummary(last: false),
+      _loadRecertCalendar(last: false),
     ]);
     // One quiet retry of whatever failed (a dropped or timed-out request),
     // before showing an error or '-'.
@@ -214,6 +222,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
         if (!ok[0]) _loadVisits(),
         if (!ok[1]) _loadStatCounts(),
         if (!ok[2]) _loadSummary(),
+        if (!ok[3]) _loadRecertCalendar(),
       ]);
     }
 
@@ -293,6 +302,29 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
       if (s != null) _summary = s;
     });
     return s != null;
+  }
+
+  Future<bool> _loadRecertCalendar({bool last = true}) async {
+    final visits = await loadRecertCalendar(context, ClinicTime.today());
+    _safeSetState(() {
+      if (visits != null || last) _recertCalendarDone = true;
+      if (visits != null) _recertCalendar = visits;
+    });
+    return visits != null;
+  }
+
+  /// Recerts, Reassessments, Supervisory Visits card: how many each tab of
+  /// its popup lists, as "#/#/#".
+  String _recertCounts() {
+    final s = _summary;
+    if (s == null) return _summaryDone ? '-' : '...';
+    final calendar = _recertCalendar;
+    if (calendar == null && !_recertCalendarDone) return '...';
+    final c = recertTabCounts(
+      s.recerts,
+      UpcomingDashboardVisits(calendar ?? const [], ClinicTime.today()),
+    );
+    return '${c.recerts}/${c.reassessments}/${c.supervisory}';
   }
 
   /// The count shown on a summary card: '-' only if it never loaded.
@@ -378,7 +410,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                     Expanded(
                       child: _statCard(
                         'Recerts, Reassessments,\nSupervisory Visits',
-                        _summaryCount((s) => s.recertsCount),
+                        _recertCounts(),
                         ColorManager.purpleBlack,
                         'images/emr_clinician/text_box.png',
                             () => showDialog(
@@ -740,7 +772,13 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               // Avatar
-                              EmrAvatar(url: visit.patientImgUrl, name: visit.patientName, radius: 22, color: cardColor),
+                              // Photo and name open the patient's chart; the
+                              // rest of the row opens Visit Details.
+                              EmrPatientTap(
+                                patientId: visit.patientId,
+                                closeRoutes: 0,
+                                child: EmrAvatar(url: visit.patientImgUrl, name: visit.patientName, radius: 22, color: cardColor),
+                              ),
                               const SizedBox(width: 12),
                               // Patient info
                               Expanded(
@@ -754,11 +792,15 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                                       style: const TextStyle(
                                           fontSize: 10, color: Colors.grey),
                                     ),
-                                    Text(
-                                      visit.patientName,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
+                                    EmrPatientTap(
+                                      patientId: visit.patientId,
+                                      closeRoutes: 0,
+                                      child: Text(
+                                        visit.patientName,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                     Text(

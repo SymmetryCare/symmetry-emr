@@ -76,3 +76,39 @@ Future<bool> openEmrPatient(
   ));
   return true;
 }
+
+/// A patient's photo or name. Tapping it opens the patient's chart, the same
+/// everywhere in the EMR; the rest of the row keeps its own tap (Visit
+/// Details). [closeRoutes]: the popups to close first (0 on a page).
+class EmrPatientTap extends StatelessWidget {
+  const EmrPatientTap({
+    super.key,
+    required this.patientId,
+    required this.child,
+    this.closeRoutes = 1,
+    this.patients,
+  });
+
+  final int patientId;
+  final Widget child;
+  final int closeRoutes;
+  final Future<List<AssignedPatientData>?>? patients;
+
+  @override
+  Widget build(BuildContext context) {
+    if (patientId <= 0) return child;
+    return Tooltip(
+      message: "Open the patient's chart",
+      waitDuration: const Duration(milliseconds: 600),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => openEmrPatient(context, patientId,
+              closeRoutes: closeRoutes, patients: patients),
+          child: child,
+        ),
+      ),
+    );
+  }
+}

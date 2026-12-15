@@ -183,6 +183,8 @@ class _SummaryPopupState extends State<SummaryPopup> {
         final v = rows[i];
         return _Row(
           onTap: () => _openVisit(v.visitId),
+          patientId: v.patientId,
+          patients: _assignedPatients ??= _loadAssignedPatients(),
           avatarUrl: v.imgUrl,
           name: v.patientName,
           sub: v.mrn.isEmpty ? null : 'MRN ${v.mrn}',
@@ -230,6 +232,8 @@ class _SummaryPopupState extends State<SummaryPopup> {
 class _Row extends StatelessWidget {
   const _Row({
     required this.onTap,
+    this.patientId = 0,
+    this.patients,
     required this.avatarUrl,
     required this.name,
     this.sub,
@@ -240,6 +244,8 @@ class _Row extends StatelessWidget {
   });
 
   final VoidCallback onTap;
+  final int patientId;
+  final Future<List<AssignedPatientData>?>? patients;
   final String avatarUrl;
   final String name;
   final String? sub;
@@ -258,12 +264,20 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: emrRowCardDecoration(),
         child: Row(children: [
-          EmrAvatar(url: avatarUrl, name: name, radius: 22),
+          EmrPatientTap(
+            patientId: patientId,
+            patients: patients,
+            child: EmrAvatar(url: avatarUrl, name: name, radius: 22),
+          ),
           const SizedBox(width: 12),
           Expanded(
             flex: 3,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(14, FontWeight.w700)),
+              EmrPatientTap(
+                patientId: patientId,
+                patients: patients,
+                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: emrT(14, FontWeight.w700)),
+              ),
               if (sub != null) Text(sub!, style: emrT(12, FontWeight.w500, EmrC.ink3)),
             ]),
           ),

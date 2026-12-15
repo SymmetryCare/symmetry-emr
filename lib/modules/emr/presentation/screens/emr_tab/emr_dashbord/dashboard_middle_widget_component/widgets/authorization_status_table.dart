@@ -165,7 +165,7 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
             ),
             SizedBox(height: 17 * scale),
             Expanded(
-              child: tableWidth == constraints.maxWidth
+              child: EmrDialogFullText(scale: scale, child: tableWidth == constraints.maxWidth
                   ? table
                   : EmrScrollbar(
                       controller: _horizontal,
@@ -175,7 +175,7 @@ class _AuthorizationStatusTableState extends State<AuthorizationStatusTable> {
                         scrollDirection: Axis.horizontal,
                         child: table,
                       ),
-                    ),
+                    )),
             ),
           ],
         );

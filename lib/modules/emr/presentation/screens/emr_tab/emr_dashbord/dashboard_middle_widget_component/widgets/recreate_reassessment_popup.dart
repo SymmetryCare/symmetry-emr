@@ -23,7 +23,9 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.da
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 import 'dashboard_summary.dart';
+import 'open_emr_patient.dart';
 import 'supervision_rules.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
 import 'upcoming_dashboard_visits.dart';
 import 'widgets/patient_calendar_popup.dart';
 import 'widgets/patient_visit_move.dart';
@@ -147,6 +149,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     final cached =
         EmrDataCache.peek<List<AssignedPatientData>>(_assignedPatientsCacheKey);
     if (cached != null) _indexPatients(cached);
+    // The dashboard card loaded the same visits for its counts.
+    final calendar =
+        EmrDataCache.peek<List<ClinicianCalendarVisitData>>(kRecertCalendarKey);
+    if (calendar != null) _calendar = UpcomingDashboardVisits(calendar, _today);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _loadSummary();
@@ -175,13 +181,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   }
 
   Future<void> _loadCalendar() async {
-    DateTime dayOffset(int days) =>
-        DateTime(_today.year, _today.month, _today.day + days);
-    final visits = await getClinicianCalendarVisits(
-      context: context,
-      dateFrom: ClinicTime.ymd(dayOffset(-90)),
-      dateTo: ClinicTime.ymd(dayOffset(14)),
-    );
+    final visits = await loadRecertCalendar(context, _today);
     if (!mounted) return;
     setState(() {
       if (visits != null) _calendar = UpcomingDashboardVisits(visits, _today);
@@ -444,10 +444,14 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
               ),
               SizedBox(height: 17 * scale),
               Expanded(
-                child: TabBarView(
-                  children: [
-                    for (final tab in _VisitTab.values) _content(tab, scale),
-                  ],
+                // Text at the dashboard's size on smaller screens too.
+                child: EmrDialogFullText(
+                  scale: scale,
+                  child: TabBarView(
+                    children: [
+                      for (final tab in _VisitTab.values) _content(tab, scale),
+                    ],
+                  ),
                 ),
               ),
               SizedBox(height: compact ? 12 : 60 * scale),
@@ -1068,14 +1072,22 @@ class _PatientCell extends StatelessWidget {
             EdgeInsets.symmetric(horizontal: 19 * scale, vertical: 8 * scale),
         child: Row(
           children: [
-            EmrAvatar(url: imgUrl, name: name, radius: 20 * scale),
+            // Photo and name open the patient's chart; the rest of the
+            // cell opens the visit.
+            EmrPatientTap(
+              patientId: row.patientRecord.patientId,
+              child: EmrAvatar(url: imgUrl, name: name, radius: 20 * scale),
+            ),
             SizedBox(width: 15 * scale),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(name, style: EmrDialogText.name(scale)),
+                  EmrPatientTap(
+                    patientId: row.patientRecord.patientId,
+                    child: Text(name, style: EmrDialogText.name(scale)),
+                  ),
                   if (mrn.isNotEmpty)
                     Text('MRN: $mrn',
                         style: EmrDialogText.detail(scale)),
@@ -1222,6 +1234,24 @@ class _DecisionButton extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// The clinician's visits the Reassessments and Supervisory tabs are built
+/// from (90 days back, 14 ahead). The dashboard card counts from them too,
+/// so they are cached under [kRecertCalendarKey].
+const kRecertCalendarKey = 'dash:recert-calendar';
+
+Future<List<ClinicianCalendarVisitData>?> loadRecertCalendar(
+    BuildContext context, DateTime today) async {
+  DateTime dayOffset(int days) =>
+      DateTime(today.year, today.month, today.day + days);
+  final visits = await getClinicianCalendarVisits(
+    context: context,
+    dateFrom: ClinicTime.ymd(dayOffset(-90)),
+    dateTo: ClinicTime.ymd(dayOffset(14)),
+  );
+  if (visits != null) EmrDataCache.put(kRecertCalendarKey, visits);
+  return visits;
 }
 
 /// Days before the episode end its recert window opens (backend RECERT_WINDOW_LEAD_DAYS).

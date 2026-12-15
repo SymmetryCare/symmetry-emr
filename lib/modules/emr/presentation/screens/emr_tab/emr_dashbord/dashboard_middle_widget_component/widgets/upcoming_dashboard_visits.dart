@@ -24,6 +24,21 @@ bool isRecertDecision(SummaryVisit visit) =>
         .replaceAll(RegExp('[^a-z]'), '')
         .contains('recert');
 
+/// How many patients each tab of the "Recerts, Reassessments, Supervisory
+/// Visits" popup lists (Supervisory before it splits a patient into one row
+/// per supervised clinician): the dashboard card's "#/#/#".
+({int recerts, int reassessments, int supervisory}) recertTabCounts(
+  List<SummaryVisit> summary,
+  UpcomingDashboardVisits calendar,
+) =>
+    (
+      recerts: summary.where(isRecertDecision).length,
+      reassessments:
+          calendar.patientRows(UpcomingVisitKind.reassessment, summary).length,
+      supervisory:
+          calendar.patientRows(UpcomingVisitKind.supervisory, summary).length,
+    );
+
 class UpcomingVisitRow {
   const UpcomingVisitRow({required this.patientRecord, this.visit});
 
