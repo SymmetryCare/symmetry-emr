@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/text_popup_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
@@ -22,6 +23,7 @@ class DynamicOptionElement extends StatelessWidget {
       this.popupCode,
       this.isTitleCenter = false,
       this.disableValueShow = false,
+      this.questionTitle,
       this.onPopupValueChange});
 
   final String label;
@@ -32,6 +34,9 @@ class DynamicOptionElement extends StatelessWidget {
   final bool isTitleCenter;
   final String? hint;
   final String? popupCode;
+
+  /// The question, for what the describe-it popup asks.
+  final String? questionTitle;
   final OptionsAlignment optionsAlignment;
   final bool disableValueShow;
 
@@ -145,7 +150,7 @@ class DynamicOptionElement extends StatelessWidget {
           }
           onTap(value, index);
         }
-      });
+      }, title: textPopupTitle(questionTitle, label));
     } else {
       onTap(value, index);
     }

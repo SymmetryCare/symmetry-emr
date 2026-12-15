@@ -22,6 +22,11 @@ class SignatureUploadPopup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Narrow screens (under 834 px, tablets too): an 85 x 80 card left the
+    // two-line label no room and cut it off. Room for icon + two lines.
+    final narrow = Responsive.isMobile(context);
+    final cardWidth = narrow ? 104.0 : 166.0;
+    final cardHeight = narrow ? 92.0 : 110.0;
     return Center(
       child: Material(
         type: MaterialType.transparency,
@@ -36,7 +41,7 @@ class SignatureUploadPopup extends StatelessWidget {
           child: SizedBox(
             // Matches the card height below; it was 100 while the cards
             // asked for 150, which clipped them.
-            height: Responsive.isMobile(context) ? 80 : 110,
+            height: cardHeight,
             child: ListView.separated(
               itemCount: 3,
               shrinkWrap: true,
@@ -52,8 +57,8 @@ class SignatureUploadPopup extends StatelessWidget {
                   AppAsset.uploadSvgIcon
                 ];
                 return VerticalIconButton(
-                  width: Responsive.isMobile(context) ? 85 : 166,
-                  height: Responsive.isMobile(context) ? 80 : 110,
+                  width: cardWidth,
+                  height: cardHeight,
                   onTap: () {
                     switch (index) {
                       case 0:
@@ -77,13 +82,13 @@ class SignatureUploadPopup extends StatelessWidget {
                   icon: SvgPicture.asset(
                     iconList[index],
                     // Source SVGs are 18 px; show them a bit larger.
-                    width: 28,
-                    height: 28,
+                    width: narrow ? 24 : 28,
+                    height: narrow ? 24 : 28,
                     colorFilter: const ColorFilter.mode(
                         AppColors.textGreyColor, BlendMode.srcIn),
                   ),
                   labelStyle: FormBuilderTextStyle.regular16style
-                      .copyWith(fontSize: 14, fontWeight: FontWeight.w500),
+                      .copyWith(fontSize: narrow ? 12 : 14, fontWeight: FontWeight.w500),
                   label: list[index],
                 );
               },

@@ -37,6 +37,7 @@ class DynamicOptionSection extends StatelessWidget {
                       hint: option.hint,
                       optionsAlignment: OptionsAlignment.horizontal,
                       popupCode: option.popupCode,
+                      questionTitle: question.title,
                       onPopupValueChange: (newValue) {
                         questionWrapper.updateTextFieldValue(
                             option.index, newValue);
@@ -58,6 +59,7 @@ class DynamicOptionSection extends StatelessWidget {
                       hint: option.hint,
                       optionsAlignment: OptionsAlignment.vertical,
                       popupCode: option.popupCode,
+                      questionTitle: question.title,
                       onPopupValueChange: (newValue) {
                         questionWrapper.updateTextFieldValue(
                             option.index, newValue);

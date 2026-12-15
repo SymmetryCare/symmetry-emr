@@ -92,6 +92,7 @@ class StaticOptionWidget extends StatelessWidget {
         optionsAlignment: subQuestion.optionsAlignment,
         hint: option.hint,
         popupCode: option.popupCode,
+        questionTitle: subQuestion.title,
         onPopupValueChange: (newValue){
           subQuestionWrapper.updateTextFieldValue(option.index, newValue);
         },

@@ -63,7 +63,10 @@ class TextfieldPopup extends StatelessWidget {
                   ],
                 ),
               ),
-              TitleDescription(title: title),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: TitleDescription(title: title),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 30),
                 child: TextField(

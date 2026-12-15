@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/text_popup_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:get/get.dart';
@@ -222,7 +223,7 @@ class StaticRadioElement extends StatelessWidget {
                         //   i.selected = (popupValue == i.value);
                         // }
                         // subQueWrapper.forceNotify();
-                      });
+                      }, title: textPopupTitle(subQueWrapper.subQuestion.title, option.label));
                 } else {
                   groupValue = value ?? "";
                   subQueWrapper.toggleOption(optionIndex);

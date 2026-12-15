@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/text_popup_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
@@ -22,6 +23,7 @@ class DynamicCheckboxElement extends StatelessWidget {
     this.enabled = true,
     this.hint,
     this.popupCode,
+    this.questionTitle,
     this.onPopupValueChange,
   });
 
@@ -36,6 +38,9 @@ class DynamicCheckboxElement extends StatelessWidget {
   final bool enabled;
   final String? hint;
   final String? popupCode;
+
+  /// The question, for what the describe-it popup asks.
+  final String? questionTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +141,7 @@ class DynamicCheckboxElement extends StatelessWidget {
             }
             onTap(value, index);
           }
-        });
+        }, title: textPopupTitle(questionTitle, label));
       } else {
         onTap(value, index);
       }
