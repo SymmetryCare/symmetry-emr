@@ -23,6 +23,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/qa_coordinator_manage
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_tab_data.dart';
 
 import 'doc_filter_panel.dart';
+import 'correction_row_urgency.dart';
 import 'emr_note_flip.dart';
 import 'open_emr_patient.dart';
 
@@ -469,17 +470,19 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                               );
                             }
                             final item = filtered[index];
-                            // As Late / Today's Documentation: the patient
-                            // cell opens the chart, Form Name opens the form,
-                            // and the rest of a row with a correction note
-                            // (highlighted) flips to it.
-                            return EmrNoteFlip(
+                            // The patient cell opens the chart, the rest of
+                            // the row the form. No note flip / highlight any
+                            // more: a row is red only when its billing
+                            // deadline is near (Establishment settings).
+                            return EmrDocRow(
                               key: ValueKey(
                                   '${item.patientFormId}-${item.supplyOrderId}'),
-                              note: correctionNote(item),
-                              scale: scale,
-                              minHeight: 89 * scale,
-                              noteRowsOnly: true,
+                              urgency: correctionRowUrgency(item),
+                              onTap: () => _onTap(
+                                patientFormId: item.patientFormId,
+                                chartNo: item.patient.chartNo,
+                                patientID: item.patient.ptId,
+                              ),
                               child: _CorrectionRow(
                                 item: item,
                                 scale: scale,

@@ -233,6 +233,7 @@ Future<PhysicianOrderListResponseData> getMyTasksList(
             faceToFace:            item['face_to_face'] ?? false,
             timelyFilingDeadline:  item['timely_filing_deadline'],
             dateSentForCorrection: item['date_sent_for_correction'],
+            billingUrgency:        item['billing_urgency']?.toString(),
             patient: p != null
                 ? PhysicianOrderPatientData(
               ptId:                       _parseInt(p['pt_id']),

@@ -26,6 +26,10 @@ class PhysicianOrderData {
   final bool? faceToFace;
   final String? timelyFilingDeadline;
   final String? dateSentForCorrection;
+
+  /// Needs Correction: 'red' / 'yellow' as the billing deadline for the
+  /// visit's insurance nears, else null.
+  final String? billingUrgency;
   final int? assignedCmEmployeeId;
   final int? assignedDmeEmployeeId;
   final PhysicianOrderPatientData patient;
@@ -48,6 +52,7 @@ class PhysicianOrderData {
     this.faceToFace,
     this.timelyFilingDeadline,
     this.dateSentForCorrection,
+    this.billingUrgency,
     this.assignedCmEmployeeId,
     this.assignedDmeEmployeeId,
     required this.patient,
