@@ -202,3 +202,7 @@ class AlertCategory {
   final String label;
   const AlertCategory(this.key, this.label);
 }
+
+/// The alerts the Alerts screen lists: reviewed (resolved) ones drop off.
+List<ClinicianAlertData> openAlerts(Iterable<ClinicianAlertData> alerts) =>
+    [for (final a in alerts) if (!a.alertResolve) a];

@@ -39,27 +39,40 @@ DateTime scheduleGridStart(DateTime from) =>
 DateTime scheduleGridEnd(DateTime to) =>
     DateTime(to.year, to.month, to.day + (6 - to.weekday % 7));
 
-/// Days in the SOC's eval window: the SOC day (day 0) to day 5.
+/// Days of each zone, counted from the episode start, as the agency wants
+/// them: the eval window (the SOC day and the 5 after it) 6, the rest of the
+/// 1st 30 days 25, the 2nd 30 days 23 and the recert window 5.
 const scheduleEvalWindowDays = 6;
-
-/// Days in the recert window at the end of the episode.
+const scheduleFirst30Days = 25;
+const scheduleSecond30Days = 23;
 const scheduleRecertWindowDays = 5;
 
-/// The calendar zones.
-enum ScheduleZone { evalWindow, first30, second30, recertWindow, outside }
+/// The calendar zones. [afterRecert]: episode days past the recert window
+/// (the 60th day of a 60-day episode), shown in no zone colour.
+enum ScheduleZone { evalWindow, first30, second30, recertWindow, afterRecert, outside }
 
-/// Which zone a day is in, for an episode [from] – [to] whose second 30
-/// days start on [mid].
-ScheduleZone scheduleZoneOf(DateTime date, DateTime from, DateTime mid, DateTime to) {
+/// Days from the episode start to the first day of [zone].
+int _zoneOffset(ScheduleZone zone) => switch (zone) {
+      ScheduleZone.evalWindow => 0,
+      ScheduleZone.first30 => scheduleEvalWindowDays,
+      ScheduleZone.second30 => scheduleEvalWindowDays + scheduleFirst30Days,
+      ScheduleZone.recertWindow => scheduleEvalWindowDays + scheduleFirst30Days + scheduleSecond30Days,
+      _ => scheduleEvalWindowDays + scheduleFirst30Days + scheduleSecond30Days + scheduleRecertWindowDays,
+    };
+
+/// The first day of [zone] in an episode that starts on [from].
+DateTime scheduleZoneStart(DateTime from, ScheduleZone zone) =>
+    DateTime(from.year, from.month, from.day + _zoneOffset(zone));
+
+/// Which zone a day is in, for an episode [from] – [to].
+ScheduleZone scheduleZoneOf(DateTime date, DateTime from, DateTime to) {
   final d = DateUtils.dateOnly(date);
   final f = DateUtils.dateOnly(from);
-  final t = DateUtils.dateOnly(to);
-  if (d.isBefore(f) || d.isAfter(t)) return ScheduleZone.outside;
-  final recertStart = DateTime(t.year, t.month, t.day - (scheduleRecertWindowDays - 1));
-  if (!d.isBefore(recertStart)) return ScheduleZone.recertWindow;
-  if (!d.isBefore(DateUtils.dateOnly(mid))) return ScheduleZone.second30;
-  final evalEnd = DateTime(f.year, f.month, f.day + scheduleEvalWindowDays);
-  return d.isBefore(evalEnd) ? ScheduleZone.evalWindow : ScheduleZone.first30;
+  if (d.isBefore(f) || d.isAfter(DateUtils.dateOnly(to))) return ScheduleZone.outside;
+  for (final zone in [ScheduleZone.first30, ScheduleZone.second30, ScheduleZone.recertWindow, ScheduleZone.afterRecert]) {
+    if (d.isBefore(scheduleZoneStart(f, zone))) return ScheduleZone.values[zone.index - 1];
+  }
+  return ScheduleZone.afterRecert;
 }
 
 /// The colour of each zone, as in the design.
@@ -68,5 +81,6 @@ const scheduleZoneColors = <ScheduleZone, Color>{
   ScheduleZone.first30: Color(0xFFFFF3F2),
   ScheduleZone.second30: Color(0xFFFFF6E6),
   ScheduleZone.recertWindow: Color(0xFFF9EDFF),
+  ScheduleZone.afterRecert: Colors.white,
   ScheduleZone.outside: Colors.white,
 };

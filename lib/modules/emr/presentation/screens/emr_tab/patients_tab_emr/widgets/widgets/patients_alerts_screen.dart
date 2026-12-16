@@ -67,7 +67,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
   Future<void> _fetch(PatientAlertTab tab, {bool force = false}) async {
     final override = _override;
     if (override != null) {
-      setState(() => _alerts[tab] = List.of(override[tab] ?? const []));
+      setState(() => _alerts[tab] = openAlerts(override[tab] ?? const []));
       return;
     }
     if (!force && (_alerts.containsKey(tab) || _loading.containsKey(tab))) return;
@@ -89,7 +89,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
         _failed.add(tab);
         _alerts.remove(tab);
       } else {
-        _alerts[tab] = result;
+        _alerts[tab] = openAlerts(result);
       }
     });
   }

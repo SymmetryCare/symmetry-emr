@@ -22,18 +22,31 @@ void main() {
     expect(scheduleGridEnd(DateTime(2027, 1, 16)), DateTime(2027, 1, 16));
   });
 
-  test('zones: eval window day 0-5, 1st 30, 2nd 30, last 5 days recert', () {
-    final from = DateTime(2026, 11, 15), mid = DateTime(2026, 12, 15), to = DateTime(2027, 1, 13);
-    ScheduleZone z(DateTime d) => scheduleZoneOf(d, from, mid, to);
+  test('zones from the start: green 6, red 25, yellow 23, purple 5', () {
+    final from = DateTime(2026, 11, 15), to = DateTime(2027, 1, 13);
+    ScheduleZone z(DateTime d) => scheduleZoneOf(d, from, to);
     expect(z(DateTime(2026, 11, 14)), ScheduleZone.outside);
     expect(z(DateTime(2026, 11, 15)), ScheduleZone.evalWindow);
     expect(z(DateTime(2026, 11, 20)), ScheduleZone.evalWindow);
     expect(z(DateTime(2026, 11, 21)), ScheduleZone.first30);
-    expect(z(DateTime(2026, 12, 15)), ScheduleZone.second30);
-    expect(z(DateTime(2027, 1, 8)), ScheduleZone.second30);
-    expect(z(DateTime(2027, 1, 9)), ScheduleZone.recertWindow);
-    expect(z(DateTime(2027, 1, 13)), ScheduleZone.recertWindow);
+    expect(z(DateTime(2026, 12, 15)), ScheduleZone.first30);
+    expect(z(DateTime(2026, 12, 16)), ScheduleZone.second30);
+    expect(z(DateTime(2027, 1, 7)), ScheduleZone.second30);
+    expect(z(DateTime(2027, 1, 8)), ScheduleZone.recertWindow);
+    expect(z(DateTime(2027, 1, 12)), ScheduleZone.recertWindow);
+    expect(z(DateTime(2027, 1, 13)), ScheduleZone.afterRecert);
     expect(z(DateTime(2027, 1, 14)), ScheduleZone.outside);
+
+    final counts = <ScheduleZone, int>{};
+    for (var d = from; !d.isAfter(to); d = DateTime(d.year, d.month, d.day + 1)) {
+      counts.update(z(d), (n) => n + 1, ifAbsent: () => 1);
+    }
+    expect(counts[ScheduleZone.evalWindow], 6);
+    expect(counts[ScheduleZone.first30], 25);
+    expect(counts[ScheduleZone.second30], 23);
+    expect(counts[ScheduleZone.recertWindow], 5);
+    expect(scheduleZoneStart(from, ScheduleZone.second30), DateTime(2026, 12, 16));
+    expect(scheduleZoneStart(from, ScheduleZone.recertWindow), DateTime(2027, 1, 8));
   });
 
 }
