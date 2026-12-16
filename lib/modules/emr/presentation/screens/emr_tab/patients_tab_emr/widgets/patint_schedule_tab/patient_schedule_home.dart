@@ -195,12 +195,10 @@ class CalEvent {
 class _EpisodeRange {
   final int ptEpisodeId;
   final DateTime from;
-  final DateTime mid;
   final DateTime to;
   _EpisodeRange({
     required this.ptEpisodeId,
     required this.from,
-    required this.mid,
     required this.to,
   });
 }
@@ -327,7 +325,6 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     return _EpisodeRange(
       ptEpisodeId: schedule.episode.ptEpisodeId,
       from: ClinicTime.parse(schedule.episode.episodeFrom)!,
-      mid: ClinicTime.parse(schedule.episode.mid30DayDate)!,
       to: ClinicTime.parse(schedule.episode.episodeTo)!,
     );
   }
@@ -345,9 +342,8 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
         .insert(0, const CalEvent('Episode Starts', _calendarBlue,
             isMilestone: true));
 
-    // 2nd 30 day start marker
-    final mid = schedule.episode.mid30DayDate;
-    final midKey = mid.substring(0, 10);
+    // 2nd 30 day start marker: the first day of the 2nd 30 days zone.
+    final midKey = _dateKey(scheduleZoneStart(DateUtils.dateOnly(ClinicTime.parse(epFrom)!), ScheduleZone.second30));
     result.putIfAbsent(midKey, () => []);
     result[midKey]!
         .insert(0, const CalEvent('Start of 2nd 30 days', _calendarBlue,
@@ -670,7 +666,7 @@ class _MultiMonthGrid extends StatelessWidget {
   ScheduleZone _zoneOf(DateTime date) {
     final range = selectedRange;
     if (range == null) return ScheduleZone.outside;
-    return scheduleZoneOf(date, range.from, range.mid, range.to);
+    return scheduleZoneOf(date, range.from, range.to);
   }
 
   @override
@@ -679,10 +675,8 @@ class _MultiMonthGrid extends StatelessWidget {
     final days = _buildDays();
     final rows = days.length ~/ 7;
     final range = selectedRange;
-    final to = range == null ? null : DateUtils.dateOnly(range.to);
-    final recertStart = to == null
-        ? null
-        : DateTime(to.year, to.month, to.day - (scheduleRecertWindowDays - 1));
+    final recertFrom = range == null ? null : scheduleZoneStart(DateUtils.dateOnly(range.from), ScheduleZone.recertWindow);
+    final recertStart = recertFrom == null || recertFrom.isAfter(DateUtils.dateOnly(range!.to)) ? null : recertFrom;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 7),
