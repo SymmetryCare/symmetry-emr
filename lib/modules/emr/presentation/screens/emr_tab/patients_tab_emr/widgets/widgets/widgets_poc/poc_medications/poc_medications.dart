@@ -16,6 +16,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/discontinued_medication_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/drug_interaction_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/medication_tablet_popup.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// Where a medication stands in this plan of care (the coloured side bar).
 enum MedicationTag { none, new_, existing, changed }
@@ -90,9 +91,9 @@ class _MedicationsBundle {
 
 MedicationItem _toItem(PocMedicationData m) => MedicationItem(
       name: m.name,
-      dose: m.dose.isEmpty ? '-' : m.dose,
-      frequency: m.frequency.isEmpty ? '-' : m.frequency,
-      route: m.route.isEmpty ? '-' : m.route,
+      dose: orEmpty(m.dose),
+      frequency: orEmpty(m.frequency),
+      route: orEmpty(m.route),
       specialInstructions: m.specialInstructions.isEmpty ? 'n/a' : m.specialInstructions,
       tag: switch (m.pocStatus) {
         'new' => MedicationTag.new_,

@@ -4,6 +4,7 @@ import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// The patient the Plan of Care screen is open for. Every section reads
 /// [ptId] from here so the section widgets stay `const`.
@@ -186,7 +187,7 @@ class _PocDetailsDialogState extends State<_PocDetailsDialog> {
       if (h.by.isNotEmpty) 'by ${h.by}',
       if (h.at.isNotEmpty) pocDateTime(h.at),
       if (h.from.isNotEmpty || h.to.isNotEmpty)
-        '(${h.from.isEmpty ? '-' : h.from} to ${h.to.isEmpty ? '-' : h.to})',
+        '(${orEmpty(h.from)} to ${orEmpty(h.to)})',
       if (h.formName.isNotEmpty) '- ${h.formName}',
     ];
     return parts.where((p) => p.isNotEmpty).join(' ');
@@ -210,7 +211,7 @@ class _PocDetailsDialogState extends State<_PocDetailsDialog> {
               for (final r in widget.rows) ...[
                 Text(r.key, style: _k),
                 const SizedBox(height: 2),
-                Text(r.value.isEmpty ? '-' : r.value, style: _v),
+                Text(orEmpty(r.value), style: _v),
                 const SizedBox(height: 12),
               ],
               if (_history != null) ...[

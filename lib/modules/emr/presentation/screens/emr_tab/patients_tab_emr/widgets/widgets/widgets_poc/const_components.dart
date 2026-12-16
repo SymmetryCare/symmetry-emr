@@ -3,6 +3,7 @@ import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 // ── Shared details dialog for the ⓘ icons in POC rows ─────────────────────────
 Future<void> showPocDetailsDialog(
   BuildContext context, {
@@ -35,7 +36,7 @@ Future<void> showPocDetailsDialog(
               ),
               const SizedBox(height: 2),
               Text(
-                row.value.isEmpty ? '-' : row.value,
+                orEmpty(row.value),
                 style: TextStyle(
                   fontSize: FontSize.s11,
                   color: ColorManager.darkgrey,

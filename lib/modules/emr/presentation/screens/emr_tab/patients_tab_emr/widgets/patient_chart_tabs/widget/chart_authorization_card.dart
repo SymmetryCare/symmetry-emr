@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// One insurance authorization shown on the Patient Chart page, from
 /// `GET /patient-authorization/patient/{patientId}` (Billing's
@@ -63,7 +64,7 @@ class ChartAuthorization {
     final used = _int(j['visits_used']);
     return ChartAuthorization(
       number: _int(j['authorization_no']),
-      addedAt: createdAt == null ? '--' : _addedFormat.format(createdAt),
+      addedAt: createdAt == null ? kEmptyValue : _addedFormat.format(createdAt),
       addedBy: by is Map ? (by['name'] ?? '').toString() : '',
       lastUpdated: updatedAt == null ? '' : _fmt(updatedAt),
       effectiveStart: start,

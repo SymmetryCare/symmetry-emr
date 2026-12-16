@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/app/router/emr_routes.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_leave_guard.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
-import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 /// The clinician desktop's top menu (Dashboard / Calendar / Patients /
 /// Timesheet), reachable from screens pushed over the desktop, such as visit
@@ -56,8 +55,8 @@ class EmrDesktopTabs {
 
 /// The four top-menu tabs for a screen pushed over the clinician desktop (a
 /// visit note / OASIS form). The tab of the page underneath is highlighted.
-/// Picking a tab asks first, since answers not saved yet would be lost,
-/// then closes the form and goes to that tab.
+/// Picking a tab asks first when answers were changed and not saved (they
+/// would be lost), then closes the form and goes to that tab.
 ///
 /// The form has no URL of its own, so when the desktop's URL changes under
 /// it (browser Back / Forward) the form closes too, instead of staying on
@@ -104,22 +103,11 @@ class _EmrFormTopMenuState extends State<EmrFormTopMenu> {
         _ => '',
       };
 
-  /// Asks "Leave this form?" first, unless the form is view only: nothing
-  /// can be changed there, so there is nothing to lose.
-  static Future<void> _leaveTo(BuildContext context, EmrPage to, {required bool viewOnly}) async {
-    final bool leave = viewOnly ||
-        (await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => ConfirmPopup(
-            title: 'Leave this form?',
-            message: 'Answers you have not saved will be lost.',
-            confirmText: 'Leave',
-            cancelText: 'Stay',
-            onConfirm: () => Navigator.of(dialogContext).pop(true),
-            onCancel: () => Navigator.of(dialogContext).pop(false),
-          ),
-        ) ??
-            false);
+  /// Asks "Leave this form?" first when the form has unsaved changes
+  /// ([confirmLeaveForm]); a view-only form, or one with nothing changed,
+  /// leaves at once.
+  static Future<void> _leaveTo(BuildContext context, EmrPage to) async {
+    final bool leave = await confirmLeaveForm(context);
     if (!leave || !context.mounted) return;
     // Close the form and anything pushed over it, down to the desktop's own
     // page (a router page; forms and popups are pushed without one).
@@ -130,7 +118,6 @@ class _EmrFormTopMenuState extends State<EmrFormTopMenu> {
   @override
   Widget build(BuildContext context) {
     final List<EmrPage> tabs = _tabs;
-    final bool viewOnly = FormReadOnly.of(context);
     return ValueListenableBuilder<EmrPage?>(
       valueListenable: EmrDesktopTabs.page,
       builder: (context, current, _) {
@@ -144,7 +131,7 @@ class _EmrFormTopMenuState extends State<EmrFormTopMenu> {
                   height: AppSize.s30,
                   width: AppSize.s100,
                   text: _label(tab),
-                  onPressed: () => _leaveTo(context, tab, viewOnly: viewOnly),
+                  onPressed: () => _leaveTo(context, tab),
                   isSelected: current == tab,
                 ),
               ),

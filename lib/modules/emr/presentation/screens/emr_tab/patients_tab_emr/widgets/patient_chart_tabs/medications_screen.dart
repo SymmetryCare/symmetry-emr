@@ -9,6 +9,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_records_common.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/profile_bar/widget/pagination_widget.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// The patient's medications: Active / Discontinued tabs with counts.
 class MedicationsScreen extends StatefulWidget {
@@ -80,7 +81,7 @@ class _MedicationsScreenState extends State<MedicationsScreen> {
         children: [
           Text('Medications', style: PatientsFormsHeadData.customTextStyle(context)),
           const SizedBox(height: 4),
-          Text(all == null ? '--' : 'Total Records: ${all.length}', style: PatientsFormsSubData.customTextStyle(context)),
+          Text(all == null ? '' : 'Total Records: ${all.length}', style: PatientsFormsSubData.customTextStyle(context)),
           const SizedBox(height: AppSizeConst.A20),
           if (_loading && all == null)
             const EmrTableShimmer(rows: 6, columns: 6, header: true)
@@ -166,7 +167,7 @@ class _MedicationsScreenState extends State<MedicationsScreen> {
   }
 }
 
-String _day(DateTime? t) => t == null ? '-' : DateFormat('MMM d, y').format(t);
+String _day(DateTime? t) => t == null ? kEmptyValue : DateFormat('MMM d, y').format(t);
 
 class MedicationRow extends StatelessWidget {
   const MedicationRow({super.key, required this.item});
@@ -200,14 +201,14 @@ class MedicationRow extends StatelessWidget {
               if (sub.isNotEmpty) Text(sub, style: emrT(11, FontWeight.w400, EmrC.ink3), maxLines: 2, overflow: TextOverflow.ellipsis),
             ]),
           ),
-          Expanded(flex: 2, child: Text(dash(item.dose), style: emrT(13, FontWeight.w500, c(EmrC.ink)))),
-          Expanded(flex: 1, child: Text(dash(item.route), style: emrT(13, FontWeight.w400, c(EmrC.ink2)))),
-          Expanded(flex: 3, child: Text(dash(item.frequency), style: emrT(13, FontWeight.w400, c(EmrC.ink2)))),
+          Expanded(flex: 2, child: Text(orEmpty(item.dose), style: emrT(13, FontWeight.w500, c(EmrC.ink)))),
+          Expanded(flex: 1, child: Text(orEmpty(item.route), style: emrT(13, FontWeight.w400, c(EmrC.ink2)))),
+          Expanded(flex: 3, child: Text(orEmpty(item.frequency), style: emrT(13, FontWeight.w400, c(EmrC.ink2)))),
           Expanded(flex: 2, child: Text(_day(item.startDate), style: emrT(12, FontWeight.w400, c(EmrC.ink2)))),
           Expanded(
             flex: 2,
             child: Text(
-              grey ? _day(item.endDate) : dash(item.prescriber),
+              grey ? _day(item.endDate) : orEmpty(item.prescriber),
               style: emrT(12, FontWeight.w400, c(EmrC.ink2)),
               overflow: TextOverflow.ellipsis,
             ),
@@ -215,7 +216,7 @@ class MedicationRow extends StatelessWidget {
           Expanded(
             flex: 2,
             child: grey
-                ? Text(dash(item.prescriber), style: emrT(12, FontWeight.w400, c(EmrC.ink2)), overflow: TextOverflow.ellipsis)
+                ? Text(orEmpty(item.prescriber), style: emrT(12, FontWeight.w400, c(EmrC.ink2)), overflow: TextOverflow.ellipsis)
                 : const Align(alignment: Alignment.centerLeft, child: EmrChip('Active', EmrC.completed)),
           ),
         ]),

@@ -62,5 +62,3 @@ class ChartCountPill extends StatelessWidget {
       );
 }
 
-/// "-" for a missing value.
-String dash(String? v) => (v == null || v.isEmpty) ? '-' : v;

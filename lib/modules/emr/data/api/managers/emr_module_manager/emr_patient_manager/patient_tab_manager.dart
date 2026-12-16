@@ -50,7 +50,7 @@ Future<List<AssignedPatientData>?> getAssignedPatients({
         final physicianMap = patient['physician'];
         final physician = physicianMap != null
             ? AssignedPatientPhysicianData(
-          name:    physicianMap['name'] ?? '--',
+          name:    physicianMap['name'] ?? '',
           contact: physicianMap['contact'] ?? '',
         )
             : null;

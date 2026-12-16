@@ -17,6 +17,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_asset.
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/buttons/primary_button.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/uploaded_image_preview.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/overlays/local_notification_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/signature_upload_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/wrapper_checkbox.dart';
@@ -407,6 +408,21 @@ class _Question741137004State extends State<Question741137004> {
   }
 
   Widget _getUploadButton(SubQuestionWrapper subQuestionWrapper, int index) {
+    final option = subQuestionWrapper.subQuestion.options[index];
+    // Once signed, show the signature itself; tap it to sign again.
+    if (hasUploadedImage(option.image, option.value)) {
+      return Center(
+        child: Tooltip(
+          message: 'Tap to sign again',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => _openSignPopup(subQuestionWrapper, index),
+            child: UploadedImageThumb(
+                image: option.image, value: option.value, height: 44),
+          ),
+        ),
+      );
+    }
     return Center(
       child: PrimaryButton(
         padding: EdgeInsets.symmetric(vertical: 5.w, horizontal: 5.w),
@@ -414,31 +430,29 @@ class _Question741137004State extends State<Question741137004> {
         icon: SvgPicture.asset(
           AppAsset.uploadSvgIcon,
         ),
-        onTap: () async {
-          showDialog(
-            context: context,
-            builder: (context) =>
-                SignatureUploadPopup(
-                  onTakePhotoTap: () =>
-                      onTakePhotoButtonAction(
-                          context: context,
-                          index: index,
-                          subQuestionWrapper: subQuestionWrapper),
-                  onUploadFileTap: () =>
-                      onFileUploadTapButtonAction(
-                          context: context,
-                          index: index,
-                          subQuestionWrapper: subQuestionWrapper),
-                  onsignSaveAction: (image) =>
-                      onSignUploadTapButtonAction(
-                          subQuestionWrapper: subQuestionWrapper,
-                          context: context,
-                          index: index,
-                          image: image),
-                ),
-          );
-        },
+        onTap: () => _openSignPopup(subQuestionWrapper, index),
         label: "Sign",
+      ),
+    );
+  }
+
+  void _openSignPopup(SubQuestionWrapper subQuestionWrapper, int index) {
+    showDialog(
+      context: context,
+      builder: (context) => SignatureUploadPopup(
+        onTakePhotoTap: () => onTakePhotoButtonAction(
+            context: context,
+            index: index,
+            subQuestionWrapper: subQuestionWrapper),
+        onUploadFileTap: () => onFileUploadTapButtonAction(
+            context: context,
+            index: index,
+            subQuestionWrapper: subQuestionWrapper),
+        onsignSaveAction: (image) => onSignUploadTapButtonAction(
+            subQuestionWrapper: subQuestionWrapper,
+            context: context,
+            index: index,
+            image: image),
       ),
     );
   }
@@ -485,22 +499,24 @@ class _Question741137004State extends State<Question741137004> {
       );
 
       if ((file?.files ?? []).isNotEmpty) {
-        final path = file?.files[0].path ?? "";
-        final imageBytes = file?.files[0].bytes;
+        // On web PlatformFile.path throws, so use the bytes + name (we ask
+        // for withData: true) on every platform.
+        final picked = file!.files.first;
+        final imageBytes = picked.bytes;
+        final name = picked.name;
 
-        if (path.isNotEmpty) {
+        if (imageBytes != null && imageBytes.isNotEmpty) {
           showDialog(
             context: context,
             builder: (context) {
               return ImagePreviewDialogUi(
-                image: XFile(path),
-                imageUrl: path,
+                image: XFile.fromData(imageBytes, name: name),
                 onCancelOnTapAction: () {
                   Navigator.pop(context);
                 },
                 onSaveTapAction: () {
                   subQuestionWrapper.updateUploadImageValue(
-                      index, XFile.fromData(imageBytes!), path);
+                      index, XFile.fromData(imageBytes, name: name), name);
                   // Close both dialogs
                   Navigator.pop(context); // close preview
                   Navigator.pop(context); // close SignatureUploadPopup

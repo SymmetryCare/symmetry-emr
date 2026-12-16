@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/care_analysis_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/care_analysis_model.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// Care Analysis popup opened from the "Care Analysis" button in the
 /// EMR -> Patients -> patient details header. Data comes from
@@ -242,7 +243,7 @@ class _CareAnalysisBody extends StatelessWidget {
   }
 }
 
-const String _na = '—';
+const String _na = kEmptyValue;
 
 String _cap(String? v) {
   if (v == null || v.isEmpty) return _na;

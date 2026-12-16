@@ -22,6 +22,40 @@ class FormBuilderProvider with ChangeNotifier {
     return wrapperQuestions.map((wrapper) => wrapper.toJson()).toList();
   }
 
+  // UNSAVED CHANGES ("Leave this form?" on Back / the top menu)
+  //
+  // The answers as last saved (or as loaded), kept as text together with
+  // the question wrappers they belong to. Loading a section makes new
+  // wrappers, which makes the snapshot stale: a stale snapshot means nothing
+  // was changed since the section loaded.
+  FormAnswersSnapshot? _cleanSnapshot;
+
+  /// The section's answers as they are now.
+  FormAnswersSnapshot takeSnapshot() => FormAnswersSnapshot._(
+        List<QuestionWrapper>.unmodifiable(wrapperQuestions),
+        toJson().toString(),
+      );
+
+  /// The answers in [snapshot] are saved (or [takeSnapshot] if none given).
+  void markClean([FormAnswersSnapshot? snapshot]) {
+    _cleanSnapshot = snapshot ?? takeSnapshot();
+  }
+
+  /// Called when the user first touches the form: remembers the answers as
+  /// loaded, unless they are already remembered for this section. Taken on
+  /// the pointer down, before the tap changes anything.
+  void markCleanIfStale() {
+    final snapshot = _cleanSnapshot;
+    if (snapshot == null || !snapshot._isFor(wrapperQuestions)) markClean();
+  }
+
+  /// True when the open section has answers that were changed and not saved.
+  bool get hasUnsavedChanges {
+    final snapshot = _cleanSnapshot;
+    if (snapshot == null || !snapshot._isFor(wrapperQuestions)) return false;
+    return toJson().toString() != snapshot._answers;
+  }
+
    List<QuestionDataModel> questions = [];
 
   void addQuestion(QuestionDataModel question) {
@@ -116,5 +150,21 @@ class FormBuilderProvider with ChangeNotifier {
       questionWrapper.removeListener(_updateUnanswered);
     }
     super.dispose();
+  }
+}
+
+/// A section's answers at one moment, see [FormBuilderProvider.takeSnapshot].
+class FormAnswersSnapshot {
+  FormAnswersSnapshot._(this._wrappers, this._answers);
+
+  final List<QuestionWrapper> _wrappers;
+  final String _answers;
+
+  bool _isFor(List<QuestionWrapper> wrappers) {
+    if (wrappers.length != _wrappers.length) return false;
+    for (var i = 0; i < wrappers.length; i++) {
+      if (!identical(wrappers[i], _wrappers[i])) return false;
+    }
+    return true;
   }
 }

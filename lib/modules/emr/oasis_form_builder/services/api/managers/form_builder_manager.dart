@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/form_builder_provider.dart';
 
 
 import 'package:symmetry_emr/app/services/api/api_error_message.dart';
@@ -284,6 +286,13 @@ class FormBuilderManager {
     required int patientFormID,
     required Map<String, dynamic> formData,
   }) async {
+    // The answers being saved: once the save succeeds, Back / the top menu
+    // no longer ask "Leave this form?" for them.
+    FormBuilderProvider? formProvider;
+    try {
+      formProvider = Provider.of<FormBuilderProvider>(context, listen: false);
+    } catch (_) {}
+    final sentAnswers = formProvider?.takeSnapshot();
     try {
       print('Raw seleted form data: $formData');
       var response = await Api(context).post(
@@ -293,6 +302,7 @@ class FormBuilderManager {
       );
       if (response.statusCode == 201) {
         print('Raw seleted form response: ${response.toString()}');
+        if (sentAnswers != null) formProvider?.markClean(sentAnswers);
         return true;
       } else {
         print("Error 1");

@@ -18,6 +18,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_dashboard_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/profile_bar/widget/pagination_widget.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_scrollbar.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 // ── Controller — owns list/loading/filter/pagination state. Calling
 // notifyListeners() here only rebuilds the AnimatedBuilder-wrapped sections
@@ -298,7 +299,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
     final bgColor = _avatarBg(p.patientId);
     final textColor = _avatarText(p.patientId);
     final initials = _initials(p.patientName);
-    final mrnStr = p.mrn?.toString() ?? '—';
+    final mrnStr = orEmpty(p.mrn?.toString());
     final physicianName = p.physician?.name;
     final physicianContact = p.physician?.contact;
     final physicianLabel = (physicianName != null &&
@@ -306,7 +307,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
         physicianContact != null &&
         physicianContact.isNotEmpty)
         ? '$physicianName | $physicianContact'
-        : "--";
+        : kEmptyValue;
     final episodeLabel = _episodeLabel(p.currentEpisode);
     final isAuthorized = p.authStatus?.isAuthorized ?? false;
 
@@ -374,14 +375,14 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(p.patientName ?? '—', style: emrT(14, FontWeight.w700)),
+                              Text(orEmpty(p.patientName), style: emrT(14, FontWeight.w700)),
                               const SizedBox(height: AppSize.s5),
                               Text(
-                                  "DOB: ${p.dob != null && p.dob!.isNotEmpty ? _fmtDate(p.dob!) : '—'}",
+                                  "DOB: ${p.dob != null && p.dob!.isNotEmpty ? _fmtDate(p.dob!) : kEmptyValue}",
                                   style: emrT(12, FontWeight.w400, EmrC.ink3)),
                               const SizedBox(height: AppSize.s5),
                               Text(
-                                  "Kaiser ${p.kaiserNo != null && p.kaiserNo!.isNotEmpty ? p.kaiserNo : '--'}",
+                                  "Kaiser ${p.kaiserNo != null && p.kaiserNo!.isNotEmpty ? p.kaiserNo : kEmptyValue}",
                                   style: emrT(12, FontWeight.w400, EmrC.ink3)),
                             ],
                           ),
@@ -414,14 +415,14 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
                     ),
                     Expanded(
                       flex: 2,
-                      child: Text(p.primaryDiagnosis ?? '—',
+                      child: Text(orEmpty(p.primaryDiagnosis),
                           textAlign: TextAlign.center,
                           style: emrT(13, FontWeight.w500, EmrC.ink2),
                           overflow: TextOverflow.ellipsis),
                     ),
                     Expanded(
                       flex: 2,
-                      child: Text(p.insurance ?? '—',
+                      child: Text(orEmpty(p.insurance),
                           textAlign: TextAlign.center,
                           style: EMRListViewHead.customTextStyle(context)
                               .copyWith(fontWeight: FontWeight.w400)),
@@ -741,7 +742,7 @@ class _AuthBadgeState extends State<_AuthBadge> {
                             value: widget.patient.authStatus?.authRemaining?.isNotEmpty ==
                                 true
                                 ? widget.patient.authStatus!.authRemaining!
-                                : '—',
+                                : kEmptyValue,
                           ),
                           const SizedBox(height: AppSizeConst.A20),
                           _PopupRow(
@@ -749,7 +750,7 @@ class _AuthBadgeState extends State<_AuthBadge> {
                             value: widget.patient.authStatus?.lastChecked?.isNotEmpty ==
                                 true
                                 ? widget.patient.authStatus!.lastChecked!
-                                : '—',
+                                : kEmptyValue,
                           ),
                           const SizedBox(height: AppSize.s10),
                         ],

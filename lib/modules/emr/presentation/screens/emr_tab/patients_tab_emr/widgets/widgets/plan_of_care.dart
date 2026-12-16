@@ -28,6 +28,7 @@ import 'widgets_poc/poc_nutritional_requirements/poc_nutritional_requirements.da
 import 'widgets_poc/poc_prognosis/poc_prognosis.dart';
 import 'widgets_poc/poc_rehab_potential/poc_rehab_potential.dart';
 import 'widgets_poc/poc_safety_measures/poc_safety_measures.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// Plan of Care — opened from the "Plan of Care" button on a patient's
 /// details header. Left: patient card + section list. Right: the section.
@@ -287,7 +288,7 @@ class _PocPatientCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = status.isNotEmpty ? status : 'Admitted';
-    final displayName = name.isNotEmpty ? name.toUpperCase() : '—';
+    final displayName = name.isNotEmpty ? name.toUpperCase() : kEmptyValue;
     final nameStyle = TextStyle(
       fontSize: FontSize.s14,
       fontWeight: FontWeight.w700,

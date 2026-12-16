@@ -8,6 +8,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/al
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/alert_data/alart_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/dialogue_template.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// Add Alert / Edit Alert form for one tab of EMR → patient → Alerts: only
 /// the alert text (the tab is the alert type).
@@ -247,7 +248,7 @@ class _AddAlertPopupState extends State<AddAlertPopup> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _label(_needsVisit ? 'Visit' : 'Discipline', required: false),
-          Text(text.isEmpty ? '—' : text,
+          Text(orEmpty(text),
               style: TextStyle(
                   fontSize: FontSize.s12, color: ColorManager.textBlack)),
         ],

@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// One row of the PDF table.
 class MedicationProfileRow {
@@ -237,7 +238,7 @@ Future<Uint8List> buildMedicationProfilePdf(MedicationProfileReport r,
                 verticalAlignment: pw.TableCellVerticalAlignment.middle,
                 children: [
                   for (final cell in <pw.Widget>[
-                    pw.Text(m.status.isEmpty ? '-' : m.status, style: small),
+                    pw.Text(orEmpty(m.status), style: small),
                     nameCell(m),
                     pw.Text(m.dose, style: text),
                     pw.Text(m.frequency, style: text),

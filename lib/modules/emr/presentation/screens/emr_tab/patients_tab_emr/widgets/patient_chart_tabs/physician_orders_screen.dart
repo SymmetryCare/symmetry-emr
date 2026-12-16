@@ -12,6 +12,7 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_form_emr_data.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 class PhysicianOrdersScreen extends StatefulWidget {
   final int patientId;
@@ -81,7 +82,7 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
                         Text(
                           _emrData != null
                               ? 'Total Records: ${_emrData!.total}'
-                              : '--',
+                              : '',
                           style: PatientsFormsSubData.customTextStyle(context),
                         ),
                       ],
@@ -211,7 +212,7 @@ class _OasisNoteRow extends StatelessWidget {
                       const SizedBox(width: AppSize.s6),
                       Flexible(
                         child: Text(
-                          provider?.name ?? '-',
+                          orEmpty(provider?.name, fallback: kUnassigned),
                           style: const TextStyle(
                               fontSize: FontSize.s12, color: Colors.black87),
                           overflow: TextOverflow.ellipsis,

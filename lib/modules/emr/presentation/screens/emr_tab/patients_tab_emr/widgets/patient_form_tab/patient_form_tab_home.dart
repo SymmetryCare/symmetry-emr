@@ -15,6 +15,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/patient_form_m
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/const_form_tap.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_form_tab/new_forms_menu.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 class PatientFormsPage extends StatefulWidget {
   final int patientID;
@@ -50,7 +51,7 @@ class _PatientFormsPageState extends State<PatientFormsPage> {
   bool _isConfirming = false;
 
   /// DOB and address for the popup come from the patient's demographics.
-  /// Fetched once per patient; a failure just leaves those fields as "--".
+  /// Fetched once per patient; a failure just leaves those fields as "N/A".
   Future<DemographicPatientDataModel?> _loadDemographics(int ptId) async {
     if (_demographicsForPatient == ptId) return _demographics;
     try {
@@ -67,7 +68,7 @@ class _PatientFormsPageState extends State<PatientFormsPage> {
   static String _formatDob(String raw) {
     // getDemographichPatientDetail returns yyyy/MM/dd.
     final parts = raw.split(RegExp(r'[/-]'));
-    if (parts.length != 3) return raw.isEmpty ? '--' : raw;
+    if (parts.length != 3) return orEmpty(raw);
     final y = int.tryParse(parts[0]), m = int.tryParse(parts[1]), d = int.tryParse(parts[2]);
     if (y == null || m == null || d == null) return raw;
     final now = DateTime.now();
@@ -90,7 +91,7 @@ class _PatientFormsPageState extends State<PatientFormsPage> {
         ? sel!.initials
         : name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0].toUpperCase()).join();
 
-    String address = '--';
+    String address = kEmptyValue;
     if (demo != null) {
       final line1 = [demo.street.demoStreet, demo.suite.demoSuite]
           .where((e) => e.trim().isNotEmpty)
@@ -111,9 +112,9 @@ class _PatientFormsPageState extends State<PatientFormsPage> {
       avatarColor: sel != null && sel.avatarBgValue != 0
           ? Color(sel.avatarBgValue)
           : const Color(0xFFE0C99A),
-      dob: demo == null ? '--' : _formatDob(demo.demoDob),
-      diagnosis: (sel?.diagnosis.trim().isNotEmpty ?? false) ? sel!.diagnosis : '--',
-      mrn: (sel?.mrn.trim().isNotEmpty ?? false) ? sel!.mrn : '--',
+      dob: demo == null ? kEmptyValue : _formatDob(demo.demoDob),
+      diagnosis: (sel?.diagnosis.trim().isNotEmpty ?? false) ? sel!.diagnosis : kEmptyValue,
+      mrn: (sel?.mrn.trim().isNotEmpty ?? false) ? sel!.mrn : kEmptyValue,
       address: address,
     );
   }

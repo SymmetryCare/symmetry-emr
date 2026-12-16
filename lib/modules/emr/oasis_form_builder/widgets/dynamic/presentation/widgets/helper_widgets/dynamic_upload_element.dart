@@ -13,6 +13,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/signat
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/overlays/local_notification_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/image_preview_dialog_ui.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/uploaded_image_preview.dart';
 
 class DynamicUploadElement extends StatelessWidget {
   const DynamicUploadElement(
@@ -27,7 +28,7 @@ class DynamicUploadElement extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _getUploadButton(context, questionWrapper, option),
-        customWidth(20.w),
+        customWidth(16), // fixed: 20.w grew to ~80 px on desktop
         Flexible(child: _getFileStatusButton(context, questionWrapper, option)),
       ],
     );
@@ -35,12 +36,11 @@ class DynamicUploadElement extends StatelessWidget {
 
   Widget _getFileStatusButton(BuildContext context,
       QuestionWrapper questionWrapper, OptionDataModel option) {
-    return InkWell(
+    return UploadedImageStatusBox(
+      image: option.image,
+      value: option.value,
       onTap: () {
-        if (option.image == null && option.value.isEmpty) {
-          print('No Image Found!');
-          return;
-        }
+        if (option.image == null && option.value.isEmpty) return;
         showDialog(
           context: context,
           builder: (context) {
@@ -52,34 +52,7 @@ class DynamicUploadElement extends StatelessWidget {
           },
         );
       },
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 15.w, vertical: 12.h),
-        constraints: BoxConstraints(maxWidth: 250.w, maxHeight: 100.h),
-        // alignment: Alignment.center,
-        decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8.r),
-            border: Border.all(color: AppColors.grey)),
-        child: Row(
-          spacing: 20,
-          children: [
-            Expanded(
-              child: Text(
-                option.value.isEmpty ? 'No file Chosen' : option.value,
-                style: FormBuilderTextStyle.normal10style
-                    .copyWith(color: AppColors.grey),
-              ),
-            ),
-            if (option.value.isNotEmpty)
-              GestureDetector(
-                onTap: () {
-                  questionWrapper.updateUploadImageValue(
-                      option.index, null, "");
-                },
-                child: const Icon(Icons.close),
-              ),
-          ],
-        ),
-      ),
+      onRemove: () => questionWrapper.updateUploadImageValue(option.index, null, ""),
     );
   }
 
@@ -143,22 +116,24 @@ class DynamicUploadElement extends StatelessWidget {
       );
 
       if ((file?.files ?? []).isNotEmpty) {
-        final path = file?.files[0].path ?? "";
-        final imageBytes = file?.files[0].bytes;
+        // On web PlatformFile.path throws, so use the bytes + name (we ask
+        // for withData: true) on every platform.
+        final picked = file!.files.first;
+        final imageBytes = picked.bytes;
+        final name = picked.name;
 
-        if (path.isNotEmpty) {
+        if (imageBytes != null && imageBytes.isNotEmpty) {
           showDialog(
             context: context,
             builder: (context) {
               return ImagePreviewDialogUi(
-                image: XFile(path),
-                imageUrl: path,
+                image: XFile.fromData(imageBytes, name: name),
                 onCancelOnTapAction: () {
                   Navigator.pop(context);
                 },
                 onSaveTapAction: () {
                   questionWrapper.updateUploadImageValue(
-                      index, XFile.fromData(imageBytes!), path);
+                      index, XFile.fromData(imageBytes, name: name), name);
                   // Close both dialogs
                   Navigator.pop(context); // close preview
                   Navigator.pop(context); // close SignatureUploadPopup

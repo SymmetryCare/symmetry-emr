@@ -146,7 +146,8 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
               patientFormId: d.patientFormId,
               patientId: widget.patientId ?? 0,
               visitId: d.visitId,
-              visitType: d.status == OutstandingDocStatus.late ? d.formName : null,
+              visitType:
+                  d.status == OutstandingDocStatus.late ? d.formName : null,
             );
     await open(context, doc);
     // The form may have been saved or submitted.
@@ -207,7 +208,11 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
                       _DocItem(
                         doc: d,
                         onTap: () => _open(d),
-                        trailing: CorrectionsAiIcon(patientFormId: d.patientFormId ?? 0),
+                        trailing: CorrectionsAiIcon(
+                          patientFormId: d.patientFormId ?? 0,
+                          size: 18,
+                          logo: true,
+                        ),
                       ),
                     const SizedBox(height: AppSize.s40),
                   ],
@@ -217,7 +222,8 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
                       color: _lateRed,
                     ),
                     const SizedBox(height: AppSize.s10),
-                    for (final d in late) _DocItem(doc: d, onTap: () => _open(d)),
+                    for (final d in late)
+                      _DocItem(doc: d, onTap: () => _open(d)),
                     const SizedBox(height: AppSize.s40),
                   ],
                   if (pending.isNotEmpty) ...[
@@ -324,7 +330,9 @@ class _GroupTitle extends StatelessWidget {
 class _DocItem extends StatelessWidget {
   final OutstandingDoc doc;
   final VoidCallback? onTap;
-  /// Shown after the label (Need Correction: the AI corrections summary).
+
+  /// Shown at the right end of the row (Need Correction: the AI
+  /// corrections summary).
   final Widget? trailing;
   const _DocItem({required this.doc, this.onTap, this.trailing});
 
@@ -339,22 +347,25 @@ class _DocItem extends StatelessWidget {
           Icon(Icons.circle, size: 5, color: blue),
           const SizedBox(width: AppSize.s8),
           Expanded(
-            // The label, then the trailing icon right after it.
+            // The label on the left, the trailing icon at the right end.
             child: Row(
               children: [
-                Flexible(
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: onTap,
-                      child: Text(
-                        doc.label,
-                        style: TextStyle(
-                          fontSize: FontSize.s14,
-                          fontWeight: FontWeight.w500,
-                          color: blue,
-                          decoration: TextDecoration.underline,
-                          decorationColor: blue,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: onTap,
+                        child: Text(
+                          doc.label,
+                          style: TextStyle(
+                            fontSize: FontSize.s14,
+                            fontWeight: FontWeight.w500,
+                            color: blue,
+                            decoration: TextDecoration.underline,
+                            decorationColor: blue,
+                          ),
                         ),
                       ),
                     ),

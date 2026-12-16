@@ -22,6 +22,7 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_demographics/patient_insurance_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_model_data/patient_insurances_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/onboarding/download_doc_const.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 
 class PatientDataScreen extends StatefulWidget {
@@ -93,7 +94,7 @@ class _PatientDataScreenState extends State<PatientDataScreen> {
       // ✅ rptd_created_at is already formatted as "yyyy/MM/dd" inside the
       // manager (convertIsoToDayMonthYear runs there) — do NOT re-run
       // _formatDate on it here, or DateTime.parse will fail on the already
-      // -formatted string and every row will show "--"
+      // -formatted string and every row will show "N/A"
       final referralItems = referralDocs
           .map(
             (item) => _DocItem(
@@ -172,7 +173,7 @@ class _PatientDataScreenState extends State<PatientDataScreen> {
   // (Face-to-Face, Signature Forms). Referral Paperwork is pre-formatted
   // in the manager and must NOT go through this.
   String _formatDate(String isoDate) {
-    if (isoDate.isEmpty) return '--';
+    if (isoDate.isEmpty) return kEmptyValue;
     try {
       final dateTime = DateTime.parse(isoDate);
       return DateFormat('MM/dd/yyyy').format(dateTime);
@@ -181,7 +182,7 @@ class _PatientDataScreenState extends State<PatientDataScreen> {
       final dateTime = DateFormat('MM/dd/yyyy').parse(isoDate);
       return DateFormat('MM/dd/yyyy').format(dateTime);
     } catch (_) {
-      return '--';
+      return kEmptyValue;
     }
   }
 
@@ -304,7 +305,7 @@ class _DocRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final personLabel = doc.person.trim().isEmpty ? '--' : doc.person.trim();
+    final personLabel = orEmpty(doc.person);
 
     return ListViewContainerConstantEMR(
       paddingLeft: AppPadding.p60,

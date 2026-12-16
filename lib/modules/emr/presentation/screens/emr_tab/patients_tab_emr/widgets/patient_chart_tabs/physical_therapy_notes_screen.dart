@@ -11,6 +11,7 @@ import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_form_emr_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 
 class PhysicalTherapyNotesScreen extends StatefulWidget {
@@ -181,7 +182,7 @@ class _PhysicalTherapyNoteRow extends StatelessWidget {
                     const SizedBox(width: AppSize.s6),
                     Flexible(
                       child: Text(
-                        _provider?.name ?? '-',
+                        orEmpty(_provider?.name, fallback: kUnassigned),
                         style: const TextStyle(
                             fontSize: FontSize.s12, color: Colors.black87),
                         overflow: TextOverflow.ellipsis,

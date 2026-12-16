@@ -19,7 +19,7 @@ class QuestionCommentPanel extends StatefulWidget {
   // Bumped by the parent whenever it reloads subform data from the server
   // (e.g. after a successful Save). Lets this panel tell a real reload
   // apart from an unrelated parent rebuild, so it only drops its optimistic
-  // "Unsaved" local echo when the server data has actually changed.
+  // local echo when the server data has actually changed.
   final int reloadToken;
 
   const QuestionCommentPanel({
@@ -44,7 +44,10 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
   final _commentController = TextEditingController();
   final _scrollController = ScrollController();
   List<QuestionCommentModel> _comments = [];
-  List<String> _pendingLocalComments = [];
+  // Sent comments shown right away while the parent saves them. The form
+  // saves a comment as soon as it is sent, so these look like any saved
+  // comment (no "Unsaved" tag) until the reload replaces them.
+  List<({String text, String createdAt})> _pendingLocalComments = [];
   bool _isLoading = true;
   bool _showInput = false;
   bool _isSending = false;
@@ -126,7 +129,8 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
     if (text.isEmpty) return;
     widget.onCommentAdded?.call(widget.questionId, text, _nextIndex());
     setState(() {
-      _pendingLocalComments.add(text);
+      _pendingLocalComments.add(
+          (text: text, createdAt: DateTime.now().toIso8601String()));
       _commentController.clear();
       _showInput = false;
     });
@@ -376,13 +380,12 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
               (e) => _buildInitialComment(e.key, e.value),
             ),
         ..._comments.map((c) => _buildApiComment(c)),
-        ..._pendingLocalComments.map((text) => _buildCommentCard(
+        ..._pendingLocalComments.map((c) => _buildCommentCard(
               authorName: 'You',
               initials: 'Y',
               avatarColor: ColorManager.blueprime,
-              createdAt: '',
-              text: text,
-              showUnsaved: true,
+              createdAt: c.createdAt,
+              text: c.text,
             )),
       ],
     );
@@ -454,7 +457,6 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
     required String text,
     String? imageUrl,
     bool isResolved = false,
-    bool showUnsaved = false,
     VoidCallback? onResolve,
     VoidCallback? onDelete,
   }) {
@@ -518,25 +520,6 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
                               color: Colors.black87,
                               height: 1.4),
                         ),
-                        if (showUnsaved) ...[
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.orange.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                  color:
-                                      Colors.orange.withValues(alpha: 0.4)),
-                            ),
-                            child: const Text(
-                              'Unsaved',
-                              style: TextStyle(
-                                  fontSize: 9, color: Colors.orange),
-                            ),
-                          ),
-                        ],
                         if (isResolved) ...[
                           const SizedBox(height: 4),
                           Row(

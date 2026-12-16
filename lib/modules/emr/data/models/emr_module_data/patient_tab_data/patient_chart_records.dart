@@ -1,4 +1,5 @@
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// One lab result row of `GET /patient-form/emr?formCategory=lab_results`.
 class LabResultItem {
@@ -34,7 +35,7 @@ class LabResultItem {
 
   factory LabResultItem.fromJson(Map<String, dynamic> j) => LabResultItem(
         id: _int(j['id']),
-        testName: _text(j['testName']) ?? '-',
+        testName: _text(j['testName']) ?? kEmptyValue,
         panel: _text(j['panel']),
         resultValue: _text(j['resultValue']),
         unit: _text(j['unit']),
@@ -49,7 +50,7 @@ class LabResultItem {
   /// "7.4 %" - or just the value when there is no unit (urinalysis).
   String get resultText {
     final v = resultValue;
-    if (v == null) return '-';
+    if (v == null) return kEmptyValue;
     final u = unit;
     return u == null ? v : '$v $u';
   }
@@ -103,7 +104,7 @@ class MedicationRecord {
 
   factory MedicationRecord.fromJson(Map<String, dynamic> j) => MedicationRecord(
         id: _int(j['id']),
-        name: _text(j['name']) ?? '-',
+        name: _text(j['name']) ?? kEmptyValue,
         dose: _text(j['dose']),
         route: _text(j['route']),
         frequency: _text(j['frequency']),

@@ -20,6 +20,7 @@ import 'package:symmetry_emr/app/resources/theme_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/intake/all_intake_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_header_data.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 class PatientConstantHeader extends StatelessWidget {
   final EMRSelectedPatient patient;
@@ -185,7 +186,7 @@ class PatientConstantHeader extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSize.s5),
                       Text(
-                        "MRN ${header?.mrn ?? '—'}",
+                        "MRN ${header == null || header.mrn == 0 ? kEmptyValue : header.mrn}",
                         style: TextStyle(
                           fontSize: FontSize.s12,
                           color: ColorManager.blackfaint,
@@ -205,7 +206,7 @@ class PatientConstantHeader extends StatelessWidget {
                           child: CareTeamTagEMR(tag),
                         ))
                             .toList()
-                            : [const CareTeamTagEMR("—", color: Colors.grey)],
+                            : [const CareTeamTagEMR(kEmptyValue, color: Colors.grey)],
                       ),
                       const SizedBox(height: AppSize.s5),
                     ],
@@ -224,13 +225,13 @@ class PatientConstantHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       _detailRow("Primary Physician",
-                          header?.primaryPhysician ?? '—'),
+                          orEmpty(header?.primaryPhysician)),
                       const SizedBox(height: AppSize.s20),
                       _detailRow(
-                          "Physician Phone", header?.physicianPhone ?? '—'),
+                          "Physician Phone", orEmpty(header?.physicianPhone)),
                       const SizedBox(height: AppSize.s20),
                       _detailRow("Primary Diagnosis",
-                          header?.primaryDiagnosis ?? '—'),
+                          orEmpty(header?.primaryDiagnosis)),
                     ],
                   ),
                 ),
@@ -246,12 +247,10 @@ class PatientConstantHeader extends StatelessWidget {
                     children: [
                       _detailRow(
                         "Special Precautions",
-                        header?.specialPrecautions.isNotEmpty == true
-                            ? header!.specialPrecautions
-                            : '—',
+                        orEmpty(header?.specialPrecautions),
                       ),
                       const SizedBox(height: AppSize.s20),
-                      _detailRow("Insurance", header?.insurance ?? '—'),
+                      _detailRow("Insurance", orEmpty(header?.insurance)),
                       const SizedBox(height: AppSize.s20),
                       InkWell(
                         splashColor: Colors.transparent,
@@ -269,7 +268,7 @@ class PatientConstantHeader extends StatelessWidget {
                           "Rehospitalization Risk",
                           header?.rehospitalizationRisk.isNotEmpty == true
                               ? header!.rehospitalizationRisk
-                              : '—',
+                              : kEmptyValue,
                           header?.rehospitalizationRisk.isNotEmpty == true ? Colors.orange : ColorManager.blackfaint,
                         ),
                       ),
@@ -548,7 +547,7 @@ class _HoverableAvatarState extends State<_HoverableAvatar> {
       field('gender', 'gender'),
       field('zone', 'officeId'),
       field('spokenLanguage', 'languageSpoken'),
-    ].map((value) => value.isEmpty ? '—' : value).toList();
+    ].map((value) => orEmpty(value)).toList();
   }
 
   void _showOverlay() {

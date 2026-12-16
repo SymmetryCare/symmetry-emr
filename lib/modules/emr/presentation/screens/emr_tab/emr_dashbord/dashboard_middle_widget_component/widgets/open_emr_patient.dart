@@ -5,6 +5,7 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 /// The clinician's patients (all statuses), from the cache when the Patients
 /// tab has loaded them.
@@ -62,11 +63,11 @@ Future<bool> openEmrPatient(
     initials: EmrAvatar.initialsOf(p.patientName ?? ''),
     avatarBgValue: pair[0].toARGB32(),
     avatarTextValue: pair[1].toARGB32(),
-    mrn: p.mrn?.toString() ?? '—',
+    mrn: orEmpty(p.mrn?.toString()),
     episode: 'Ch ${ep!.chartId} Ep ${ep.episodeId}',
     physician: (physician?.name?.isNotEmpty == true && physician?.contact?.isNotEmpty == true)
         ? '${physician!.name} | ${physician.contact}'
-        : '--',
+        : kEmptyValue,
     diagnosis: p.primaryDiagnosis ?? '',
     insurance: p.insurance ?? '',
     authorization: (p.authStatus?.isAuthorized ?? false) ? 'A' : 'N',

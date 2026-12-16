@@ -82,7 +82,12 @@ class AppTextField extends StatelessWidget {
 /// saved, so the list behind it reloads.
 class AddMedicationPopup extends StatefulWidget {
   final int ptId;
-  const AddMedicationPopup({super.key, required this.ptId});
+
+  /// Replaces the drug search API in tests.
+  @visibleForTesting
+  final Future<List<String>> Function(String q)? searchDrugs;
+
+  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs});
 
   @override
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
@@ -104,6 +109,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
 
   final TextEditingController _medicationController = TextEditingController();
   final FocusNode _medicationFocus = FocusNode();
+  final GlobalKey _medicationFieldKey = GlobalKey();
+  bool _medicationListLoading = false;
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _doseController = TextEditingController();
@@ -401,6 +408,68 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     );
   }
 
+  Future<List<String>> _searchDrugs(String q) =>
+      widget.searchDrugs?.call(q) ?? searchPocDrugs(context, q);
+
+  /// Arrow tap: fetches the medication list for what is typed (all of it when
+  /// nothing is) and shows it under the field. The as-you-type list only
+  /// refreshes when the text changes, so the arrow opens its own menu.
+  Future<void> _openMedicationList() async {
+    if (_medicationListLoading) return;
+    _medicationListLoading = true;
+    _medicationFocus.unfocus(); // closes the as-you-type list, if open
+    final q = _medicationController.text.trim();
+    List<String> names;
+    try {
+      names = await _searchDrugs(q);
+    } catch (_) {
+      names = const [];
+    }
+    _medicationListLoading = false;
+    if (!mounted) return;
+    final box = _medicationFieldKey.currentContext?.findRenderObject() as RenderBox?;
+    final overlay = Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null || !box.attached) return;
+    final below = Rect.fromPoints(
+      box.localToGlobal(Offset(0, box.size.height), ancestor: overlay),
+      box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
+    );
+    final itemStyle = TextStyle(fontSize: FontSize.s11, color: ColorManager.darkgrey);
+    final picked = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(below, Offset.zero & overlay.size),
+      constraints: BoxConstraints(
+          minWidth: box.size.width, maxWidth: box.size.width, maxHeight: 220),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSize.s4)),
+      color: ColorManager.white,
+      elevation: 4,
+      menuPadding: EdgeInsets.zero,
+      items: names.isEmpty
+          ? [
+              PopupMenuItem<String>(
+                enabled: false,
+                height: 32,
+                child: Text(
+                    q.isEmpty ? 'Type a medication name to search' : 'No matching medications',
+                    style: itemStyle.copyWith(color: ColorManager.mediumgrey)),
+              ),
+            ]
+          : [
+              for (final n in names)
+                PopupMenuItem<String>(
+                  value: n,
+                  height: 32,
+                  child: Text(n, style: itemStyle),
+                ),
+            ],
+    );
+    if (picked == null || !mounted) return;
+    _medicationController.value = TextEditingValue(
+      text: picked,
+      selection: TextSelection.collapsed(offset: picked.length),
+    );
+  }
+
   /// Medication name, with names already used in this agency offered as you type.
   Widget _medicationField() {
     return RawAutocomplete<String>(
@@ -410,15 +479,27 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         final q = value.text.trim();
         if (q.length < 2) return const <String>[];
         try {
-          return await searchPocDrugs(context, q);
+          return await _searchDrugs(q);
         } catch (_) {
           return const <String>[];
         }
       },
-      fieldViewBuilder: (context, controller, focusNode, onSubmit) => AppTextField(
-        controller: controller,
-        focusNode: focusNode,
-        hint: 'type medication and select from list',
+      fieldViewBuilder: (context, controller, focusNode, onSubmit) => KeyedSubtree(
+        key: _medicationFieldKey,
+        child: AppTextField(
+          controller: controller,
+          focusNode: focusNode,
+          hint: 'type medication and select from list',
+          // Down arrow: shows this is a pick-from-list field; tap opens the list.
+          suffixIcon: InkWell(
+            onTap: _openMedicationList,
+            child: Icon(
+              Icons.arrow_drop_down,
+              size: AppSize.s18,
+              color: ColorManager.darkgrey,
+            ),
+          ),
+        ),
       ),
       optionsViewBuilder: (context, onSelected, options) => Align(
         alignment: Alignment.topLeft,

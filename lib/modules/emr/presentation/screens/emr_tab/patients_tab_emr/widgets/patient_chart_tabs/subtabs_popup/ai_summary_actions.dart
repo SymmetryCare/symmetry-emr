@@ -58,12 +58,23 @@ Future<void> showCorrectionsAiSummary(BuildContext context, {required int patien
   );
 }
 
-/// The AI summary "i" on a Need Correction row (the same icon as the other
-/// AI summaries, not a plus): opens the corrections summary.
+/// The AI summary button on a Need Correction row: opens the corrections
+/// summary. Shows the blue "i" by default; [logo] shows the AI star logo
+/// instead (patient chart Outstanding Documentation).
 class CorrectionsAiIcon extends StatelessWidget {
   final int patientFormId;
   final double size;
-  const CorrectionsAiIcon({super.key, required this.patientFormId, this.size = 16});
+  final bool logo;
+  const CorrectionsAiIcon({
+    super.key,
+    required this.patientFormId,
+    this.size = 16,
+    this.logo = false,
+  });
+
+  /// The AI star logo, a PNG from logo.svg: flutter_svg cannot draw the
+  /// SVG's blur filters, so the SVG would lose its soft gradient.
+  static const logoAsset = 'assets/png/ai_summary_logo.png';
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +87,9 @@ class CorrectionsAiIcon extends StatelessWidget {
         onTap: () => showCorrectionsAiSummary(context, patientFormId: patientFormId),
         child: Padding(
           padding: const EdgeInsets.all(2),
-          child: Icon(Icons.info_outline, size: size, color: ColorManager.blueprime),
+          child: logo
+              ? Image.asset(logoAsset, width: size, height: size)
+              : Icon(Icons.info_outline, size: size, color: ColorManager.blueprime),
         ),
       ),
     );

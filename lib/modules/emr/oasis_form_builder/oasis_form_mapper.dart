@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_leave_guard.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_top_menu.dart';
 import 'package:flutter/material.dart';
@@ -263,7 +264,8 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
           ),
         ),
       ),
-      body: EmrLoadSwitch(
+      body: FormEditWatcher(
+        child: EmrLoadSwitch(
         loading: isLoading,
         skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 10, padding: EdgeInsets.all(24)),
         builder: (context) => loadError != null
@@ -316,8 +318,12 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
                             splashColor: Colors.transparent,
                             highlightColor: Colors.transparent,
                             hoverColor: Colors.transparent,
-                            onTap: () {
-                              Navigator.pop(context);
+                            // Asks "Leave this form?" first when answers
+                            // were changed and not saved (never on a
+                            // view-only form).
+                            onTap: () async {
+                              if (!await confirmLeaveForm(context)) return;
+                              if (context.mounted) Navigator.pop(context);
                             },
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -377,6 +383,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
                 ],
               ),
             ),
+      ),
       ),
     ),
     );
