@@ -25,73 +25,100 @@ class TitleDescription extends StatelessWidget {
       this.textAlign = 'justify',
       this.questionLookupEnabled = false});
 
+  /// Below this width the code, title and flags no longer fit side by side.
+  /// The title `Html` would be squeezed to a few px, and flutter_html's
+  /// default 8 px body margin then gives it a negative width: a layout
+  /// crash that leaves boxes unsized and floods the console with
+  /// `!_debugDuringDeviceUpdate` on every mouse move. Stack them instead.
+  static const double _minInlineWidth = 200;
+
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
-    return isMobile
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (code != null && code!.isNotEmpty)
-                    QuestionMarkupCode(code:code!),
-                  if (title != null && title!.isNotEmpty)
-                    Expanded(child: _getTitleWidget(isMobile)),
-                ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < _minInlineWidth) return _stacked(isMobile);
+        return isMobile ? _mobile(isMobile) : _inline(context, isMobile);
+      },
+    );
+  }
+
+  Widget _stacked(bool isMobile) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (code != null && code!.isNotEmpty) QuestionMarkupCode(code: code!),
+        if (title != null && title!.isNotEmpty) _getTitleWidget(isMobile),
+        if (flags != null && flags!.isNotEmpty) _getFlagWidget(),
+        if (description != null && description!.isNotEmpty)
+          _getDescriptionWidget(isMobile),
+        if (options != null) options!
+      ],
+    );
+  }
+
+  Widget _mobile(bool isMobile) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (code != null && code!.isNotEmpty)
+              QuestionMarkupCode(code: code!),
+            if (title != null && title!.isNotEmpty)
+              Expanded(child: _getTitleWidget(isMobile)),
+          ],
+        ),
+        if (flags != null && flags!.isNotEmpty) _getFlagWidget(),
+        if (description != null && description!.isNotEmpty)
+          _getDescriptionWidget(isMobile),
+        if (options != null) options!
+      ],
+    );
+  }
+
+  Widget _inline(BuildContext context, bool isMobile) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (code != null && code!.isNotEmpty)
+              QuestionMarkupCode(code: code!),
+            if (title != null && title!.isNotEmpty && !questionLookupEnabled)
+              Expanded(
+                child: _getTitleWidget(isMobile),
               ),
-              if (flags != null && flags!.isNotEmpty) _getFlagWidget(),
-              if (description != null && description!.isNotEmpty)
-                _getDescriptionWidget(isMobile),
-              if (options != null) options!
-            ],
-          )
-        : Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (code != null && code!.isNotEmpty)
-                    QuestionMarkupCode(code:code!),
-                  if (title != null &&
-                      title!.isNotEmpty &&
-                      !questionLookupEnabled)
-                    Expanded(
+            if (title != null && title!.isNotEmpty && questionLookupEnabled)
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
                       child: _getTitleWidget(isMobile),
                     ),
-                  if (title != null &&
-                      title!.isNotEmpty &&
-                      questionLookupEnabled)
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: _getTitleWidget(isMobile),
-                          ),
-                          InkWell(
-                            onTap: () async {
-                              PopupHandler.questionLookupDialogForSelfCare(
-                                  context);
-                            },
-                            child: Image.asset(
-                              'assets/png/question_lookup.png',
-                              height: 20,
-                            ),
-                          )
-                        ],
+                    InkWell(
+                      onTap: () async {
+                        PopupHandler.questionLookupDialogForSelfCare(context);
+                      },
+                      child: Image.asset(
+                        'assets/png/question_lookup.png',
+                        height: 20,
                       ),
-                    ),
-                  if (options != null) Expanded(child: options!),
-                  if (flags != null) _getFlagWidget(),
-                ],
+                    )
+                  ],
+                ),
               ),
-              if (description != null && description!.isNotEmpty)
-                _getDescriptionWidget(isMobile),
-            ],
-          );
+            if (options != null) Expanded(child: options!),
+            if (flags != null) _getFlagWidget(),
+          ],
+        ),
+        if (description != null && description!.isNotEmpty)
+          _getDescriptionWidget(isMobile),
+      ],
+    );
   }
 
   Widget _getTitleWidget(bool isMobile) {
@@ -115,7 +142,6 @@ class TitleDescription extends StatelessWidget {
     return FlagOverlayWidget(flagList: flags!);
   }
 }
-
 
 class QuestionMarkupCode extends StatelessWidget {
   final String code;
@@ -148,6 +174,3 @@ class QuestionMarkupCode extends StatelessWidget {
     );
   }
 }
-
-
-
