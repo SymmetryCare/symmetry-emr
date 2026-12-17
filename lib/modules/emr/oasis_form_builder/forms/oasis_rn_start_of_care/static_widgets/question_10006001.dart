@@ -7,12 +7,23 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_questio
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_radio_widget.dart';
 import 'package:provider/provider.dart';
 
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart' show Responsive;
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart'
+    show Responsive;
 
 class Question10006001 extends StatelessWidget {
   final QuestionWrapper questionWrapper;
 
   const Question10006001({super.key, required this.questionWrapper});
+
+  static const _type = 'Type of Assistance';
+  static const _activity =
+      '<b>Supervision and safety</b> (for example, due to cognitive impairment)';
+  static const _assistance = [
+    'No assistance needed-patient is independent or does not have needs in this area',
+    'Non-agency caregiver(s) currently provide assistance',
+    'Non-agency caregiver(s) need training/supportive services to provide assistance',
+    'Assistance needed, but non-agency caregiver(s) available',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -20,33 +31,32 @@ class Question10006001 extends StatelessWidget {
       value: questionWrapper.subQuestionWrappers.first,
       child: Consumer<SubQuestionWrapper>(
         builder: (BuildContext context, subQuestionWrapper, Widget? child) {
+          if (questionWrapper.question.id == 10006001 &&
+              !Responsive.isMobile(context)) {
+            return _buildRnTable(subQuestionWrapper);
+          }
           return Responsive.isMobile(context)
               ? Column(
                   children: [
                     Html(
-                      data:
-                          '<b>Type of Assistance</b> - <b>Supervision and safety</b> (for example, due to cognitive impairment)',
+                      data: '<b>$_type</b> - $_activity',
                       style: FormBuilderTextStyle.htmlTextStyle(false),
                     ),
-                    buildMobileRow(subQuestionWrapper: subQuestionWrapper, optionIndex: 0, title: 'No assistance needed-patient is independent or does not have needs in this area'),
-                    buildMobileRow(subQuestionWrapper: subQuestionWrapper, optionIndex: 1, title: 'Non-agency caregiver(s) currently provide assistance'),
-                    buildMobileRow(subQuestionWrapper: subQuestionWrapper, optionIndex: 2, title: 'Non-agency caregiver(s) need training/supportive services to provide assistance'),
-                    buildMobileRow(subQuestionWrapper: subQuestionWrapper, optionIndex: 3, title: 'Assistance needed, but non-agency caregiver(s) available')
-                    ],
+                    for (var index = 0; index < _assistance.length; index++)
+                      buildMobileRow(
+                        subQuestionWrapper: subQuestionWrapper,
+                        optionIndex: index,
+                        title: _assistance[index],
+                      ),
+                  ],
                 )
               : Column(
                   children: [
                     Row(
                       children: [
-                        _getTitle('<b>Type of Assistance</b>'),
-                        _getTitle(
-                            '<b>No assistance needed-patient is independent or does not have needs in this area</b>'),
-                        _getTitle(
-                            '<b>Non-agency caregiver(s) currently provide assistance</b>'),
-                        _getTitle(
-                            '<b>Non-agency caregiver(s) need training/supportive services to provide assistance</b>'),
-                        _getTitle(
-                            '<b>Assistance needed, but non-agency caregiver(s) available</b>'),
+                        _getTitle('<b>$_type</b>'),
+                        for (final heading in _assistance)
+                          _getTitle('<b>$heading</b>'),
                       ],
                     ),
                     SizedBox(
@@ -57,8 +67,7 @@ class Question10006001 extends StatelessWidget {
                     ),
                     Row(
                       children: [
-                        _getTitle(
-                            '<b>Supervision and safety</b> (for example, due to cognitive impairment)'),
+                        _getTitle(_activity),
                         _getRadio(subQuestionWrapper, 0),
                         _getRadio(subQuestionWrapper, 1),
                         _getRadio(subQuestionWrapper, 2),
@@ -72,6 +81,70 @@ class Question10006001 extends StatelessWidget {
     );
   }
 
+  Widget _buildRnTable(SubQuestionWrapper wrapper) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final divider = BorderSide(
+          color: Theme.of(context).dividerColor,
+          width: 0.5,
+        );
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: constraints.maxWidth < 480 ? 480 : constraints.maxWidth,
+            child: Table(
+              columnWidths: const {
+                0: FlexColumnWidth(0.95),
+                1: FlexColumnWidth(1.1),
+                3: FlexColumnWidth(1.1),
+              },
+              border: TableBorder(horizontalInside: divider, bottom: divider),
+              children: [
+                TableRow(
+                  children: [
+                    _tableText('<b>$_type</b>'),
+                    for (final heading in _assistance)
+                      _tableText('<b>$heading</b>'),
+                  ],
+                ),
+                TableRow(
+                  children: [
+                    _tableText(_activity),
+                    for (var index = 0; index < _assistance.length; index++)
+                      TableCell(
+                        verticalAlignment: TableCellVerticalAlignment.middle,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 5),
+                          child: StaticRadioElement(
+                            subQueWrapper: wrapper,
+                            optionIndex: index,
+                            compact: true,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tableText(String text) {
+    final style = FormBuilderTextStyle.htmlTextStyle(false);
+    style['body']!.margin = Margins.zero;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+      child: Html(
+        data:
+            text.replaceAll('training/supportive', 'training/\u200Bsupportive'),
+        style: style,
+      ),
+    );
+  }
+
   Widget buildMobileRow(
       {required SubQuestionWrapper subQuestionWrapper,
       required int optionIndex,
@@ -81,6 +154,7 @@ class Question10006001 extends StatelessWidget {
         StaticRadioElement(
           subQueWrapper: subQuestionWrapper,
           optionIndex: optionIndex,
+          compact: questionWrapper.question.id == 10006001,
         ),
         Expanded(
           child: Html(

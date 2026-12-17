@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_html/flutter_html.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/helper_widgets/dynamic_button_element.dart';
@@ -13,9 +15,11 @@ class StaticButtonWidget extends StatelessWidget {
   const StaticButtonWidget({
     super.key,
     required this.subQuestionWrapper,
+    this.compact = false,
   });
 
   final SubQuestionWrapper subQuestionWrapper;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +28,28 @@ class StaticButtonWidget extends StatelessWidget {
       child: Consumer<SubQuestionWrapper>(
         builder: (BuildContext context, subQuestionWrapper, Widget? child) {
           final subQuestion = subQuestionWrapper.subQuestion;
+          if (compact) {
+            final titleStyle = FormBuilderTextStyle.htmlTextStyle(false);
+            titleStyle['body']!.margin = Margins.zero;
+            return Wrap(
+              spacing: 6,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Html(
+                  data: subQuestion.title,
+                  shrinkWrap: true,
+                  style: titleStyle,
+                ),
+                Wrap(
+                  spacing: 18,
+                  children: getOptionsWidgets(context, subQuestionWrapper),
+                ),
+                if (subQuestion.flags.isNotEmpty)
+                  FlagOverlayWidget(flagList: subQuestion.flags),
+              ],
+            );
+          }
           return subQuestion.scrollAxisAlignment == OptionsAlignment.horizontal
               ? Responsive.isMobile(context)
                   ? Row(
@@ -130,6 +156,7 @@ class StaticButtonWidget extends StatelessWidget {
         value: option.value,
         selected: option.selected,
         index: option.index,
+        buttonSize: compact ? const Size(118, 26) : null,
         onTap: (String value, index) {
           subQuestionWrapper.toggleOption(index);
         },

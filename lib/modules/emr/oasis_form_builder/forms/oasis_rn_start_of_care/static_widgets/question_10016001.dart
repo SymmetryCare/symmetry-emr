@@ -13,6 +13,9 @@ class Question10016001 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(
           builder: (BuildContext context, que, Widget? child) {
+        if (que.question.id == 10016001) {
+          return _buildRnHistory(context, que);
+        }
         return Column(
           children: [
             StaticCheckBoxWidget(
@@ -35,6 +38,36 @@ class Question10016001 extends StatelessWidget {
           ],
         );
       }),
+    );
+  }
+
+  Widget _buildRnHistory(BuildContext context, QuestionWrapper question) {
+    final groups = question.subQuestionWrappers;
+    final left = StaticCheckBoxWidget(subQuestionWrapper: groups[1])
+        .getWidget(context, subQuestionWrapper: groups[1]);
+    final right = StaticCheckBoxWidget(subQuestionWrapper: groups[2])
+        .getWidget(context, subQuestionWrapper: groups[2]);
+    final rowCount = left.length > right.length ? left.length : right.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        StaticCheckBoxWidget(subQuestionWrapper: groups[0]),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Table(
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              for (var index = 0; index < rowCount; index++)
+                TableRow(children: [
+                  index < left.length ? left[index] : const SizedBox.shrink(),
+                  index < right.length ? right[index] : const SizedBox.shrink(),
+                ]),
+            ],
+          ),
+        ),
+        StaticCheckBoxWidget(subQuestionWrapper: groups[3]),
+      ],
     );
   }
 }

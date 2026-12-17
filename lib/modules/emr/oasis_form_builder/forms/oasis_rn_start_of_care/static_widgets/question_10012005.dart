@@ -25,40 +25,47 @@ class Question10012005 extends StatelessWidget {
       child: Consumer<QuestionWrapper>(
         builder: (context, que, ch) {
           var subQuestion = que.subQuestionWrappers;
+          if (que.question.id == 10012005) {
+            return _buildRnStatus(context, subQuestion);
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              HorizontalTextFields2(
-                  subQuestionWrapper1: subQuestion[0],
-                  subQuestionWrapper2: subQuestion[1],
-                  option1Index: 0,
-                  option2Index: 1),
-              // Row(
-              //   children: [
-              //     Expanded(
-              //         child: StaticTextFieldWidget(
-              //       subQuestionWrapper: subQuestion[0],
-              //       titleFlex: 5,
-              //       valueFlex: 4,
-              //     )),
-              //     Html(
-              //       data: 'L:',
-              //       shrinkWrap: true,
-              //     ),
-              //     SizedBox(
-              //       width: !Responsive.isTablet(context) ? 100.w : 120.w,
-              //       child: StaticTextFieldElement(
-              //         option: que.subQuestionWrappers[1].subQuestion.options[0],
-              //         subQuestion: subQuestion[1].subQuestion,
-              //         onUpdate: (index, value) {
-              //           subQuestion[1].updateTextFieldValue(index, value);
-              //         },
-              //       ),
-              //     )
-              //   ],
-              // ),
+              if (que.question.id == 360606001)
+                ..._buildVisitNoteRows(subQuestion)
+              else ...[
+                HorizontalTextFields2(
+                    subQuestionWrapper1: subQuestion[0],
+                    subQuestionWrapper2: subQuestion[1],
+                    option1Index: 0,
+                    option2Index: 1),
+                // Row(
+                //   children: [
+                //     Expanded(
+                //         child: StaticTextFieldWidget(
+                //       subQuestionWrapper: subQuestion[0],
+                //       titleFlex: 5,
+                //       valueFlex: 4,
+                //     )),
+                //     Html(
+                //       data: 'L:',
+                //       shrinkWrap: true,
+                //     ),
+                //     SizedBox(
+                //       width: !Responsive.isTablet(context) ? 100.w : 120.w,
+                //       child: StaticTextFieldElement(
+                //         option: que.subQuestionWrappers[1].subQuestion.options[0],
+                //         subQuestion: subQuestion[1].subQuestion,
+                //         onUpdate: (index, value) {
+                //           subQuestion[1].updateTextFieldValue(index, value);
+                //         },
+                //       ),
+                //     )
+                //   ],
+                // ),
 
-              StaticRadioWidget(subQuestionWrapper: que.subQuestionWrappers[2]),
+                StaticRadioWidget(subQuestionWrapper: subQuestion[2]),
+              ],
               const SizedBox(
                 height: 20,
               ),
@@ -114,6 +121,180 @@ class Question10012005 extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _buildVisitNoteRows(List<SubQuestionWrapper> questions) {
+    final dominance = questions[2];
+    return [
+      _labelled(
+        _label(questions[0].subQuestion.title),
+        Wrap(
+          spacing: 16,
+          runSpacing: 6,
+          children: [_pupilField(questions[0]), _pupilField(questions[1])],
+        ),
+        labelWidth: 146,
+      ),
+      _labelled(
+        _label(dominance.subQuestion.title),
+        Wrap(
+          spacing: 16,
+          children: [
+            for (final option in dominance.subQuestion.options)
+              SizedBox(
+                width: 126,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: StaticRadioElement(
+                    subQueWrapper: dominance,
+                    optionIndex: option.index,
+                    compact: true,
+                    tightLabel: true,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        labelWidth: 146,
+      ),
+    ];
+  }
+
+  Widget _buildRnStatus(
+    BuildContext context,
+    List<SubQuestionWrapper> questions,
+  ) {
+    final grip = _options(context, questions[3]);
+    final dominance = questions[2];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = (constraints.maxWidth / 135).floor().clamp(1, 3);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            _labelled(
+              _label(questions[0].subQuestion.title),
+              Wrap(
+                spacing: 16,
+                runSpacing: 6,
+                children: [
+                  _pupilField(questions[0]),
+                  _pupilField(questions[1]),
+                ],
+              ),
+              labelWidth: 146,
+            ),
+            _labelled(
+              _label(dominance.subQuestion.title),
+              Wrap(
+                spacing: 14,
+                children: [
+                  for (final option in dominance.subQuestion.options)
+                    StaticRadioElement(
+                      subQueWrapper: dominance,
+                      optionIndex: option.index,
+                      compact: true,
+                      labelBeforeRadio: true,
+                    ),
+                ],
+              ),
+              labelWidth: 146,
+            ),
+            const SizedBox(height: 4),
+            _labelled(
+              _label(questions[3].subQuestion.title),
+              SizedBox(
+                width: 298,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final option in grip.take(3))
+                          SizedBox(width: 94, child: option),
+                      ],
+                    ),
+                    ...grip.skip(3),
+                  ],
+                ),
+              ),
+              labelWidth: 96,
+              alignment: WrapCrossAlignment.start,
+            ),
+            const SizedBox(height: 4),
+            ..._options(context, questions[4]),
+            Wrap(
+              children: [
+                for (final option in _options(context, questions[5]))
+                  SizedBox(
+                      width: constraints.maxWidth / columns, child: option),
+              ],
+            ),
+            ..._options(context, questions[6]),
+            ..._options(context, questions[7]),
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: _options(context, questions[8]),
+            ),
+            _labelled(
+              _label(questions[9].subQuestion.title),
+              SizedBox(width: 220, child: _field(questions[9])),
+              labelWidth: 72,
+            ),
+            ..._options(context, questions[10]),
+          ],
+        );
+      },
+    );
+  }
+
+  List<Widget> _options(BuildContext context, SubQuestionWrapper wrapper) {
+    return StaticCheckBoxWidget(subQuestionWrapper: wrapper)
+        .getWidget(context, subQuestionWrapper: wrapper);
+  }
+
+  Widget _labelled(
+    Widget label,
+    Widget control, {
+    required double labelWidth,
+    WrapCrossAlignment alignment = WrapCrossAlignment.center,
+  }) {
+    return Wrap(
+      runSpacing: 4,
+      crossAxisAlignment: alignment,
+      children: [SizedBox(width: labelWidth, child: label), control],
+    );
+  }
+
+  Widget _label(String text) => Html(
+        data: text,
+        shrinkWrap: true,
+        style: FormBuilderTextStyle.htmlTextStyle(false),
+      );
+
+  Widget _pupilField(SubQuestionWrapper wrapper) {
+    return SizedBox(
+      width: 126,
+      child: Row(
+        spacing: 6,
+        children: [
+          Text(
+            wrapper.subQuestion.options.first.label,
+            style: FormBuilderTextStyle.normal10style,
+          ),
+          Expanded(child: _field(wrapper)),
+        ],
+      ),
+    );
+  }
+
+  Widget _field(SubQuestionWrapper wrapper) => StaticTextFieldElement(
+        option: wrapper.subQuestion.options.first,
+        subQuestion: wrapper.subQuestion,
+        onUpdate: wrapper.updateTextFieldValue,
+      );
 }
 
 class HorizontalTextFields2 extends StatelessWidget {

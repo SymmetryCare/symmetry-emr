@@ -20,6 +20,8 @@ class DynamicCheckboxElement extends StatelessWidget {
     required this.index,
     this.optionsAlignment = OptionsAlignment.horizontal,
     this.padding,
+    this.labelSpacing = 4,
+    this.alignDetail = false,
     this.enabled = true,
     this.hint,
     this.popupCode,
@@ -35,6 +37,8 @@ class DynamicCheckboxElement extends StatelessWidget {
   final bool selected;
   final OptionsAlignment? optionsAlignment;
   final EdgeInsets? padding;
+  final double labelSpacing;
+  final bool alignDetail;
   final bool enabled;
   final String? hint;
   final String? popupCode;
@@ -44,6 +48,7 @@ class DynamicCheckboxElement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showDetail = selected && (popupCode ?? '').isNotEmpty;
     return Padding(
       padding:
           padding ?? const EdgeInsets.symmetric(vertical: 0, horizontal: 0),
@@ -89,9 +94,13 @@ class DynamicCheckboxElement extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (label.isNotEmpty) const SizedBox(width: 4),
+                if (label.isNotEmpty) SizedBox(width: labelSpacing),
                 if (label.isNotEmpty)
                   Flexible(
+                    fit: alignDetail && showDetail
+                        ? FlexFit.tight
+                        : FlexFit.loose,
+                    flex: alignDetail && showDetail ? 2 : 1,
                     child: Html(
                       data: label,
                       shrinkWrap: true,
@@ -99,8 +108,10 @@ class DynamicCheckboxElement extends StatelessWidget {
                           enabled),
                     ),
                   ),
-                if ((popupCode ?? '').isNotEmpty & selected)
+                if (showDetail)
                   Flexible(
+                    fit: alignDetail ? FlexFit.tight : FlexFit.loose,
+                    flex: alignDetail ? 3 : 1,
                     child: Html(
                       data: ': <i>$value</i>',
                       shrinkWrap: true,

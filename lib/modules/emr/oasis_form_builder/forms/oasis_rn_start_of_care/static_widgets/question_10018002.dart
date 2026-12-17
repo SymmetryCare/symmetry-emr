@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/static_decoration.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
@@ -18,6 +19,14 @@ class Question10018002 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (queWrapper.question.id == 10018002) {
+      return ChangeNotifierProvider.value(
+        value: queWrapper,
+        child: Consumer<QuestionWrapper>(
+          builder: (context, question, _) => _buildRnStatus(context, question),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -36,7 +45,7 @@ class Question10018002 extends StatelessWidget {
               builder: (BuildContext context, que, Widget? child) {
             return Responsive.isMobile(context)
                 ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _getCheckBox(que, que.subQuestionWrappers[4], 0, true),
                       StaticRadioWidget(
@@ -69,6 +78,90 @@ class Question10018002 extends StatelessWidget {
         StaticCheckBoxWidget(
             subQuestionWrapper: queWrapper.subQuestionWrappers[8]),
       ],
+    );
+  }
+
+  Widget _buildRnStatus(BuildContext context, QuestionWrapper question) {
+    final groups = question.subQuestionWrappers;
+    final bm = groups[0];
+    final bmOption = bm.subQuestion.options.first;
+
+    List<Widget> checkboxes(int index) =>
+        StaticCheckBoxWidget(subQuestionWrapper: groups[index])
+            .getWidget(context, subQuestionWrapper: groups[index]);
+
+    List<Widget> radios(int index, {bool enabled = true}) => StaticRadioWidget(
+          subQuestionWrapper: groups[index],
+          enabled: enabled,
+          compact: true,
+        ).getWidget(context, groups[index]);
+
+    Widget choices(List<Widget> options) => Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: options,
+        );
+
+    Widget label(String text) => Html(
+          data: text,
+          shrinkWrap: true,
+          style: FormBuilderTextStyle.htmlTextStyle(false),
+        );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = (constraints.maxWidth / 152).floor().clamp(1, 3);
+
+        Widget labelled(Widget heading, List<Widget> options,
+            {double labelWidth = 112}) {
+          if (constraints.maxWidth < 445) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [heading, choices(options)],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: labelWidth, child: heading),
+              Expanded(child: choices(options)),
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            label(bmOption.label),
+            SizedBox(
+              width: 188,
+              child: StaticDateFieldElement(
+                initialDate: DateTime.tryParse(bmOption.value),
+                onDateChange: (date) => bm.updateTextFieldValue(
+                    bmOption.index, date.toIso8601String()),
+              ),
+            ),
+            labelled(label(groups[1].subQuestion.title), checkboxes(1)),
+            labelled(label(groups[2].subQuestion.title), checkboxes(2)),
+            Wrap(
+              children: [
+                for (final option in checkboxes(3))
+                  SizedBox(
+                      width: constraints.maxWidth / columns, child: option),
+              ],
+            ),
+            labelled(
+              _getCheckBox(question, groups[4], 0, true),
+              radios(5, enabled: groups[4].subQuestion.options.first.selected),
+              labelWidth: 138,
+            ),
+            label(groups[6].subQuestion.title),
+            choices(checkboxes(6)),
+            choices(radios(7)),
+            ...checkboxes(8),
+          ],
+        );
+      },
     );
   }
 

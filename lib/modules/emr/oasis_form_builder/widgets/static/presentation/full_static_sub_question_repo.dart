@@ -210,6 +210,7 @@ class FullyStaticSubQuestionRepo {
       case '80241002-1':
         return Question10024002_1(
           subQuestionWrapper: subQuestionWrapper,
+          roomier: questionId == 10024002,
         );
       case '10024002-2':
       case '60169002-2':

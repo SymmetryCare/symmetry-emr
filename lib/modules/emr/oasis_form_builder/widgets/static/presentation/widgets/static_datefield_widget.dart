@@ -18,11 +18,13 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/
 class StaticDateFieldWidget extends StatelessWidget {
   final SubQuestionWrapper subQuestionWrapper;
   final bool enabled;
+  final bool inlineHint;
 
   const StaticDateFieldWidget({
     super.key,
     required this.subQuestionWrapper,
     this.enabled = true,
+    this.inlineHint = false,
   });
 
   @override
@@ -162,7 +164,13 @@ class StaticDateFieldWidget extends StatelessWidget {
                   enabled: enabled,
                 ),
               ),
-              if (option.hint != null && option.hint!.isNotEmpty)
+              if (inlineHint && (option.hint?.trim().isNotEmpty ?? false))
+                Html(
+                  data: option.hint,
+                  shrinkWrap: true,
+                  style: FormBuilderTextStyle.htmlTextStyle(false),
+                )
+              else if (!inlineHint && (option.hint?.isNotEmpty ?? false))
                 Expanded(
                   child: Html(
                     data: option.hint,

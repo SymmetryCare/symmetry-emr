@@ -22,6 +22,7 @@ class StaticTextFieldWidget extends StatelessWidget {
 
   final int? titleFlex;
   final int? valueFlex;
+  final bool inlineHint;
 
   const StaticTextFieldWidget({
     super.key,
@@ -29,6 +30,7 @@ class StaticTextFieldWidget extends StatelessWidget {
     this.enabled = true,
     this.titleFlex,
     this.valueFlex,
+    this.inlineHint = false,
   });
 
   @override
@@ -131,7 +133,7 @@ class StaticTextFieldWidget extends StatelessWidget {
                 option2Index: 1)
           ]
         : subQuestion.options.map((option) {
-            return Responsive.isMobile(context)
+            return Responsive.isMobile(context) && !inlineHint
                 ? _getMobileView(
                     context, option, subQuestion, subQuestionWrapper)
                 : _getDesktopView(context, option, subQuestion,
@@ -165,7 +167,9 @@ class StaticTextFieldWidget extends StatelessWidget {
               Expanded(
                 child: _getTextFieldElement(option, subQuestion),
               ),
-              if (option.hint != null && option.hint!.isNotEmpty)
+              if (inlineHint && (option.hint?.trim().isNotEmpty ?? false))
+                _getHintWidget(option)
+              else if (!inlineHint && (option.hint?.isNotEmpty ?? false))
                 Expanded(
                   child: _getHintWidget(option),
                 ),
@@ -237,6 +241,7 @@ class StaticTextFieldWidget extends StatelessWidget {
   Widget _getHintWidget(StaticOptionModel option) {
     return Html(
       data: option.hint,
+      shrinkWrap: inlineHint,
       style: FormBuilderTextStyle.htmlTextStyle(false),
     );
   }
@@ -248,6 +253,7 @@ StaticTextFieldElement extends StatelessWidget {
   final StaticQuestionModel subQuestion;
   final Function(int index, String value) onUpdate;
   final bool enabled;
+  final bool compact;
 
   const StaticTextFieldElement({
     super.key,
@@ -255,10 +261,15 @@ StaticTextFieldElement extends StatelessWidget {
     required this.subQuestion,
     required this.onUpdate,
     this.enabled = true,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final fieldStyle = compact
+        ? FormBuilderTextStyle.normal10style.copyWith(fontSize: 15)
+        : FormBuilderTextStyle.normal10style;
+    final radius = BorderRadius.circular(compact ? 6 : 5.r);
     return TextField(
       enabled: enabled,
       controller: option.textEditingController,
@@ -272,39 +283,41 @@ StaticTextFieldElement extends StatelessWidget {
       },
       decoration: InputDecoration(
         isDense: true,
-        contentPadding: EdgeInsets.symmetric(
-            horizontal: 10, vertical: Responsive.isDesktop(context) ? 10 : 15),
+        contentPadding: compact
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 11)
+            : EdgeInsets.symmetric(
+                horizontal: 10, vertical: Responsive.isDesktop(context) ? 10 : 15),
 
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5.r),
+            borderRadius: radius,
             borderSide: const BorderSide(
                 color: AppColors.textFieldBorderColor, width: 1)),
         // floatingLabelStyle: floatingLabelStyle,
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5.r),
+            borderRadius: radius,
             borderSide: const BorderSide(
                 color: AppColors.textFieldBorderColor, width: 1)),
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5.r),
+            borderRadius: radius,
             borderSide: const BorderSide(
                 color: AppColors.textFieldBorderColor, width: 1)),
         errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5.r),
+            borderRadius: radius,
             borderSide: const BorderSide(
               color: AppColors.redColor,
             )),
         disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5.r),
+            borderRadius: radius,
             borderSide: const BorderSide(
                 color: AppColors.textFieldBorderColor, width: 0)),
         fillColor: Colors.white,
         filled: true,
-        hintStyle: FormBuilderTextStyle.normal10style.copyWith(
+        hintStyle: fieldStyle.copyWith(
             fontWeight: FontWeight.w400, color: AppColors.hintGreyColor),
         hintText: "Enter Text",
         enabled: true,
       ),
-      style: FormBuilderTextStyle.normal10style,
+      style: fieldStyle,
     );
   }
 }

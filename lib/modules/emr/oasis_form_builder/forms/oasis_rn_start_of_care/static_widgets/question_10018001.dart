@@ -16,13 +16,41 @@ class Question10018001 extends StatelessWidget {
     return ChangeNotifierProvider.value(
       value: questionWrapper,
       child: Consumer<QuestionWrapper>(
-        builder: (BuildContext context, QuestionWrapper questionWrapper, Widget? child) {
-          final mainOptionSelected =questionWrapper.subQuestionWrappers.first.subQuestion.options.first.selected;
+        builder: (BuildContext context, QuestionWrapper questionWrapper,
+            Widget? child) {
+          final mainOptionSelected = questionWrapper
+              .subQuestionWrappers.first.subQuestion.options.first.selected;
+          final history = questionWrapper.subQuestionWrappers[1];
+          final historyOptions = StaticCheckBoxWidget(
+            subQuestionWrapper: history,
+            enabled: !mainOptionSelected,
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _getCheckBox(questionWrapper, questionWrapper.subQuestionWrappers.first, 0, true),
-              StaticCheckBoxWidget(subQuestionWrapper: questionWrapper.subQuestionWrappers[1],enabled: !mainOptionSelected,)
+              _getCheckBox(questionWrapper,
+                  questionWrapper.subQuestionWrappers.first, 0, true),
+              if (questionWrapper.question.id == 10018001)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns =
+                        (constraints.maxWidth / 145).floor().clamp(1, 3);
+                    return Wrap(
+                      children: [
+                        for (final option in historyOptions.getWidget(
+                          context,
+                          subQuestionWrapper: history,
+                        ))
+                          SizedBox(
+                            width: constraints.maxWidth / columns,
+                            child: option,
+                          ),
+                      ],
+                    );
+                  },
+                )
+              else
+                historyOptions,
             ],
           );
         },
@@ -36,7 +64,7 @@ class Question10018001 extends StatelessWidget {
       subQuestionWrapper: subQuestionWrapper,
       optionIndex: optionIndex,
       isEnabled: enabled,
-      onChange: (_){
+      onChange: (_) {
         questionWrapper.forceNotify();
       },
     );

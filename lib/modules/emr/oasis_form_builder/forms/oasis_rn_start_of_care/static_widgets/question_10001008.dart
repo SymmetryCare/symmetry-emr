@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_html/flutter_html.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
@@ -21,6 +22,9 @@ class Question10001008 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final subQuestionWrappers = questionWrapper.subQuestionWrappers;
+    if (questionWrapper.question.id == 10001008) {
+      return _buildRnConsent(subQuestionWrappers);
+    }
     return Column(
       spacing: 20.h,
       children: [
@@ -101,17 +105,150 @@ class Question10001008 extends StatelessWidget {
       ],
     );
   }
+
+  Widget _buildRnConsent(List<SubQuestionWrapper> questions) {
+    final relationship = questions[7];
+    final date = questions[8];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 34,
+      children: [
+        _ConsentLabel(questions[0].subQuestion.description),
+        Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 9, left: 5),
+          child: StaticButtonWidget(
+            subQuestionWrapper: questions[1],
+            compact: true,
+          ),
+        ),
+        StaticUploadWidget(subQuestionWrapper: questions[2], compact: true),
+        _ConsentLabel(questions[3].subQuestion.description),
+        _ConsentLabel(questions[4].subQuestion.description),
+        StaticUploadWidget(subQuestionWrapper: questions[5], compact: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            _representativeTextField(questions[6]),
+            Wrap(
+              spacing: 21,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _ConsentField(
+                  title: relationship.subQuestion.title,
+                  labelWidth: 280,
+                  fieldWidth: 344,
+                  field: ChangeNotifierProvider.value(
+                    value: relationship,
+                    child: Consumer<SubQuestionWrapper>(
+                      builder: (context, wrapper, _) => StaticDropdownElement(
+                        subQuestionWrapper: wrapper,
+                        compact: true,
+                        onChanged: (option) => wrapper.setOption(option!.index),
+                      ),
+                    ),
+                  ),
+                ),
+                _ConsentField(
+                  title: date.subQuestion.title,
+                  labelWidth: 40,
+                  fieldWidth: 344,
+                  field: StaticDateTimeFieldElement(
+                    subQuestionWrapper: date,
+                    compact: true,
+                  ),
+                ),
+              ],
+            ),
+            _representativeTextField(questions[9]),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _representativeTextField(SubQuestionWrapper wrapper) {
+    final question = wrapper.subQuestion;
+    return _ConsentField(
+      title: question.title,
+      labelWidth: 280,
+      fieldWidth: 344,
+      field: ChangeNotifierProvider.value(
+        value: wrapper,
+        child: Consumer<SubQuestionWrapper>(
+          builder: (context, wrapper, _) => StaticTextFieldElement(
+            option: wrapper.subQuestion.options.first,
+            subQuestion: wrapper.subQuestion,
+            onUpdate: wrapper.updateTextFieldValue,
+            compact: true,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConsentLabel extends StatelessWidget {
+  const _ConsentLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = FormBuilderTextStyle.htmlTextStyle(false);
+    style['body']!.margin = Margins.zero;
+    return Html(data: text, style: style);
+  }
+}
+
+class _ConsentField extends StatelessWidget {
+  const _ConsentField({
+    required this.title,
+    required this.labelWidth,
+    required this.fieldWidth,
+    required this.field,
+  });
+
+  final String title;
+  final double labelWidth;
+  final double fieldWidth;
+  final Widget field;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      runSpacing: 5,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SizedBox(width: labelWidth, child: _ConsentLabel(title)),
+        SizedBox(width: fieldWidth, child: field),
+      ],
+    );
+  }
 }
 
 class StaticDateTimeFieldElement extends StatelessWidget {
   final SubQuestionWrapper subQuestionWrapper;
+  final bool compact;
 
   const StaticDateTimeFieldElement(
-      {super.key, required this.subQuestionWrapper});
+      {super.key, required this.subQuestionWrapper, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
-    return Responsive.isMobile(context)
+    final fieldStyle = compact
+        ? FormBuilderTextStyle.normal10style.copyWith(fontSize: 15)
+        : FormBuilderTextStyle.normal10style;
+    final hintStyle = fieldStyle.copyWith(
+      fontSize: compact ? 15 : 10.sp,
+      fontWeight: FontWeight.w400,
+      color: AppColors.hintGreyColor,
+    );
+    final contentPadding = compact
+        ? const EdgeInsets.symmetric(horizontal: 6, vertical: 11)
+        : const EdgeInsets.symmetric(horizontal: 10, vertical: 10);
+    return !compact && Responsive.isMobile(context)
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -130,7 +267,9 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                               color: AppColors.textFieldBorderColor, width: 1),
                           borderRadius: BorderRadius.circular(5.r),
                           color: Colors.white),
-                      padding:  EdgeInsets.symmetric(horizontal: 5, vertical: Responsive.isMobile(context) ? 5 : 0),
+                      padding: EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: Responsive.isMobile(context) ? 5 : 0),
                       child: Row(
                         children: [
                           Expanded(
@@ -275,11 +414,12 @@ class StaticDateTimeFieldElement extends StatelessWidget {
           )
         : Row(
             children: [
-              Expanded(
-                flex: 4,
-                child: TitleDescription(
-                    title: subQuestionWrapper.subQuestion.title),
-              ),
+              if (!compact)
+                Expanded(
+                  flex: 4,
+                  child: TitleDescription(
+                      title: subQuestionWrapper.subQuestion.title),
+                ),
               Expanded(
                 flex: 5,
                 child: ChangeNotifierProvider<SubQuestionWrapper>.value(
@@ -296,149 +436,151 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                             border: Border.all(
                                 color: AppColors.textFieldBorderColor,
                                 width: 1),
-                            borderRadius: BorderRadius.circular(5.r),
+                            borderRadius:
+                                BorderRadius.circular(compact ? 6 : 5.r),
                             color: Colors.white),
                         padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: () async {
-                                  final date = await showDatePicker(
-                                    context: context,
-                                    initialDate:
-                                        DateTime.tryParse(option.value),
-                                    firstDate: DateTime(1000),
-                                    lastDate: DateTime(5000),
-                                  );
-                                  if (date != null) {
-                                    if (oldDate == null) {
-                                      subQuestionWrapper.updateTextFieldValue(
-                                          option.index, date.toIso8601String());
-                                    } else {
-                                      oldDate = oldDate!.copyWith(
-                                        day: date.day,
-                                        month: date.month,
-                                        year: date.year,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final stacked =
+                                compact && constraints.maxWidth < 310;
+                            return Flex(
+                              direction:
+                                  stacked ? Axis.vertical : Axis.horizontal,
+                              crossAxisAlignment: stacked
+                                  ? CrossAxisAlignment.stretch
+                                  : CrossAxisAlignment.center,
+                              spacing: compact && !stacked ? 6 : 0,
+                              children: [
+                                Expanded(
+                                  flex: stacked ? 0 : (compact ? 10 : 1),
+                                  child: InkWell(
+                                    onTap: () async {
+                                      final date = await showDatePicker(
+                                        context: context,
+                                        initialDate:
+                                            DateTime.tryParse(option.value),
+                                        firstDate: DateTime(1000),
+                                        lastDate: DateTime(5000),
                                       );
-                                      subQuestionWrapper.updateTextFieldValue(
-                                          option.index,
-                                          oldDate!.toIso8601String());
-                                    }
-                                  }
-                                },
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: AbsorbPointer(
-                                        absorbing: true,
-                                        child: TextFormField(
-                                          key: UniqueKey(),
-                                          initialValue: oldDate == null
-                                              ? null
-                                              : DateFormat('MM/dd/yyyy')
-                                                  .format(oldDate),
-                                          readOnly: true,
-                                          decoration: InputDecoration(
-                                            border: InputBorder.none,
-                                            isDense: true,
-                                            contentPadding:
-                                                const EdgeInsets.symmetric(
-                                                    horizontal: 10,
-                                                    vertical: 10),
-                                            hintStyle: FormBuilderTextStyle
-                                                .normal10style
-                                                .copyWith(
-                                                    fontSize: 10.sp,
-                                                    fontWeight: FontWeight.w400,
-                                                    color: AppColors
-                                                        .hintGreyColor),
-                                            hintText: "MM-DD-YYYY",
+                                      if (date != null) {
+                                        if (oldDate == null) {
+                                          subQuestionWrapper
+                                              .updateTextFieldValue(
+                                                  option.index,
+                                                  date.toIso8601String());
+                                        } else {
+                                          oldDate = oldDate!.copyWith(
+                                            day: date.day,
+                                            month: date.month,
+                                            year: date.year,
+                                          );
+                                          subQuestionWrapper
+                                              .updateTextFieldValue(
+                                                  option.index,
+                                                  oldDate!.toIso8601String());
+                                        }
+                                      }
+                                    },
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: AbsorbPointer(
+                                            absorbing: true,
+                                            child: TextFormField(
+                                              key: UniqueKey(),
+                                              initialValue: oldDate == null
+                                                  ? null
+                                                  : DateFormat('MM/dd/yyyy')
+                                                      .format(oldDate!),
+                                              readOnly: true,
+                                              decoration: InputDecoration(
+                                                border: InputBorder.none,
+                                                isDense: true,
+                                                contentPadding: contentPadding,
+                                                hintStyle: hintStyle,
+                                                hintText: "MM-DD-YYYY",
+                                              ),
+                                              style: fieldStyle,
+                                            ),
                                           ),
-                                          style: FormBuilderTextStyle
-                                              .normal10style,
                                         ),
-                                      ),
+                                        Icon(
+                                          Icons.calendar_month,
+                                          size: compact ? 20 : null,
+                                          color: AppColors.textGreyColor,
+                                        ),
+                                      ],
                                     ),
-                                    const Icon(
-                                      Icons.calendar_month,
-                                      color: AppColors.textGreyColor,
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                            Expanded(
-                              child: InkWell(
-                                onTap: () async {
-                                  final timeOfDay = await showTimePicker(
-                                    context: context,
-                                    initialTime: oldDate == null
-                                        ? TimeOfDay.now()
-                                        : TimeOfDay.fromDateTime(oldDate!),
-                                  );
-                                  if (timeOfDay != null) {
-                                    if (oldDate == null) {
-                                      oldDate = DateTime.now().copyWith(
-                                        hour: timeOfDay.hour,
-                                        minute: timeOfDay.minute,
+                                Expanded(
+                                  flex: stacked ? 0 : (compact ? 13 : 1),
+                                  child: InkWell(
+                                    onTap: () async {
+                                      final timeOfDay = await showTimePicker(
+                                        context: context,
+                                        initialTime: oldDate == null
+                                            ? TimeOfDay.now()
+                                            : TimeOfDay.fromDateTime(oldDate!),
                                       );
-                                      subQuestionWrapper.updateTextFieldValue(
-                                          option.index,
-                                          oldDate!.toIso8601String());
-                                    } else {
-                                      oldDate = oldDate!.copyWith(
-                                        hour: timeOfDay.hour,
-                                        minute: timeOfDay.minute,
-                                      );
-                                      subQuestionWrapper.updateTextFieldValue(
-                                          option.index,
-                                          oldDate!.toIso8601String());
-                                    }
-                                  }
-                                },
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: AbsorbPointer(
-                                        absorbing: true,
-                                        child: TextFormField(
-                                          key: UniqueKey(),
-                                          initialValue: oldDate == null
-                                              ? null
-                                              : DateFormat('hh:mm:ss a')
-                                                  .format(oldDate!),
-                                          readOnly: true,
-                                          decoration: InputDecoration(
-                                            border: InputBorder.none,
-                                            isDense: true,
-                                            contentPadding:
-                                                const EdgeInsets.symmetric(
-                                                    horizontal: 10,
-                                                    vertical: 10),
-                                            hintStyle: FormBuilderTextStyle
-                                                .normal10style
-                                                .copyWith(
-                                                    fontSize: 10.sp,
-                                                    fontWeight: FontWeight.w400,
-                                                    color: AppColors
-                                                        .hintGreyColor),
-                                            hintText: "HH:MM:SS AM/PM",
+                                      if (timeOfDay != null) {
+                                        if (oldDate == null) {
+                                          oldDate = DateTime.now().copyWith(
+                                            hour: timeOfDay.hour,
+                                            minute: timeOfDay.minute,
+                                          );
+                                          subQuestionWrapper
+                                              .updateTextFieldValue(
+                                                  option.index,
+                                                  oldDate!.toIso8601String());
+                                        } else {
+                                          oldDate = oldDate!.copyWith(
+                                            hour: timeOfDay.hour,
+                                            minute: timeOfDay.minute,
+                                          );
+                                          subQuestionWrapper
+                                              .updateTextFieldValue(
+                                                  option.index,
+                                                  oldDate!.toIso8601String());
+                                        }
+                                      }
+                                    },
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: AbsorbPointer(
+                                            absorbing: true,
+                                            child: TextFormField(
+                                              key: UniqueKey(),
+                                              initialValue: oldDate == null
+                                                  ? null
+                                                  : DateFormat('hh:mm:ss a')
+                                                      .format(oldDate!),
+                                              readOnly: true,
+                                              decoration: InputDecoration(
+                                                border: InputBorder.none,
+                                                isDense: true,
+                                                contentPadding: contentPadding,
+                                                hintStyle: hintStyle,
+                                                hintText: "HH:MM:SS AM/PM",
+                                              ),
+                                              style: fieldStyle,
+                                            ),
                                           ),
-                                          style: FormBuilderTextStyle
-                                              .normal10style,
                                         ),
-                                      ),
+                                        Icon(
+                                          Icons.timer_outlined,
+                                          size: compact ? 20 : null,
+                                          color: AppColors.textGreyColor,
+                                        ),
+                                      ],
                                     ),
-                                    const Icon(
-                                      Icons.timer_outlined,
-                                      color: AppColors.textGreyColor,
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ],
+                              ],
+                            );
+                          },
                         ),
                       );
                     },

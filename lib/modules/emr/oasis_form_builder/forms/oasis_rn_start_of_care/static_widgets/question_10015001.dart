@@ -21,6 +21,9 @@ class Question10015001 extends StatelessWidget {
           builder: (BuildContext context, que, Widget? child) {
         final mainOptionSelected =
             que.subQuestionWrappers[0].subQuestion.options.first.selected;
+        if (que.question.id == 10015001) {
+          return _buildRnHistory(context, que, !mainOptionSelected);
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -56,32 +59,32 @@ class Question10015001 extends StatelessWidget {
                   ),
             Responsive.isMobile(context)
                 ? Column(
-              children: [
-                StaticCheckBoxWidget(
-                  subQuestionWrapper: que.subQuestionWrappers[3],
-                  enabled: !mainOptionSelected,
-                ),
-                StaticRadioWidget(
-                  subQuestionWrapper: que.subQuestionWrappers[4],
-                  enabled: !mainOptionSelected,
-                ),
-              ],
-            )
+                    children: [
+                      StaticCheckBoxWidget(
+                        subQuestionWrapper: que.subQuestionWrappers[3],
+                        enabled: !mainOptionSelected,
+                      ),
+                      StaticRadioWidget(
+                        subQuestionWrapper: que.subQuestionWrappers[4],
+                        enabled: !mainOptionSelected,
+                      ),
+                    ],
+                  )
                 : Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                StaticCheckBoxWidget(
-                  subQuestionWrapper: que.subQuestionWrappers[3],
-                  enabled: !mainOptionSelected,
-                ),
-                Expanded(
-                  child: StaticRadioWidget(
-                    subQuestionWrapper: que.subQuestionWrappers[4],
-                    enabled: !mainOptionSelected,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      StaticCheckBoxWidget(
+                        subQuestionWrapper: que.subQuestionWrappers[3],
+                        enabled: !mainOptionSelected,
+                      ),
+                      Expanded(
+                        child: StaticRadioWidget(
+                          subQuestionWrapper: que.subQuestionWrappers[4],
+                          enabled: !mainOptionSelected,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
             StaticCheckBoxWidget(
               subQuestionWrapper: que.subQuestionWrappers[5],
               enabled: !mainOptionSelected,
@@ -93,6 +96,61 @@ class Question10015001 extends StatelessWidget {
           ],
         );
       }),
+    );
+  }
+
+  Widget _buildRnHistory(
+    BuildContext context,
+    QuestionWrapper question,
+    bool enabled,
+  ) {
+    final groups = question.subQuestionWrappers;
+
+    List<Widget> checkboxes(SubQuestionWrapper wrapper) =>
+        StaticCheckBoxWidget(subQuestionWrapper: wrapper, enabled: enabled)
+            .getWidget(context, subQuestionWrapper: wrapper);
+
+    Widget radioRow(SubQuestionWrapper checkbox, SubQuestionWrapper radio) {
+      final radioOptions = StaticRadioWidget(
+        subQuestionWrapper: radio,
+        enabled: enabled,
+        compact: true,
+      ).getWidget(context, radio);
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final options = Wrap(
+            spacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: radioOptions,
+          );
+          final label = checkboxes(checkbox).single;
+          if (constraints.maxWidth < 300) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [label, options],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 104, child: label),
+              Expanded(child: options),
+            ],
+          );
+        },
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        _getCheckBox(question, groups[0], 0, true),
+        radioRow(groups[1], groups[2]),
+        radioRow(groups[3], groups[4]),
+        Wrap(spacing: 6, children: checkboxes(groups[5])),
+        ...checkboxes(groups[6]),
+      ],
     );
   }
 

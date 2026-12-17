@@ -14,27 +14,52 @@ class Question10004002 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final date = queWrapper.subQuestionWrappers[0];
+    final unknown = ChangeNotifierProvider<SubQuestionWrapper>.value(
+      value: queWrapper.subQuestionWrappers[1],
+      child: Consumer<SubQuestionWrapper>(
+        builder: (context, wrapper, _) => SubQuestionCheckbox(
+          subQuestionWrapper: wrapper,
+          optionIndex: 0,
+          isEnabled: true,
+        ),
+      ),
+    );
+    if (queWrapper.question.id == 10004002) {
+      return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 30,
+        runSpacing: 8,
+        children: [
+          SizedBox(
+            width: 270,
+            child: ListenableBuilder(
+              listenable: date,
+              builder: (context, _) {
+                final option = date.subQuestion.options.first;
+                return StaticDateFieldElement(
+                  initialDate: DateTime.tryParse(option.value),
+                  onDateChange: (value) => date.updateTextFieldValue(
+                      option.index, value.toIso8601String()),
+                );
+              },
+            ),
+          ),
+          unknown,
+        ],
+      );
+    }
+
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.end,
       runSpacing: 10.h,
       children: [
         SizedBox(
           width: 250.w,
-          child: StaticDateFieldWidget(
-              subQuestionWrapper: queWrapper.subQuestionWrappers[0]),
+          child: StaticDateFieldWidget(subQuestionWrapper: date),
         ),
         customWidth(20.w),
-        ChangeNotifierProvider<SubQuestionWrapper>.value(
-          value: queWrapper.subQuestionWrappers[1],
-          child: Consumer<SubQuestionWrapper>(builder: (context, subq, ch) {
-            final subquestion = subq.subQuestion;
-            return SubQuestionCheckbox(
-              subQuestionWrapper: subq,
-              optionIndex: 0,
-              isEnabled: true,
-            );
-          }),
-        )
+        unknown,
       ],
     );
   }

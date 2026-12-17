@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
@@ -28,6 +29,62 @@ class StaticQuestionBox extends StatelessWidget {
     final question = questionWrapper.question;
     final isDesktop = Responsive.isDesktop(context);
     final type = question.answerType;
+    final isRnStartOfCareAdvanceDirectives = question.id == 10001005;
+    final therapyCode = question.code;
+    final inlineTherapyTitle = question.id == 10024002 &&
+        therapyCode != null &&
+        therapyCode.isNotEmpty &&
+        question.flags.isEmpty &&
+        (question.description ?? '').isEmpty;
+    final title = inlineTherapyTitle
+        ? Html(
+            data: '<assessment-code></assessment-code> ${question.title ?? ''}',
+            style: FormBuilderTextStyle.htmlTextStyle(false),
+            extensions: [
+              TagExtension.inline(
+                tagsToExtend: const {'assessment-code'},
+                child: WidgetSpan(
+                  alignment: PlaceholderAlignment.baseline,
+                  baseline: TextBaseline.alphabetic,
+                  child: QuestionMarkupCode(
+                    code: therapyCode,
+                    padding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ],
+          )
+        : TitleDescription(
+            code: question.code,
+            title: question.title,
+            description: question.id == 10005002 ? null : question.description,
+            flags: question.flags,
+          );
+    final cardPadding = switch (question.id) {
+      10001005 => const EdgeInsets.symmetric(horizontal: 19, vertical: 18),
+      10001008 => const EdgeInsets.fromLTRB(26, 22, 26, 34),
+      10004002 || 10004003 =>
+        const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      10005002 || 10005003 =>
+        const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      10006001 || 10006006 =>
+        const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      10008001 || 10008003 =>
+        const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      10013002 => const EdgeInsets.fromLTRB(24, 12, 24, 16),
+      10015001 || 10015004 || 10015006 =>
+        const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      10016001 || 10016002 =>
+        const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      10018001 || 10018002 || 10018005 || 10018011 =>
+        const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      10019002 || 10019003 || 10019005 =>
+        const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      10024002 || 10024003 =>
+        const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      _ => EdgeInsets.symmetric(
+          horizontal: 10.w, vertical: isDesktop ? 10.h : 20.h),
+    };
     return Padding(
       padding: EdgeInsets.symmetric(
           horizontal: 10.w, vertical: isDesktop ? 10.h : 0),
@@ -55,10 +112,7 @@ class StaticQuestionBox extends StatelessWidget {
                           ? BorderRadius.all(Radius.circular(12.r))
                           : null,
                     ),
-                    padding: question.drawBox!
-                        ? EdgeInsets.symmetric(
-                            horizontal: 10.w, vertical: isDesktop ? 10.h : 20.h)
-                        : EdgeInsets.zero,
+                    padding: question.drawBox! ? cardPadding : EdgeInsets.zero,
                     child: child,
                   );
                 },
@@ -135,21 +189,23 @@ class StaticQuestionBox extends StatelessWidget {
                         style: FormBuilderTextStyle.htmlTextStyle(false),
                       ),*/
 
-                    TitleDescription(
-                      code: question.code,
-                      title: question.title,
-                      description: question.description,
-                      flags: question.flags,
-                    ),
-                    if (question.answerType == AnswerType.static)
-                      FullyStaticQuestionRepo.getQuestion(questionWrapper, templetName)
-                    else
-                      ...questionWrapper.subQuestionWrappers.map(
-                        (subQuestionWrapper) => StaticQuestionRenderer(
-                          subQuestionWrapper: subQuestionWrapper,
-                          questionId: question.id,
+                    if (question.id == 10018005 &&
+                        questionWrapper.subQuestionWrappers.isNotEmpty)
+                      _buildAppetite(title)
+                    else ...[
+                      title,
+                      if (question.answerType == AnswerType.static)
+                        FullyStaticQuestionRepo.getQuestion(
+                            questionWrapper, templetName)
+                      else
+                        ...questionWrapper.subQuestionWrappers.map(
+                          (subQuestionWrapper) => StaticQuestionRenderer(
+                            subQuestionWrapper: subQuestionWrapper,
+                            questionId: question.id,
+                            compact: isRnStartOfCareAdvanceDirectives,
+                          ),
                         ),
-                      ),
+                    ],
                   ],
                 ),
               ),
@@ -163,6 +219,40 @@ class StaticQuestionBox extends StatelessWidget {
             )
         ],
       ),
+    );
+  }
+
+  Widget _buildAppetite(Widget title) {
+    final groups = questionWrapper.subQuestionWrappers;
+    final radio = StaticQuestionRenderer(
+      subQuestionWrapper: groups.first,
+      questionId: questionWrapper.question.id,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 450) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [title, radio],
+              );
+            }
+            return Row(
+              children: [
+                SizedBox(width: 90, child: title),
+                Expanded(child: radio),
+              ],
+            );
+          },
+        ),
+        for (final group in groups.skip(1))
+          StaticQuestionRenderer(
+            subQuestionWrapper: group,
+            questionId: questionWrapper.question.id,
+          ),
+      ],
     );
   }
 }

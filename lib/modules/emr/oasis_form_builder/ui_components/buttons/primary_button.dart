@@ -15,6 +15,7 @@ class PrimaryButton extends StatelessWidget {
       this.width,
       this.height,
       this.icon,
+      this.iconSpacing,
       this.centerLabel = true});
 
   final String label;
@@ -29,6 +30,7 @@ class PrimaryButton extends StatelessWidget {
   final void Function()? onTap;
 
   final Widget? icon;
+  final double? iconSpacing;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +63,7 @@ class PrimaryButton extends StatelessWidget {
               centerLabel ? MainAxisAlignment.center : MainAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[icon!, customWidth(10.w)],
+            if (icon != null) ...[icon!, customWidth(iconSpacing ?? 10.w)],
             Flexible(
               child: Text(
                 label,

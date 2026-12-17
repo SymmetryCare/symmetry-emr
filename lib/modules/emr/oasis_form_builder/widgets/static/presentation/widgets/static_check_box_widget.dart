@@ -19,10 +19,16 @@ class StaticCheckBoxWidget extends StatelessWidget {
     this.enabled = true,
     this.columnCount,
     this.firstElementWidthMultiplier = 1,
+    this.optionPadding,
+    this.labelSpacing = 4,
+    this.alignDetail = false,
   });
 
   final SubQuestionWrapper subQuestionWrapper;
   final bool enabled;
+  final EdgeInsets? optionPadding;
+  final double labelSpacing;
+  final bool alignDetail;
 
   //To Handle the gird
   final int? columnCount;
@@ -219,6 +225,9 @@ class StaticCheckBoxWidget extends StatelessWidget {
       },
       index: option.index,
       optionsAlignment: OptionsAlignment.horizontal,
+      padding: optionPadding,
+      labelSpacing: labelSpacing,
+      alignDetail: alignDetail,
       popupCode: option.popupCode,
       questionTitle: subQuestionWrapper.subQuestion.title,
       onPopupValueChange: (popupValue) {
