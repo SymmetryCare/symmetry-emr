@@ -540,7 +540,6 @@ class _AlertText extends StatelessWidget {
         style: TextStyle(
           fontSize: FontSize.s11,
           color: ColorManager.darkgrey,
-          decoration: alert.alertResolve ? TextDecoration.lineThrough : null,
         ),
       ),
     );
