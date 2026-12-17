@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
 
-import 'package:symmetry_emr/app/resources/color.dart';
-import 'package:symmetry_emr/app/resources/font_manager.dart';
+import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/rehospitalization_risk_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/rehospitalization_risk_rows.dart';
@@ -12,8 +11,13 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 /// The answers come from the assessment; nothing can be ticked here.
 class RehospitalizationRiskPopup extends StatefulWidget {
   final int ptId;
+  final String patientName;
 
-  const RehospitalizationRiskPopup({super.key, required this.ptId});
+  const RehospitalizationRiskPopup({
+    super.key,
+    required this.ptId,
+    this.patientName = '',
+  });
 
   @override
   State<RehospitalizationRiskPopup> createState() =>
@@ -65,6 +69,8 @@ class _RehospitalizationRiskPopupState
 
   @override
   Widget build(BuildContext context) {
+    final heading = AllPopupHeadings.customTextStyle(context);
+    final text = PopupTextConst.customTextStyle(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 100.0,horizontal: 180),
       child: DialogueTemplateNoButtons(
@@ -81,94 +87,72 @@ class _RehospitalizationRiskPopupState
               padding: const EdgeInsets.all(AppPadding.p20),
               child: Column(
                 children: [
-                  Text(_error!,
-                      style: TextStyle(
-                          fontSize: FontSize.s12, color: ColorManager.grey)),
+                  Text(_error!, style: text),
                   const SizedBox(height: AppSize.s10),
-                  TextButton(onPressed: _load, child: const Text('Try again')),
+                  TextButton(
+                    onPressed: _load,
+                    child: Text('Try again',
+                        style: TransparentButtonTextConst.customTextStyle(context)),
+                  ),
                 ],
               ),
             )
-            : SingleChildScrollView(
-            child: Column(
+            : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Patient:',
-                  style: TextStyle(
-                    fontSize: FontSize.s12,
-                    fontWeight: FontWeight.w600,
-                    color: ColorManager.darkgrey,
-                  ),
-                ),
-                const SizedBox(height: AppSize.s12),
-
-                // Two-column checkbox grid
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                // Summary: who, and the score the answers add up to.
+                Wrap(
+                  spacing: AppSize.s24,
+                  runSpacing: AppSize.s10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    // Left column
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: _leftItems.map((f) {
-                          return RehospRiskFactorRow(
-                            label: f.label,
-                            checked: f.checked,
-                          );
-                        }).toList(),
-                      ),
-                    ),
-
-                    const SizedBox(width: AppSize.s24),
-
-                    // Right column
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    if (widget.patientName.trim().isNotEmpty)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          ..._rightItems.map((f) {
-                            return RehospRiskFactorRow(
-                              label: f.label,
-                              checked: f.checked,
-                            );
-                          }),
-                          // Score row
-                          Row(
-                            children: [
-                              Text(
-                                'Score:',
-                                style: TextStyle(
-                                  fontSize: FontSize.s12,
-                                  fontWeight: FontWeight.w600,
-                                  color: ColorManager.darkgrey,
-                                ),
-                              ),
-                              const SizedBox(width: AppSize.s10),
-                              RehospRiskScorePill(score: _score),
-                            ],
-                          ),
-                          const SizedBox(height: AppSize.s10),
-                          // Legend
-                          Text(
-                            '5+ risk factors = high risk (select appropriate interventions/goals to reduce risk of hospitalization or emergency department visit).',
-                            style: TextStyle(
-                              fontSize: FontSize.s10,
-                              color: ColorManager.grey,
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
+                          Text('Patient:', style: heading),
+                          const SizedBox(width: AppSize.s8),
+                          Text(widget.patientName, style: text),
                         ],
                       ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Score:', style: heading),
+                        const SizedBox(width: AppSize.s8),
+                        RehospRiskScorePill(score: _score),
+                        const SizedBox(width: AppSize.s10),
+                        Text('$_score of ${_factors.length} risk factors present',
+                            style: text),
+                      ],
                     ),
                   ],
                 ),
+                const SizedBox(height: AppSize.s16),
+
+                // Two read-only tables: first six factors left, the rest right.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: RehospRiskFactorTable(factors: _rows(_leftItems))),
+                    const SizedBox(width: AppSize.s24),
+                    Expanded(child: RehospRiskFactorTable(factors: _rows(_rightItems))),
+                  ],
+                ),
+                const SizedBox(height: AppSize.s12),
+                Text(
+                  '$rehospHighRiskFrom+ risk factors = high risk (select appropriate interventions/goals to reduce risk of hospitalization or emergency department visit).',
+                  style: NumberTExtFieldLegalDoc.customTextStyle(context),
+                ),
               ],
             ),
-          ),
           ),
         ],
       ),
     );
   }
+
+  static List<({String label, bool present})> _rows(
+          List<RehospitalizationRiskFactor> factors) =>
+      [for (final f in factors) (label: f.label, present: f.checked)];
 }

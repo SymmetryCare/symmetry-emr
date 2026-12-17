@@ -43,35 +43,35 @@ final _shotKey = GlobalKey();
 
 /// The popup's body layout: six factors on the left, the rest + score on the right.
 Future<void> _pump(WidgetTester tester, Set<int> checked) async {
-  tester.view.physicalSize = const Size(1350, 420);
+  tester.view.physicalSize = const Size(1500, 600);
   tester.view.devicePixelRatio = 1.5;
   addTearDown(tester.view.reset);
-  Widget row(int i) => RehospRiskFactorRow(label: _labels[i], checked: checked.contains(i));
+  List<({String label, bool present})> rows(int from, int to) =>
+      [for (var i = from; i < to; i++) (label: _labels[i], present: checked.contains(i))];
   await tester.pumpWidget(MaterialApp(
-    theme: ThemeData(fontFamily: AppFont.family),
+    theme: ThemeData(fontFamily: AppFont.family, splashFactory: InkRipple.splashFactory),
     home: RepaintBoundary(
       key: _shotKey,
       child: Scaffold(
         backgroundColor: Colors.white,
         body: Padding(
           padding: const EdgeInsets.all(20),
-          child: Row(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Column(children: [for (var i = 0; i < 6; i++) row(i)])),
-              const SizedBox(width: 24),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 6; i < _labels.length; i++) row(i),
-                    Row(children: [
-                      const Text('Score:'),
-                      const SizedBox(width: 10),
-                      RehospRiskScorePill(score: checked.length),
-                    ]),
-                  ],
-                ),
+              Row(children: [
+                const Text('Score:'),
+                const SizedBox(width: 10),
+                RehospRiskScorePill(score: checked.length),
+              ]),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: RehospRiskFactorTable(factors: rows(0, 6))),
+                  const SizedBox(width: 24),
+                  Expanded(child: RehospRiskFactorTable(factors: rows(6, _labels.length))),
+                ],
               ),
             ],
           ),
@@ -95,20 +95,27 @@ Future<void> _shot(WidgetTester tester, String name) async {
 void main() {
   setUpAll(_loadFonts);
 
-  testWidgets('factors are coloured indicators, not checkboxes; 5+ is High risk', (tester) async {
+  testWidgets('factors are a read-only Yes/No table; 5+ is High risk', (tester) async {
     const checked = {1, 3, 4, 6, 7, 8, 9};
     await _pump(tester, checked);
 
     expect(find.byType(Checkbox), findsNothing);
-    expect(find.byIcon(Icons.check_rounded), findsNWidgets(checked.length));
+    expect(find.byType(Icon), findsNothing);
+    expect(find.byType(InkWell), findsNothing);
+    expect(find.text('Yes'), findsNWidgets(checked.length));
+    expect(find.text('No'), findsNWidgets(_labels.length - checked.length));
+    expect(find.text('Present'), findsNWidgets(2));
     expect(find.text('7'), findsOneWidget);
     expect(find.text('High risk'), findsOneWidget);
 
     // Nothing reacts to a tap.
     await tester.tap(find.text('Needs assistance with ADLs'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_rounded), findsNWidgets(checked.length));
+    expect(find.text('Yes'), findsNWidgets(checked.length));
 
+    // Row text uses the app font, not a stray family.
+    final label = tester.widget<Text>(find.text('Lives alone'));
+    expect(label.style?.fontFamily, isNull); // inherits the theme's Fira_Sans
     await _shot(tester, 'rehosp_high');
   });
 

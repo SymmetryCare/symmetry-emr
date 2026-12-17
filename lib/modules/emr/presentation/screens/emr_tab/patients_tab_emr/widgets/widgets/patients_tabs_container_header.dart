@@ -8,8 +8,8 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/rehospitalization_risk_popup.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_tab_constants.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/header_detail_value.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/care_team_tags_row.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/em_dashboard_theme.dart';
@@ -176,8 +176,9 @@ class PatientConstantHeader extends StatelessWidget {
                         imgUrl: header?.imgUrl ?? '',
                       ),
                       const SizedBox(height: AppSize.s8),
-                      Text(
-                        header?.patientName ?? patient.name,
+                      HeaderDetailValue(
+                        label: 'Patient Name',
+                        value: header?.patientName ?? patient.name,
                         style: TextStyle(
                           fontSize: FontSize.s14,
                           fontWeight: FontWeight.w700,
@@ -185,8 +186,9 @@ class PatientConstantHeader extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: AppSize.s5),
-                      Text(
-                        "MRN ${header == null || header.mrn == 0 ? kEmptyValue : header.mrn}",
+                      HeaderDetailValue(
+                        label: 'MRN',
+                        value: "MRN ${header == null || header.mrn == 0 ? kEmptyValue : header.mrn}",
                         style: TextStyle(
                           fontSize: FontSize.s12,
                           color: ColorManager.blackfaint,
@@ -194,20 +196,7 @@ class PatientConstantHeader extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: AppSize.s5),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: header != null &&
-                            header.careTeam.isNotEmpty
-                            ? header.careTeam
-                            .map((tag) => Padding(
-                          padding:
-                          const EdgeInsets.only(right: 3),
-                          child: CareTeamTagEMR(tag),
-                        ))
-                            .toList()
-                            : [const CareTeamTagEMR(kEmptyValue, color: Colors.grey)],
-                      ),
+                      CareTeamTagsRow(tags: header?.careTeam ?? const []),
                       const SizedBox(height: AppSize.s5),
                     ],
                   ),
@@ -261,6 +250,7 @@ class PatientConstantHeader extends StatelessWidget {
                           context: context,
                           builder: (_) => RehospitalizationRiskPopup(
                             ptId: patient.patientId,
+                            patientName: header?.patientName ?? patient.name,
                           ),
                         ),
                         borderRadius: BorderRadius.circular(4),
@@ -308,7 +298,7 @@ class PatientConstantHeader extends StatelessWidget {
                               context
                                   .read<EMRNavigationController>()
                                   .openPlanOfCare(
-                                patientName: header?.patientName ?? patient.name ?? '',
+                                patientName: header?.patientName ?? patient.name,
                                 patientStatus: header?.patientStatus ?? '',
                                 imgUrl: header?.imgUrl ?? '',
                                 careTeam: header?.careTeam ?? [],

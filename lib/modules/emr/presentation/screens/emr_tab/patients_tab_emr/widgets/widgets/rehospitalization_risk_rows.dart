@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
+import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
-import 'package:symmetry_emr/app/resources/value_manager.dart';
 
 /// Risk factors that apply: app blue. 5+ of them = high risk: orange, the
 /// colour the header uses for "High".
 Color get _presentColor => ColorManager.blueprime;
 const Color _highRiskColor = Colors.orange;
-const int _highRiskFrom = 5;
+const int rehospHighRiskFrom = 5;
+
+const Color _border = Color(0xFFE3E3E3);
+const Color _headerFill = Color(0xFFE8F4F8);
 
 /// The score as a tinted pill: orange with "High risk" at 5+, blue below.
 class RehospRiskScorePill extends StatelessWidget {
@@ -17,11 +20,12 @@ class RehospRiskScorePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final high = score >= _highRiskFrom;
+    final high = score >= rehospHighRiskFrom;
     final color = high ? _highRiskColor : _presentColor;
+    final style = BlueButtonTextConst.customTextStyle(context).copyWith(color: color);
     return Container(
       key: const ValueKey('rehosp-score'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -29,16 +33,10 @@ class RehospRiskScorePill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            '$score',
-            style: TextStyle(fontSize: FontSize.s14, fontWeight: FontWeight.w700, color: color),
-          ),
+          Text('$score', style: style),
           if (high) ...[
             const SizedBox(width: 6),
-            Text(
-              'High risk',
-              style: TextStyle(fontSize: FontSize.s12, fontWeight: FontWeight.w600, color: color),
-            ),
+            Text('High risk', style: style),
           ],
         ],
       ),
@@ -46,49 +44,93 @@ class RehospRiskScorePill extends StatelessWidget {
   }
 }
 
-/// One risk factor, shown as information rather than a checkbox: a factor
-/// that applies gets a blue tick in a circle on a light blue row; one that
-/// doesn't gets an empty grey circle and grey text. Nothing can be tapped.
-class RehospRiskFactorRow extends StatelessWidget {
-  final String label;
-  final bool checked;
+/// A read-only table of risk factors: a header row, then one row per factor
+/// with its answer written out as "Yes" / "No". No ticks or boxes, so nothing
+/// looks like it can be clicked.
+class RehospRiskFactorTable extends StatelessWidget {
+  final List<({String label, bool present})> factors;
 
-  const RehospRiskFactorRow({super.key, required this.label, required this.checked});
+  const RehospRiskFactorTable({super.key, required this.factors});
 
   @override
   Widget build(BuildContext context) {
+    final heading = SMTextfieldHeadings.customTextStyle(context);
     return Container(
-      margin: const EdgeInsets.only(bottom: AppPadding.p6),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: checked ? _presentColor.withValues(alpha: 0.10) : Colors.transparent,
+        border: Border.all(color: _border),
         borderRadius: BorderRadius.circular(6),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: _headerFill,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(child: Text('Risk Factor', style: heading)),
+                SizedBox(width: _answerWidth, child: Text('Present', style: heading, textAlign: TextAlign.center)),
+              ],
+            ),
+          ),
+          for (var i = 0; i < factors.length; i++)
+            RehospRiskFactorRow(
+              label: factors[i].label,
+              present: factors[i].present,
+              last: i == factors.length - 1,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+const double _answerWidth = 64;
+
+/// One factor as a plain table row: the label, then "Yes" (blue, bold) or
+/// "No" (grey). Nothing can be tapped.
+class RehospRiskFactorRow extends StatelessWidget {
+  final String label;
+  final bool present;
+  final bool last;
+
+  const RehospRiskFactorRow({
+    super.key,
+    required this.label,
+    required this.present,
+    this.last = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final body = NumberTExtFieldLegalDoc.customTextStyle(context).copyWith(
+      fontSize: FontSize.s13,
+      height: 1.35,
+      color: present ? ColorManager.textBlack : ColorManager.mediumgrey,
+      fontWeight: present ? FontWeight.w600 : FontWeight.w500,
+    );
+    final answer = NumberTExtFieldLegalDoc.customTextStyle(context).copyWith(
+      fontSize: FontSize.s13,
+      color: present ? _presentColor : ColorManager.mediumgrey,
+      fontWeight: present ? FontWeight.w700 : FontWeight.w500,
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        border: last ? null : const Border(bottom: BorderSide(color: _border)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            key: ValueKey('rehosp-box-$label'),
-            width: 16,
-            height: 16,
-            margin: const EdgeInsets.only(top: 1),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: checked ? _presentColor : Colors.transparent,
-              border: checked ? null : Border.all(color: const Color(0xFFCFCFCF), width: 1.5),
-            ),
-            child: checked ? const Icon(Icons.check_rounded, size: 12, color: Colors.white) : null,
-          ),
-          const SizedBox(width: AppSize.s8),
-          Expanded(
+          Expanded(child: Text(label, style: body)),
+          SizedBox(
+            width: _answerWidth,
             child: Text(
-              label,
-              style: TextStyle(
-                fontSize: FontSize.s12,
-                fontWeight: checked ? FontWeight.w600 : FontWeight.w400,
-                color: checked ? ColorManager.textBlack : const Color(0xFF8A8A8A),
-                height: 1.4,
-              ),
+              present ? 'Yes' : 'No',
+              key: ValueKey('rehosp-answer-$label'),
+              style: answer,
+              textAlign: TextAlign.center,
             ),
           ),
         ],

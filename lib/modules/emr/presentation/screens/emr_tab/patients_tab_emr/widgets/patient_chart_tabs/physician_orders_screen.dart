@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/form_status.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
@@ -136,9 +137,7 @@ class _OasisNoteRow extends StatelessWidget {
   final VoidCallback onTapForm;
   const _OasisNoteRow({required this.note, required this.onTapForm});
 
-  bool get _isCompleted => note.status == 'SUBMITTED_BY_CLINICIAN' ||
-      note.status == 'QA_APPROVED'            ||
-      note.status == 'ASSIGNED_TO_CODER';
+  bool get _isCompleted => isFormStatusCompleted(note.status);
 
   // first assigned staff that matches a role
   AssignedTo? _staffByRole(String role) =>

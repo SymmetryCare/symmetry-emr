@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/form_status.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/dialogue_template.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
@@ -40,23 +41,15 @@ class PatientFormCompletion {
     required this.totalSections,
   });
 
-  static const _completedStatuses = {
-    'SUBMITTED_BY_CLINICIAN',
-    'QA_APPROVED',
-    'ASSIGNED_TO_CODER',
-    'COMPLETED',
-    'SUBMITTED',
-  };
-
   /// [status] is PatientForm.fillStatus; [sectionFilled] is each section's
   /// fill flag. A form counts as completed when its status says submitted /
   /// approved, or — if the status is unknown — when every section is filled.
   factory PatientFormCompletion.from(String status, List<bool> sectionFilled) {
     final filled = sectionFilled.where((f) => f).length;
     final total = sectionFilled.length;
-    final s = status.trim().toUpperCase();
+    final s = normalizeFormStatus(status);
     final bool completed;
-    if (_completedStatuses.contains(s)) {
+    if (kCompletedFormStatuses.contains(s)) {
       completed = true;
     } else if (s.isEmpty || s == 'UNKNOWN') {
       completed = total > 0 && filled == total;
