@@ -19,6 +19,7 @@ class DynamicCheckBoxSection extends StatelessWidget {
       child: Consumer<QuestionWrapper>(
         builder: (BuildContext context, questionWrapper, Widget? child) {
           final question = questionWrapper.question;
+          final isRnSelfMonitoring = question.id == 10008002;
           final options = question.options;
           final optionsAlignment =
               question.optionsAlignment ?? OptionsAlignment.vertical;
@@ -33,9 +34,14 @@ class DynamicCheckBoxSection extends StatelessWidget {
               : LayoutBuilder(builder: (context, constraints) {
                   // Up to 4 columns, but never narrower than ~150 px so
                   // labels like "Cramping" stay on one line in half-width cards.
-                  final maxColumns = Responsive.isMobile(context) ? 2 : 4;
+                  final maxColumns = isRnSelfMonitoring
+                      ? (constraints.maxWidth >= 450 ? 5 : 3)
+                      : (Responsive.isMobile(context) ? 2 : 4);
+                  final minColumnWidth = isRnSelfMonitoring ? 90 : 150;
                   final columnCount =
-                      (constraints.maxWidth / 150).floor().clamp(1, maxColumns);
+                      (constraints.maxWidth / minColumnWidth)
+                          .floor()
+                          .clamp(1, maxColumns);
                   double itemWidth = (constraints.maxWidth / columnCount);
                   return  Wrap(
                           crossAxisAlignment: WrapCrossAlignment.start,
@@ -65,6 +71,9 @@ class DynamicCheckBoxSection extends StatelessWidget {
         questionWrapper.toggleOption(index);
       },
       index: option.index,
+      padding: questionWrapper.question.id == 10008002
+          ? const EdgeInsets.only(left: 5)
+          : null,
       optionsAlignment: optionsAlignment,
       hint: option.hint,
       popupCode: option.popupCode,

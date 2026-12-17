@@ -20,10 +20,18 @@ class Question510896002 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(
           builder: (BuildContext context, que, Widget? child) {
+        final isRnStartOfCare = que.question.id == 10024003;
+        final recent = que.subQuestionWrappers[0];
+        final descriptionField = StaticTextFieldWidget(
+          subQuestionWrapper: que.subQuestionWrappers[1],
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            StaticRadioWidget(subQuestionWrapper: que.subQuestionWrappers[0]),
+            if (isRnStartOfCare)
+              _buildRecentFalls(context, recent)
+            else
+              StaticRadioWidget(subQuestionWrapper: recent),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -31,6 +39,7 @@ class Question510896002 extends StatelessWidget {
                     child: Html(
                   data:
                       'Describe type of fall and outcome for any falls <1 year:',
+                  shrinkWrap: isRnStartOfCare,
                   style: FormBuilderTextStyle.htmlTextStyle(false),
                 )),
                 // customWidth(50.w),
@@ -48,8 +57,13 @@ class Question510896002 extends StatelessWidget {
                 )
               ],
             ),
-            StaticTextFieldWidget(
-                subQuestionWrapper: que.subQuestionWrappers[1])
+            if (isRnStartOfCare)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: SizedBox(width: 350, child: descriptionField),
+              )
+            else
+              descriptionField,
             // _getCheckBox(que, que.subQuestionWrappers[0], 0, true),
             // StaticCheckBoxWidget(
             //   subQuestionWrapper: que.subQuestionWrappers[1],
@@ -67,13 +81,42 @@ class Question510896002 extends StatelessWidget {
     );
   }
 
+  Widget _buildRecentFalls(
+    BuildContext context,
+    SubQuestionWrapper wrapper,
+  ) {
+    final radio = StaticRadioWidget(subQuestionWrapper: wrapper);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        radio.getTitleWidget(context, wrapper.subQuestion),
+        Padding(
+          padding: const EdgeInsets.only(left: 8, bottom: 6),
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final option in wrapper.subQuestion.options)
+                StaticRadioElement(
+                  subQueWrapper: wrapper,
+                  optionIndex: option.index,
+                  compact: true,
+                  tightLabel: true,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _getCheckBox(QuestionWrapper questionWrapper,
       SubQuestionWrapper subQuestionWrapper, optionIndex, bool enabled) {
     return SubQuestionCheckbox(
       subQuestionWrapper: subQuestionWrapper,
       optionIndex: optionIndex,
       isEnabled: enabled,
-      onChange: (_){
+      onChange: (_) {
         questionWrapper.forceNotify();
       },
     );

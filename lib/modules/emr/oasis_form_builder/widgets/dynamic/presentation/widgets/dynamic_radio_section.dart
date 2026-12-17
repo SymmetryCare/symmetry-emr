@@ -45,7 +45,9 @@ class DynamicRadioSection extends StatelessWidget {
         ?.firstWhereOrNull((option) => option.selected)
         ?.value;
     return LayoutBuilder(builder: (context, constraints) {
-      final columnCount = 4;
+      final columnCount = subQuestion.id == 10005001
+          ? (constraints.maxWidth / 100).floor().clamp(1, 3)
+          : 4;
       double itemWidth = (constraints.maxWidth / columnCount);
       return Wrap(
         crossAxisAlignment: WrapCrossAlignment.start,
@@ -81,15 +83,19 @@ class DynamicRadioSection extends StatelessWidget {
       BuildContext context,
       QuestionWrapper questionWrapper,
       QuestionDataModel subQuestion) {
+    final compact = subQuestion.id == 10005001;
+    final labelStyle = FormBuilderTextStyle.htmlTextStyle(false);
+    if (compact) labelStyle['body']!.margin = Margins.zero;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment:
+          compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 8.0),
+          padding: EdgeInsets.only(top: compact ? 0 : 8),
           child: SizedBox(
-            height: 15.h,
-            width: 15.w,
+            height: compact ? 32 : 15.h,
+            width: compact ? 24 : 15.w,
             child: Radio(
               value: option.value,
               groupValue: groupValue,
@@ -117,12 +123,12 @@ class DynamicRadioSection extends StatelessWidget {
             ),
           ),
         ),
-        customWidth(1.w),
+        customWidth(compact ? 6 : 1.w),
         Flexible(
           child: Html(
             data: option.label,
             shrinkWrap: true,
-            style: FormBuilderTextStyle.htmlTextStyle(false),
+            style: labelStyle,
             // style: AppTextStyle.normal10style,
           ),
         ),

@@ -20,10 +20,16 @@ class Question10005002 extends StatelessWidget {
       value: questionWrapper.subQuestionWrappers.first,
       child: Consumer<SubQuestionWrapper>(
         builder: (BuildContext context, subQuestionWrapper, Widget? child) {
+          final isRnStartOfCare = questionWrapper.question.id == 10005002;
+          if (isRnStartOfCare && !Responsive.isMobile(context)) {
+            return _buildRnTable(subQuestionWrapper);
+          }
           return Responsive.isMobile(context)
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (isRnStartOfCare)
+                      _tableText(questionWrapper.question.description ?? ''),
                     ExpansionTile(
                       title: Html(
                         data:
@@ -143,6 +149,93 @@ class Question10005002 extends StatelessWidget {
                 );
         },
       ),
+    );
+  }
+
+  Widget _buildRnTable(SubQuestionWrapper wrapper) {
+    const headings = [
+      '<b>Living Arrangement</b>',
+      '<b>Around the clock</b>',
+      '<b>Regular daytime</b>',
+      '<b>Regular nighttime</b>',
+      '<b>Occasional/short-term assistance</b>',
+      '<b>No assistance available</b>',
+    ];
+    const arrangements = [
+      'a. Patient Lives alone',
+      'b. Patient lives with other person(s) in the home',
+      'c. Patient lives in congregate situation (for example, assisted living, residential care home',
+    ];
+    const arrangementFlex = 1.65;
+    const occasionalFlex = 1.2;
+    const totalFlex = arrangementFlex + occasionalFlex + 4;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth < 490 ? 490.0 : constraints.maxWidth;
+        final rowBorder = Border(
+          bottom: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
+        );
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: width,
+            child: Column(
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(
+                      left: width * arrangementFlex / totalFlex),
+                  child: _tableText(
+                    questionWrapper.question.description ?? '',
+                    centered: true,
+                  ),
+                ),
+                Table(
+                  columnWidths: const {
+                    0: FlexColumnWidth(arrangementFlex),
+                    4: FlexColumnWidth(occasionalFlex),
+                  },
+                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                  children: [
+                    TableRow(
+                      children: [
+                        for (var column = 0; column < headings.length; column++)
+                          _tableText(headings[column], centered: column != 0),
+                      ],
+                    ),
+                    for (var row = 0; row < arrangements.length; row++)
+                      TableRow(
+                        decoration: BoxDecoration(border: rowBorder),
+                        children: [
+                          _tableText(arrangements[row]),
+                          for (var column = 0; column < 5; column++)
+                            Align(
+                              alignment: Alignment.center,
+                              child: SubQuestionCheckbox(
+                                subQuestionWrapper: wrapper,
+                                optionIndex: row * 5 + column,
+                              ),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tableText(String text, {bool centered = false}) {
+    final style = FormBuilderTextStyle.htmlTextStyle(false);
+    style['body']!
+      ..margin = Margins.zero
+      ..textAlign = centered ? TextAlign.center : TextAlign.start;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+      child: Html(data: text, style: style),
     );
   }
 

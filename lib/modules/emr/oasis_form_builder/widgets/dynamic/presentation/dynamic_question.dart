@@ -35,6 +35,10 @@ class DynamicQuestion extends StatelessWidget {
 
     final question = questionWrapper.question;
     final type = question.answerType!;
+    final isRnAssessmentDate = question.id == 10003006;
+    final isRnMaritalStatus = question.id == 10005001;
+    final isRnVitalsBmi = question.id == 10008004;
+    final isRnSelfMonitoring = question.id == 10008002;
     //If It is not desktop then don't show option along side title.
     bool isScrollAxisHorizontal =
         !isDesktop ? false : question.scrollAxis == OptionsAlignment.horizontal;
@@ -79,7 +83,13 @@ class DynamicQuestion extends StatelessWidget {
                           ),
                           padding: question.drawBox!
                               ? EdgeInsets.symmetric(
-                                  horizontal: 10.w,
+                                  horizontal:
+                                      isRnAssessmentDate ||
+                                              isRnMaritalStatus ||
+                                              isRnVitalsBmi ||
+                                              isRnSelfMonitoring
+                                          ? 24
+                                          : 10.w,
                                   vertical: isDesktop ? 10.h : 20.h)
                               : EdgeInsets.zero,
                           child: child,
@@ -93,18 +103,54 @@ class DynamicQuestion extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          TitleDescription(
-                            code: question.code,
-                            title: question.title,
-                            description: question.description,
-                            flags: question.flags,
-                            options: isScrollAxisHorizontal
-                                ? getWidgetByAnswerType(type)
-                                : null,
-                            questionLookupEnabled: question.questionLookupEnabled??false,
-                          ),
-                          if (!isScrollAxisHorizontal)
-                            getWidgetByAnswerType(type),
+                          if (isRnAssessmentDate)
+                            _buildAssessmentDate()
+                          else if (isRnMaritalStatus)
+                            _buildMaritalStatus()
+                          else if (isRnVitalsBmi)
+                            Row(
+                              children: [
+                                SizedBox(
+                                  width: 72,
+                                  child: TitleDescription(
+                                    code: question.code,
+                                    title: question.title,
+                                    description: question.description,
+                                    flags: question.flags,
+                                  ),
+                                ),
+                                Flexible(
+                                  child: SizedBox(
+                                    width: 148,
+                                    child: getWidgetByAnswerType(type),
+                                  ),
+                                ),
+                              ],
+                            )
+                          else ...[
+                            TitleDescription(
+                              code: question.code,
+                              title: question.title,
+                              description: question.description,
+                              flags: question.flags,
+                              options: isScrollAxisHorizontal &&
+                                      question.id != 360613005
+                                  ? getWidgetByAnswerType(type)
+                                  : null,
+                              questionLookupEnabled:
+                                  question.questionLookupEnabled ?? false,
+                            ),
+                            if (question.id == 360613005)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: SizedBox(
+                                  width: 278,
+                                  child: getWidgetByAnswerType(type),
+                                ),
+                              )
+                            else if (!isScrollAxisHorizontal)
+                              getWidgetByAnswerType(type),
+                          ],
                           if (question.notice.isNotEmpty)
                             Html(
                               data: question.notice,
@@ -124,6 +170,63 @@ class DynamicQuestion extends StatelessWidget {
               ],
             ),
           );
+  }
+
+  Widget _buildAssessmentDate() {
+    final question = questionWrapper.question;
+    final label = TitleDescription(
+      code: question.code,
+      title: question.title,
+      description: question.description,
+      flags: question.flags,
+      questionLookupEnabled: question.questionLookupEnabled ?? false,
+    );
+    final dateField = DynamicDateFieldSection(questionWrapper: questionWrapper);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 420) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [label, dateField],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(flex: 5, child: label),
+            const SizedBox(width: 8),
+            Expanded(flex: 6, child: dateField),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMaritalStatus() {
+    final question = questionWrapper.question;
+    final label = TitleDescription(
+      title: question.title,
+      code: question.code,
+      description: question.description,
+      flags: question.flags,
+    );
+    final options = DynamicRadioSection(questionWrapper: questionWrapper);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 430) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [label, options],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 118, child: label),
+            Expanded(child: options),
+          ],
+        );
+      },
+    );
   }
 
   // Widget getQuestionTitleBar(BuildContext context, QuestionDataModel question,

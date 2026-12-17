@@ -47,10 +47,9 @@ class Question10010005 extends StatelessWidget {
                       children: [
                         ...List.generate(
                           4,
-                          (index) => StaticCheckBoxWidget(
+                          (index) => _visionGroup(
                             subQuestionWrapper: subQuestionWrappers[index + 1],
                             enabled: isEnabled,
-                            columnCount: 3,
                             firstElementWidthMultiplier: 1.5,
                           ),
                         )
@@ -64,10 +63,10 @@ class Question10010005 extends StatelessWidget {
                         children: [
                           ...List.generate(
                             4,
-                            (index) => StaticCheckBoxWidget(
-                              subQuestionWrapper: subQuestionWrappers[index + 5],
+                            (index) => _visionGroup(
+                              subQuestionWrapper:
+                                  subQuestionWrappers[index + 5],
                               enabled: isEnabled,
-                              columnCount: 3,
                               firstElementWidthMultiplier: 2,
                             ),
                           )
@@ -82,10 +81,9 @@ class Question10010005 extends StatelessWidget {
                   children: [
                     ...List.generate(
                       4,
-                      (index) => StaticCheckBoxWidget(
+                      (index) => _visionGroup(
                         subQuestionWrapper: subQuestionWrappers[index + 5],
                         enabled: isEnabled,
-                        columnCount: 3,
                         firstElementWidthMultiplier: 1.5,
                       ),
                     )
@@ -101,6 +99,41 @@ class Question10010005 extends StatelessWidget {
         selector: (BuildContext context, QuestionWrapper questionWrapper) =>
             !questionWrapper
                 .subQuestionWrappers.first.subQuestion.options.first.selected,
+      ),
+    );
+  }
+
+  Widget _visionGroup({
+    required SubQuestionWrapper subQuestionWrapper,
+    required bool enabled,
+    required double firstElementWidthMultiplier,
+  }) {
+    final checkboxes = StaticCheckBoxWidget(
+      subQuestionWrapper: subQuestionWrapper,
+      enabled: enabled,
+      columnCount: 3,
+      firstElementWidthMultiplier: firstElementWidthMultiplier,
+    );
+    if (queWrapper.question.id != 10010005) return checkboxes;
+
+    // Keep the Vision options in a flex row instead of building a Wrap
+    // during layout. The narrow R/L cells retain space for their labels.
+    return ChangeNotifierProvider.value(
+      value: subQuestionWrapper,
+      child: Consumer<SubQuestionWrapper>(
+        builder: (context, wrapper, _) {
+          final options = checkboxes.getWidget(
+            context,
+            subQuestionWrapper: wrapper,
+          );
+          if (options.length == 1) return options.single;
+          return Row(
+            children: [
+              for (var index = 0; index < options.length; index++)
+                Expanded(flex: index == 0 ? 2 : 1, child: options[index]),
+            ],
+          );
+        },
       ),
     );
   }

@@ -42,12 +42,24 @@ class Question360604003 extends StatelessWidget {
   }
 
   Widget _measureRow(String label, String unit, SubQuestionWrapper sub) {
+    final isSkilledNursingVisitNote = queWrapper.question.id == 360604003;
+    final textStyle = isSkilledNursingVisitNote
+        ? FormBuilderTextStyle.normal10style
+        : FormBuilderTextStyle.regular10style;
+    // The field sits below a 5 px gap after the empty title row.
+    final textPadding = isSkilledNursingVisitNote
+        ? const EdgeInsets.only(top: 5)
+        : EdgeInsets.zero;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         SizedBox(
           width: _labelWidth,
-          child: Text(label, style: FormBuilderTextStyle.regular10style),
+          child: Padding(
+            padding: textPadding,
+            child: Text(label, style: textStyle),
+          ),
         ),
         Flexible(
           child: ConstrainedBox(
@@ -56,7 +68,10 @@ class Question360604003 extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Text(unit, style: FormBuilderTextStyle.regular10style),
+        Padding(
+          padding: textPadding,
+          child: Text(unit, style: textStyle),
+        ),
       ],
     );
   }

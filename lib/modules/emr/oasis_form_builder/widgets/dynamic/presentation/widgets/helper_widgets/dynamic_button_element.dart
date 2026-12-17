@@ -12,7 +12,8 @@ class DynamicButtonElement extends StatelessWidget {
       required this.selected,
       required this.onTap,
       required this.index,
-      this.hint});
+      this.hint,
+      this.buttonSize});
 
   final String label;
   final String value;
@@ -20,11 +21,12 @@ class DynamicButtonElement extends StatelessWidget {
   final DynamicCallBack onTap;
   final bool selected;
   final String? hint;
+  final Size? buttonSize;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+      padding: buttonSize == null ? const EdgeInsets.all(4) : EdgeInsets.zero,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -39,15 +41,24 @@ class DynamicButtonElement extends StatelessWidget {
   }
 
   Widget _getButtonWidget() {
+    final size = buttonSize;
+    final labelStyles = FormBuilderTextStyle.htmlTextStyle(selected);
+    if (size != null) {
+      labelStyles['body']!.margin = Margins.zero;
+    }
     return InkWell(
       onTap: () {
         onTap(value, index);
       },
       hoverColor: const Color(0xff51B5E6),
       child: Container(
-          constraints: BoxConstraints(minWidth: 50.w),
+          width: size?.width,
+          constraints: size == null
+              ? BoxConstraints(minWidth: 50.w)
+              : BoxConstraints(minHeight: size.height),
           decoration: BoxDecoration(
-              borderRadius: BorderRadius.all(Radius.circular(20.r)),
+              borderRadius:
+                  BorderRadius.all(Radius.circular(size == null ? 20.r : 20)),
               color: selected ? const Color(0xff51B5E6) : Colors.white,
               boxShadow: [
                 BoxShadow(
@@ -56,12 +67,14 @@ class DynamicButtonElement extends StatelessWidget {
                     spreadRadius: 0,
                     color: Colors.black.withAlpha(25))
               ]),
-          padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 1.h),
+          padding: size == null
+              ? EdgeInsets.symmetric(horizontal: 20.w, vertical: 1.h)
+              : const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           child: Center(
             child: Html(
               shrinkWrap: true,
               data: label,
-              style: FormBuilderTextStyle.htmlTextStyle(selected),
+              style: labelStyles,
             ),
           )),
     );

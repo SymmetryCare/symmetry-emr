@@ -21,6 +21,8 @@ class Question10015004 extends StatelessWidget {
         builder: (BuildContext context, que, Widget? child) {
           final mainOptionSelected =
               que.subQuestionWrappers[0].subQuestion.options.first.selected;
+          final isRnStartOfCare = que.question.id == 10015004;
+          final isMobile = Responsive.isMobile(context);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -34,8 +36,11 @@ class Question10015004 extends StatelessWidget {
                   _getCheckBox(que, que.subQuestionWrappers[0], 0, true),
                 ],
               ),
-              customHeight(14.h),
-              Responsive.isMobile(context)
+              if (isRnStartOfCare)
+                const SizedBox(height: 8)
+              else
+                customHeight(14.h),
+              isMobile
                   ? Column(
                       children: [
                         ...List.generate(5, (index) {
@@ -44,83 +49,146 @@ class Question10015004 extends StatelessWidget {
                         })
                       ],
                     )
-                  : Column(
-                      children: [
-                        Row(
+                  : isRnStartOfCare
+                      ? _buildRnTable(
+                          que.subQuestionWrappers, !mainOptionSelected)
+                      : Column(
                           children: [
-                            const Expanded(flex: 1, child: SizedBox.shrink()),
-                            Expanded(
-                                flex: 5,
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceEvenly,
-                                  children: List.generate(
-                                    5,
-                                    (index) {
-                                      return Html(
-                                        data: que.subQuestionWrappers[1]
-                                            .subQuestion.options[index].label,
-                                        shrinkWrap: true,
+                            Row(
+                              children: [
+                                const Expanded(
+                                    flex: 1, child: SizedBox.shrink()),
+                                Expanded(
+                                    flex: 5,
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceEvenly,
+                                      children: List.generate(
+                                        5,
+                                        (index) {
+                                          return Html(
+                                            data: que
+                                                .subQuestionWrappers[1]
+                                                .subQuestion
+                                                .options[index]
+                                                .label,
+                                            shrinkWrap: true,
+                                            style: FormBuilderTextStyle
+                                                .enableDisableHtmlStyle(
+                                                    !mainOptionSelected),
+                                          );
+                                        },
+                                      ),
+                                    ))
+                              ],
+                            ),
+                            ...List.generate(
+                              5,
+                              (index) {
+                                final subQuestionWrapper =
+                                    que.subQuestionWrappers[index + 2];
+                                return Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 1,
+                                      child: Html(
+                                        data: subQuestionWrapper
+                                            .subQuestion.title,
                                         style: FormBuilderTextStyle
                                             .enableDisableHtmlStyle(
-                                                !mainOptionSelected),
-                                      );
-                                    },
-                                  ),
-                                ))
-                          ],
-                        ),
-                        ...List.generate(
-                          5,
-                          (index) {
-                            final subQuestionWrapper =
-                                que.subQuestionWrappers[index + 2];
-                            return Row(
-                              children: [
-                                Expanded(
-                                  flex: 1,
-                                  child: Html(
-                                    data: subQuestionWrapper.subQuestion.title,
-                                    style: FormBuilderTextStyle
-                                        .enableDisableHtmlStyle(
-                                      !mainOptionSelected,
+                                          !mainOptionSelected,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 5,
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceEvenly,
-                                    children: List.generate(
-                                      5,
-                                      (inx) {
-                                        return ChangeNotifierProvider<
-                                            SubQuestionWrapper>.value(
-                                          value: subQuestionWrapper,
-                                          child: Consumer<SubQuestionWrapper>(
-                                              builder: (BuildContext context,
-                                                  subQue, Widget? child) {
-                                            return SubQuestionCheckbox(
-                                              subQuestionWrapper: subQue,
-                                              optionIndex: inx,
-                                              isEnabled: !mainOptionSelected,
+                                    Expanded(
+                                      flex: 5,
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceEvenly,
+                                        children: List.generate(
+                                          5,
+                                          (inx) {
+                                            return ChangeNotifierProvider<
+                                                SubQuestionWrapper>.value(
+                                              value: subQuestionWrapper,
+                                              child:
+                                                  Consumer<SubQuestionWrapper>(
+                                                      builder:
+                                                          (BuildContext context,
+                                                              subQue,
+                                                              Widget? child) {
+                                                return SubQuestionCheckbox(
+                                                  subQuestionWrapper: subQue,
+                                                  optionIndex: inx,
+                                                  isEnabled:
+                                                      !mainOptionSelected,
+                                                );
+                                              }),
                                             );
-                                          }),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                )
-                              ],
-                            );
-                          },
+                                          },
+                                        ),
+                                      ),
+                                    )
+                                  ],
+                                );
+                              },
+                            )
+                          ],
                         )
-                      ],
-                    )
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildRnTable(List<SubQuestionWrapper> groups, bool enabled) {
+    final headings = groups[1].subQuestion.options;
+    Widget label(String text, {bool centered = false}) {
+      final style = FormBuilderTextStyle.enableDisableHtmlStyle(enabled);
+      style['body']!
+        ..margin = Margins.zero
+        ..textAlign = centered ? TextAlign.center : TextAlign.start;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+        child: Html(data: text, style: style),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: constraints.maxWidth < 425 ? 425 : constraints.maxWidth,
+          child: Table(
+            columnWidths: const {0: FlexColumnWidth(1.45)},
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              TableRow(
+                children: [
+                  const SizedBox.shrink(),
+                  for (final heading in headings)
+                    label(heading.label, centered: true),
+                ],
+              ),
+              for (final group in groups.skip(2))
+                TableRow(
+                  children: [
+                    label(group.subQuestion.title),
+                    for (var index = 0; index < headings.length; index++)
+                      Align(
+                        alignment: Alignment.center,
+                        child: SubQuestionCheckbox(
+                          subQuestionWrapper: group,
+                          optionIndex: index,
+                          isEnabled: enabled,
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -143,7 +211,8 @@ class Question10015004 extends StatelessWidget {
               Container(
                 width: double.infinity,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Wrap(
                     crossAxisAlignment: WrapCrossAlignment.end,
                     spacing: 15,
@@ -153,8 +222,8 @@ class Question10015004 extends StatelessWidget {
                           spacing: 10,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _getCheckBox(
-                                questionWrapper, subQuestionWrapper, index, true),
+                            _getCheckBox(questionWrapper, subQuestionWrapper,
+                                index, true),
                             Html(
                               data: questionWrapper.subQuestionWrappers[1]
                                   .subQuestion.options[index].label,

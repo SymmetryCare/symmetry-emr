@@ -119,12 +119,17 @@ class TitleDescription extends StatelessWidget {
 
 class QuestionMarkupCode extends StatelessWidget {
   final String code;
-  const QuestionMarkupCode({super.key, required this.code});
+  final EdgeInsetsGeometry padding;
+  const QuestionMarkupCode({
+    super.key,
+    required this.code,
+    this.padding = const EdgeInsets.only(top: 8),
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 8.0),
+      padding: padding,
       child: InkWell(
         hoverColor: Colors.transparent,
         splashColor: Colors.transparent,

@@ -24,9 +24,11 @@ class StaticUploadWidget extends StatelessWidget {
   const StaticUploadWidget({
     super.key,
     required this.subQuestionWrapper,
+    this.compact = false,
   });
 
   final SubQuestionWrapper subQuestionWrapper;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +37,18 @@ class StaticUploadWidget extends StatelessWidget {
       child: Consumer<SubQuestionWrapper>(
           builder: (BuildContext context, subQuestionWrapper, Widget? child) {
         final subQuestion = subQuestionWrapper.subQuestion;
+        if (compact) {
+          final titleStyle = FormBuilderTextStyle.htmlTextStyle(false);
+          titleStyle['body']!.margin = Margins.zero;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
+            children: [
+              Html(data: subQuestion.title, style: titleStyle),
+              ...getWidget(context, subQuestionWrapper),
+            ],
+          );
+        }
         return subQuestion.scrollAxisAlignment == OptionsAlignment.horizontal
             ? Row(
                 children: [
@@ -138,16 +152,30 @@ class StaticUploadWidget extends StatelessWidget {
     final subQuestion = subQuestionWrapper.subQuestion;
     return subQuestion.options
         .map(
-          (option) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _getUploadButton(context, subQuestionWrapper, option),
-              customWidth(16), // fixed: 20.w grew to ~80 px on desktop
-              Flexible(
-                  child: _getFileStatusButton(
-                      context, subQuestionWrapper, option)),
-            ],
-          ),
+          (option) => compact
+              ? Wrap(
+                  spacing: 36,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 176,
+                      child:
+                          _getUploadButton(context, subQuestionWrapper, option),
+                    ),
+                    _getFileStatusButton(context, subQuestionWrapper, option),
+                  ],
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _getUploadButton(context, subQuestionWrapper, option),
+                    customWidth(16), // fixed: 20.w grew to ~80 px on desktop
+                    Flexible(
+                        child: _getFileStatusButton(
+                            context, subQuestionWrapper, option)),
+                  ],
+                ),
         )
         .toList();
   }
@@ -178,8 +206,15 @@ class StaticUploadWidget extends StatelessWidget {
       SubQuestionWrapper subQuestionWrapper, StaticOptionModel option) {
     return PrimaryButton(
         width: 137.w,
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
+            : null,
+        borderRadius: compact ? 15 : null,
+        iconSpacing: compact ? 10 : null,
         icon: SvgPicture.asset(
           AppAsset.uploadSvgIcon,
+          width: compact ? 22 : null,
+          height: compact ? 22 : null,
         ),
         onTap: () async {
           showDialog(

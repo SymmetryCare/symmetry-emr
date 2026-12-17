@@ -22,13 +22,15 @@ class Question10013002 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(builder: (context, que, ch) {
         var subQuestionWrappers = que.subQuestionWrappers;
+        if (que.question.id == 10013002) {
+          return _buildRnScoreCard(context, subQuestionWrappers);
+        }
         return isMobile
-            ?  Column(
+            ? Column(
                 children: [
                   _getEnterScoreWidget(subQuestionWrappers[0]),
                   sbh(10),
-                  _getAdditionalDetailsWidget(
-                      context, subQuestionWrappers[2]),
+                  _getAdditionalDetailsWidget(context, subQuestionWrappers[2]),
                   customHeight(20.h),
                   _getScoreNoticeWidget(subQuestionWrappers[1]),
                 ],
@@ -57,6 +59,85 @@ class Question10013002 extends StatelessWidget {
     );
   }
 
+  Widget _buildRnScoreCard(
+    BuildContext context,
+    List<SubQuestionWrapper> questions,
+  ) {
+    final score = questions[0];
+    final details = questions[2];
+    final detailsStyle = FormBuilderTextStyle.enableDisableHtmlStyle(true);
+    detailsStyle['body']!.margin = Margins.zero;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const preferredFieldWidth = 276.0;
+        const editWidth = 48.0;
+        final availableFieldWidth = constraints.maxWidth - editWidth;
+        final fieldWidth =
+            availableFieldWidth.clamp(0.0, preferredFieldWidth).toDouble();
+        final scoreControl = Wrap(
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: 106,
+              child: Html(
+                data: score.subQuestion.title,
+                style: FormBuilderTextStyle.enableDisableHtmlStyle(true),
+              ),
+            ),
+            SizedBox(width: fieldWidth, child: _field(score)),
+          ],
+        );
+        final detailsControl = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: fieldWidth,
+                  child: Html(
+                      data: details.subQuestion.title, style: detailsStyle),
+                ),
+                _editDetailsButton(context, details),
+              ],
+            ),
+            SizedBox(width: fieldWidth, child: _field(details)),
+          ],
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 22,
+          children: [
+            if (constraints.maxWidth >= 730)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [scoreControl, const Spacer(), detailsControl],
+              )
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
+                children: [scoreControl, detailsControl],
+              ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 730),
+              child: _getScoreNoticeWidget(questions[1]),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _field(SubQuestionWrapper wrapper) => StaticTextFieldElement(
+        option: wrapper.subQuestion.options[0],
+        subQuestion: wrapper.subQuestion,
+        onUpdate: wrapper.updateTextFieldValue,
+      );
+
   Widget _getAdditionalDetailsWidget(
       BuildContext context, SubQuestionWrapper subQuestionWrapper) {
     return Row(
@@ -66,18 +147,25 @@ class Question10013002 extends StatelessWidget {
           child: StaticTextFieldWidget(subQuestionWrapper: subQuestionWrapper),
         ),
         customWidth(10.w),
-        IconButton(
-          onPressed: () {
-            PopupHandler.showPopup(context, 'EDITPOPUP', (newValue) {
-              subQuestionWrapper.updateTextFieldValue(0, newValue);
-              subQuestionWrapper.subQuestion.options[0].textEditingController!
-                  .text = newValue;
-            }, title: subQuestionWrapper.subQuestion.title);
-          },
-          icon: const Icon(Icons.edit_outlined),
-          color: AppColors.primaryAppLightColor,
-        ),
+        _editDetailsButton(context, subQuestionWrapper),
       ],
+    );
+  }
+
+  Widget _editDetailsButton(
+    BuildContext context,
+    SubQuestionWrapper subQuestionWrapper,
+  ) {
+    return IconButton(
+      onPressed: () {
+        PopupHandler.showPopup(context, 'EDITPOPUP', (newValue) {
+          subQuestionWrapper.updateTextFieldValue(0, newValue);
+          subQuestionWrapper
+              .subQuestion.options[0].textEditingController!.text = newValue;
+        }, title: subQuestionWrapper.subQuestion.title);
+      },
+      icon: const Icon(Icons.edit_outlined),
+      color: AppColors.primaryAppLightColor,
     );
   }
 

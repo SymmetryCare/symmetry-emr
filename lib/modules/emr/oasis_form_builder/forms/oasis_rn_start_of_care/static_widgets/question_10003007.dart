@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/helper_widgets/dynamic_option_element.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_datefield_widget.dart';
 import 'package:provider/provider.dart';
@@ -25,65 +25,67 @@ class Question10003007 extends StatelessWidget {
           final subQuestion2 =
               questionWrapper.subQuestionWrappers[1].subQuestion;
           final subQue2Option = subQuestion2.options.first;
+          final isRnStartOfCare = questionWrapper.question.id == 10003007;
+          final dateField = StaticDateFieldElement(
+            onDateChange: (newDate) {
+              questionWrapper.subQuestionWrappers[0].updateTextFieldValue(
+                  subQue1Option.index, newDate.toIso8601String());
+              subQue2Option.selected = false;
+              questionWrapper.subQuestionWrappers[1].forceNotify();
+              questionWrapper.forceNotify();
+            },
+            initialDate: DateTime.tryParse(subQue1Option.value),
+          );
+          final instruction = Text(
+            "   →Go to M0110 , if date entered",
+            style: FormBuilderTextStyle.normal10style
+                .copyWith(fontStyle: FontStyle.italic),
+            textAlign: TextAlign.left,
+          );
           return Column(
             children: [
-              Responsive.isMobile(context)
-                  ? Column(
-                      children: [
-                        StaticDateFieldElement(
-                          onDateChange: (newDate) {
-                            questionWrapper.subQuestionWrappers[0]
-                                .updateTextFieldValue(subQue1Option.index,
-                                    newDate.toIso8601String());
-                            subQue2Option.selected = false;
-                            questionWrapper.subQuestionWrappers[1]
-                                .forceNotify();
-                            questionWrapper.forceNotify();
-                          },
-                          initialDate: DateTime.tryParse(
-                              subQuestion1.options.first.value),
-                        ),
-                        Align(
-                          alignment: Alignment.bottomRight,
-                          child: Text(
-                            "   →Go to M0110 , if date entered",
-                            style: FormBuilderTextStyle.normal10style
-                                .copyWith(fontStyle: FontStyle.italic),
-                            textAlign: TextAlign.left,
-                          ),
-                        )
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        sbw(2),
-                        Expanded(
-                          child: StaticDateFieldElement(
-                            onDateChange: (newDate) {
-                              questionWrapper.subQuestionWrappers[0]
-                                  .updateTextFieldValue(subQue1Option.index,
-                                      newDate.toIso8601String());
-                              subQue2Option.selected = false;
-                              questionWrapper.subQuestionWrappers[1]
-                                  .forceNotify();
-                              questionWrapper.forceNotify();
-                            },
-                            initialDate: DateTime.tryParse(
-                                subQuestion1.options.first.value),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            "   →Go to M0110 , if date entered",
-                            style: FormBuilderTextStyle.normal10style
-                                .copyWith(fontStyle: FontStyle.italic),
-                            textAlign: TextAlign.left,
-                          ),
-                        ),
-                      ],
+              if (isRnStartOfCare)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 340) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 8,
+                          children: [instruction, dateField],
+                        );
+                      }
+                      return Row(
+                        spacing: 12,
+                        children: [
+                          Expanded(child: instruction),
+                          Expanded(child: dateField),
+                        ],
+                      );
+                    },
+                  ),
+                )
+              else if (Responsive.isMobile(context))
+                Column(
+                  children: [
+                    dateField,
+                    Align(
+                      alignment: Alignment.bottomRight,
+                      child: instruction,
                     ),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    sbw(2),
+                    Expanded(child: dateField),
+                    Expanded(child: instruction),
+                  ],
+                ),
               Padding(
-                padding: const EdgeInsets.only(top: 8.0),
+                padding: EdgeInsets.only(top: isRnStartOfCare ? 12 : 8),
                 child: Row(
                   children: [
                     Expanded(
@@ -91,6 +93,9 @@ class Question10003007 extends StatelessWidget {
                         label: subQue2Option.label,
                         value: subQue2Option.label,
                         selected: subQue2Option.selected,
+                        optionsAlignment: isRnStartOfCare
+                            ? OptionsAlignment.vertical
+                            : OptionsAlignment.horizontal,
                         onTap: (_, __) {
                           questionWrapper.subQuestionWrappers[0]
                               .clearTextFieldAt(subQue1Option.index);

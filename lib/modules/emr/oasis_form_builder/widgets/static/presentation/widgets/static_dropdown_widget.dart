@@ -141,9 +141,14 @@ class StaticDropdownWidget extends StatelessWidget {
 class StaticDropdownElement extends StatelessWidget {
   final SubQuestionWrapper subQuestionWrapper;
   final Function(StaticOptionModel? option) onChanged;
+  final bool compact;
 
-  const StaticDropdownElement(
-      {super.key, required this.subQuestionWrapper, required this.onChanged});
+  const StaticDropdownElement({
+    super.key,
+    required this.subQuestionWrapper,
+    required this.onChanged,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -170,18 +175,31 @@ class StaticDropdownElement extends StatelessWidget {
       headerBuilder: (context, option, ___) {
         return Text(
           option.label,
-          style: FormBuilderTextStyle.normal10style
-              /*.copyWith(fontWeight: FontWeight.bold)*/,
+          style: compact
+              ? FormBuilderTextStyle.normal10style.copyWith(fontSize: 15)
+              : FormBuilderTextStyle.normal10style,
         );
       },
       decoration: CustomDropdownDecoration(
           closedBorder: Border.all(color: AppColors.textFieldBorderColor),
-          closedBorderRadius: BorderRadius.circular(5.r),
-          hintStyle: FormBuilderTextStyle.normal10style),
-      closedHeaderPadding: EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: Responsive.isDesktop(context) ? 5 : 10,
-      ),
+          closedBorderRadius: BorderRadius.circular(compact ? 6 : 5.r),
+          closedSuffixIcon: compact
+              ? const Icon(
+                  Icons.arrow_drop_down,
+                  size: 20,
+                  color: AppColors.textGreyColor,
+                )
+              : null,
+          hintStyle: compact
+              ? FormBuilderTextStyle.normal10style.copyWith(
+                  fontSize: 15, color: AppColors.hintGreyColor)
+              : FormBuilderTextStyle.normal10style),
+      closedHeaderPadding: compact
+          ? const EdgeInsets.fromLTRB(12, 11, 10, 11)
+          : EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: Responsive.isDesktop(context) ? 5 : 10,
+            ),
     );
   }
 }

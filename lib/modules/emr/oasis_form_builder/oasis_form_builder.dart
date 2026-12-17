@@ -557,6 +557,17 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     return hasUnresolved ? Colors.red.withValues(alpha: 0.08) : null;
   }
 
+  bool _isEmptyCardiovascularCard(QuestionDataModel question) =>
+      question.id == 360608002 &&
+      question.answerType == AnswerType.info &&
+      (question.title?.trim().isEmpty ?? true) &&
+      (question.description?.trim().isEmpty ?? true) &&
+      (question.code?.trim().isEmpty ?? true) &&
+      question.notice.trim().isEmpty &&
+      question.flags.isEmpty &&
+      (question.options?.isEmpty ?? true) &&
+      question.subQuestions.isEmpty;
+
   @override
   Widget build(BuildContext context) {
     ScreenUtil.init(context);
@@ -1537,7 +1548,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
               wrapper.question,
               onQuestionTap,
             ));
-          } else {
+          } else if (!_isEmptyCardiovascularCard(wrapper.question)) {
             nonComprehensiveQtn.add(_wrapWithCommentTab(
               DynamicQuestion(questionWrapper: wrapper, highlightColor: _unresolvedColor(wrapper.question)),
               wrapper.question,
@@ -1659,7 +1670,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
               wrapper.question,
               onQuestionTap,
             ));
-          } else {
+          } else if (!_isEmptyCardiovascularCard(wrapper.question)) {
             nonComprehensiveQtn.add(_wrapWithCommentTab(
               DynamicQuestion(questionWrapper: wrapper, highlightColor: _unresolvedColor(wrapper.question)),
               wrapper.question,
