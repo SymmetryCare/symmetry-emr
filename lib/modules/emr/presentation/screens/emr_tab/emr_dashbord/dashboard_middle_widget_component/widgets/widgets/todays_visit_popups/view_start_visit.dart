@@ -1,5 +1,6 @@
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_choices.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -594,7 +595,13 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
       );
       if (!mounted || confirmed != true) return;
 
-      final visitListFuture = getVisitList(context);
+      // Only the visit types this clinician's discipline does, and no orders / non-visit notes.
+      final visitListFuture = getVisitList(context).then(
+        (all) => changeableVisitTypes(
+          all,
+          employeeTypeId: widget.visitData.employeeTypeId,
+        ),
+      );
       final updatedType = await showDialog<VisitListData>(
         context: context,
         barrierColor: Colors.transparent,

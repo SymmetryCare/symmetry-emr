@@ -32,13 +32,15 @@ String visitTypeCode(String? typeOfVisit) {
 
 /// The code on the Today's Visits strip: SOC (start or resumption of care, a
 /// discipline's first evaluation), RECERT (recertification and reassessments
-/// / re-evaluations), PRN only for a visit booked as PRN (they are rare), and
+/// / re-evaluations), PRN only for a visit booked as PRN (they are rare),
+/// SUPERVISORY for a supervisory visit (its own note, not a revisit), and
 /// REVISIT for every other (routine) visit. The full visit type stays in the
 /// tooltip.
 String todayVisitStripCode(String? typeOfVisit) => switch (visitTypeCode(typeOfVisit)) {
       'SOC' || 'ROC' || 'EVAL' => 'SOC',
       'RECERT' || 'REEVAL' => 'RECERT',
       'PRN' => 'PRN',
+      'SUP' => 'SUPERVISORY',
       _ => 'REVISIT',
     };
 
@@ -51,7 +53,7 @@ String todayVisitStripCode(String? typeOfVisit) => switch (visitTypeCode(typeOfV
       'PRN' => (strip: const Color(0xFFDAF2A8), text: const Color(0xFF3D5A0B)),
       'REVISIT' => (strip: const Color(0xFFDDEBFB), text: const Color(0xFF1F4E87)),
       'EVAL' || 'REEVAL' => (strip: const Color(0xFFCFE4FA), text: const Color(0xFF16508C)),
-      'SUP' => (strip: const Color(0xFFC9EEE7), text: const Color(0xFF145C50)),
+      'SUP' || 'SUPERVISORY' => (strip: const Color(0xFFC9EEE7), text: const Color(0xFF145C50)),
       'DC' => (strip: const Color(0xFFE4E4E4), text: const Color(0xFF4A4A4A)),
       'MISSED' => (strip: const Color(0xFFF3D3D3), text: const Color(0xFF8C1D1D)),
       _ => (strip: const Color(0xFFDDEBFB), text: const Color(0xFF1F4E87)),
