@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/open_visit_form.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
@@ -313,7 +314,10 @@ class _AllergiesAndActions extends StatelessWidget {
     final icons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _IconAction(icon: Icons.send_outlined, tooltip: 'Send', onTap: () {}),
+        _IconAction(
+            svgAsset: 'assets/svg/poc_send_icon.svg',
+            tooltip: 'Send',
+            onTap: () {}),
         _IconAction(icon: Icons.print_outlined, tooltip: 'Print', onTap: onPrint),
         _IconAction(
             icon: Icons.file_download_outlined,
@@ -371,11 +375,14 @@ class _LinkButton extends StatelessWidget {
 }
 
 class _IconAction extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+  /// SVG drawn instead of [icon] (keeps its own colours), e.g. the Send icon.
+  final String? svgAsset;
   final String tooltip;
   final VoidCallback onTap;
   const _IconAction(
-      {required this.icon, required this.tooltip, required this.onTap});
+      {this.icon, this.svgAsset, required this.tooltip, required this.onTap})
+      : assert(icon != null || svgAsset != null);
 
   @override
   Widget build(BuildContext context) {
@@ -386,7 +393,15 @@ class _IconAction extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSize.s6),
         child: Padding(
           padding: const EdgeInsets.all(AppPadding.p8),
-          child: Icon(icon, size: IconSize.I22, color: EmrC.ink2),
+          child: svgAsset != null
+              ? SizedBox.square(
+                  dimension: IconSize.I22,
+                  child: Center(
+                    child: SvgPicture.asset(svgAsset!,
+                        width: 19, height: 19),
+                  ),
+                )
+              : Icon(icon, size: IconSize.I22, color: EmrC.ink2),
         ),
       ),
     );
