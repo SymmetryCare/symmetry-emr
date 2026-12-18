@@ -76,7 +76,7 @@ void main() {
         isNull);
   });
 
-  test('reuses Recert patients in both tabs without treating recerts as visits',
+  test('lists only the tab\'s own visits; a recert patient lends its details',
       () {
     SummaryVisit recert(int visitId, int patientId) => SummaryVisit.fromJson({
           'visitId': visitId,
@@ -94,16 +94,13 @@ void main() {
     ], today);
 
     final reassessments = data.patientRows(reassessment, patients);
-    expect(reassessments.map((row) => row.patientRecord.patientId), [100, 101]);
+    expect(reassessments.map((row) => row.patientRecord.patientId), [100]);
     expect(reassessments.first.patientRecord.mrn, '1100');
     expect(reassessments.first.visit?.visitId, 11);
-    expect(reassessments.last.visit, isNull);
 
-    final supervisoryRows = data.patientRows(supervisory, patients);
-    expect(
-        supervisoryRows.map((row) => row.patientRecord.patientId), [100, 101]);
-    expect(supervisoryRows.map((row) => row.visit), [null, null]);
-    expect(data.lastCompleted(supervisory, supervisoryRows.last.patientRecord),
+    // No supervisory visit due: the recert patients are not listed.
+    expect(data.patientRows(supervisory, patients), isEmpty);
+    expect(data.lastCompleted(supervisory, patients[1]),
         DateTime(2026, 11, 23, 9));
   });
 
@@ -120,8 +117,25 @@ void main() {
     });
     final counts = recertTabCounts([recert], data);
     expect(counts.recerts, 1);
-    // Two reassessment patients plus the recert patient, as the tab lists.
-    expect(counts.reassessments, 3);
-    expect(counts.supervisory, 2);
+    expect(counts.reassessments, 2);
+    expect(counts.supervisory, 1);
+  });
+
+  test('lists only what is due in the next 7 days', () {
+    final data = UpcomingDashboardVisits([
+      calendar(1, '2026-12-03'),
+      calendar(2, '2026-12-09'),
+      calendar(3, '2026-12-10'),
+      calendar(4, '2026-12-20', patientId: 200),
+    ], today);
+    expect(data.rows(reassessment, []).map((v) => v.visitId), [1, 2]);
+    // A dashboard row past the window is left out too.
+    expect(
+        data.rows(reassessment, [summary(5, date: '2026-12-12T09:00:00Z', patientId: 300)])
+            .map((v) => v.visitId),
+        [1, 2]);
+    // Closest Scheduled still finds the later one.
+    expect(data.closestScheduled(reassessment, summary(6, patientId: 200)),
+        DateTime(2026, 12, 20, 9));
   });
 }

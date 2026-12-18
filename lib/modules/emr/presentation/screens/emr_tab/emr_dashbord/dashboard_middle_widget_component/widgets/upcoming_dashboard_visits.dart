@@ -17,6 +17,11 @@ enum UpcomingVisitKind {
   }
 }
 
+/// The popup lists (and the card counts) what is due in the next 7 days, from
+/// today on; a completed visit drops off. Matches the backend's
+/// RECERT_WINDOW_DAYS for the dashboard summary.
+const int kUpcomingWindowDays = 7;
+
 bool isRecertDecision(SummaryVisit visit) =>
     UpcomingVisitKind.fromLabel(visit.visitType) == null &&
     visit.visitType
@@ -24,9 +29,9 @@ bool isRecertDecision(SummaryVisit visit) =>
         .replaceAll(RegExp('[^a-z]'), '')
         .contains('recert');
 
-/// How many patients each tab of the "Recerts, Reassessments, Supervisory
-/// Visits" popup lists (Supervisory before it splits a patient into one row
-/// per supervised clinician): the dashboard card's "#/#/#".
+/// How many each tab of the "Recerts, Reassessments, Supervisory Visits"
+/// popup lists in the next [kUpcomingWindowDays] days (Supervisory before it
+/// splits a patient into one row per supervised clinician): the card's "#/#/#".
 ({int recerts, int reassessments, int supervisory}) recertTabCounts(
   List<SummaryVisit> summary,
   UpcomingDashboardVisits calendar,
@@ -51,6 +56,7 @@ class UpcomingVisitRow {
 class UpcomingDashboardVisits {
   UpcomingDashboardVisits(List<ClinicianCalendarVisitData> visits, this.today) {
     final tomorrow = DateTime(today.year, today.month, today.day + 1);
+    final windowEnd = DateTime(today.year, today.month, today.day + kUpcomingWindowDays);
     for (final visit in visits) {
       final id = visit.visitId;
       final patientId = visit.patientId;
@@ -77,6 +83,8 @@ class UpcomingDashboardVisits {
         if (nearest == null || date.isBefore(nearest)) {
           _nextScheduled[key] = date;
         }
+        // Listed only when due in the window; Closest Scheduled looks further.
+        if (!date.isBefore(windowEnd)) continue;
         _upcoming.putIfAbsent(kind, () => []).add(SummaryVisit(
               visitId: id,
               patientId: patientId,
@@ -93,6 +101,7 @@ class UpcomingDashboardVisits {
   }
 
   final DateTime today;
+  DateTime get _windowEnd => DateTime(today.year, today.month, today.day + kUpcomingWindowDays);
   final _byId = <int, ClinicianCalendarVisitData>{};
   final _lastCompleted = <(UpcomingVisitKind, int), DateTime>{};
   final _nextScheduled = <(UpcomingVisitKind, int), DateTime>{};
@@ -108,7 +117,7 @@ class UpcomingDashboardVisits {
         return false;
       }
       final scheduled = _scheduledDate(visit);
-      return (scheduled == null || !scheduled.isBefore(today)) &&
+      return (scheduled == null || (!scheduled.isBefore(today) && scheduled.isBefore(_windowEnd))) &&
           (visit.visitId <= 0 || knownIds.add(visit.visitId));
     }).toList();
     return [
@@ -134,17 +143,14 @@ class UpcomingDashboardVisits {
       }
     }
 
-    final visits = rows(kind, summary);
-    final patientsWithVisits = {for (final visit in visits) visit.patientId};
+    // Only the tab's own visits: a recert patient with no reassessment /
+    // supervisory visit due is not listed here (it is on the Recerts tab).
     return [
-      for (final visit in visits)
+      for (final visit in rows(kind, summary))
         UpcomingVisitRow(
           patientRecord: recertPatients[visit.patientId] ?? visit,
           visit: visit,
         ),
-      for (final patient in recertPatients.values)
-        if (!patientsWithVisits.contains(patient.patientId))
-          UpcomingVisitRow(patientRecord: patient),
     ];
   }
 
