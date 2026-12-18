@@ -640,7 +640,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
     // "A" badge: authorized (green) or not (red).
     final authColor = visit.isAuthorized ? EmrC.completed : EmrC.missed;
 
-    // Left strip: the visit type's short code (SOC, RECERT, PRN …) on its
+    // Left strip: the visit type's code (SOC, RECERT, PRN, SUPERVISORY, REVISIT) on its
     // colour, the full name in the tooltip.
     final typeCode = todayVisitStripCode(visit.visitTypeName);
     final typeColors = visitTypeColors(typeCode);
@@ -703,16 +703,19 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                         alignment: Alignment.center,
                         child: RotatedBox(
                           quarterTurns: 3,
-                          child: Text(
-                            typeCode,
-                            maxLines: 1,
-                            overflow: TextOverflow.clip,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w800,
-                              color: visit.isVisitMissed == true ? Colors.grey.shade700 : typeColors.text,
-                              letterSpacing: 0.6,
+                          // A long word (SUPERVISORY) shrinks to fit instead of being cut.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              typeCode,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                                color: visit.isVisitMissed == true ? Colors.grey.shade700 : typeColors.text,
+                                letterSpacing: 0.6,
+                              ),
                             ),
                           ),
                         ),

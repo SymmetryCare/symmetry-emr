@@ -19,7 +19,7 @@ void main() {
     }
     expect(timesheetVisitWord('OASIS RN Recert'), 'RECERT');
     expect(timesheetVisitWord('Speech Therapy Reassessment'), 'RECERT');
-    expect(timesheetVisitWord('Supervisory Notes'), 'REVISIT');
+    expect(timesheetVisitWord('Supervisory Notes'), 'SUPERVISORY');
   });
 
   testWidgets('the strip shows the word in the visit type colour',
@@ -31,6 +31,19 @@ void main() {
     ));
     expect(find.text('REVISIT'), findsOneWidget);
     expect(find.text('SNVN'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a supervisory visit says SUPERVISORY and fits the short strip',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: Center(child: TimesheetVisitTypeStrip(typeOfVisit: 'Supervisory Notes')),
+      ),
+    ));
+    expect(find.text('SUPERVISORY'), findsOneWidget);
+    // 64 tall strip, 2 px padding each end: the word may use at most 60.
+    expect(tester.getSize(find.byType(FittedBox)).width, lessThanOrEqualTo(60));
     expect(tester.takeException(), isNull);
   });
 

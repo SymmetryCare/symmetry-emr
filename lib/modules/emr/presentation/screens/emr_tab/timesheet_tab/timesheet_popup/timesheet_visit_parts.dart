@@ -6,7 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
 
 /// The code a Timesheet row shows for its visit type: the same code as the
-/// strip on the dashboard's Today's Visits (SOC, RECERT, PRN).
+/// strip on the dashboard's Today's Visits (SOC, RECERT, PRN, SUPERVISORY, REVISIT).
 String timesheetVisitWord(String? typeOfVisit) => todayVisitStripCode(typeOfVisit);
 
 /// The coloured strip on the left of a Timesheet row, drawn exactly like the
@@ -32,16 +32,19 @@ class TimesheetVisitTypeStrip extends StatelessWidget {
         alignment: Alignment.center,
         child: RotatedBox(
           quarterTurns: 3,
-          child: Text(
-            code,
-            maxLines: 1,
-            overflow: TextOverflow.clip,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 8.5,
-              fontWeight: FontWeight.w800,
-              color: colors.text,
-              letterSpacing: 0.6,
+          // A long word (SUPERVISORY) shrinks to fit a short strip instead of being cut.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              code,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 8.5,
+                fontWeight: FontWeight.w800,
+                color: colors.text,
+                letterSpacing: 0.6,
+              ),
             ),
           ),
         ),
