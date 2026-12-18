@@ -56,5 +56,7 @@ class PocRepository {
   static String orders({required int ptId}) =>
       '/physician-orders${_q({'patientId': '$ptId'})}';
   static String allergiesRoot() => '/patient-allergies';
+  static String allergenSearch({required String q, int limit = 20}) =>
+      '/allergens/search${_q({'q': q, 'limit': '$limit'})}';
   static String allergy({required int allergyId}) => '/patient-allergies/$allergyId';
 }

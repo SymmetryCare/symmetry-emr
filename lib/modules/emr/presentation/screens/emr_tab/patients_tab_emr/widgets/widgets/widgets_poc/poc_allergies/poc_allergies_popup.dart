@@ -23,6 +23,7 @@ class PocAllergiesPopup extends StatefulWidget {
 
 class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
   final TextEditingController _allergyController = TextEditingController();
+  final FocusNode _allergyFocus = FocusNode();
   final TextEditingController _dateController = TextEditingController();
   final TextEditingController _reactionController = TextEditingController();
   DateTime? _date;
@@ -159,6 +160,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
   @override
   void dispose() {
     _allergyController.dispose();
+    _allergyFocus.dispose();
     _dateController.dispose();
     _reactionController.dispose();
     super.dispose();
@@ -347,14 +349,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
       children: [
         _FormField(
           label: 'Allergy*',
-          child: TextField(
-            controller: _allergyController,
-            style: TextStyle(
-              fontSize: FontSize.s12,
-              color: ColorManager.darkgrey,
-            ),
-            decoration: _inputDecoration('type allergy and select from list'),
-          ),
+          child: _allergyField(),
         ),
         const SizedBox(height: AppSize.s12),
         _FormField(
@@ -413,6 +408,68 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
           ],
         ),
       ],
+    );
+  }
+
+  /// Allergy: common allergens and those used in this agency, filtered as
+  /// you type (the whole list on focus or the arrow); any other can be typed.
+  Widget _allergyField() {
+    return RawAutocomplete<String>(
+      textEditingController: _allergyController,
+      focusNode: _allergyFocus,
+      optionsBuilder: (value) async {
+        try {
+          return await searchPocAllergens(context, value.text.trim());
+        } catch (_) {
+          return const <String>[];
+        }
+      },
+      fieldViewBuilder: (context, controller, focusNode, onSubmit) => TextField(
+        controller: controller,
+        focusNode: focusNode,
+        style: TextStyle(
+          fontSize: FontSize.s12,
+          color: ColorManager.darkgrey,
+        ),
+        decoration: _inputDecoration('type allergy and select from list').copyWith(
+          suffixIcon: InkWell(
+            onTap: () {
+              if (focusNode.hasFocus) focusNode.unfocus();
+              focusNode.requestFocus();
+            },
+            child: Icon(Icons.arrow_drop_down,
+                size: AppSize.s18, color: ColorManager.darkgrey),
+          ),
+          suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 20),
+        ),
+      ),
+      optionsViewBuilder: (context, onSelected, options) => Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          elevation: 4,
+          borderRadius: BorderRadius.circular(AppSize.s4),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420, maxHeight: 220),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              children: [
+                for (final o in options)
+                  InkWell(
+                    onTap: () => onSelected(o),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppPadding.p10, vertical: AppPadding.p8),
+                      child: Text(o,
+                          style: TextStyle(
+                              fontSize: FontSize.s11, color: ColorManager.darkgrey)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 

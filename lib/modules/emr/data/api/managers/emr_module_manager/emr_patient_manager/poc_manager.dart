@@ -260,6 +260,18 @@ Future<void> createPocAllergy(
       });
     });
 
+/// Edit Allergies → Allergy: common allergens (all of them when [q] is
+/// empty) and the ones already used in this agency.
+Future<List<String>> searchPocAllergens(BuildContext context, String q) => _guard(() async {
+      final r = await Api(context)
+          .get(path: PocRepository.allergenSearch(q: q, limit: q.trim().length < 2 ? 100 : 20));
+      final list = r.data is List ? r.data as List : const [];
+      return [
+        for (final e in list)
+          if (e is Map && '${e['allergen'] ?? ''}'.trim().isNotEmpty) '${e['allergen']}'.trim(),
+      ];
+    });
+
 /// Ends the allergy (it stays in history).
 Future<void> removePocAllergy(BuildContext context, int allergyId) => _guard(() async {
       await Api(context).delete(path: PocRepository.allergy(allergyId: allergyId));
