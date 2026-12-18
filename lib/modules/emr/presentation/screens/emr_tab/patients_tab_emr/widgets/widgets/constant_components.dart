@@ -4,6 +4,7 @@ import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/form_status.dart';
 
 // ── Shared enum ───────────────────────────────────────────────────────────────
 enum NoteStatus { completed, pending }
@@ -35,6 +36,44 @@ class StatusBadgeEMR extends StatelessWidget {
 }
 
 // ── QA Badge ──────────────────────────────────────────────────────────────────
+/// QA badge from the form's QA state: green "QA ✓" once QA approved,
+/// orange "QA Pending" while it waits on QA, nothing otherwise.
+class QaStateBadgeEMR extends StatelessWidget {
+  final QaState state;
+  const QaStateBadgeEMR({super.key, required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    if (state == QaState.approved) {
+      return const QaBadgeEMR(status: NoteStatus.completed);
+    }
+    if (state != QaState.pending) return const SizedBox.shrink();
+    const Color fg = Color(0xFFB45309);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppPadding.p8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFEDD5),
+        borderRadius: BorderRadius.circular(AppSize.s4),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'QA Pending',
+            style: TextStyle(
+              fontSize: FontSize.s11,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
+          ),
+          SizedBox(width: AppSize.s4),
+          Icon(Icons.hourglass_top, size: AppSize.s14, color: fg),
+        ],
+      ),
+    );
+  }
+}
+
 class QaBadgeEMR extends StatelessWidget {
   final NoteStatus status;
   const QaBadgeEMR({super.key, required this.status});

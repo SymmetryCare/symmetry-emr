@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/form_status.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/note_assignee_rules.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/const_form_tap.dart';
@@ -133,12 +134,12 @@ class _OasisNoteRow extends StatelessWidget {
   AssignedTo? _staffByRole(String role) =>
       note.assignedTo.where((a) => a.role == role).firstOrNull;
 
-  bool get _hasQA     => _staffByRole('QA Coordinator') != null;
+  QaState get _qaState => formQaState(note.status);
   bool get _hasCoded  => _staffByRole('Certified Coder') != null;
 
   @override
   Widget build(BuildContext context) {
-    final provider = note.assignedTo.isNotEmpty ? note.assignedTo.first : null;
+    final provider = noteProvider(note.assignedTo);
 
     return ListViewContainerConstantEMR(
       paddingLeft:   AppPadding.p60,
@@ -155,8 +156,8 @@ class _OasisNoteRow extends StatelessWidget {
                 const StatusBadgeEMR(status: NoteStatus.completed),
                 const SizedBox(width: AppSize.s6),
               ],
-              if (_isCompleted && _hasQA) ...[
-                const QaBadgeEMR(status: NoteStatus.completed),
+              if (_qaState != QaState.none) ...[
+                QaStateBadgeEMR(state: _qaState),
                 const SizedBox(width: AppSize.s6),
               ],
               StatusBadgeEMR(

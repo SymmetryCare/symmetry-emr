@@ -607,6 +607,7 @@ class FormBuilderManager {
     required int chartID,
     required int episodeID,
     required int formID,
+    int? visitId,
   }) async {
     try {
       final response = await Api(context).post(
@@ -617,6 +618,7 @@ class FormBuilderManager {
           "chart_id": chartID,
           "episode_id": episodeID,
           "newForm": true,
+          if (visitId != null && visitId > 0) "visitId": visitId,
         },
       );
       if (response.statusCode == 200 || response.statusCode == 201) {

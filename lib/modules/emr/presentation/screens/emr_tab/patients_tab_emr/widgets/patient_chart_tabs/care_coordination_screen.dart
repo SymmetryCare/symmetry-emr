@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/form_status.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/note_assignee_rules.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/ai_summary_actions.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/const_form_tap.dart';
@@ -120,11 +121,9 @@ class _CareCoordinationRow extends StatelessWidget {
 
   bool get _isPending => !isFormStatusCompleted(note.status);
 
-  bool get _hasQA =>
-      note.assignedTo.any((a) => a.role == 'QA Coordinator');
+  QaState get _qaState => formQaState(note.status);
 
-  AssignedTo? get _provider =>
-      note.assignedTo.isNotEmpty ? note.assignedTo.first : null;
+  AssignedTo? get _provider => noteProvider(note.assignedTo);
 
   @override
   Widget build(BuildContext context) {
@@ -137,8 +136,8 @@ class _CareCoordinationRow extends StatelessWidget {
           NoteRowContentEMR(
             status: _isPending ? NoteStatus.pending : NoteStatus.completed,
             leadingBadges: [
-              if (!_isPending && _hasQA) ...[
-                const QaBadgeEMR(status: NoteStatus.completed),
+              if (_qaState != QaState.none) ...[
+                QaStateBadgeEMR(state: _qaState),
                 const SizedBox(width: AppSize.s8),
               ],
             ],

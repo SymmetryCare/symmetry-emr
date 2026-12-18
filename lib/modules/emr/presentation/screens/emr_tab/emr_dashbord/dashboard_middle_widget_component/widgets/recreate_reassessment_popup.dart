@@ -17,12 +17,12 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/chart_patient_referral_data_model.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/patient_form_model.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 import 'dashboard_summary.dart';
+import 'open_visit_form.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'open_emr_patient.dart';
 import 'supervision_rules.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
@@ -295,68 +295,51 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     }
   }
 
-  /// Document icon in Upcoming Supervisory Visits: opens the Supervisory
-  /// Note (form 76) in the OASIS form screen, like every other chart form.
-  ///
-  /// TODO(backend): there is no patient form record for a freestanding
-  /// supervisory note yet, so it opens the form's built-in questions
-  /// (patientFormID -1) and the form screen does not save to the server.
+  /// Document icon in Upcoming Supervisory Visits: starts (or reopens the
+  /// clinician's draft of) a real Supervisory Note (form 76) on the patient's
+  /// current episode, linked to the supervisory visit, and opens it. Saved
+  /// and submitted like any chart form, so it shows in the patient chart.
   Future<void> _openSupervisoryNote(
     UpcomingVisitRow row,
     AssignedPatientData? patient,
   ) async {
-    String first(Iterable<String?> values, bool Function(String) ok) =>
-        values.whereType<String>().firstWhere(ok, orElse: () => '');
-    final name = first([
-      row.patientRecord.patientName,
-      row.visit?.patientName,
-      patient?.patientName,
-    ], (v) => v.isNotEmpty).trim();
-    final space = name.indexOf(' ');
-    final mrn = first([
-      row.patientRecord.mrn,
-      row.visit?.mrn,
-      patient?.mrn?.toString(),
-    ], (v) => v.isNotEmpty && v != '0');
-    final section = PatientSubForm(
-      formID: kSupervisoryNoteFormId,
-      subFormID: kSupervisoryNoteSubFormId,
-      subFormName: 'Skilled Nursing Supervisory Visit',
-      patientFormID: -1,
-      fillStatus: false,
-      commentCount: 0,
-    );
-    final role = await TokenManager.getRole();
-    if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => OasisFormMapper(
-        appBarString: 'Dashboard',
-        userRole: role,
-        form: PatientForm(
+    Future<void> fail(String message) => showDialog<void>(
+          context: context,
+          builder: (_) => EMRFailedPopup(
+            title: 'Could not open Supervisory Note',
+            message: message,
+          ),
+        );
+    final patientId = row.patientRecord.patientId;
+    final visitId = row.visit?.visitId;
+    final chartId = patient?.currentEpisode?.chartId ?? 0;
+    final episodeId = patient?.currentEpisode?.episodeId ?? 0;
+    if (chartId <= 0 || episodeId <= 0) {
+      await fail('This patient has no current episode to add the note to.');
+      return;
+    }
+    final formId = await FormBuilderManager().startNewPatientForm(
+          context,
+          patientID: patientId,
+          chartID: chartId,
+          episodeID: episodeId,
           formID: kSupervisoryNoteFormId,
-          formName: 'Skilled Nursing Supervisory Visit',
-          fillStatus: '',
-          subForms: [section],
-        ),
-        subForm: section,
-        patient: ChartPatientReferral(
-          patientId: row.patientRecord.patientId,
-          firstName: space < 0 ? name : name.substring(0, space),
-          lastName: space < 0 ? '' : name.substring(space + 1),
-          contactNumber: '',
-          address: '',
-          imageUrl: first([
-            row.patientRecord.imgUrl,
-            row.visit?.imgUrl,
-            patient?.imgUrl,
-          ], (v) => v.startsWith('http')),
-          gender: null,
-          dateOfBirth: ClinicTime.parse(patient?.dob) ?? DateTime.now(),
-          chartNo: patient?.mrn ?? int.tryParse(mrn) ?? 0,
-          episodes: [],
-        ),
-      ),
-    ));
+          visitId: visitId != null && visitId > 0 ? visitId : null,
+        ) ??
+        0;
+    if (!mounted) return;
+    if (formId <= 0) {
+      await fail('The Supervisory Note could not be started. Please try again.');
+      return;
+    }
+    await openVisitForm(
+      context,
+      patientFormId: formId,
+      patientId: patientId,
+      visitId: visitId,
+      visitType: 'Supervisory',
+    );
+    if (mounted) _loadSummary();
   }
 
   Future<void> _showRecert(SummaryVisit visit) async {
