@@ -268,6 +268,12 @@ void main() {
     expect(y('Authorization #3'), lessThan(y('Authorization #4')));
     expect(find.text('View Old Auth'), findsOneWidget);
     expect(y('View Old Auth'), greaterThan(y('Authorization #4')));
+    // Centred under the list: the button's centre lines up with the cards'.
+    final button = find.ancestor(
+        of: find.text('View Old Auth'), matching: find.byType(ElevatedButton));
+    final card = find.byType(ChartAuthorizationCard).last;
+    expect(tester.getCenter(button).dx,
+        moreOrLessEquals(tester.getCenter(card).dx, epsilon: 1));
     expect(tester.takeException(), isNull);
   });
 

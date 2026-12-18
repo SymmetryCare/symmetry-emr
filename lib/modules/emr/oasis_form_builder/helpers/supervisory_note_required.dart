@@ -1,5 +1,25 @@
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/model/question_data_model.dart';
+
+/// Form id of the Skilled Nursing Supervisory Visit note.
+const int supervisoryNoteFormId = 76;
+
+/// Its heading and side-menu name (Figma). The backend's copy of form 76
+/// still calls it "Supervisory Note" with a "Supervision" section, so a
+/// note opened from the patient chart showed those names; the form screen
+/// uses this one instead.
+const String supervisoryNoteTitle = 'Skilled Nursing Supervisory Visit';
+
+/// The backend's form 76 still starts with a "This page is not applicable"
+/// box, which the Figma does not have. Dropped when the form loads.
+/// TODO(backend): remove question 761146001 from form 76.
+bool isSupervisoryNotApplicableBox(QuestionDataModel q) =>
+    q.id == 761146001 ||
+    (q.answerType == AnswerType.checkbox &&
+        (q.options ?? const []).any(
+            (o) => o.label.toLowerCase().contains('page is not applicable')));
 
 /// Skilled Nursing Supervisory Visit (form 76): it is one question with a
 /// row per item, so "answered" must be checked row by row. Every row is

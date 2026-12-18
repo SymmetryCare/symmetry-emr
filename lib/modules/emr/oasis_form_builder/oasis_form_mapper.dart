@@ -1,5 +1,6 @@
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_leave_guard.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_top_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -431,14 +432,21 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
           commentCount: subForm.commentCount
         );
       default:
+        // The Supervisory Note opened from the patient chart comes with the
+        // backend's names ("Supervisory Note" / "Supervision"); show the
+        // Figma's one heading, as the dashboard copy does.
+        final isSupervisoryNote = form.formID == supervisoryNoteFormId;
+        final sectionName =
+            isSupervisoryNote ? supervisoryNoteTitle : subForm.subFormName;
+        final formName = isSupervisoryNote ? supervisoryNoteTitle : form.formName;
         return SideDrawerItem(
-          itemTitle: subForm.subFormName,
+          itemTitle: sectionName,
           widget: OasisFormBuilder(
             subFormId: subForm.subFormID,
             formId: form.formID,
             patientFormID: subForm.patientFormID,
-            formTitle: subForm.subFormName,
-            templateName: form.formName,
+            formTitle: sectionName,
+            templateName: formName,
             userRole: widget.userRole,
             onOrderAdded:(newFormId)=> _reloadFormMapper(newFormId),
             formStatus: widget.formStatus,

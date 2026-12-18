@@ -115,6 +115,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _doseController = TextEditingController();
   final TextEditingController _frequencyController = TextEditingController();
+  final GlobalKey _frequencyFieldKey = GlobalKey();
   final TextEditingController _indicationController = TextEditingController();
   final TextEditingController _specialInstructionsController =
   TextEditingController();
@@ -531,6 +532,68 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     );
   }
 
+  /// Frequency: pick-only dropdown (same box look as the other fields). A
+  /// Changed medication saved earlier as free text keeps showing that text
+  /// until another frequency is picked.
+  Widget _frequencyField() {
+    return KeyedSubtree(
+      key: _frequencyFieldKey,
+      child: AppTextField(
+        controller: _frequencyController,
+        hint: 'select frequency',
+        readOnly: true,
+        onTap: _openFrequencyList,
+        suffixIcon: InkWell(
+          onTap: _openFrequencyList,
+          child: Icon(
+            Icons.arrow_drop_down,
+            size: AppSize.s18,
+            color: ColorManager.darkgrey,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openFrequencyList() async {
+    final box = _frequencyFieldKey.currentContext?.findRenderObject() as RenderBox?;
+    final overlay = Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null || !box.attached) return;
+    final below = Rect.fromPoints(
+      box.localToGlobal(Offset(0, box.size.height), ancestor: overlay),
+      box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
+    );
+    final current = _frequencyController.text.trim();
+    final itemStyle = TextStyle(fontSize: FontSize.s11, color: ColorManager.darkgrey);
+    final picked = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(below, Offset.zero & overlay.size),
+      constraints: BoxConstraints(
+          minWidth: box.size.width, maxWidth: box.size.width, maxHeight: 340),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSize.s4)),
+      color: ColorManager.white,
+      elevation: 4,
+      menuPadding: EdgeInsets.zero,
+      initialValue: kMedicationFrequencies.contains(current) ? current : null,
+      items: [
+        for (final f in kMedicationFrequencies)
+          PopupMenuItem<String>(
+            value: f,
+            height: 32,
+            child: Text(
+              f,
+              style: f == current
+                  ? itemStyle.copyWith(
+                      fontWeight: FontWeight.w600, color: ColorManager.blueprime)
+                  : itemStyle,
+            ),
+          ),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _frequencyController.text = picked);
+  }
+
   static const double _kDesignWidth = 855;
   @override
   Widget build(BuildContext context) {
@@ -763,12 +826,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                                       style: MedicationTextConst.customTextStyle()),
                                                 ),
                                                 const SizedBox(width: AppSize.s6),
-                                                Expanded(
-                                                  child: AppTextField(
-                                                    controller: _frequencyController,
-                                                    hint: 'enter text',
-                                                  ),
-                                                ),
+                                                Expanded(child: _frequencyField()),
                                               ],
                                             ),
                                             const SizedBox(height: AppSize.s35 + AppSize.s8),

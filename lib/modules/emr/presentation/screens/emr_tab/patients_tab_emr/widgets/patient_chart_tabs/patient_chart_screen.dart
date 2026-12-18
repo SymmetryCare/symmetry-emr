@@ -423,18 +423,17 @@ class _ActiveAuthorization extends StatelessWidget {
             const SizedBox(height: AppSize.s16),
             _ViewOldAuthButton(onTap: () => _showOld(context)),
           ],
-        ] else
+        ] else ...[
           for (final (i, a) in active.indexed) ...[
             if (i > 0) const SizedBox(height: AppSize.s20),
-            ChartAuthorizationCard(
-              auth: a,
-              // One View Old Auth button, at the bottom of the whole list
-              // (under the last card).
-              trailing: i == active.length - 1
-                  ? _ViewOldAuthButton(onTap: () => _showOld(context))
-                  : null,
-            ),
+            ChartAuthorizationCard(auth: a),
           ],
+          // One View Old Auth button, centred under the whole list.
+          const SizedBox(height: AppSize.s20),
+          Center(
+            child: _ViewOldAuthButton(onTap: () => _showOld(context)),
+          ),
+        ],
       ],
     );
   }

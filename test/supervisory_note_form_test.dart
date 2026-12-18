@@ -6,13 +6,20 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/model/patient_form_m
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/oasis_form_mapper.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/form_builder_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/side_drawer/side_drawer_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/model/question_data_model.dart';
 
-/// Same form the dashboard's Upcoming Supervisory Visits icon opens.
-Widget _supervisoryNote() {
+/// Same form the dashboard's Upcoming Supervisory Visits icon opens. The
+/// patient chart opens form 76 with the backend's names, "Supervisory Note"
+/// and section "Supervision".
+Widget _supervisoryNote({
+  String formName = 'Skilled Nursing Supervisory Visit',
+  String sectionName = 'Skilled Nursing Supervisory Visit',
+}) {
   final section = PatientSubForm(
     formID: 76,
     subFormID: 38,
-    subFormName: 'Skilled Nursing Supervisory Visit',
+    subFormName: sectionName,
     patientFormID: -1,
     fillStatus: false,
     commentCount: 0,
@@ -21,7 +28,7 @@ Widget _supervisoryNote() {
     appBarString: 'Dashboard',
     form: PatientForm(
       formID: 76,
-      formName: 'Skilled Nursing Supervisory Visit',
+      formName: formName,
       fillStatus: '',
       subForms: [section],
     ),
@@ -56,6 +63,10 @@ Finder _formList() => find
       matching: find.byType(Scrollable),
     )
     .last;
+
+/// A button under the form (the top bar has the same labels).
+Finder _inFormList(String text) =>
+    find.descendant(of: _formList(), matching: find.text(text));
 
 void main() {
   testWidgets('Supervisory Note opens in the OASIS form screen, local only',
@@ -124,30 +135,39 @@ void main() {
       find.textContaining('Indicate details of any follow up actions'),
       findsOneWidget,
     );
-    // One heading, and the Figma's buttons under the form: Save and Close +
-    // Submit (no Submit at the top, no Cancel / Save).
+    // One heading, and the Figma's buttons: Save and Close + Submit, at the
+    // top and again under the form (no Cancel / Save).
     expect(find.text('Skilled Nursing Supervisory Visit'), findsWidgets);
     expect(find.text('Supervisory Note'), findsNothing);
+    // Top bar, above the heading (the bottom pair is built once scrolled to).
+    expect(find.text('Submit'), findsOneWidget);
+    expect(find.text('Save and Close'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Submit').first).dy,
+      lessThan(tester
+          .getTopLeft(find.text('Skilled Nursing Supervisory Visit').first)
+          .dy),
+    );
     await tester.scrollUntilVisible(
-      find.text('Save and Close'),
+      _inFormList('Save and Close'),
       200,
       scrollable: _formList(),
     );
-    // One Submit only, under the form (none at the top any more).
-    expect(find.text('Submit'), findsOneWidget);
+    // Under the form.
+    expect(find.text('Submit'), findsNWidgets(2));
+    expect(find.text('Save and Close'), findsNWidgets(2));
     expect(
-      tester.getTopLeft(find.text('Submit')).dy,
+      tester.getTopLeft(find.text('Submit').last).dy,
       greaterThan(tester
           .getTopLeft(
               find.textContaining('Indicate details of any follow up actions'))
           .dy),
     );
-    expect(find.text('Save and Close'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
     expect(find.text('Save'), findsNothing);
     expect(
-      tester.getTopLeft(find.text('Submit')).dx,
-      greaterThan(tester.getTopLeft(find.text('Save and Close')).dx),
+      tester.getTopLeft(find.text('Submit').last).dx,
+      greaterThan(tester.getTopLeft(find.text('Save and Close').last).dx),
     );
     // No saved record to restart.
     expect(find.text('Restart Visit'), findsNothing);
@@ -161,9 +181,9 @@ void main() {
     rows.subQuestionWrappers.first.toggleOption(0);
     await tester.pump();
     expect(_redRows(tester), 0);
-    await tester.ensureVisible(find.text('Submit'));
+    await tester.ensureVisible(find.text('Submit').last);
     await tester.pump();
-    await tester.tap(find.text('Submit'));
+    await tester.tap(find.text('Submit').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Answer all questions'), findsOneWidget);
@@ -187,7 +207,7 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 300));
     expect(_redRows(tester), 0);
-    await tester.tap(find.text('Submit'));
+    await tester.tap(find.text('Submit').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Submit Form'), findsOneWidget);
@@ -207,16 +227,87 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.scrollUntilVisible(
-      find.text('Save and Close'),
+      _inFormList('Save and Close'),
       200,
       scrollable: _formList(),
     );
     await tester.drag(_formList(), const Offset(0, -400));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Save and Close'));
+    await tester.tap(find.text('Save and Close').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Supervisory visit for:'), findsNothing);
     expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('From the patient chart (backend names) it shows the Figma heading',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final onError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      final text = details.toString();
+      if (text.contains('overflowed') || text.contains('google_fonts') ||
+          text.contains('GoogleFonts') || text.contains('FiraSans')) {
+        return;
+      }
+      onError?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = onError);
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => FormBuilderProvider()),
+        ChangeNotifierProvider(create: (_) => SideDrawerProvider()),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(fontFamily: 'Roboto'),
+        home: _supervisoryNote(
+          formName: 'Supervisory Note',
+          sectionName: 'Supervision',
+        ),
+      ),
+    ));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    expect(find.text('Supervisory visit for:'), findsOneWidget);
+    // Heading + side menu item, no "Supervisory Note" / "Supervision".
+    expect(find.text('Skilled Nursing Supervisory Visit'), findsNWidgets(2));
+    expect(find.text('Supervisory Note'), findsNothing);
+    expect(find.text('Supervision'), findsNothing);
+  });
+
+  test("The backend's \"This page is not applicable\" box is recognised", () {
+    final box = QuestionDataModel.fromJson({
+      'question_type_id': 761146001,
+      'type': 'CHECKBOX',
+      'question_type': 'COMPREHENSIVE',
+      'dynamic_type': true,
+      'options': [
+        {'label': 'This page is not applicable', 'value': ''}
+      ],
+    });
+    final otherId = QuestionDataModel.fromJson({
+      'question_type_id': 123,
+      'type': 'CHECKBOX',
+      'question_type': 'COMPREHENSIVE',
+      'dynamic_type': true,
+      'options': [
+        {'label': 'This page is not applicable', 'value': ''}
+      ],
+    });
+    final rows = QuestionDataModel.fromJson({
+      'question_type_id': 761146002,
+      'type': 'STATIC',
+      'question_type': 'COMPREHENSIVE',
+      'dynamic_type': false,
+    });
+    expect(isSupervisoryNotApplicableBox(box), isTrue);
+    expect(isSupervisoryNotApplicableBox(otherId), isTrue);
+    expect(isSupervisoryNotApplicableBox(rows), isFalse);
   });
 }

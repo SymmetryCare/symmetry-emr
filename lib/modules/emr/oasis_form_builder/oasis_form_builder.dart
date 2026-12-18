@@ -185,10 +185,11 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   bool get _isLocalForm => widget.patientFormID == -1;
 
   /// The Skilled Nursing Supervisory Visit note (form 76). Its Figma has
-  /// "Save and Close" and "Submit" under the form and no Submit at the top.
-  bool get _isSupervisoryNote => widget.formId == 76;
+  /// "Save and Close" and "Submit"; like every form, both show at the top and
+  /// under the form.
+  bool get _isSupervisoryNote => widget.formId == supervisoryNoteFormId;
 
-  /// Submit (top button, or the bottom one on the Supervisory Note).
+  /// Submit (top button and the one under the form).
   Future<void> _onSubmitTap() async {
                             final outerContext = context;
                             final formProvider = Provider.of<FormBuilderProvider>(
@@ -246,13 +247,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                             onDelete: () async {
                                               if (_isLocalForm) {
                                                 Navigator.pop(context); // confirm dialog
-                                                Navigator.pop(outerContext, true); // form screen
-                                                showDialog(
-                                                  context: outerContext,
-                                                  builder: (ctx) => const AddSuccessPopup(
-                                                    message: 'Form Submitted Successfully.',
-                                                  ),
-                                                );
+                                                _closeAfterSubmit();
                                                 return;
                                               }
                                               // Save form data before submitting
@@ -298,131 +293,57 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                               if (!context.mounted) return;
 
                                               if (response.statusCode == 200 || response.statusCode == 201) {
-                                                // Close the current form screen
-                                                Navigator.pop(context, true);
-
-                                                if (!context.mounted) return;
-
+                                                Navigator.pop(context); // the Submit confirm dialog
+                                                if (!outerContext.mounted) return;
+                                                // A note may lead to another one for this
+                                                // visit: after an assistant review the
+                                                // Supervisory Note, after a clinician's note
+                                                // the Reassessment / Follow-Up note the server
+                                                // names. Yes fills it here; anything else
+                                                // closes the form.
+                                                int nextFormId = 0;
+                                                String nextTitle = '';
+                                                String nextText = '';
                                                 if (isAssistantReview) {
-                                                  // ── Assistant review: just show success ──
+                                                  nextFormId = response.supervisoryNoteFormID ?? 0;
+                                                  nextTitle = 'Supervisory Note';
+                                                  nextText = 'Do you want to fill out the Supervisory Note for this visit?';
+                                                } else if (response.nextFormName == "Reassessment") {
+                                                  nextFormId = response.nextPatientFormId ?? 0;
+                                                  nextTitle = 'Reassessment';
+                                                  nextText = 'Would you like to complete the Reassessment Form?';
+                                                } else if (response.nextFormName == "Follow Up") {
+                                                  nextFormId = response.nextPatientFormId ?? 0;
+                                                  nextTitle = 'Discipline Follow-Up Visit Note';
+                                                  nextText = 'Do you want to fill out the Discipline Follow-Up Visit Note (PT/OT/ST) for this visit?';
+                                                }
+                                                bool fillNext = false;
+                                                if (nextFormId != 0) {
+                                                  fillNext = await showDialog<bool>(
+                                                        context: outerContext,
+                                                        builder: (dialogContext) => FormChangePopup(
+                                                          title: nextTitle,
+                                                          text: nextText,
+                                                          btnText: "Yes",
+                                                          onCancel: () => Navigator.pop(dialogContext, false),
+                                                          onDelete: () => Navigator.pop(dialogContext, true),
+                                                        ),
+                                                      ) ??
+                                                      false;
+                                                }
+                                                if (!outerContext.mounted) return;
+                                                if (fillNext) {
+                                                  // Open the next note in this screen.
+                                                  _reloadForm();
+                                                  widget.onFormChange?.call(nextFormId);
                                                   showDialog(
-                                                    context: context,
-                                                    builder: (dialogContext) => FormChangePopup(
-                                                      title: 'Supervisory Note',
-                                                      text: 'Do you want to fill out the Supervisory Note for this visit?',
-                                                      btnText: "Yes",
-                                                      onCancel: () {
-                                                        // User dismissed — dialog closes on its own
-                                                      },
-                                                      onDelete: () {
-                                                        // Close the follow-up dialog
-
-                                                        Navigator.pop(dialogContext); // ← close only the dialog, NOT the form screen
-
-                                                        // Trigger reload and navigate to next form
-                                                        _reloadForm();
-                                                        widget.onFormChange?.call(response.supervisoryNoteFormID!);
-
-                                                        if (!context.mounted) return;
-
-                                                        // Show success after navigation
-                                                        showDialog(
-                                                          context: context,
-                                                          builder: (ctx) => const AddSuccessPopup(
-                                                            message: 'Form Submitted Successfully.',
-                                                          ),
-                                                        );
-                                                      },
+                                                    context: outerContext,
+                                                    builder: (ctx) => const AddSuccessPopup(
+                                                      message: 'Form Submitted Successfully.',
                                                     ),
                                                   );
-                                                  // showDialog(
-                                                  //   context: context,
-                                                  //   builder: (ctx) => AddSuccessPopup(
-                                                  //     message: 'Form Approved Successfully',
-                                                  //   ),
-                                                  // );
                                                 } else {
-                                                  // ── Clinician submission ──
-                                                  final bool hasNextForm =
-                                                      response.nextPatientFormId != null && response.nextPatientFormId != 0;
-                                                  if (!hasNextForm) {
-                                                    // No follow-up form — just show success
-                                                    showDialog(
-                                                      context: context,
-                                                      builder: (ctx) => const AddSuccessPopup(
-                                                        message: 'Form Submitted Successfully.',
-                                                      ),
-                                                    );
-                                                  } else {
-                                                    // Determine follow-up dialog content based on form ID
-                                                    final bool isReassessmentForm =
-                                                        response.nextFormName == "Reassessment" ||
-                                                        response.nextFormName == "Follow Up";
-                                                    if(isReassessmentForm){
-                                                      showDialog(
-                                                        context: context,
-                                                        builder: (dialogContext) => FormChangePopup(
-                                                          title: response.nextFormName == "Reassessment"
-                                                              ? 'Reassessment'
-                                                              : 'Discipline Follow-Up Visit Note',
-                                                          text: response.nextFormName == "Reassessment"
-                                                              ? 'Would you like to complete the Reassessment Form?'
-                                                              : 'Do you want to fill out the Discipline Follow-Up Visit Note (PT/OT/ST) for this visit?',
-                                                          btnText: "Yes",
-                                                          onCancel: () {
-                                                            // User dismissed — dialog closes on its own
-                                                          },
-                                                          onDelete: () {
-                                                            // Close the follow-up dialog
-                                                            Navigator.pop(dialogContext); // ← close only the dialog, NOT the form screen
-
-                                                            // Trigger reload and navigate to next form
-                                                            _reloadForm();
-                                                            widget.onFormChange?.call(response.nextPatientFormId!);
-
-                                                            if (!context.mounted) return;
-
-                                                            // Show success after navigation
-                                                            showDialog(
-                                                              context: context,
-                                                              builder: (ctx) => const AddSuccessPopup(
-                                                                message: 'Form Submitted Successfully.',
-                                                              ),
-                                                            );
-                                                          },
-                                                        ),
-                                                      );
-                                                    }
-                                                    // else {
-                                                    //   final visitData = await getVisitDataUsingVisitId(
-                                                    //     context: context,
-                                                    //     visitId: visit.visitId,
-                                                    //   );
-                                                    //
-                                                    //   if (visitData.isLastEpisode == true) {
-                                                    //     if (!mounted) return;
-                                                    //     showDialog(
-                                                    //       context: context,
-                                                    //       builder: (_) => DischargeVisitTypePopup(
-                                                    //         visitData: visitData,
-                                                    //         onNevigate: () {
-                                                    //           showDialog(
-                                                    //             context: context,
-                                                    //             builder: (_) => ViewStartVisit(
-                                                    //               visitData: visitData,
-                                                    //               onRefresh: () {},
-                                                    //             ),
-                                                    //           );
-                                                    //         },
-                                                    //       ),
-                                                    //     );
-                                                    //   } else {
-                                                    //     // Trigger reload and navigate to next form
-                                                    //     _reloadForm();
-                                                    //     widget.onFormChange?.call(response.nextPatientFormId!);
-                                                    //   }
-                                                    // }
-                                                  }
+                                                  _closeAfterSubmit();
                                                 }
                                               } else {
                                                 // ── Error response ──
@@ -443,7 +364,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             );
   }
 
-  /// Save (bottom button on every form but the Supervisory Note). After a
+  /// Save (top button and the one under the form). After a
   /// successful save the form moves on to its next section, unless
   /// [goToNext] is false (Save and Close).
   Future<void> _onSaveTap({bool goToNext = true}) async {
@@ -549,6 +470,84 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   Future<void> _onSaveAndCloseTap() async {
     if (!_isLocalForm) await _onSaveTap(goToNext: false);
     if (mounted) Navigator.pop(context);
+  }
+
+  /// After a successful Submit: close the form, back to the screen it was
+  /// opened from, and say it was submitted there.
+  void _closeAfterSubmit() {
+    final navigator = Navigator.of(context);
+    navigator.pop(true);
+    showDialog(
+      context: navigator.context,
+      builder: (ctx) => const AddSuccessPopup(
+        message: 'Form Submitted Successfully.',
+      ),
+    );
+  }
+
+  /// Save button text and action, the same at the top and under the form.
+  /// The Supervisory Note's save is "Save and Close" (its Figma).
+  String get _saveLabel => _isSupervisoryNote ? "Save and Close" : "Save";
+  VoidCallback get _saveAction =>
+      _isSupervisoryNote ? _onSaveAndCloseTap : () => _onSaveTap();
+
+  /// Submit button text, the same at the top and under the form. A form the
+  /// assistant filled is reviewed instead.
+  String get _submitLabel =>
+      !_isSupervisoryNote && widget.lastFormFillByAssist == "assistant"
+          ? "Review"
+          : "Submit";
+
+  /// Submit under the form too, for the roles that get Submit at the top
+  /// (QA and Coder have their own top buttons; DME and Clinical Manager none).
+  bool get _showBottomSubmit =>
+      widget.userRole != "QA" && widget.userRole != "Coder";
+
+  /// A filled blue pill like the other buttons in the form's top bar.
+  Widget _topActionButton(String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+            color: ColorManager.blueprime,
+            borderRadius: const BorderRadius.all(Radius.circular(20))),
+        padding: EdgeInsets.symmetric(
+            horizontal: Responsive.isMobile(context) ? 40 : 30,
+            vertical: Responsive.isMobile(context) ? 15 : 10),
+        child: Text(
+          label,
+          style: Theme.of(context)
+              .textTheme
+              .bodyMedium!
+              .copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+
+  /// A pill under the form: filled blue, or white with a blue border.
+  Widget _bottomActionButton(String label, VoidCallback onTap,
+      {bool outlined = false}) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+            color: outlined ? ColorManager.white : ColorManager.blueprime,
+            border: outlined
+                ? Border.all(color: ColorManager.blueprime, width: 1)
+                : null,
+            borderRadius: const BorderRadius.all(Radius.circular(20))),
+        padding: EdgeInsets.symmetric(
+            horizontal: Responsive.isMobile(context) ? 40 : 70,
+            vertical: Responsive.isMobile(context) ? 15 : 10),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+              color: outlined ? ColorManager.blueprime : Colors.white,
+              fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
   }
 
   Color? _unresolvedColor(QuestionDataModel question) {
@@ -1098,34 +1097,10 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                         //     ),
                         //   ),
                         // ),
-                        if (!_isSupervisoryNote)
-                        InkWell(
-                          onTap: _onSubmitTap,
-                          child: Container(
-                            decoration: BoxDecoration(
-                                color: ColorManager.blueprime,
-                                borderRadius: const BorderRadius.all(
-                                    Radius.circular(20))),
-                            padding: EdgeInsets.symmetric(
-                                horizontal: Responsive.isMobile(context)
-                                    ? 40
-                                    : 30,
-                                vertical: Responsive.isMobile(context)
-                                    ? 15
-                                    : 10),
-                            child: Text(
-                              widget.lastFormFillByAssist == "assistant" ?
-                              "Review":
-                              "Submit",
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium!
-                                  .copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
+                        // Every form has Save and Submit at the top and
+                        // under the form.
+                        _topActionButton(_saveLabel, _saveAction),
+                        _topActionButton(_submitLabel, _onSubmitTap),
                         // const SizedBox(
                         //   width: 20,
                         // ),
@@ -1276,71 +1251,28 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                               Container(
                           height: 200,
                           width: double.maxFinite,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            runAlignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 50,
+                            runSpacing: 16,
                             children: [
-                              InkWell(
-                                // Supervisory Note (Figma): Save and Close.
-                                onTap: _isSupervisoryNote
-                                    ? _onSaveAndCloseTap
-                                    : () async {
-                                        Navigator.pop(context);
-                                      },
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                      color: ColorManager.white,
-                                      border: Border.all(
-                                          color: ColorManager.blueprime,
-                                          width: 1),
-                                      borderRadius: const BorderRadius.all(
-                                          Radius.circular(20))),
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal: Responsive.isMobile(context)
-                                          ? 40
-                                          : 70,
-                                      vertical: Responsive.isMobile(context)
-                                          ? 15
-                                          : 10),
-                                  child: Text(
-                                    _isSupervisoryNote ? "Save and Close" : "Cancel",
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium!
-                                        .copyWith(
-                                            color: ColorManager.blueprime,
-                                            fontWeight: FontWeight.bold),
-                                  ),
+                              // Supervisory Note (Figma): Save and Close +
+                              // Submit. Other forms: Cancel, Save, Submit.
+                              if (!_isSupervisoryNote)
+                                _bottomActionButton(
+                                  "Cancel",
+                                  () => Navigator.pop(context),
+                                  outlined: true,
                                 ),
+                              _bottomActionButton(
+                                _saveLabel,
+                                _saveAction,
+                                outlined: _isSupervisoryNote,
                               ),
-                              const SizedBox(
-                                width: 50,
-                              ),
-                              InkWell(
-                                // Supervisory Note (Figma): this is Submit.
-                                onTap: _isSupervisoryNote ? _onSubmitTap : _onSaveTap,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                      color: ColorManager.blueprime,
-                                      borderRadius: const BorderRadius.all(
-                                          Radius.circular(20))),
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal: Responsive.isMobile(context)
-                                          ? 40
-                                          : 70,
-                                      vertical: Responsive.isMobile(context)
-                                          ? 15
-                                          : 10),
-                                  child: Text(
-                                    _isSupervisoryNote ? "Submit" : "Save",
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium!
-                                        .copyWith(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ),
+                              if (_isSupervisoryNote || _showBottomSubmit)
+                                _bottomActionButton(_submitLabel, _onSubmitTap),
                             ],
                           ),
                         )
@@ -1507,7 +1439,10 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   {
     final result = await FormBuilderManager()
         .getPatientFormByPatientFormID(context, patientFormId: patientFormID, subFormId: subFormId);
-    final List<QuestionDataModel> response = (result['questions'] as List).cast<QuestionDataModel>();
+    final List<QuestionDataModel> response = (result['questions'] as List)
+        .cast<QuestionDataModel>()
+        .where((q) => !(_isSupervisoryNote && isSupervisoryNotApplicableBox(q)))
+        .toList();
     _commentUsers = (result['commentUsers'] as Map<String, dynamic>?) ?? {};
     final formProvider =
         Provider.of<FormBuilderProvider>(context, listen: false);

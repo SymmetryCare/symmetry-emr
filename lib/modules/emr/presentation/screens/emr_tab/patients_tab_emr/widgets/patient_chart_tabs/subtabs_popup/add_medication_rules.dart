@@ -5,6 +5,21 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 
 enum MedicationStatusType { existing, new_, changed }
 
+/// Choices of the Frequency dropdown. The backend stores frequency as plain
+/// text, so the picked label is sent as it is (no backend list or change).
+const List<String> kMedicationFrequencies = [
+  'Daily',
+  'Twice per day',
+  'Three times per day',
+  'Four times per day',
+  'Every morning',
+  'Every afternoon',
+  'Every night at bedtime',
+  'Every other day',
+  'Weekly',
+  'PRN/As Needed',
+];
+
 /// What the clinician typed in the popup.
 class MedicationForm {
   final String name;
