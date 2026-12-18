@@ -103,7 +103,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   MedicationStatusType _selectedStatus = MedicationStatusType.existing;
 
   List<PocMedicationData> _current = const [];
-  Set<int> _ordered = const {};
+  Map<int, MedicationOrderInfo> _orders = const {};
+  Set<int> get _ordered => _orders.keys.toSet();
   final Set<int> _checked = {};
   bool _loadingCurrent = true;
   String? _loadError;
@@ -175,14 +176,14 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     try {
       final results = await Future.wait([
         getPocMedications(context, widget.ptId),
-        getPocOrderedMedicationIds(context, widget.ptId),
+        getPocOrders(context, widget.ptId),
       ]);
       if (!mounted) return;
       final meds = currentMedications((results[0] as PocMedicationList).data,
           keep: _discontinuedNow);
       setState(() {
         _current = meds;
-        _ordered = results[1] as Set<int>;
+        _orders = medicationOrdersFrom(results[1] as List<dynamic>);
         _checked.removeWhere((id) => !meds.any((m) => m.id == id));
         // What was just added, changed or discontinued is ticked for its order.
         _checked.addAll(unorderedChanges(meds, _touched, _ordered));
@@ -253,6 +254,37 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         directions: _directionsChecked,
         sideEffects: _sideEffectsChecked,
       );
+
+  /// Under a medication that has an order: "Order created 12/18/2026" and,
+  /// when its order form is known, "View Order" to open it.
+  Widget _orderedTag(MedicationOrderInfo order) {
+    final open = widget.openOrderForm;
+    final formId = order.patientFormId;
+    return Padding(
+      padding: const EdgeInsets.only(left: AppSize.s20, top: AppSize.s2),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSize.s6,
+        children: [
+          Icon(Icons.check_circle, size: AppSize.s10, color: ColorManager.greenDark),
+          Text(order.label,
+              style: TextStyle(
+                  fontSize: FontSize.s9,
+                  color: ColorManager.greenDark,
+                  fontStyle: FontStyle.italic)),
+          if (open != null && formId != null)
+            InkWell(
+              onTap: () => open(context, formId),
+              child: Text('View Order',
+                  style: TextStyle(
+                      fontSize: FontSize.s9,
+                      color: ColorManager.blueprime,
+                      decoration: TextDecoration.underline)),
+            ),
+        ],
+      ),
+    );
+  }
 
   void _say(String text, {bool error = false}) => setState(() {
         _message = text;
@@ -338,8 +370,9 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       return;
     }
     final toOrder = [for (final m in picked) if (!_ordered.contains(m.id)) m];
+    final had = [for (final m in picked) if (_ordered.contains(m.id)) m];
     if (toOrder.isEmpty) {
-      _say('The ticked medications already have an order.', error: true);
+      _say(alreadyOrderedMessage(had, _orders), error: true);
       return;
     }
     setState(() {
@@ -354,7 +387,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         _saving = false;
         _checked.clear();
       });
-      _say('Physician Order created in the chart (Physician Orders).');
+      _say('Physician Order created. It is in the chart under Physician Orders'
+          '${had.isEmpty ? '' : '; ${alreadyOrderedMessage(had, _orders)}'}');
       await _loadCurrent();
       final open = widget.openOrderForm;
       if (open != null && formId > 0 && mounted) await open(context, formId);
@@ -450,7 +484,9 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                     ),
                   ],
                 ),
-                if (medicationNeedsOrder(m, _ordered))
+                if (_orders[m.id] != null)
+                  _orderedTag(_orders[m.id]!)
+                else if (medicationNeedsOrder(m, _ordered))
                   Padding(
                     padding: const EdgeInsets.only(left: AppSize.s20, top: AppSize.s2),
                     child: Text(

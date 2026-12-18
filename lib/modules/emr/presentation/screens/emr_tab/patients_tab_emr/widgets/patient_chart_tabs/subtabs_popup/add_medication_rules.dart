@@ -120,6 +120,52 @@ Map<String, dynamic> medicationBody(MedicationForm f, MedicationStatusType statu
   };
 }
 
+/// A medication's physician order: when it was made and the Physician Order
+/// form (patientFormId) it is in, when known.
+class MedicationOrderInfo {
+  const MedicationOrderInfo({this.patientFormId, this.createdAt});
+
+  final int? patientFormId;
+  final DateTime? createdAt;
+
+  /// "Order created 12/18/2026".
+  String get label {
+    final d = createdAt;
+    if (d == null) return 'Order created';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return 'Order created ${two(d.month)}/${two(d.day)}/${d.year}';
+  }
+}
+
+/// Each medication's latest order, from the physician order rows (newest
+/// first, as GET /physician-orders returns them).
+Map<int, MedicationOrderInfo> medicationOrdersFrom(List<dynamic> rows) {
+  final out = <int, MedicationOrderInfo>{};
+  for (final e in rows) {
+    if (e is! Map || !'${e['type']}'.startsWith('medication_')) continue;
+    final id = e['relatedId'];
+    if (id is! num || out.containsKey(id.toInt())) continue;
+    final form = e['patientFormId'];
+    out[id.toInt()] = MedicationOrderInfo(
+      patientFormId: form is num && form > 0 ? form.toInt() : null,
+      createdAt: DateTime.tryParse('${e['createdAt']}')?.toLocal(),
+    );
+  }
+  return out;
+}
+
+/// Create Order with ticked medications that already have an order: which
+/// ones, so the user knows ("Vitamin D3 already has an order (12/18/2026).").
+String alreadyOrderedMessage(
+    List<PocMedicationData> meds, Map<int, MedicationOrderInfo> orders) {
+  final names = [
+    for (final m in meds)
+      '${m.name}${orders[m.id]?.createdAt == null ? '' : ' (${orders[m.id]!.label.replaceFirst('Order created ', '')})'}'
+  ];
+  return '${names.join(', ')} already ${names.length == 1 ? 'has' : 'have'} an order. '
+      'See it in the chart under Physician Orders.';
+}
+
 /// A new, changed or discontinued medication with no physician order yet.
 bool medicationNeedsOrder(PocMedicationData m, Set<int> orderedIds) =>
     (m.pocStatus == 'new' || m.pocStatus == 'changed' || m.status == 'discontinued') &&

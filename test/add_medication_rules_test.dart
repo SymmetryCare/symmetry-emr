@@ -117,4 +117,25 @@ void main() {
       expect(medicationFormError(dated, MedicationStatusType.discontinued, changingId: 1), isNull);
     });
   });
+
+  test('each medication keeps its latest order and the form it is in', () {
+    final orders = medicationOrdersFrom([
+      {'type': 'medication_change', 'relatedId': 5, 'patientFormId': 900, 'createdAt': '2026-12-18T15:00:00.000Z'},
+      {'type': 'medication_add', 'relatedId': 5, 'patientFormId': 800, 'createdAt': '2026-12-01T15:00:00.000Z'},
+      {'type': 'medication_add', 'relatedId': 6, 'patientFormId': null, 'createdAt': 'x'},
+      {'type': 'poc_change', 'relatedId': 7},
+    ]);
+    expect(orders.keys, [5, 6]);
+    expect(orders[5]!.patientFormId, 900);
+    expect(orders[5]!.label, startsWith('Order created 12/1'));
+    expect(orders[6]!.patientFormId, isNull);
+    expect(orders[6]!.label, 'Order created');
+  });
+
+  test('Create Order names the ticked medications that already have one', () {
+    final orders = {5: MedicationOrderInfo(createdAt: DateTime(2026, 12, 18))};
+    expect(alreadyOrderedMessage([med(5)], orders),
+        'Lasix (12/18/2026) already has an order. See it in the chart under Physician Orders.');
+    expect(alreadyOrderedMessage([med(5), med(6)], orders), startsWith('Lasix (12/18/2026), Lasix already have an order.'));
+  });
 }

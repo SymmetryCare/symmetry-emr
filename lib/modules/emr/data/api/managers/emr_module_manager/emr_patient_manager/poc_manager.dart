@@ -202,18 +202,12 @@ Future<List<String>> searchPocDrugs(BuildContext context, String q) => _guard(()
       ];
     });
 
-/// Ids of the medications that already have a physician order.
-Future<Set<int>> getPocOrderedMedicationIds(BuildContext context, int ptId) =>
+/// The patient's Plan of Care physician order rows (GET /physician-orders),
+/// newest first; see medicationOrdersFrom.
+Future<List<dynamic>> getPocOrders(BuildContext context, int ptId) =>
     _guard(() async {
       final r = await Api(context).get(path: PocRepository.orders(ptId: ptId));
-      final list = r.data is List ? r.data as List : const [];
-      return {
-        for (final e in list)
-          if (e is Map &&
-              '${e['type']}'.startsWith('medication_') &&
-              e['relatedId'] is num)
-            (e['relatedId'] as num).toInt(),
-      };
+      return r.data is List ? r.data as List : const [];
     });
 
 /// POST /physician-orders for one medication.
