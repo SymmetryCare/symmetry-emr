@@ -79,6 +79,14 @@ class ProfileSectonRepo {
     return "$patientVisits/clinician/calendar/$dateFrom/$dateTo";
   }
 
+  /// PT / OT / ST reassessments of the signed-in nurse's patients.
+  static String getTeamReassessments({
+    required String dateFrom,
+    required String dateTo,
+  }) {
+    return "$patientVisits/clinician/team-reassessments/$dateFrom/$dateTo";
+  }
+
   /// Every visit of one patient (all clinicians and disciplines).
   static String getPatientCalendar({
     required int patientId,

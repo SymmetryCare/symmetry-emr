@@ -23,6 +23,11 @@ class ClinicianCalendarVisitData {
   final bool? canMove;
   /// Whether the signed-in supervising clinician may take it ("Assign to me").
   final bool? canAssignToMe;
+  /// Another clinician's visit of the signed-in clinician's patient (a PT /
+  /// OT / ST reassessment shown to the nurse), read-only.
+  final bool teamVisit;
+  /// Who does a [teamVisit] ("Jane Doe"), else null.
+  final String? clinicianName;
 
   ClinicianCalendarVisitData({
     this.visitId,
@@ -46,6 +51,8 @@ class ClinicianCalendarVisitData {
     this.disciplineColor,
     this.canMove,
     this.canAssignToMe,
+    this.teamVisit = false,
+    this.clinicianName,
   });
 }
 

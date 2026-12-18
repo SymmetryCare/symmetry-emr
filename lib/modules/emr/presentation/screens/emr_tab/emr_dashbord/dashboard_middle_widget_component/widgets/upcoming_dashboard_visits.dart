@@ -44,6 +44,20 @@ bool isRecertDecision(SummaryVisit visit) =>
           calendar.patientRows(UpcomingVisitKind.supervisory, summary).length,
     );
 
+/// The clinician's own calendar plus the team reassessments (PT / OT / ST
+/// visits of a nurse's patients) not already on it.
+List<ClinicianCalendarVisitData> withTeamVisits(
+  List<ClinicianCalendarVisitData> own,
+  List<ClinicianCalendarVisitData>? team,
+) {
+  final ids = {for (final v in own) v.visitId};
+  return [
+    ...own,
+    for (final v in team ?? const <ClinicianCalendarVisitData>[])
+      if (ids.add(v.visitId)) v,
+  ];
+}
+
 class UpcomingVisitRow {
   const UpcomingVisitRow({required this.patientRecord, this.visit});
 
@@ -101,6 +115,10 @@ class UpcomingDashboardVisits {
   }
 
   final DateTime today;
+
+  /// The calendar visit with this id (null when it is not on the calendar).
+  ClinicianCalendarVisitData? visit(int visitId) => _byId[visitId];
+
   DateTime get _windowEnd => DateTime(today.year, today.month, today.day + kUpcomingWindowDays);
   final _byId = <int, ClinicianCalendarVisitData>{};
   final _lastCompleted = <(UpcomingVisitKind, int), DateTime>{};

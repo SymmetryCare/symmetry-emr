@@ -138,4 +138,31 @@ void main() {
     expect(data.closestScheduled(reassessment, summary(6, patientId: 200)),
         DateTime(2026, 12, 20, 9));
   });
+
+  test("a nurse's card counts the team reassessments of their patients", () {
+    final own = [calendar(3, '2026-12-05', type: 'Supervisory Visit', patientId: 300)];
+    final team = [
+      ClinicianCalendarVisitData(
+        visitId: 40,
+        patientId: 300,
+        visitTypeName: 'Physical Therapy Reassessment',
+        visiteDateTimeFrom: '2026-12-06T10:00:00Z',
+        isVisitCompleted: false,
+        isVisitMissed: false,
+        teamVisit: true,
+        clinicianName: 'Pat Therapist',
+        discipline: 'PT',
+      ),
+      // Already on the own calendar: not doubled.
+      calendar(3, '2026-12-05', type: 'Supervisory Visit', patientId: 300),
+    ];
+    final merged = withTeamVisits(own, team);
+    expect(merged.map((v) => v.visitId), [3, 40]);
+    expect(withTeamVisits(own, null), own);
+    final data = UpcomingDashboardVisits(merged, today);
+    expect(recertTabCounts(const [], data).reassessments, 1);
+    expect(data.visit(40)?.teamVisit, isTrue);
+    expect(data.visit(40)?.clinicianName, 'Pat Therapist');
+    expect(data.visit(3)?.teamVisit, isFalse);
+  });
 }
