@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/calender_map_tab_manager/calender_map_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/emr_miss_visit_manager.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/data/patient_form_data.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/patient_calendar_popup.dart';
+
+import 'frequency_calendar_rules.dart';
+
+/// The patient form a form screen shows, for options that need its patient
+/// (a Physician Order's "Edit Frequencies" opens the patient's calendar).
+class FormPatientScope extends InheritedWidget {
+  const FormPatientScope(
+      {super.key, required this.patientFormId, required super.child});
+
+  final int patientFormId;
+
+  /// The patient form around [context], or null outside a saved form.
+  static int? of(BuildContext context) {
+    final id = context
+        .dependOnInheritedWidgetOfExactType<FormPatientScope>()
+        ?.patientFormId;
+    return id != null && id > 0 ? id : null;
+  }
+
+  @override
+  bool updateShouldNotify(FormPatientScope oldWidget) =>
+      oldWidget.patientFormId != patientFormId;
+}
+
+/// "Edit Frequencies": the patient's calendar (all clinicians' visits), with
+/// the newly scheduled visit in [detail] ("Visit scheduled for 12/22/2026")
+/// highlighted. Visits can be moved there. Returns false when the patient
+/// can't be found.
+Future<bool> openFrequencyCalendar(BuildContext context,
+    {required int patientFormId, String detail = ''}) async {
+  PatientByPtIdFormModel? form;
+  try {
+    // Returns null (not a model) when the form can't be loaded.
+    form = await getPatientFormByPatientID(context,
+        patientFormId: patientFormId);
+  } catch (_) {}
+  final patientId = form?.patientId ?? 0;
+  if (form == null || patientId <= 0 || !context.mounted) return false;
+  final p = form.referralData;
+  await showEmrCardDialog<void>(
+    context: context,
+    barrierColor: Colors.black26,
+    builder: (_) => PatientCalendarPopup(
+      patientId: patientId,
+      patientName: '${p.patientFirstname} ${p.patientLastname}'.trim(),
+      imgUrl: p.patientImageUrl,
+      dueDate: scheduledDateIn(detail) ?? ClinicTime.today(),
+      dueLabel: 'Visit Scheduled',
+      loadVisits: (context, from, to) => getPatientCalendarVisits(
+        context: context,
+        patientId: patientId,
+        dateFrom: ClinicTime.ymd(from),
+        dateTo: ClinicTime.ymd(to),
+      ),
+      moveVisit: (context, visit, start, end, reasonId) async {
+        final result = await moveVisit(
+          context,
+          visit.visitId!,
+          from: ClinicTime.toWire(start),
+          to: ClinicTime.toWire(end),
+          reasonId: reasonId,
+        );
+        return result.success ? null : result.message;
+      },
+      assignToMe: (context, visit) async {
+        final result = await assignVisitToMe(context, visit.visitId!);
+        return result.success ? null : result.message;
+      },
+      loadReasons: (context) async => [
+        for (final r in await getRescheduleReasonList(context))
+          (id: r.rescheduleReasonId, label: r.reason),
+      ],
+    ),
+  );
+  return true;
+}

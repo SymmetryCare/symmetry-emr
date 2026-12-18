@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/saved_comments.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
@@ -573,7 +574,9 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     _formFuture ??= widget.patientFormID == -1
         ? getForm2(context, formID: widget.formId, subFormID: widget.subFormId)
         : getForm(context, patientFormID: widget.patientFormID, subFormId: widget.subFormId);
-    return Scaffold(
+    return FormPatientScope(
+      patientFormId: widget.patientFormID,
+      child: Scaffold(
       key: _scaffoldKey,
       body: FutureBuilder(
           future: _formFuture,
@@ -1370,7 +1373,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
               },
             );
           }),
-    );
+    ));
 
   }
 

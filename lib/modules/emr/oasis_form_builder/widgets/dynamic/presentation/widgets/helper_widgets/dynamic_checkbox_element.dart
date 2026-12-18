@@ -4,6 +4,8 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/popup_handler.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_rules.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 
@@ -118,6 +120,15 @@ class DynamicCheckboxElement extends StatelessWidget {
                       style: FormBuilderTextStyle.htmlTextStyle(false),
                     ),
                   ),
+                // Edit Frequencies: the patient's calendar, opened again.
+                if (selected && _calendarFormId(context) != null)
+                  TextButton.icon(
+                    onPressed: () => openFrequencyCalendar(context,
+                        patientFormId: _calendarFormId(context)!,
+                        detail: value),
+                    icon: const Icon(Icons.calendar_month, size: 16),
+                    label: const Text('View Calendar'),
+                  ),
                 if (hint != null &&
                     hint!.isNotEmpty &&
                     !Responsive.isMobile(context))
@@ -142,9 +153,24 @@ class DynamicCheckboxElement extends StatelessWidget {
     );
   }
 
+  /// The patient form whose calendar "Edit Frequencies" opens; null for
+  /// every other option (and outside a saved form).
+  int? _calendarFormId(BuildContext context) =>
+      isEditFrequencies(label) ? FormPatientScope.of(context) : null;
+
   void processOnTap(BuildContext context, bool? value) {
     if (value != null) {
-      if (value == true && (popupCode ?? '').isNotEmpty) {
+      final calendarFormId = _calendarFormId(context);
+      if (value == true && calendarFormId != null) {
+        // Edit Frequencies: the patient's calendar (with the new visit), not a text box.
+        openFrequencyCalendar(context,
+                patientFormId: calendarFormId, detail: this.value)
+            .then((opened) {
+          if (!opened) return;
+          onPopupValueChange?.call(editFrequenciesDetail(this.value));
+          onTap(true, index);
+        });
+      } else if (value == true && (popupCode ?? '').isNotEmpty) {
         PopupHandler.showPopup(context, popupCode!, (popupValue) {
           if (popupValue.isNotEmpty) {
             if (onPopupValueChange != null) {
