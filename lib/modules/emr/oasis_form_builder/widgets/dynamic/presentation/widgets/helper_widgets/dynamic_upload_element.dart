@@ -58,8 +58,13 @@ class DynamicUploadElement extends StatelessWidget {
 
   Widget _getUploadButton(BuildContext context, QuestionWrapper questionWrapper,
       OptionDataModel option) {
+    final isVisitNotePatientSignature = questionWrapper.question.id == 360602001;
     return PrimaryButton(
         width: 137.w,
+        padding: isVisitNotePatientSignature
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
+            : null,
+        iconSpacing: isVisitNotePatientSignature ? 8 : null,
         icon: SvgPicture.asset(
           AppAsset.uploadSvgIcon,
         ),

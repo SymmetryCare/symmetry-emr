@@ -21,7 +21,8 @@ class Question10015004 extends StatelessWidget {
         builder: (BuildContext context, que, Widget? child) {
           final mainOptionSelected =
               que.subQuestionWrappers[0].subQuestion.options.first.selected;
-          final isRnStartOfCare = que.question.id == 10015004;
+          final useAlignedTable =
+              que.question.id == 10015004 || que.question.id == 360607003;
           final isMobile = Responsive.isMobile(context);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -36,7 +37,7 @@ class Question10015004 extends StatelessWidget {
                   _getCheckBox(que, que.subQuestionWrappers[0], 0, true),
                 ],
               ),
-              if (isRnStartOfCare)
+              if (useAlignedTable)
                 const SizedBox(height: 8)
               else
                 customHeight(14.h),
@@ -49,8 +50,8 @@ class Question10015004 extends StatelessWidget {
                         })
                       ],
                     )
-                  : isRnStartOfCare
-                      ? _buildRnTable(
+                  : useAlignedTable
+                      ? _buildAlignedTable(
                           que.subQuestionWrappers, !mainOptionSelected)
                       : Column(
                           children: [
@@ -142,7 +143,7 @@ class Question10015004 extends StatelessWidget {
     );
   }
 
-  Widget _buildRnTable(List<SubQuestionWrapper> groups, bool enabled) {
+  Widget _buildAlignedTable(List<SubQuestionWrapper> groups, bool enabled) {
     final headings = groups[1].subQuestion.options;
     Widget label(String text, {bool centered = false}) {
       final style = FormBuilderTextStyle.enableDisableHtmlStyle(enabled);

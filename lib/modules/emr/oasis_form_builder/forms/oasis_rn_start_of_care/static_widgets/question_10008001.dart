@@ -36,6 +36,9 @@ class Question10008001 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(builder: (context, que, ch) {
         final subQuestionWrappers = que.subQuestionWrappers;
+        if (que.question.id == 360604001) {
+          return _buildVisitNoteVitals(subQuestionWrappers);
+        }
         final isRnStartOfCare = que.question.id == 10008001;
         final groupGap = isRnStartOfCare ? const SizedBox(height: 4) : sbh(0);
         return Column(
@@ -287,6 +290,147 @@ class Question10008001 extends StatelessWidget {
     );
   }
 
+  Widget _buildVisitNoteVitals(List<SubQuestionWrapper> groups) {
+    Widget caption(String text, {bool bold = false}) => Text(
+          text,
+          style: bold
+              ? FormBuilderTextStyle.normal10style
+                  .copyWith(fontWeight: FontWeight.w600)
+              : FormBuilderTextStyle.normal10style,
+        );
+
+    Widget reading(int index, String unit) => Row(
+          spacing: 8,
+          children: [
+            _capped(_shortField, _getTextField(groups[index])),
+            caption(unit),
+          ],
+        );
+
+    final heartRate = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        caption('Heart Rate:', bold: true),
+        reading(6, 'beats / minute')
+      ],
+    );
+    final heartOptions = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        _visitNoteRadioGroup(groups[8], labelAbove: true),
+        _visitNoteRadioGroup(groups[7], labelAbove: true),
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          TitleDescription(title: groups[0].subQuestion.title),
+          reading(0, 'F - Degrees Fahrenheit'),
+          _dropdownRow(
+            groups[1],
+            label: 'Temperature Method:',
+            labelWidth: 148,
+            fieldWidth: 306,
+            inset: 0,
+          ),
+          const SizedBox(height: 2),
+          caption('Blood Pressure - Systolic / Diastolic:', bold: true),
+          Row(
+            spacing: 8,
+            children: [
+              _capped(_shortField, _getTextField(groups[2])),
+              caption('/'),
+              _capped(_shortField, _getTextField(groups[3])),
+              caption('mmHg'),
+            ],
+          ),
+          _dropdownRow(groups[4], labelWidth: 64, fieldWidth: 306, inset: 0),
+          _visitNoteRadioGroup(groups[5], label: 'BP Location:'),
+          const SizedBox(height: 2),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 500) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 6,
+                  children: [heartRate, heartOptions],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(flex: 5, child: heartRate),
+                  Expanded(flex: 4, child: heartOptions),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 2),
+          caption('Respiratory Rate:', bold: true),
+          reading(9, 'Breaths/Minute'),
+          _visitNoteRadioGroup(groups[10]),
+          const SizedBox(height: 2),
+          caption('Pulse Oximetry:', bold: true),
+          reading(11, '%'),
+          _visitNoteRadioGroup(groups[12]),
+          _controlRow(
+            caption('Additional Readings / Details:'),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(width: 306, child: _getTextField(groups[13])),
+            ),
+            labelWidth: 208,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _visitNoteRadioGroup(
+    SubQuestionWrapper wrapper, {
+    String? label,
+    bool labelAbove = false,
+  }) {
+    final radio = StaticRadioWidget(subQuestionWrapper: wrapper);
+    return ChangeNotifierProvider.value(
+      value: wrapper,
+      child: Consumer<SubQuestionWrapper>(
+        builder: (context, group, _) {
+          final title = label == null
+              ? radio.getTitleWidget(context, group.subQuestion)
+              : Text(label, style: FormBuilderTextStyle.normal10style);
+          final choices = Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (!labelAbove) title,
+              for (final option in group.subQuestion.options)
+                StaticRadioElement(
+                  subQueWrapper: group,
+                  optionIndex: option.index,
+                  compact: true,
+                  tightLabel: true,
+                ),
+            ],
+          );
+          return labelAbove
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [title, choices],
+                )
+              : choices;
+        },
+      ),
+    );
+  }
+
   Widget _radioRow(SubQuestionWrapper wrapper, {String? label}) {
     final radio = StaticRadioWidget(subQuestionWrapper: wrapper, compact: true);
     return ChangeNotifierProvider.value(
@@ -306,7 +450,13 @@ class Question10008001 extends StatelessWidget {
     );
   }
 
-  Widget _dropdownRow(SubQuestionWrapper wrapper, {String? label}) {
+  Widget _dropdownRow(
+    SubQuestionWrapper wrapper, {
+    String? label,
+    double labelWidth = 164,
+    double fieldWidth = _dropdownWidth,
+    double inset = 8,
+  }) {
     final dropdown = StaticDropdownWidget(subQuestionWrapper: wrapper);
     return ChangeNotifierProvider.value(
       value: wrapper,
@@ -314,14 +464,18 @@ class Question10008001 extends StatelessWidget {
         builder: (context, options, _) => _controlRow(
           label == null
               ? dropdown.getTitleWidget(context, options.subQuestion)
-              : _plainLabel(label),
+              : Padding(
+                  padding: EdgeInsets.only(left: inset),
+                  child: Text(label, style: FormBuilderTextStyle.normal10style),
+                ),
           Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _dropdownWidth),
+              constraints: BoxConstraints(maxWidth: fieldWidth),
               child: dropdown.getOptionsWidgets(context, options).single,
             ),
           ),
+          labelWidth: labelWidth,
         ),
       ),
     );
@@ -332,7 +486,7 @@ class Question10008001 extends StatelessWidget {
         child: Text(label, style: FormBuilderTextStyle.normal10style),
       );
 
-  Widget _controlRow(Widget label, Widget control) {
+  Widget _controlRow(Widget label, Widget control, {double labelWidth = 164}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 310) {
@@ -347,7 +501,7 @@ class Question10008001 extends StatelessWidget {
         }
         return Row(
           children: [
-            SizedBox(width: 164, child: label),
+            SizedBox(width: labelWidth, child: label),
             Expanded(child: control),
           ],
         );

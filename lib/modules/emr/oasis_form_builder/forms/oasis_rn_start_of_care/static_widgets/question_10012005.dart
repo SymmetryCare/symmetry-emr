@@ -25,47 +25,43 @@ class Question10012005 extends StatelessWidget {
       child: Consumer<QuestionWrapper>(
         builder: (context, que, ch) {
           var subQuestion = que.subQuestionWrappers;
-          if (que.question.id == 10012005) {
+          if (que.question.id == 10012005 || que.question.id == 360606001) {
             return _buildRnStatus(context, subQuestion);
           }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (que.question.id == 360606001)
-                ..._buildVisitNoteRows(subQuestion)
-              else ...[
-                HorizontalTextFields2(
-                    subQuestionWrapper1: subQuestion[0],
-                    subQuestionWrapper2: subQuestion[1],
-                    option1Index: 0,
-                    option2Index: 1),
-                // Row(
-                //   children: [
-                //     Expanded(
-                //         child: StaticTextFieldWidget(
-                //       subQuestionWrapper: subQuestion[0],
-                //       titleFlex: 5,
-                //       valueFlex: 4,
-                //     )),
-                //     Html(
-                //       data: 'L:',
-                //       shrinkWrap: true,
-                //     ),
-                //     SizedBox(
-                //       width: !Responsive.isTablet(context) ? 100.w : 120.w,
-                //       child: StaticTextFieldElement(
-                //         option: que.subQuestionWrappers[1].subQuestion.options[0],
-                //         subQuestion: subQuestion[1].subQuestion,
-                //         onUpdate: (index, value) {
-                //           subQuestion[1].updateTextFieldValue(index, value);
-                //         },
-                //       ),
-                //     )
-                //   ],
-                // ),
+              HorizontalTextFields2(
+                  subQuestionWrapper1: subQuestion[0],
+                  subQuestionWrapper2: subQuestion[1],
+                  option1Index: 0,
+                  option2Index: 1),
+              // Row(
+              //   children: [
+              //     Expanded(
+              //         child: StaticTextFieldWidget(
+              //       subQuestionWrapper: subQuestion[0],
+              //       titleFlex: 5,
+              //       valueFlex: 4,
+              //     )),
+              //     Html(
+              //       data: 'L:',
+              //       shrinkWrap: true,
+              //     ),
+              //     SizedBox(
+              //       width: !Responsive.isTablet(context) ? 100.w : 120.w,
+              //       child: StaticTextFieldElement(
+              //         option: que.subQuestionWrappers[1].subQuestion.options[0],
+              //         subQuestion: subQuestion[1].subQuestion,
+              //         onUpdate: (index, value) {
+              //           subQuestion[1].updateTextFieldValue(index, value);
+              //         },
+              //       ),
+              //     )
+              //   ],
+              // ),
 
-                StaticRadioWidget(subQuestionWrapper: subQuestion[2]),
-              ],
+              StaticRadioWidget(subQuestionWrapper: subQuestion[2]),
               const SizedBox(
                 height: 20,
               ),
@@ -122,49 +118,18 @@ class Question10012005 extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildVisitNoteRows(List<SubQuestionWrapper> questions) {
-    final dominance = questions[2];
-    return [
-      _labelled(
-        _label(questions[0].subQuestion.title),
-        Wrap(
-          spacing: 16,
-          runSpacing: 6,
-          children: [_pupilField(questions[0]), _pupilField(questions[1])],
-        ),
-        labelWidth: 146,
-      ),
-      _labelled(
-        _label(dominance.subQuestion.title),
-        Wrap(
-          spacing: 16,
-          children: [
-            for (final option in dominance.subQuestion.options)
-              SizedBox(
-                width: 126,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: StaticRadioElement(
-                    subQueWrapper: dominance,
-                    optionIndex: option.index,
-                    compact: true,
-                    tightLabel: true,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        labelWidth: 146,
-      ),
-    ];
-  }
-
   Widget _buildRnStatus(
     BuildContext context,
     List<SubQuestionWrapper> questions,
   ) {
     final grip = _options(context, questions[3]);
     final dominance = questions[2];
+    final isVisitNote = queWrapper.question.id == 360606001;
+    final location = _labelled(
+      _label(questions[9].subQuestion.title),
+      SizedBox(width: isVisitNote ? 146 : 220, child: _field(questions[9])),
+      labelWidth: isVisitNote ? 88 : 72,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = (constraints.maxWidth / 135).floor().clamp(1, 3);
@@ -195,6 +160,7 @@ class Question10012005 extends StatelessWidget {
                       optionIndex: option.index,
                       compact: true,
                       labelBeforeRadio: true,
+                      tightLabel: isVisitNote,
                     ),
                 ],
               ),
@@ -235,14 +201,14 @@ class Question10012005 extends StatelessWidget {
             ..._options(context, questions[7]),
             Wrap(
               spacing: 8,
+              runSpacing: isVisitNote ? 4 : 0,
               crossAxisAlignment: WrapCrossAlignment.center,
-              children: _options(context, questions[8]),
+              children: [
+                ..._options(context, questions[8]),
+                if (isVisitNote) location,
+              ],
             ),
-            _labelled(
-              _label(questions[9].subQuestion.title),
-              SizedBox(width: 220, child: _field(questions[9])),
-              labelWidth: 72,
-            ),
+            if (!isVisitNote) location,
             ..._options(context, questions[10]),
           ],
         );
