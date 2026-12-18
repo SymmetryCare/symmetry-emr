@@ -396,6 +396,13 @@ class PocMedicationData {
   final String discontinuedDate;
   /// Why it was discontinued ('' when not given).
   final String discontinuedReason;
+  /// On hold: next_dose | number_of_doses | until_date ('' when not on hold).
+  final String holdType;
+  final int? holdDoses;
+  /// YYYY-MM-DD for an until_date hold, else ''.
+  final String holdUntilDate;
+  /// same_regimen | changed_regimen ('' when not on hold).
+  final String holdResumeType;
   const PocMedicationData({
     required this.id,
     required this.name,
@@ -411,6 +418,10 @@ class PocMedicationData {
     required this.status,
     this.discontinuedDate = '',
     this.discontinuedReason = '',
+    this.holdType = '',
+    this.holdDoses,
+    this.holdUntilDate = '',
+    this.holdResumeType = '',
   });
 
   factory PocMedicationData.fromJson(Map<String, dynamic> m) => PocMedicationData(
@@ -428,6 +439,10 @@ class PocMedicationData {
         status: _s(m['status']),
         discontinuedDate: _s(m['discontinuedDate']),
         discontinuedReason: _s(m['reason']),
+        holdType: _s(_m(m['hold'])['holdType']),
+        holdDoses: _i(_m(m['hold'])['doses']),
+        holdUntilDate: _s(_m(m['hold'])['untilDate']),
+        holdResumeType: _s(_m(m['hold'])['resumeType']),
       );
 }
 

@@ -12,6 +12,7 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/discontinue_madication_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/hold_medication_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/hold_medication_rules.dart';
 
 
 /// What the medication popup closed with: Change (open Add Medications on
@@ -20,14 +21,20 @@ class MedicationPopupResult {
   const MedicationPopupResult.change() : change = true, orderFormId = 0;
   const MedicationPopupResult.discontinued(this.orderFormId) : change = false;
 
+  /// Held or resumed (and the Physician Order a Hold started, 0: none).
+  const MedicationPopupResult.saved(this.orderFormId) : change = false;
+
   final bool change;
 
   /// The Physician Order form a Discontinue started (0: none started).
   final int orderFormId;
 }
 
-/// Plan of Care → Medications → a medication's name: its details, and Hold /
-/// Change / Discontinue. Discontinue stops it on the date picked and starts
+/// Plan of Care → Medications → a medication's name: its details, and Hold
+/// (or Resume when on hold) / Change / Discontinue. Hold saves the hold and
+/// starts ONE Physician Order for it, like Discontinue
+/// (POST /patient-medications/:id/hold, /resume).
+/// Discontinue Discontinue stops it on the date picked and starts
 /// ONE Physician Order for it (POST /patient-medications/:id/discontinue,
 /// POST /physician-orders/medications).
 class MedicationTabletPopup extends StatefulWidget {
@@ -45,6 +52,64 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
   String? _error;
 
   String _or(String v) => v.trim().isEmpty ? 'N/A' : v.trim();
+
+  /// Hold: the Hold popup's choices, then the Physician Order for the hold.
+  Future<void> _hold() async {
+    if (_busy) return;
+    final request = await showDialog<HoldRequest>(
+      context: context,
+      builder: (_) => const HoldMedicationPopup(),
+    );
+    if (request == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await holdPocMedication(context, widget.med.id, request.toJson());
+      if (!mounted) return;
+      var formId = 0;
+      try {
+        formId = await createPocMedicationsOrderForm(context,
+            ptId: widget.ptId, medicationIds: [widget.med.id]);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _error = 'On hold, but the order could not be created: $e';
+        });
+        return;
+      }
+      if (!mounted) return;
+      Navigator.pop(context, MedicationPopupResult.saved(formId));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = '$e';
+      });
+    }
+  }
+
+  /// Resume: the medication on hold is active again.
+  Future<void> _resume() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await resumePocMedication(context, widget.med.id);
+      if (!mounted) return;
+      Navigator.pop(context, const MedicationPopupResult.saved(0));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = '$e';
+      });
+    }
+  }
 
   Future<void> _discontinue() async {
     if (_busy) return;
@@ -90,6 +155,7 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
   Widget build(BuildContext context) {
     final m = widget.med;
     final tag = medicationTagLabel(m.pocStatus);
+    final onHold = m.status == 'on_hold';
     return Dialog(
       backgroundColor: Colors.transparent,
       child: Container(
@@ -169,6 +235,10 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _DetailRow(label: 'Start Date:', value: _or(usFromIsoDate(m.startDate))),
+                  if (onHold) ...[
+                    const SizedBox(height: AppSize.s12),
+                    _DetailRow(label: 'On Hold:', value: _or(holdSummary(m))),
+                  ],
                   const SizedBox(height: AppSize.s12),
                   Wrap(
                     spacing: AppSize.s24,
@@ -206,13 +276,8 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   CustomElevatedButton(
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (_) => const HoldMedicationPopup(),
-                      );
-                    },
-                    text: "Hold",
+                    onPressed: () => onHold ? _resume() : _hold(),
+                    text: onHold ? "Resume" : "Hold",
                   ),
                   const SizedBox(width: AppSize.s12),
                   CustomElevatedButton(

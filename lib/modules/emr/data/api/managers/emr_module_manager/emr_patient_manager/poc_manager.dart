@@ -178,6 +178,24 @@ Future<PocMedicationData?> discontinuePocMedication(
       return data is Map ? PocMedicationData.fromJson(data.cast<String, dynamic>()) : null;
     });
 
+/// POST /patient-medications/:id/hold with the Hold popup's choices.
+Future<PocMedicationData?> holdPocMedication(
+        BuildContext context, int medicationId, Map<String, dynamic> body) =>
+    _guard(() async {
+      final r = await Api(context).post(
+        path: '${PocRepository.medication(medicationId: medicationId)}/hold',
+        data: body,
+      );
+      final data = r.data;
+      return data is Map ? PocMedicationData.fromJson(data.cast<String, dynamic>()) : null;
+    });
+
+/// POST /patient-medications/:id/resume: back to active.
+Future<void> resumePocMedication(BuildContext context, int medicationId) => _guard(() async {
+      await Api(context)
+          .post(path: '${PocRepository.medication(medicationId: medicationId)}/resume', data: {});
+    });
+
 /// POST /physician-orders/medications: ONE Physician Order (the chart's order
 /// form) for the ticked medications. Returns the order form's patientFormId.
 Future<int> createPocMedicationsOrderForm(

@@ -35,6 +35,8 @@ class MedicationItem {
   /// The medication it shows (its popup's details and actions).
   final PocMedicationData? data;
 
+  bool get isOnHold => data?.status == 'on_hold';
+
   const MedicationItem({
     required this.name,
     required this.dose,
@@ -165,7 +167,7 @@ class PocMedications extends StatelessWidget {
         }
 
         // A medication's name: its popup. Change → Add Medications on it;
-        // Discontinue → reload, and the order it started opens.
+        // Discontinue / Hold → reload, and the order it started opens.
         Future<void> openMedication(BuildContext context, PocMedicationData med) async {
           final result = await showDialog<MedicationPopupResult>(
             context: context,
@@ -453,7 +455,7 @@ class _MedicationRow extends StatelessWidget {
             ),
           ),
         );
-    final hasPills = item.isHighRisk || item.isPrn;
+    final hasPills = item.isHighRisk || item.isPrn || item.isOnHold;
     return Container(
       decoration: BoxDecoration(
         border: last
@@ -557,7 +559,7 @@ class _MedicationCards extends StatelessWidget {
                               _InfoIcon(m),
                             ],
                           ),
-                          if (m.isHighRisk || m.isPrn) ...[
+                          if (m.isHighRisk || m.isPrn || m.isOnHold) ...[
                             const SizedBox(height: AppSize.s6),
                             MedicationPills(item: m),
                           ],
@@ -675,7 +677,7 @@ class MedicationTagBar extends StatelessWidget {
   }
 }
 
-/// "PRN" and "High Risk" pills shown above a medication's name.
+/// "On Hold", "PRN" and "High Risk" pills shown above a medication's name.
 class MedicationPills extends StatelessWidget {
   final MedicationItem item;
   const MedicationPills({super.key, required this.item});
@@ -686,6 +688,7 @@ class MedicationPills extends StatelessWidget {
       spacing: AppSize.s4,
       runSpacing: AppSize.s4,
       children: [
+        if (item.isOnHold) const EmrChip('On Hold', Color(0xFFD97706), filled: true),
         if (item.isPrn) const EmrChip('PRN', Color(0xFFC9BE3B), filled: true),
         if (item.isHighRisk)
           const EmrChip('High Risk', Color(0xFF8B1414), filled: true),

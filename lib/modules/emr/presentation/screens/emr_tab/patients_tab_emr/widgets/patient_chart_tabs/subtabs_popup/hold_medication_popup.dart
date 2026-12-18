@@ -5,6 +5,7 @@ import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/hold_medication_rules.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 
@@ -15,7 +16,8 @@ const _kMenuBorder = Color(0xFFE4E4E4);
 const double _kFieldWidth = 275;
 
 /// Medication → Hold. Pick how to hold (next dose / # of doses / until a
-/// date) and how to resume. Save has no API yet.
+/// date) and how to resume. Save closes with a [HoldRequest]; the caller
+/// sends it (POST /patient-medications/:id/hold).
 class HoldMedicationPopup extends StatefulWidget {
   const HoldMedicationPopup({super.key});
 
@@ -24,17 +26,14 @@ class HoldMedicationPopup extends StatefulWidget {
 }
 
 class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
-  static const _holdNext = 'Hold Next Dose';
   static const _holdDoses = 'Hold # of Doses';
   static const _holdUntil = 'Hold until Date';
-  static const _holdOptions = [_holdNext, _holdDoses, _holdUntil];
-  static const _resumeOptions = [
-    'Resume same regimen',
-    'Resume with changed regimen',
-  ];
+  static final _holdOptions = kHoldTypes.keys.toList();
+  static final _resumeOptions = kResumeTypes.keys.toList();
 
   String? _hold;
-  String? _resume;
+  String? _resume = kResumeTypes.keys.first;
+  String? _error;
   final TextEditingController _dosesController = TextEditingController();
   DateTime? _untilDate;
 
@@ -53,6 +52,21 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
       lastDate: now.add(const Duration(days: 365)),
     );
     if (picked != null) setState(() => _untilDate = picked);
+  }
+
+  void _save() {
+    final r = holdRequestFrom(
+      hold: _hold,
+      resume: _resume,
+      dosesText: _dosesController.text,
+      untilDate: _untilDate,
+      today: DateTime.now(),
+    );
+    if (r.request == null) {
+      setState(() => _error = r.error);
+      return;
+    }
+    Navigator.pop(context, r.request);
   }
 
   @override
@@ -109,7 +123,10 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
                       _SelectField(
                         value: _hold,
                         options: _holdOptions,
-                        onSelected: (v) => setState(() => _hold = v),
+                        onSelected: (v) => setState(() {
+                          _hold = v;
+                          _error = null;
+                        }),
                       ),
                       if (_hold == _holdDoses) ...[
                         const SizedBox(height: AppSize.s12),
@@ -173,6 +190,12 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
                         value: _resume,
                         onSelected: (v) => setState(() => _resume = v),
                       ),
+                      if (_error != null) ...[
+                        const SizedBox(height: AppSize.s10),
+                        Text(_error!,
+                            style: TextStyle(
+                                fontSize: FontSize.s11, color: ColorManager.red)),
+                      ],
                       const SizedBox(height: AppSize.s14),
                       Center(
                         child: Row(
@@ -204,13 +227,7 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
                                 fontWeight: FontWeight.w600,
                                 color: Colors.white,
                               ),
-                              // TODO(backend): save the hold once an endpoint exists.
-                              onPressed: () => Navigator.pop(context, {
-                                'hold': _hold,
-                                'doses': _dosesController.text,
-                                'until': _untilDate,
-                                'resume': _resume,
-                              }),
+                              onPressed: _save,
                             ),
                           ],
                         ),
