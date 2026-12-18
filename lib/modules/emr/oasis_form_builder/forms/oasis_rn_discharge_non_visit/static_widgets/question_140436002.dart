@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_radio_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
 
@@ -12,6 +14,9 @@ class Question140436002 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (questionWrapper.question.id == 360618002) {
+      return _buildSkilledNursingLayout();
+    }
     final isMobile = Responsive.isMobile(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -24,8 +29,7 @@ class Question140436002 extends StatelessWidget {
               StaticRadioWidget(
                 subQuestionWrapper: questionWrapper.subQuestionWrappers[0],
               ),
-              if(isMobile)
-                _getNameTextField(),
+              if (isMobile) _getNameTextField(),
               StaticRadioWidget(
                 subQuestionWrapper: questionWrapper.subQuestionWrappers[1],
               ),
@@ -56,27 +60,139 @@ class Question140436002 extends StatelessWidget {
               StaticRadioWidget(
                 subQuestionWrapper: questionWrapper.subQuestionWrappers[10],
               ),
-
               StaticTextFieldWidget(
                 subQuestionWrapper: questionWrapper.subQuestionWrappers[11],
               ),
             ],
           ),
         ),
-        if(!isMobile)Expanded(
-          flex: 3,
-          child: Column(
-            children: [
-              _getNameTextField(),
-            ],
+        if (!isMobile)
+          Expanded(
+            flex: 3,
+            child: Column(
+              children: [
+                _getNameTextField(),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
 
-  Widget _getNameTextField()
-  {
+  Widget _buildSkilledNursingLayout() {
+    final groups = questionWrapper.subQuestionWrappers;
+    final name = StaticTextFieldWidget(
+      subQuestionWrapper: groups[12],
+      titleFlex: 1,
+      valueFlex: 5,
+    );
+    final followUp = StaticTextFieldWidget(subQuestionWrapper: groups[11]);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final inlineQuestions = width >= 650;
+        final inlineName = width >= 920;
+        final labelWidth = width * .4;
+
+        Widget questionRow(Widget label, Widget control) {
+          if (!inlineQuestions) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [label, control],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: labelWidth, child: label),
+              Expanded(child: control),
+            ],
+          );
+        }
+
+        final nameField = Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(width: 406, child: name),
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            questionRow(
+              StaticRadioWidget(subQuestionWrapper: groups.first)
+                  .getTitleWidget(context, groups.first.subQuestion),
+              inlineName
+                  ? Row(
+                      children: [
+                        SizedBox(
+                          width: width * .26,
+                          child: _buildRadioOptions(groups.first),
+                        ),
+                        Expanded(child: nameField),
+                      ],
+                    )
+                  : _buildRadioOptions(groups.first),
+            ),
+            if (!inlineName) nameField,
+            for (final group in groups.skip(1).take(10))
+              questionRow(
+                StaticRadioWidget(subQuestionWrapper: group)
+                    .getTitleWidget(context, group.subQuestion),
+                _buildRadioOptions(group),
+              ),
+            questionRow(
+              followUp.getTitleWidget(context, groups[11].subQuestion),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: 338,
+                  child: ChangeNotifierProvider.value(
+                    value: groups[11],
+                    child: Consumer<SubQuestionWrapper>(
+                      builder: (context, group, _) =>
+                          followUp.getOptionsWidgets(context, group).single,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildRadioOptions(SubQuestionWrapper group) {
+    return ChangeNotifierProvider.value(
+      value: group,
+      child: Consumer<SubQuestionWrapper>(
+        builder: (context, group, _) {
+          final options = group.subQuestion.options;
+          return Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final option in options)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: option == options.first ? 96 : 0,
+                  ),
+                  child: StaticRadioElement(
+                    subQueWrapper: group,
+                    optionIndex: option.index,
+                    compact: true,
+                    tightLabel: true,
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _getNameTextField() {
     return StaticTextFieldWidget(
       subQuestionWrapper: questionWrapper.subQuestionWrappers[12],
     );

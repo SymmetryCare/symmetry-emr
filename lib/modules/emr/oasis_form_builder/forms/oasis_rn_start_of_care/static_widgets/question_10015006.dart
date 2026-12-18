@@ -27,13 +27,25 @@ class Question10015006 extends StatelessWidget {
         }
         final isSkilledNursingVisitNote = que.question.id == 360607004;
         final isMobile = Responsive.isMobile(context);
+        final checkbox = que.subQuestionWrappers[0];
+        final checkboxWidget =
+            StaticCheckBoxWidget(subQuestionWrapper: checkbox);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            StaticCheckBoxWidget(
-                subQuestionWrapper: que.subQuestionWrappers[0]),
-            if (isSkilledNursingVisitNote && isMobile)
-              _label('Size, details:'),
+            if (isSkilledNursingVisitNote)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                children: [
+                  checkboxWidget.getTitleWidget(context, checkbox.subQuestion),
+                  ...checkboxWidget.getWidget(context,
+                      subQuestionWrapper: checkbox),
+                ],
+              )
+            else
+              checkboxWidget,
+            if (isSkilledNursingVisitNote && isMobile) _label('Size, details:'),
             isMobile && !isSkilledNursingVisitNote
                 ? Column(
                     children: [
@@ -71,42 +83,48 @@ class Question10015006 extends StatelessWidget {
                       )
                     ],
                   )
-                : Row(
-                    children: [
-                      if (!isSkilledNursingVisitNote) customWidth(20.w),
-                      Expanded(
-                        child: _getTextField(
-                          que.subQuestionWrappers[0],
+                : ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth:
+                          isSkilledNursingVisitNote ? 300 : double.infinity,
+                    ),
+                    child: Row(
+                      children: [
+                        if (!isSkilledNursingVisitNote) customWidth(20.w),
+                        Expanded(
+                          child: _getTextField(
+                            que.subQuestionWrappers[0],
+                          ),
                         ),
-                      ),
-                      customWidth(isSkilledNursingVisitNote ? 8 : 50.w),
-                      InkWell(
-                        onTap: () {
-                          PopupHandler.showPopup(context, 'EDITPOPUP',
-                              (newValue) {
-                            que.subQuestionWrappers[1]
-                                .updateTextFieldValue(0, newValue);
-                            que.subQuestionWrappers[1].subQuestion.options[0]
-                                .textEditingController!.text = newValue;
+                        customWidth(isSkilledNursingVisitNote ? 8 : 50.w),
+                        InkWell(
+                          onTap: () {
+                            PopupHandler.showPopup(context, 'EDITPOPUP',
+                                (newValue) {
+                              que.subQuestionWrappers[1]
+                                  .updateTextFieldValue(0, newValue);
+                              que.subQuestionWrappers[1].subQuestion.options[0]
+                                  .textEditingController!.text = newValue;
+                            },
+                                title: que
+                                    .subQuestionWrappers[1].subQuestion.title);
                           },
-                              title:
-                                  que.subQuestionWrappers[1].subQuestion.title);
-                        },
-                        child: isMobile && isSkilledNursingVisitNote
-                            ? const Padding(
-                                padding: EdgeInsets.all(8),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  color: AppColors.primaryAppLightColor,
+                          child: isMobile && isSkilledNursingVisitNote
+                              ? const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Icon(
+                                    Icons.edit_outlined,
+                                    color: AppColors.primaryAppLightColor,
+                                  ),
+                                )
+                              : Image.asset(
+                                  AppAsset.editIcon,
+                                  width: isSkilledNursingVisitNote ? 26 : 20.w,
+                                  height: isSkilledNursingVisitNote ? 26 : 20.h,
                                 ),
-                              )
-                            : Image.asset(
-                                AppAsset.editIcon,
-                                width: isSkilledNursingVisitNote ? 26 : 20.w,
-                                height: isSkilledNursingVisitNote ? 26 : 20.h,
-                              ),
-                      )
-                    ],
+                        )
+                      ],
+                    ),
                   ),
           ],
         );

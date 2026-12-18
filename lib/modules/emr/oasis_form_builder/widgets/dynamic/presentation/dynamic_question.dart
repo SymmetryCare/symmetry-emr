@@ -39,6 +39,23 @@ class DynamicQuestion extends StatelessWidget {
     final isRnMaritalStatus = question.id == 10005001;
     final isRnVitalsBmi = question.id == 10008004;
     final isRnSelfMonitoring = question.id == 10008002;
+    final isInfusionComments = question.id == 360613005;
+    final isGenerateSummary = question.id == 360615001;
+    final cardPadding = switch (question.id) {
+      360615001 => EdgeInsets.zero,
+      360615002 || 360615004 => const EdgeInsets.fromLTRB(24, 14, 40, 20),
+      360613005 => const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
+      360618001 => const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      _ => EdgeInsets.symmetric(
+          horizontal: isRnAssessmentDate ||
+                  isRnMaritalStatus ||
+                  isRnVitalsBmi ||
+                  isRnSelfMonitoring
+              ? 24
+              : 10.w,
+          vertical: isDesktop ? 10.h : 20.h,
+        ),
+    };
     //If It is not desktop then don't show option along side title.
     bool isScrollAxisHorizontal =
         !isDesktop ? false : question.scrollAxis == OptionsAlignment.horizontal;
@@ -57,6 +74,9 @@ class DynamicQuestion extends StatelessWidget {
             child: Column(
               children: [
                 Material(
+                  type: isGenerateSummary
+                      ? MaterialType.transparency
+                      : MaterialType.canvas,
                   borderRadius: isDesktop
                       ? BorderRadius.all(Radius.circular(12.r))
                       : null,
@@ -73,25 +93,18 @@ class DynamicQuestion extends StatelessWidget {
                           Widget? child) {
                         return Container(
                           decoration: BoxDecoration(
-                            color: highlightColor ??
-                                (isAnswered
-                                    ? AppColors.cardBackGColor
-                                    : Colors.white),
+                            color: isGenerateSummary
+                                ? Colors.transparent
+                                : highlightColor ??
+                                    (isAnswered
+                                        ? AppColors.cardBackGColor
+                                        : Colors.white),
                             borderRadius: isDesktop
                                 ? BorderRadius.all(Radius.circular(12.r))
                                 : null,
                           ),
-                          padding: question.drawBox!
-                              ? EdgeInsets.symmetric(
-                                  horizontal:
-                                      isRnAssessmentDate ||
-                                              isRnMaritalStatus ||
-                                              isRnVitalsBmi ||
-                                              isRnSelfMonitoring
-                                          ? 24
-                                          : 10.w,
-                                  vertical: isDesktop ? 10.h : 20.h)
-                              : EdgeInsets.zero,
+                          padding:
+                              question.drawBox! ? cardPadding : EdgeInsets.zero,
                           child: child,
                         );
                       },
@@ -103,7 +116,15 @@ class DynamicQuestion extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (isRnAssessmentDate)
+                          if (isGenerateSummary)
+                            SizedBox(
+                              height: 64,
+                              child: Align(
+                                alignment: Alignment.topLeft,
+                                child: getWidgetByAnswerType(type),
+                              ),
+                            )
+                          else if (isRnAssessmentDate)
                             _buildAssessmentDate()
                           else if (isRnMaritalStatus)
                             _buildMaritalStatus()
@@ -133,18 +154,18 @@ class DynamicQuestion extends StatelessWidget {
                               title: question.title,
                               description: question.description,
                               flags: question.flags,
-                              options: isScrollAxisHorizontal &&
-                                      question.id != 360613005
-                                  ? getWidgetByAnswerType(type)
-                                  : null,
+                              options:
+                                  isScrollAxisHorizontal && !isInfusionComments
+                                      ? getWidgetByAnswerType(type)
+                                      : null,
                               questionLookupEnabled:
                                   question.questionLookupEnabled ?? false,
                             ),
-                            if (question.id == 360613005)
+                            if (isInfusionComments)
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: SizedBox(
-                                  width: 278,
+                                  width: 334,
                                   child: getWidgetByAnswerType(type),
                                 ),
                               )

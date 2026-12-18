@@ -19,6 +19,9 @@ class Question10015003 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(
           builder: (BuildContext context, que, Widget? child) {
+        if (que.question.id == 360607002 && !isMobile) {
+          return _buildVisitNoteLayout(context, que.subQuestionWrappers);
+        }
         return Column(
           children: [
             if(!isMobile)Row(
@@ -54,6 +57,42 @@ class Question10015003 extends StatelessWidget {
           ],
         );
       }),
+    );
+  }
+
+  Widget _buildVisitNoteLayout(
+      BuildContext context, List<SubQuestionWrapper> groups) {
+    final na = StaticCheckBoxWidget(subQuestionWrapper: groups[2]);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 56,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _getPrefixLabel(),
+                Flexible(
+                  child: SizedBox(width: 112, child: _getTextField(groups[0])),
+                ),
+                _getSuffixLabel(groups[1]),
+              ],
+            ),
+            ...na.getWidget(context, subQuestionWrapper: groups[2]),
+          ],
+        ),
+        StaticCheckBoxWidget(
+          subQuestionWrapper: groups[3],
+          firstElementWidthMultiplier: 1.25,
+        ),
+        StaticCheckBoxWidget(
+          subQuestionWrapper: groups[4],
+          firstElementWidthMultiplier: 1.25,
+        ),
+      ],
     );
   }
 

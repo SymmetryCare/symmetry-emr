@@ -11,8 +11,9 @@ class DynamicActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isGenerateSummary = questionWrapper.question.id == 360615001;
     return Container(
-      constraints: const BoxConstraints(minWidth: 150),
+      constraints: BoxConstraints(minWidth: isGenerateSummary ? 214 : 150),
       decoration: BoxDecoration(
           color: AppColors.primaryAppLightColor,
           borderRadius: BorderRadius.circular(12),
@@ -25,7 +26,10 @@ class DynamicActionButton extends StatelessWidget {
             )
           ]
       ),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+      padding: EdgeInsets.symmetric(
+        vertical: isGenerateSummary ? 9 : 10,
+        horizontal: 20,
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,

@@ -24,6 +24,8 @@ class DynamicOptionElement extends StatelessWidget {
       this.isTitleCenter = false,
       this.disableValueShow = false,
       this.questionTitle,
+      this.borderRadius = 12,
+      this.shadow,
       this.onPopupValueChange});
 
   final String label;
@@ -39,6 +41,8 @@ class DynamicOptionElement extends StatelessWidget {
   final String? questionTitle;
   final OptionsAlignment optionsAlignment;
   final bool disableValueShow;
+  final double borderRadius;
+  final BoxShadow? shadow;
 
   final PopupValueChangeCallBack? onPopupValueChange;
 
@@ -111,10 +115,10 @@ class DynamicOptionElement extends StatelessWidget {
         child: Container(
            width: Responsive.isMobile(context) && optionsAlignment == OptionsAlignment.vertical ? double.infinity : null,
           decoration: BoxDecoration(
-              borderRadius: const BorderRadius.all(Radius.circular(12)),
+              borderRadius: BorderRadius.circular(borderRadius),
               color: selected ? const Color(0xff51B5E6) : Colors.white,
               boxShadow: [
-                BoxShadow(
+                shadow ?? BoxShadow(
                     color: Colors.black.withAlpha(25),
                     offset: const Offset(0, 2),
                     blurRadius: 4,

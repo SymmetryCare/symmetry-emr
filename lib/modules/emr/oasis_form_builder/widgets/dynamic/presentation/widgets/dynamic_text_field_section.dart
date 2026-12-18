@@ -22,6 +22,8 @@ class DynamicTextFieldSection extends StatelessWidget {
       child: Consumer<QuestionWrapper>(
         builder: (BuildContext context, questionWrapper, Widget? child) {
           final question = questionWrapper.question;
+          final isSummaryText =
+              question.id == 360615002 || question.id == 360615004;
           final options = question.options;
           return Column(
             children: options!.map((option) {
@@ -42,7 +44,7 @@ class DynamicTextFieldSection extends StatelessWidget {
                       TextField(
                         controller: option.textEditingController,
                         maxLines: question.answerType == AnswerType.textArea
-                            ? 4
+                            ? (isSummaryText ? 14 : 4)
                             : null,
                         onChanged: (value) {
                           updateTextFieldValue(

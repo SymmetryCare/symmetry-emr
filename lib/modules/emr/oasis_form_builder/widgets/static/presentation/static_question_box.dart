@@ -71,6 +71,7 @@ class StaticQuestionBox extends StatelessWidget {
         const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       10008001 || 10008003 =>
         const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      360604001 => const EdgeInsets.fromLTRB(22, 16, 24, 28),
       10013002 => const EdgeInsets.fromLTRB(24, 12, 24, 16),
       10015001 || 10015004 || 10015006 =>
         const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -78,6 +79,13 @@ class StaticQuestionBox extends StatelessWidget {
         const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       10018001 || 10018002 || 10018005 || 10018011 =>
         const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      360610001 || 360610002 || 360610003 || 360610004 =>
+        const EdgeInsets.symmetric(horizontal: 26, vertical: 18),
+      360613002 || 360613003 || 360613004 =>
+        const EdgeInsets.fromLTRB(28, 18, 28, 24),
+      360615003 => const EdgeInsets.symmetric(horizontal: 24),
+      360617002 => const EdgeInsets.fromLTRB(30, 18, 30, 24),
+      360618002 => EdgeInsets.fromLTRB(18, 16, 28, isDesktop ? 140 : 36),
       10019002 || 10019003 || 10019005 =>
         const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       10024002 || 10024003 =>
@@ -105,6 +113,12 @@ class StaticQuestionBox extends StatelessWidget {
                 builder:
                     (BuildContext context, bool isAnswered, Widget? child) {
                   return Container(
+                    constraints: question.id == 360615003
+                        ? const BoxConstraints(minHeight: 64)
+                        : null,
+                    alignment: question.id == 360615003
+                        ? Alignment.centerLeft
+                        : null,
                     decoration: BoxDecoration(
                       color: highlightColor ??
                           (isAnswered ? AppColors.cardBackGColor : Colors.white),

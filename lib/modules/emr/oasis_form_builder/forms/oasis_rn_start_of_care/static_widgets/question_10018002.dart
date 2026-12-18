@@ -19,11 +19,12 @@ class Question10018002 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (queWrapper.question.id == 10018002) {
+    if (queWrapper.question.id == 10018002 ||
+        queWrapper.question.id == 360610001) {
       return ChangeNotifierProvider.value(
         value: queWrapper,
         child: Consumer<QuestionWrapper>(
-          builder: (context, question, _) => _buildRnStatus(context, question),
+          builder: (context, question, _) => _buildStatus(context, question),
         ),
       );
     }
@@ -81,7 +82,8 @@ class Question10018002 extends StatelessWidget {
     );
   }
 
-  Widget _buildRnStatus(BuildContext context, QuestionWrapper question) {
+  Widget _buildStatus(BuildContext context, QuestionWrapper question) {
+    final isVisitNote = question.question.id == 360610001;
     final groups = question.subQuestionWrappers;
     final bm = groups[0];
     final bmOption = bm.subQuestion.options.first;
@@ -108,9 +110,20 @@ class Question10018002 extends StatelessWidget {
           style: FormBuilderTextStyle.htmlTextStyle(false),
         );
 
+    final dateField = SizedBox(
+      width: isVisitNote ? 160 : 188,
+      child: StaticDateFieldElement(
+        initialDate: DateTime.tryParse(bmOption.value),
+        onDateChange: (date) =>
+            bm.updateTextFieldValue(bmOption.index, date.toIso8601String()),
+      ),
+    );
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = (constraints.maxWidth / 152).floor().clamp(1, 3);
+        final columns = (constraints.maxWidth / (isVisitNote ? 174 : 152))
+            .floor()
+            .clamp(1, 3);
 
         Widget labelled(Widget heading, List<Widget> options,
             {double labelWidth = 112}) {
@@ -132,15 +145,16 @@ class Question10018002 extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 6,
           children: [
-            label(bmOption.label),
-            SizedBox(
-              width: 188,
-              child: StaticDateFieldElement(
-                initialDate: DateTime.tryParse(bmOption.value),
-                onDateChange: (date) => bm.updateTextFieldValue(
-                    bmOption.index, date.toIso8601String()),
-              ),
-            ),
+            if (isVisitNote)
+              Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [label(bmOption.label), dateField],
+              )
+            else ...[
+              label(bmOption.label),
+              dateField,
+            ],
             labelled(label(groups[1].subQuestion.title), checkboxes(1)),
             labelled(label(groups[2].subQuestion.title), checkboxes(2)),
             Wrap(
@@ -150,11 +164,13 @@ class Question10018002 extends StatelessWidget {
                       width: constraints.maxWidth / columns, child: option),
               ],
             ),
+            if (isVisitNote) const SizedBox(height: 8),
             labelled(
               _getCheckBox(question, groups[4], 0, true),
               radios(5, enabled: groups[4].subQuestion.options.first.selected),
-              labelWidth: 138,
+              labelWidth: isVisitNote ? 122 : 138,
             ),
+            if (isVisitNote) const SizedBox(height: 8),
             label(groups[6].subQuestion.title),
             choices(checkboxes(6)),
             choices(radios(7)),
