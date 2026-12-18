@@ -99,13 +99,20 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
   int  _windowSize    = _pageSize;
   bool _isLoadingOlder = false;
 
+  // True only once the chat list is attached AND laid out. `hasClients` alone
+  // is not enough: reading maxScrollExtent before the first layout throws
+  // "Unexpected null value" (seen on every poll with an empty chat).
+  bool get _scrollReady =>
+      _scrollController.hasClients &&
+      _scrollController.position.hasContentDimensions;
+
   // ── lifecycle ──────────────────────────────────────────────────────────────
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(() {
-      if (!_scrollController.hasClients) return;
+      if (!_scrollReady || !mounted) return;
       setState(() =>
       _autoScroll = _scrollController.position.extentAfter <= 0.0);
     });
@@ -181,7 +188,7 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
       }
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_scrollController.hasClients) return;
+        if (!mounted || !_scrollReady) return;
         if (scroll) {
           _scrollController.animateTo(
             _scrollController.position.maxScrollExtent,
@@ -213,7 +220,7 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
 
     // Preserve the user's visual position: capture how far from the bottom
     // the scroll offset currently is before the list grows upward.
-    final double distanceFromBottom = _scrollController.hasClients
+    final double distanceFromBottom = _scrollReady
         ? _scrollController.position.maxScrollExtent -
         _scrollController.position.pixels
         : 0;
@@ -227,7 +234,7 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
       }
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_scrollController.hasClients) return;
+        if (!mounted || !_scrollReady) return;
         final double target =
             _scrollController.position.maxScrollExtent - distanceFromBottom;
         _scrollController.jumpTo(target.clamp(
@@ -1029,11 +1036,13 @@ class _ClinicalGroupChatBotState extends State<ClinicalGroupChatBot> {
               bottom: showEmojiPicker ? 276 : 16,
               child: InkWell(
                 onTap: () {
-                  _scrollController.animateTo(
-                    _scrollController.position.maxScrollExtent,
-                    duration: const Duration(milliseconds: 250),
-                    curve:    Curves.easeOut,
-                  );
+                  if (_scrollReady) {
+                    _scrollController.animateTo(
+                      _scrollController.position.maxScrollExtent,
+                      duration: const Duration(milliseconds: 250),
+                      curve:    Curves.easeOut,
+                    );
+                  }
                   setState(() {
                     _unreadCount = 0;
                     _autoScroll  = true;

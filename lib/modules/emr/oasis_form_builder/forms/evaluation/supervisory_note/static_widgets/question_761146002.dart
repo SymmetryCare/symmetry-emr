@@ -22,8 +22,8 @@ class Question761146002 extends StatelessWidget {
 
   /// Where the Name box starts and how wide it is, as fractions of the card
   /// (clear of LVN / HHA on the first row).
-  static const _nameStart = 0.7;
-  static const _nameWidth = 0.28;
+  static const _nameStart = 0.72;
+  static const _nameWidth = 0.26;
 
   @override
   Widget build(BuildContext context) {
@@ -55,13 +55,34 @@ class Question761146002 extends StatelessWidget {
     );
   }
 
-  /// "Name:" label next to a wide text box.
+  /// "Name" on one line, vertically centred with its text box. Drawn here
+  /// (not by the field) so it never wraps and has no HTML margin; same font
+  /// and colour as the other row labels.
   Widget _name() => _required(
         12,
-        StaticTextFieldWidget(
-          subQuestionWrapper: questionWrapper.subQuestionWrappers[12],
-          titleFlex: 1,
-          valueFlex: 3,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Text(
+              'Name',
+              maxLines: 1,
+              softWrap: false,
+              // Fixed 14 px like the row labels (FormBuilderTextStyle
+              // .htmlTextStyle); .sp grows with screen width.
+              style: TextStyle(
+                fontFamily: 'Fira_Sans',
+                fontSize: 14,
+                color: Color(0xff686464),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: StaticTextFieldWidget(
+                subQuestionWrapper: questionWrapper.subQuestionWrappers[12],
+                showTitle: false,
+              ),
+            ),
+          ],
         ),
       );
 

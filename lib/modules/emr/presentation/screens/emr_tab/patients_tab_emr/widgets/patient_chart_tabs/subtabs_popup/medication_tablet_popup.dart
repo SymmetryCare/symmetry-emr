@@ -166,6 +166,9 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          // Full width, so the details start at the left edge (under the
+          // title) instead of being centred.
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // ── Blue header ──────────────────────────────────────────
             Container(
@@ -230,7 +233,9 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
 
             // ── Body ─────────────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.all(AppPadding.p24),
+              // Same 20 px side inset as the header title and the buttons.
+              padding: const EdgeInsets.fromLTRB(
+                  AppPadding.p20, AppPadding.p20, AppPadding.p20, AppPadding.p24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

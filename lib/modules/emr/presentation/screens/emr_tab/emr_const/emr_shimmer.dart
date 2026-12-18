@@ -67,11 +67,15 @@ class EmrTableShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-      child: ListView(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
+    // A plain Column inside EmrSkeletonFit, not a ListView: some screens
+    // (Lab Results, Medications) show this inside a scroll view, where a
+    // ListView gets unlimited height and throws "Vertical viewport was given
+    // unbounded height". EmrSkeletonFit keeps the natural height there and
+    // clips it where the height is limited.
+    return EmrSkeletonFit(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (header) _header(),
           for (var i = 0; i < rows; i++) _row(i),

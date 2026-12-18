@@ -124,12 +124,25 @@ void main() {
     expect(find.text('NA, no changes to plan'), findsOneWidget);
     // Name is a text box on the right of "Supervisory visit for", on the
     // same line, as in the Figma.
-    final name = tester.getTopLeft(find.text('Name:'));
+    expect(find.text('Name:'), findsNothing);
+    final name = tester.getTopLeft(find.text('Name'));
     expect(name.dx, greaterThan(tester.getTopRight(find.text('HHA')).dx));
     expect(
       name.dy,
       lessThan(tester.getTopLeft(find.text('Present on this visit?')).dy),
     );
+    // "Name" is one line, centred on its text box.
+    final nameBox = tester.getRect(find.text('Name'));
+    final field = tester.getRect(find
+        .descendant(
+            of: find.ancestor(of: find.text('Name'), matching: find.byType(Row)).first,
+            matching: find.byType(TextField))
+        .first);
+    expect(nameBox.height, lessThan(30));
+    // Same 14 px as the other row labels.
+    expect(tester.widget<Text>(find.text('Name')).style?.fontSize, 14);
+    expect((nameBox.center.dy - field.center.dy).abs(), lessThan(3));
+    expect(field.left, greaterThan(nameBox.right));
     // The follow-up question is a text box, not radios.
     expect(
       find.textContaining('Indicate details of any follow up actions'),
@@ -199,7 +212,7 @@ void main() {
     // without calling the API.
     for (final row in rows.subQuestionWrappers.skip(1)) {
       if (row.subQuestion.title.startsWith('Indicate details')) continue;
-      if (row.subQuestion.title == 'Name:') {
+      if (row.subQuestion.title == 'Name') {
         row.updateTextFieldValue(0, 'Maria');
       } else {
         row.toggleOption(0);

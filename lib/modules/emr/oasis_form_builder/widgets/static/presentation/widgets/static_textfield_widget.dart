@@ -24,6 +24,9 @@ class StaticTextFieldWidget extends StatelessWidget {
   final int? valueFlex;
   final bool inlineHint;
 
+  /// False when the caller draws the label itself (Supervisory Note Name).
+  final bool showTitle;
+
   const StaticTextFieldWidget({
     super.key,
     required this.subQuestionWrapper,
@@ -31,6 +34,7 @@ class StaticTextFieldWidget extends StatelessWidget {
     this.titleFlex,
     this.valueFlex,
     this.inlineHint = false,
+    this.showTitle = true,
   });
 
   @override
@@ -45,7 +49,7 @@ class StaticTextFieldWidget extends StatelessWidget {
                   !Responsive.isMobile(context)
               ? Row(
                   children: [
-                    if (subQuestion.title.isNotEmpty)
+                    if (showTitle && subQuestion.title.isNotEmpty)
                       Expanded(
                         flex: titleFlex ?? 4,
                         child: getTitleWidget(context, subQuestion),
@@ -69,7 +73,7 @@ class StaticTextFieldWidget extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        if (subQuestion.title.isNotEmpty)
+                        if (showTitle && subQuestion.title.isNotEmpty)
                           Expanded(child: getTitleWidget(context, subQuestion)),
                         if (subQuestion.flags.isNotEmpty)
                           FlagOverlayWidget(flagList: subQuestion.flags)

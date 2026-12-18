@@ -11,6 +11,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_records_common.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/profile_bar/widget/pagination_widget.dart';
 import 'package:symmetry_emr/app/services/text/empty_value.dart';
+import 'package:symmetry_emr/app/services/time/us_date.dart';
 
 /// The patient's lab results: panel filter, flagged values, RIS pagination.
 class LabResultsScreen extends StatefulWidget {
@@ -36,6 +37,7 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
   List<LabResultItem>? _items;
   bool _loading = true;
   String _panel = _allPanels;
+  ChartDateFilter? _date;
   int _page = 1;
   int _perPage = 10;
 
@@ -81,11 +83,44 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
     return seen;
   }
 
-  int _countFor(String panel) =>
-      (_items ?? const <LabResultItem>[]).where((i) => panel == _allPanels || i.panel == panel).length;
+  /// The day the lab work was done: Collected, else Reported.
+  static DateTime? _labDay(LabResultItem i) {
+    final d = i.collectedAt ?? i.reportedAt;
+    return d == null ? null : DateUtils.dateOnly(d);
+  }
+
+  /// Every day with lab work, newest first (one chip each).
+  List<DateTime> get _days {
+    final days = <DateTime>{};
+    for (final i in _items ?? const <LabResultItem>[]) {
+      final d = _labDay(i);
+      if (d != null) days.add(d);
+    }
+    return days.toList()..sort((a, b) => b.compareTo(a));
+  }
+
+  /// Rows inside the date filter (by Collected, else Reported date).
+  Iterable<LabResultItem> get _inDate => (_items ?? const <LabResultItem>[])
+      .where((i) => _date == null || _date!.contains(i.collectedAt ?? i.reportedAt));
+
+  /// Rows in the chosen panel (date chip counts follow the panel).
+  Iterable<LabResultItem> get _inPanel =>
+      (_items ?? const <LabResultItem>[]).where((i) => _panel == _allPanels || i.panel == _panel);
+
+  /// Date chip counts follow the panel filter.
+  int _countOnDay(DateTime? day) =>
+      _inPanel.where((i) => day == null || _labDay(i) == day).length;
+
+  void _setDate(ChartDateFilter? d) => setState(() {
+        _date = d;
+        _page = 1;
+      });
+
+  /// Panel pill counts follow the date filter.
+  int _countFor(String panel) => _inDate.where((i) => panel == _allPanels || i.panel == panel).length;
 
   List<LabResultItem> get _filtered =>
-      (_items ?? const <LabResultItem>[]).where((i) => _panel == _allPanels || i.panel == _panel).toList();
+      _inDate.where((i) => _panel == _allPanels || i.panel == _panel).toList();
 
   @override
   Widget build(BuildContext context) {
@@ -121,9 +156,33 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
     final page = _page > totalPages ? totalPages : _page;
     final shown = rows.skip((page - 1) * _perPage).take(_perPage).toList();
     final panels = _panels;
+    final days = _days;
+    // A day picked from the chips shows on its chip, not on the range pill.
+    final dayPicked = _date != null && days.any(_date!.isDay);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      // Date of lab work: one click per day, above the test chips.
+      Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        ChartCountPill(
+          label: 'All dates',
+          count: _countOnDay(null),
+          selected: _date == null,
+          onTap: () => _setDate(null),
+        ),
+        for (final d in days)
+          ChartCountPill(
+            label: usDateText(d),
+            count: _countOnDay(d),
+            selected: _date?.isDay(d) ?? false,
+            onTap: () => _setDate(ChartDateFilter.day(d)),
+          ),
+        ChartDateFilterChip(
+          value: dayPicked ? null : _date,
+          onChanged: _setDate,
+        ),
+      ]),
       if (panels.isNotEmpty) ...[
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           for (final p in [_allPanels, ...panels])
             ChartCountPill(
               label: p,
@@ -135,8 +194,8 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
               }),
             ),
         ]),
-        const SizedBox(height: 14),
       ],
+      const SizedBox(height: 14),
       EmrTableBar(
         child: Row(children: [
           Expanded(flex: 3, child: Text('Test', style: EmrTableBar.titleStyle)),
@@ -150,9 +209,11 @@ class _LabResultsScreenState extends State<LabResultsScreen> {
         ]),
       ),
       if (shown.isEmpty)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 32),
-          child: EmrEmptyState('No results in this panel', icon: Icons.science_outlined),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: EmrEmptyState(
+              _date != null ? 'No results on this date' : 'No results in this panel',
+              icon: Icons.science_outlined),
         )
       else
         for (final r in shown) LabRow(item: r),

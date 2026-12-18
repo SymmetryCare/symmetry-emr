@@ -14,11 +14,18 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/todays_visit_popups/start_patient_visit.dart';
 
 // Colours from the ProHealth "Drug Interactions" design.
-const _kText = Color(0xFF575757);
-const _kSoft = Color(0xFF838080);
 const _kCardBorder = Color(0xFFE4E4E4);
 const _kDuplicate = Color(0xFF2E6DA4);
 const _kAllergy = Color(0xFFD32F2F);
+
+// Text styles shared with the other medication popups (details, Hold,
+// Discontinue): 12 px, labels w600 dark grey, values grey.
+TextStyle get _kLabelStyle => TextStyle(
+    fontSize: FontSize.s12,
+    fontWeight: FontWeight.w600,
+    color: ColorManager.darkgrey);
+TextStyle get _kValueStyle =>
+    TextStyle(fontSize: FontSize.s12, color: ColorManager.grey);
 
 /// Medications → "Check for Drug Interactions": the patient's duplicate
 /// therapy and allergy matches (GET /patient-medications/interactions).
@@ -45,7 +52,7 @@ class _DrugInteractionPopupState extends State<DrugInteractionPopup> {
     final size = MediaQuery.sizeOf(context);
     final width = (size.width - 32).clamp(320.0, 830.0);
     final height = (size.height - 32).clamp(300.0, 436.0);
-    const note = TextStyle(fontSize: FontSize.s10, color: _kSoft);
+    final note = TextStyle(fontSize: FontSize.s11, color: ColorManager.grey);
 
     return FutureBuilder<List<PocInteraction>>(
       future: _found,
@@ -59,16 +66,16 @@ class _DrugInteractionPopupState extends State<DrugInteractionPopup> {
           );
         } else if (snap.hasError) {
           content = Column(children: [
-            Text('${snap.error}', style: TextStyle(fontSize: FontSize.s11, color: ColorManager.red)),
+            Text('${snap.error}', style: TextStyle(fontSize: FontSize.s12, color: ColorManager.red)),
             TextButton(
               onPressed: () => setState(() => _found = getPocInteractions(context, widget.ptId)),
               child: const Text('Try again'),
             ),
           ]);
         } else if (found.isEmpty) {
-          content = const Padding(
-            padding: EdgeInsets.all(AppPadding.p20),
-            child: Center(child: Text(kNoInteractions, style: TextStyle(fontSize: FontSize.s12, color: _kText))),
+          content = Padding(
+            padding: const EdgeInsets.all(AppPadding.p20),
+            child: Center(child: Text(kNoInteractions, style: _kValueStyle)),
           );
         } else {
           content = Column(children: [
@@ -86,22 +93,21 @@ class _DrugInteractionPopupState extends State<DrugInteractionPopup> {
           body: [
             content,
             const SizedBox(height: AppSize.s12),
-            const Text(kInteractionScope, style: note),
+            // Left-aligned with the cards (the template centres its body).
+            SizedBox(
+              width: double.infinity,
+              child: Text(kInteractionScope, style: note),
+            ),
           ],
           bottomButtons: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              // App's standard buttons (14 px bold), as in the other
+              // medication popups.
               CustomButtonTransparent(
                 text: 'Copy Interactions',
-                width: 112,
-                height: 24,
-                verticalPadding: 0,
-                borderRadius: 20,
-                style: TextStyle(
-                  fontSize: FontSize.s9,
-                  fontWeight: FontWeight.w600,
-                  color: ColorManager.bluebottom,
-                ),
+                width: 160,
+                height: AppSize.s35,
                 onPressed: () {
                   if (snap.connectionState != ConnectionState.done || snap.hasError) return;
                   Clipboard.setData(ClipboardData(text: interactionsText(found)));
@@ -110,19 +116,13 @@ class _DrugInteractionPopupState extends State<DrugInteractionPopup> {
                   );
                 },
               ),
-              const SizedBox(width: AppSize.s14),
+              const SizedBox(width: AppSize.s12),
               CustomElevatedButton(
                 text: 'Done',
-                width: 64,
-                height: 24,
-                borderRadius: 20,
+                width: AppSize.s100,
+                height: AppSize.s35,
                 paddingVertical: 0,
                 paddingHorizontal: 0,
-                style: const TextStyle(
-                  fontSize: FontSize.s9,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
                 // Done → Start Visit for this patient (ProHealth design); the
                 // interactions stay open underneath.
                 onPressed: () => showStartPatientVisit(context),
@@ -141,11 +141,12 @@ class _InteractionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const bold = TextStyle(fontWeight: FontWeight.w600, color: _kText);
+    final accent = item.type == 'allergy' ? _kAllergy : _kDuplicate;
+    // One left edge for every line: heading, drugs, reason.
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(
-          AppPadding.p14, AppPadding.p16, AppPadding.p14, AppPadding.p14),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppPadding.p16, vertical: AppPadding.p14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -159,40 +160,34 @@ class _InteractionCard extends StatelessWidget {
           _OpensPhysicianOrder(
             child: Text(interactionHeading(item),
                 style: TextStyle(
-                    fontSize: FontSize.s10,
+                    fontSize: FontSize.s13,
                     fontWeight: FontWeight.w700,
-                    color: item.type == 'allergy' ? _kAllergy : _kDuplicate)),
+                    color: accent)),
           ),
-          const SizedBox(height: AppSize.s30),
-          Center(
-            child: Text.rich(
-              TextSpan(
-                style: const TextStyle(fontSize: FontSize.s10, color: _kSoft),
-                children: [
-                  TextSpan(text: item.drugA, style: bold),
-                  if (item.drugB.trim().isNotEmpty) ...[
-                    const TextSpan(text: ' with '),
-                    TextSpan(text: item.drugB, style: bold),
-                  ],
+          const SizedBox(height: AppSize.s10),
+          Text.rich(
+            TextSpan(
+              style: _kValueStyle,
+              children: [
+                TextSpan(text: item.drugA, style: _kLabelStyle),
+                if (item.drugB.trim().isNotEmpty) ...[
+                  const TextSpan(text: ' with '),
+                  TextSpan(text: item.drugB, style: _kLabelStyle),
                 ],
-              ),
-              textAlign: TextAlign.center,
+              ],
             ),
           ),
-          const SizedBox(height: AppSize.s30),
+          const SizedBox(height: AppSize.s6),
           _OpensPhysicianOrder(
             child: SizedBox(
               width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.only(left: AppPadding.p20),
-                child: Text.rich(
-                  TextSpan(
-                    style: const TextStyle(fontSize: FontSize.s9, color: _kSoft),
-                    children: [
-                      TextSpan(text: item.label, style: bold),
-                      TextSpan(text: ' - ${item.detail}'),
-                    ],
-                  ),
+              child: Text.rich(
+                TextSpan(
+                  style: _kValueStyle,
+                  children: [
+                    TextSpan(text: item.label, style: _kLabelStyle),
+                    TextSpan(text: ' - ${item.detail}'),
+                  ],
                 ),
               ),
             ),

@@ -18,6 +18,9 @@ class AppTextField extends StatelessWidget {
   final Widget? suffixIcon;
   final FocusNode? focusNode;
 
+  /// Text and hint size; 11 unless a popup needs to match 12 px labels.
+  final double fontSize;
+
   const AppTextField({
     super.key,
     required this.controller,
@@ -26,6 +29,7 @@ class AppTextField extends StatelessWidget {
     this.onTap,
     this.suffixIcon,
     this.focusNode,
+    this.fontSize = FontSize.s11,
   });
 
   @override
@@ -38,13 +42,13 @@ class AppTextField extends StatelessWidget {
         readOnly: readOnly,
         onTap: onTap,
         style: TextStyle(
-          fontSize: FontSize.s11,
+          fontSize: fontSize,
           color: ColorManager.darkgrey,
         ),
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: TextStyle(
-            fontSize: FontSize.s11,
+            fontSize: fontSize,
             color: ColorManager.mediumgrey,
           ),
           suffixIcon: suffixIcon,

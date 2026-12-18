@@ -14,6 +14,18 @@ const _kText = Color(0xFF5D5959);
 const _kFieldBorder = Color(0xFF9E9E9E);
 const _kMenuBorder = Color(0xFFE4E4E4);
 const double _kFieldWidth = 275;
+const double _kFieldHeight = 32;
+
+// Text styles shared with the medication details popup it opens from:
+// 12 px labels (w600) and 12 px values, in the app's dark grey.
+TextStyle get _kLabelStyle => TextStyle(
+    fontSize: FontSize.s12,
+    fontWeight: FontWeight.w600,
+    color: ColorManager.darkgrey);
+TextStyle get _kValueStyle =>
+    TextStyle(fontSize: FontSize.s12, color: ColorManager.darkgrey);
+TextStyle get _kHintStyle =>
+    TextStyle(fontSize: FontSize.s12, color: ColorManager.mediumgrey);
 
 /// Medication → Hold. Pick how to hold (next dose / # of doses / until a
 /// date) and how to resume. Save closes with a [HoldRequest]; the caller
@@ -72,8 +84,7 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
   @override
   Widget build(BuildContext context) {
     final width = (MediaQuery.sizeOf(context).width - 32).clamp(320.0, 615.0);
-    const label = TextStyle(
-        fontSize: FontSize.s11, fontWeight: FontWeight.w600, color: _kText);
+    final label = _kLabelStyle;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -118,7 +129,7 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Hold', style: label),
+                      Text('Hold', style: label),
                       const SizedBox(height: AppSize.s6),
                       _SelectField(
                         value: _hold,
@@ -130,7 +141,7 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
                       ),
                       if (_hold == _holdDoses) ...[
                         const SizedBox(height: AppSize.s12),
-                        const Text('Number of Doses', style: label),
+                        Text('Number of Doses', style: label),
                         const SizedBox(height: AppSize.s6),
                         _BoxField(
                           child: TextField(
@@ -139,22 +150,20 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly
                             ],
-                            style: const TextStyle(
-                                fontSize: FontSize.s11, color: _kText),
-                            decoration: const InputDecoration(
+                            style: _kValueStyle,
+                            decoration: InputDecoration(
                               isDense: true,
                               border: InputBorder.none,
                               contentPadding: EdgeInsets.zero,
                               hintText: 'Enter number',
-                              hintStyle: TextStyle(
-                                  fontSize: FontSize.s11, color: _kFieldBorder),
+                              hintStyle: _kHintStyle,
                             ),
                           ),
                         ),
                       ],
                       if (_hold == _holdUntil) ...[
                         const SizedBox(height: AppSize.s12),
-                        const Text('Hold Until', style: label),
+                        Text('Hold Until', style: label),
                         const SizedBox(height: AppSize.s6),
                         InkWell(
                           onTap: _pickDate,
@@ -168,22 +177,21 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
                                         ? 'mm/dd/yyyy'
                                         : DateFormat('MM/dd/yyyy')
                                             .format(_untilDate!),
-                                    style: TextStyle(
-                                        fontSize: FontSize.s11,
-                                        color: _untilDate == null
-                                            ? _kFieldBorder
-                                            : _kText),
+                                    style: _untilDate == null
+                                        ? _kHintStyle
+                                        : _kValueStyle,
                                   ),
                                 ),
                                 Icon(Icons.calendar_month,
-                                    size: 14, color: ColorManager.blueprime),
+                                    size: AppSize.s16,
+                                    color: ColorManager.blueprime),
                               ],
                             ),
                           ),
                         ),
                       ],
                       const SizedBox(height: AppSize.s14),
-                      const Text('Resume', style: label),
+                      Text('Resume', style: label),
                       const SizedBox(height: AppSize.s6),
                       _ResumeList(
                         options: _resumeOptions,
@@ -196,37 +204,26 @@ class _HoldMedicationPopupState extends State<HoldMedicationPopup> {
                             style: TextStyle(
                                 fontSize: FontSize.s11, color: ColorManager.red)),
                       ],
-                      const SizedBox(height: AppSize.s14),
+                      const SizedBox(height: AppSize.s20),
                       Center(
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            // App's standard button text (14 px bold), as on
+                            // the medication popup's Hold / Change buttons.
                             CustomButtonTransparent(
                               text: 'Cancel',
-                              width: 82,
-                              height: 24,
-                              verticalPadding: 0,
-                              borderRadius: 12,
-                              style: TextStyle(
-                                fontSize: FontSize.s11,
-                                fontWeight: FontWeight.w600,
-                                color: ColorManager.bluebottom,
-                              ),
+                              width: AppSize.s100,
+                              height: AppSize.s35,
                               onPressed: () => Navigator.pop(context),
                             ),
-                            const SizedBox(width: AppSize.s6),
+                            const SizedBox(width: AppSize.s12),
                             CustomElevatedButton(
                               text: 'Save',
-                              width: 82,
-                              height: 24,
-                              borderRadius: 12,
+                              width: AppSize.s100,
+                              height: AppSize.s35,
                               paddingVertical: 0,
                               paddingHorizontal: 0,
-                              style: const TextStyle(
-                                fontSize: FontSize.s11,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
                               onPressed: _save,
                             ),
                           ],
@@ -251,7 +248,7 @@ class _BoxField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 24,
+        height: _kFieldHeight,
         padding: const EdgeInsets.symmetric(horizontal: AppPadding.p12),
         alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
@@ -295,13 +292,12 @@ class _SelectField extends StatelessWidget {
         for (final o in options)
           PopupMenuItem(
             value: o,
-            height: 23,
+            height: _kFieldHeight,
             padding: const EdgeInsets.symmetric(horizontal: AppPadding.p16),
             child: Text(o,
-                style: TextStyle(
-                  fontSize: FontSize.s10,
-                  fontWeight: FontWeight.w600,
-                  color: o == value ? ColorManager.bluebottom : _kText,
+                style: _kValueStyle.copyWith(
+                  fontWeight: o == value ? FontWeight.w600 : FontWeight.w400,
+                  color: o == value ? ColorManager.bluebottom : null,
                 )),
           ),
       ],
@@ -310,9 +306,9 @@ class _SelectField extends StatelessWidget {
           children: [
             Expanded(
               child: Text(value ?? 'Select',
-                  style: const TextStyle(fontSize: FontSize.s10, color: _kText)),
+                  style: value == null ? _kHintStyle : _kValueStyle),
             ),
-            const Icon(Icons.arrow_drop_down, size: 16, color: _kText),
+            const Icon(Icons.arrow_drop_down, size: 18, color: _kText),
           ],
         ),
       ),
@@ -353,10 +349,9 @@ class _ResumeList extends StatelessWidget {
                     horizontal: AppPadding.p12, vertical: AppPadding.p6),
                 color: o == value ? ColorManager.lightBlue : Colors.transparent,
                 child: Text(o,
-                    style: TextStyle(
-                      fontSize: FontSize.s10,
+                    style: _kValueStyle.copyWith(
                       fontWeight: o == value ? FontWeight.w600 : FontWeight.w400,
-                      color: o == value ? ColorManager.bluebottom : _kText,
+                      color: o == value ? ColorManager.bluebottom : null,
                     )),
               ),
             ),

@@ -6,6 +6,8 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 
 class DiscontinueMadicationPopup extends StatefulWidget {
   const DiscontinueMadicationPopup({super.key});
@@ -97,7 +99,7 @@ class _DiscontinueMadicationPopupState
                       'Discontinue Date',
                       style: TextStyle(
                         fontSize: FontSize.s12,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                         color: ColorManager.darkgrey,
                       ),
                     ),
@@ -110,6 +112,7 @@ class _DiscontinueMadicationPopupState
                       hint: 'Select date',
                       readOnly: true,
                       onTap: _pickDate,
+                      fontSize: FontSize.s12,
                       suffixIcon: Icon(
                         Icons.calendar_month_outlined,
                         size: AppSize.s16,
@@ -129,28 +132,21 @@ class _DiscontinueMadicationPopupState
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        OutlinedButton(
+                        // App's standard button text (14 px bold), as on
+                        // the medication popup's Hold / Change buttons.
+                        CustomButtonTransparent(
+                          text: 'Cancel',
+                          width: AppSize.s100,
+                          height: AppSize.s35,
                           onPressed: () => Navigator.pop(context),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: ColorManager.blueprime),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppSize.s8),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: AppPadding.p24,
-                                vertical: AppPadding.p10),
-                          ),
-                          child: Text(
-                            'Cancel',
-                            style: TextStyle(
-                              color: ColorManager.blueprime,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
                         ),
                         const SizedBox(width: AppSize.s12),
-                        ElevatedButton(
+                        CustomElevatedButton(
+                          text: 'Discontinue',
+                          width: 120,
+                          height: AppSize.s35,
+                          paddingVertical: 0,
+                          paddingHorizontal: 0,
                           // Pops the date picked; the caller discontinues.
                           onPressed: () {
                             if (_dateController.text.trim().isEmpty) {
@@ -159,23 +155,6 @@ class _DiscontinueMadicationPopupState
                             }
                             Navigator.pop(context, _selectedDate);
                           },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: ColorManager.blueprime,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppSize.s8),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: AppPadding.p24,
-                                vertical: AppPadding.p10),
-                          ),
-                          child: Text(
-                            'Discontinue',
-                            style: TextStyle(
-                              color: ColorManager.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
                         ),
                       ],
                     ),

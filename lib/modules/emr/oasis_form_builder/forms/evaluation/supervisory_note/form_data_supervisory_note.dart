@@ -146,7 +146,7 @@ class FormDataSupervisoryNote {
             "type": "TEXTFIELD",
             "options_alignment": "HORIZONTAL",
             "scroll_axis": "HORIZONTAL",
-            "title": "Name:",
+            "title": "Name",
             "options": generateOptions(
               [''],
             ),
