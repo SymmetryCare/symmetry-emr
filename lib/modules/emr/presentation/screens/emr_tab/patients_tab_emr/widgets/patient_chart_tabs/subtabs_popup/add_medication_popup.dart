@@ -90,10 +90,13 @@ class AddMedicationPopup extends StatefulWidget {
   @visibleForTesting
   final Future<List<String>> Function(String q)? searchDrugs;
 
+  /// Opens on this medication as Changed (a medication's popup → Change).
+  final int? changeMedicationId;
+
   /// Opens the Physician Order form Create Order started (its patientFormId).
   final Future<void> Function(BuildContext context, int patientFormId)? openOrderForm;
 
-  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm});
+  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm, this.changeMedicationId});
 
   @override
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
@@ -107,6 +110,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   Set<int> get _ordered => _orders.keys.toSet();
   final Set<int> _checked = {};
   bool _loadingCurrent = true;
+  bool _changeOpened = false;
   String? _loadError;
 
   bool _saving = false;
@@ -188,6 +192,16 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         // What was just added, changed or discontinued is ticked for its order.
         _checked.addAll(unorderedChanges(meds, _touched, _ordered));
         _loadingCurrent = false;
+        // Opened from a medication's Change: Changed, on that medication.
+        final change = widget.changeMedicationId;
+        if (!_changeOpened && change != null && meds.any((m) => m.id == change)) {
+          _changeOpened = true;
+          _selectedStatus = MedicationStatusType.changed;
+          _checked
+            ..clear()
+            ..add(change);
+          _prefillFromChecked();
+        }
       });
     } catch (e) {
       if (!mounted) return;

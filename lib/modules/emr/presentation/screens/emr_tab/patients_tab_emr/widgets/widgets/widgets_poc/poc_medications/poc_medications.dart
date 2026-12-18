@@ -32,6 +32,9 @@ class MedicationItem {
   final bool isHighRisk;
   final bool isPrn;
 
+  /// The medication it shows (its popup's details and actions).
+  final PocMedicationData? data;
+
   const MedicationItem({
     required this.name,
     required this.dose,
@@ -41,7 +44,21 @@ class MedicationItem {
     this.tag = MedicationTag.none,
     this.isHighRisk = false,
     this.isPrn = false,
+    this.data,
   });
+}
+
+/// Opens a medication's popup from the table (set by PocMedications).
+class _MedicationOpener extends InheritedWidget {
+  const _MedicationOpener({required this.open, required super.child});
+
+  final Future<void> Function(BuildContext context, PocMedicationData med) open;
+
+  static _MedicationOpener? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_MedicationOpener>();
+
+  @override
+  bool updateShouldNotify(_MedicationOpener oldWidget) => oldWidget.open != open;
 }
 
 String _tagLabel(MedicationTag t) => switch (t) {
@@ -104,6 +121,7 @@ MedicationItem _toItem(PocMedicationData m) => MedicationItem(
       },
       isHighRisk: m.isHighRisk,
       isPrn: m.isPrn,
+      data: m,
     );
 
 /// Plan of Care → Medications. Allergies, actions, and the medication table
@@ -130,7 +148,41 @@ class PocMedications extends StatelessWidget {
           for (final m in b.meds.data)
             if (m.status != 'discontinued') _toItem(m),
         ];
-        return LayoutBuilder(builder: (context, c) {
+        Future<void> openOrder(BuildContext context, int patientFormId) =>
+            openVisitForm(context, patientFormId: patientFormId, patientId: ptId);
+        // Add Medications (on a medication as Changed when given); reloads after a save.
+        Future<void> addMedications(BuildContext context, {int? change}) async {
+          final saved = await showDialog<bool>(
+            context: context,
+            builder: (_) => AddMedicationPopup(
+              ptId: ptId,
+              changeMedicationId: change,
+              // Create Order opens the Physician Order it started.
+              openOrderForm: openOrder,
+            ),
+          );
+          if (saved == true) ctl.reload();
+        }
+
+        // A medication's name: its popup. Change → Add Medications on it;
+        // Discontinue → reload, and the order it started opens.
+        Future<void> openMedication(BuildContext context, PocMedicationData med) async {
+          final result = await showDialog<MedicationPopupResult>(
+            context: context,
+            builder: (_) => MedicationTabletPopup(med: med, ptId: ptId),
+          );
+          if (result == null || !context.mounted) return;
+          if (result.change) {
+            await addMedications(context, change: med.id);
+            return;
+          }
+          ctl.reload();
+          if (result.orderFormId > 0) await openOrder(context, result.orderFormId);
+        }
+
+        return _MedicationOpener(
+          open: openMedication,
+          child: LayoutBuilder(builder: (context, c) {
           final stacked = c.maxWidth < 720;
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
@@ -153,20 +205,7 @@ class PocMedications extends StatelessWidget {
                       context, _report(context, b, medications)),
                   onDownload: () => downloadMedicationProfile(
                       context, _report(context, b, medications)),
-                  onAddMedication: () async {
-                    final saved = await showDialog<bool>(
-                      context: context,
-                      builder: (_) => AddMedicationPopup(
-                        ptId: ptId,
-                        // Create Order opens the Physician Order it started.
-                        openOrderForm: (context, patientFormId) => openVisitForm(
-                            context,
-                            patientFormId: patientFormId,
-                            patientId: ptId),
-                      ),
-                    );
-                    if (saved == true) ctl.reload();
-                  },
+                  onAddMedication: () => addMedications(context),
                   onEditAllergies: () async {
                     await showDialog(
                       context: context,
@@ -189,7 +228,8 @@ class PocMedications extends StatelessWidget {
               ],
             ),
           );
-        });
+        }),
+        );
       },
     );
   }
@@ -450,7 +490,7 @@ class _MedicationRow extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSize.s6),
                     ],
-                    _MedName(item.name),
+                    _MedName(item.name, med: item.data),
                   ],
                 ),
               ),
@@ -512,7 +552,7 @@ class _MedicationCards extends StatelessWidget {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(child: _MedName(m.name)),
+                              Expanded(child: _MedName(m.name, med: m.data)),
                               _InfoIcon(m),
                             ],
                           ),
@@ -550,17 +590,19 @@ class _MedicationCards extends StatelessWidget {
 // ── Shared bits ───────────────────────────────────────────────────────────────
 class _MedName extends StatelessWidget {
   final String name;
-  const _MedName(this.name);
+  final PocMedicationData? med;
+  const _MedName(this.name, {this.med});
 
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: () => showDialog(
-          context: context,
-          builder: (_) => const MedicationTabletPopup(),
-        ),
+        onTap: () {
+          final m = med;
+          final opener = _MedicationOpener.of(context);
+          if (m != null && opener != null) opener.open(context, m);
+        },
         child: Text(name,
             style: emrT(FontSize.s12, FontWeight.w500, ColorManager.bluebottom)),
       ),

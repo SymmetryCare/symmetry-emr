@@ -166,6 +166,14 @@ String alreadyOrderedMessage(
       'See it in the chart under Physician Orders.';
 }
 
+/// The badge of a medication's Plan of Care status: NEW / CHANGED / EXISTING.
+String medicationTagLabel(String pocStatus) => switch (pocStatus) {
+      'new' => 'NEW',
+      'changed' => 'CHANGED',
+      'existing' => 'EXISTING',
+      _ => '',
+    };
+
 /// A new, changed or discontinued medication with no physician order yet.
 bool medicationNeedsOrder(PocMedicationData m, Set<int> orderedIds) =>
     (m.pocStatus == 'new' || m.pocStatus == 'changed' || m.status == 'discontinued') &&

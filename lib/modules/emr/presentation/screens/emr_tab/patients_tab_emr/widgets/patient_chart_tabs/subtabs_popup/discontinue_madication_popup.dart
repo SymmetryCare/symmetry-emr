@@ -19,6 +19,7 @@ class _DiscontinueMadicationPopupState
     extends State<DiscontinueMadicationPopup> {
   DateTime _selectedDate = DateTime.now();
   final TextEditingController _dateController = TextEditingController();
+  bool _missingDate = false;
 
   Future<void> _pickDate() async {
     final picked = await CalendarDialogHelper.show(
@@ -26,7 +27,10 @@ class _DiscontinueMadicationPopupState
       selectedDate: _selectedDate,
     );
     if (picked != null) {
-      setState(() => _selectedDate = picked);
+      setState(() {
+        _selectedDate = picked;
+        _missingDate = false;
+      });
       _dateController.text = CalendarDialogHelper.fmt(picked);
     }
   }
@@ -113,6 +117,12 @@ class _DiscontinueMadicationPopupState
                       ),
                     ),
 
+                    if (_missingDate)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppPadding.p8),
+                        child: Text('Pick the discontinue date.',
+                            style: TextStyle(fontSize: FontSize.s11, color: ColorManager.red)),
+                      ),
                     const SizedBox(height: AppSize.s32),
 
                     // ── Buttons ──────────────────────────────────────
@@ -141,9 +151,13 @@ class _DiscontinueMadicationPopupState
                         ),
                         const SizedBox(width: AppSize.s12),
                         ElevatedButton(
+                          // Pops the date picked; the caller discontinues.
                           onPressed: () {
-                            // TODO: handle discontinue
-                            Navigator.pop(context);
+                            if (_dateController.text.trim().isEmpty) {
+                              setState(() => _missingDate = true);
+                              return;
+                            }
+                            Navigator.pop(context, _selectedDate);
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: ColorManager.blueprime,

@@ -138,4 +138,11 @@ void main() {
         'Lasix (12/18/2026) already has an order. See it in the chart under Physician Orders.');
     expect(alreadyOrderedMessage([med(5), med(6)], orders), startsWith('Lasix (12/18/2026), Lasix already have an order.'));
   });
+
+  test('a medication popup badge shows its Plan of Care status', () {
+    expect(medicationTagLabel('new'), 'NEW');
+    expect(medicationTagLabel('changed'), 'CHANGED');
+    expect(medicationTagLabel('existing'), 'EXISTING');
+    expect(medicationTagLabel(''), '');
+  });
 }

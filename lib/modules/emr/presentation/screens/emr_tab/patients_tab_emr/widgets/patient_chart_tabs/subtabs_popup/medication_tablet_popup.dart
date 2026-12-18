@@ -7,16 +7,89 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/chnage_madication_popup.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/discontinue_madication_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/hold_medication_popup.dart';
 
 
-class MedicationTabletPopup extends StatelessWidget {
-  const MedicationTabletPopup({super.key});
+/// What the medication popup closed with: Change (open Add Medications on
+/// this medication), or discontinued with the Physician Order it started.
+class MedicationPopupResult {
+  const MedicationPopupResult.change() : change = true, orderFormId = 0;
+  const MedicationPopupResult.discontinued(this.orderFormId) : change = false;
+
+  final bool change;
+
+  /// The Physician Order form a Discontinue started (0: none started).
+  final int orderFormId;
+}
+
+/// Plan of Care → Medications → a medication's name: its details, and Hold /
+/// Change / Discontinue. Discontinue stops it on the date picked and starts
+/// ONE Physician Order for it (POST /patient-medications/:id/discontinue,
+/// POST /physician-orders/medications).
+class MedicationTabletPopup extends StatefulWidget {
+  const MedicationTabletPopup({super.key, required this.med, required this.ptId});
+
+  final PocMedicationData med;
+  final int ptId;
+
+  @override
+  State<MedicationTabletPopup> createState() => _MedicationTabletPopupState();
+}
+
+class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
+  bool _busy = false;
+  String? _error;
+
+  String _or(String v) => v.trim().isEmpty ? 'N/A' : v.trim();
+
+  Future<void> _discontinue() async {
+    if (_busy) return;
+    final date = await showDialog<DateTime>(
+      context: context,
+      builder: (_) => const DiscontinueMadicationPopup(),
+    );
+    if (date == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String two(int n) => n.toString().padLeft(2, '0');
+    try {
+      await discontinuePocMedication(context, widget.med.id,
+          date: '${date.year}-${two(date.month)}-${two(date.day)}');
+      if (!mounted) return;
+      var formId = 0;
+      try {
+        formId = await createPocMedicationsOrderForm(context,
+            ptId: widget.ptId, medicationIds: [widget.med.id]);
+      } catch (e) {
+        // Discontinued; the order can still be made from Add Medications.
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _error = 'Discontinued, but the order could not be created: $e';
+        });
+        return;
+      }
+      if (!mounted) return;
+      Navigator.pop(context, MedicationPopupResult.discontinued(formId));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = '$e';
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final m = widget.med;
+    final tag = medicationTagLabel(m.pocStatus);
     return Dialog(
       backgroundColor: Colors.transparent,
       child: Container(
@@ -42,31 +115,41 @@ class MedicationTabletPopup extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-
-                  Row(
-                    children: [
-                      Text(
-                        'Lisinopril 10 mg tablet',
-                        style: PopupBlueBarText.customTextStyle(context),
-                      ),
-                      const SizedBox(width: AppSize.s10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppPadding.p8, vertical: AppPadding.p2),
-                        decoration: BoxDecoration(
-                          color: ColorManager.green,
-                          borderRadius: BorderRadius.circular(AppSize.s4),
-                        ),
-                        child: const Text(
-                          'NEW',
-                          style: TextStyle(
-                            fontSize: FontSize.s10,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                  Flexible(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            [m.name, m.dose].where((s) => s.trim().isNotEmpty).join(' '),
+                            overflow: TextOverflow.ellipsis,
+                            style: PopupBlueBarText.customTextStyle(context),
                           ),
                         ),
-                      ),
-                    ],
+                        if (tag.isNotEmpty) ...[
+                          const SizedBox(width: AppSize.s10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: AppPadding.p8, vertical: AppPadding.p2),
+                            decoration: BoxDecoration(
+                              color: m.pocStatus == 'changed'
+                                  ? Colors.orange
+                                  : m.pocStatus == 'new'
+                                      ? ColorManager.green
+                                      : ColorManager.mediumgrey,
+                              borderRadius: BorderRadius.circular(AppSize.s4),
+                            ),
+                            child: Text(
+                              tag,
+                              style: const TextStyle(
+                                fontSize: FontSize.s10,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                   IconButton(
                     splashColor: Colors.transparent,
@@ -80,51 +163,37 @@ class MedicationTabletPopup extends StatelessWidget {
             ),
 
             // ── Body ─────────────────────────────────────────────────
-            const Padding(
-              padding: EdgeInsets.all(AppPadding.p24),
+            Padding(
+              padding: const EdgeInsets.all(AppPadding.p24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Start Date
-                  _DetailRow(label: 'Start Date:', value: '08/15/2024'),
-                  SizedBox(height: AppSize.s12),
-
-                  // Dose + Frequency + Route
-                  Row(
+                  _DetailRow(label: 'Start Date:', value: _or(usFromIsoDate(m.startDate))),
+                  const SizedBox(height: AppSize.s12),
+                  Wrap(
+                    spacing: AppSize.s24,
+                    runSpacing: AppSize.s8,
                     children: [
-                      _InlineDetail(label: 'Dose:', value: '10 mg'),
-                      SizedBox(width: AppSize.s24),
-                      _InlineDetail(label: 'Frequency:', value: 'Daily'),
-                      SizedBox(width: AppSize.s24),
-                      _InlineDetail(label: 'Route:', value: 'Oral'),
+                      _InlineDetail(label: 'Dose:', value: _or(m.dose)),
+                      _InlineDetail(label: 'Frequency:', value: _or(m.frequency)),
+                      _InlineDetail(label: 'Route:', value: _or(m.route)),
                     ],
                   ),
-                  SizedBox(height: AppSize.s12),
-
-                  // Indication
-                  _DetailRow(label: 'Indication:', value: 'Hypertension'),
-                  SizedBox(height: AppSize.s12),
-
-                  // Classification
-                  _DetailRow(
-                    label: 'Classification:',
-                    value: 'ACE Inhibitor/Antihypertensive',
-                  ),
-                  SizedBox(height: AppSize.s12),
-
-                  // Special Instruction
-                  _DetailRow(label: 'Special Instruction:', value: 'N/A'),
-                  SizedBox(height: AppSize.s16),
-
-                  Divider(height: 1, thickness: 1, color: Color(0xFFEEEEEE)),
-                  SizedBox(height: AppSize.s12),
-
-                  // Medication Understanding
-                  _DetailRow(
-                    label: 'Medication Understanding:',
-                    value:
-                    'Purpose - Y, Directions for Use - Y, Side Effects/Interactions - Y',
-                  ),
+                  const SizedBox(height: AppSize.s12),
+                  _DetailRow(label: 'Indication:', value: _or(m.indication)),
+                  const SizedBox(height: AppSize.s12),
+                  _DetailRow(label: 'Special Instruction:', value: _or(m.specialInstructions)),
+                  if (m.isHighRisk || m.isPrn) ...[
+                    const SizedBox(height: AppSize.s12),
+                    _DetailRow(
+                        label: 'Flags:',
+                        value: [if (m.isHighRisk) 'High Risk', if (m.isPrn) 'PRN'].join(', ')),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: AppSize.s16),
+                    Text(_error!,
+                        style: TextStyle(fontSize: FontSize.s11, color: ColorManager.red)),
+                  ],
                 ],
               ),
             ),
@@ -147,23 +216,16 @@ class MedicationTabletPopup extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSize.s12),
                   CustomElevatedButton(
+                    // Add Medications, on this medication as Changed.
                     onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (_) => const ChnageMadicationPopup(),
-                      );
+                      if (!_busy) Navigator.pop(context, const MedicationPopupResult.change());
                     },
                     text: "Change",
                   ),
                   const SizedBox(width: AppSize.s12),
                   CustomElevatedButton(
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (_) => const DiscontinueMadicationPopup(),
-                      );
-                    },
-                    text: "Discontinue",
+                    onPressed: () => _discontinue(),
+                    text: _busy ? "Saving..." : "Discontinue",
                   ),
                 ],
               ),
