@@ -44,6 +44,7 @@ Duration visitLength(ClinicianCalendarVisitData v) {
 /// missed or in progress), with a start on record.
 bool canMoveVisit(ClinicianCalendarVisitData v) =>
     (v.visitId ?? 0) > 0 &&
+    v.canMove != false &&
     v.isVisitCompleted != true &&
     v.isVisitMissed != true &&
     v.onWay != true &&

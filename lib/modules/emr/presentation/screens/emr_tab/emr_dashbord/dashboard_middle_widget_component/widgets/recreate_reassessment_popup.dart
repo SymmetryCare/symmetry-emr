@@ -279,6 +279,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           return result.success ? null : result.message;
         },
         onVisitMoved: () => moved = true,
+        assignToMe: (context, visit) async {
+          final result = await assignVisitToMe(context, visit.visitId!);
+          return result.success ? null : result.message;
+        },
         loadReasons: (context) async => [
           for (final r in await getRescheduleReasonList(context))
             (id: r.rescheduleReasonId, label: r.reason),

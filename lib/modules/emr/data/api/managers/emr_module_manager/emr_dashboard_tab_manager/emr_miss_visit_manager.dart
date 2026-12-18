@@ -18,6 +18,13 @@ class PatientVisitRepository {
   static String reschedule({required int visitId}) {
     return '$_patientVisits/$visitId';
   }
+  /// Patient calendar move: the server checks the discipline rule.
+  static String move({required int visitId}) {
+    return '$_patientVisits/$visitId/move';
+  }
+  static String assignToMe({required int visitId}) {
+    return '$_patientVisits/$visitId/assign-to-me';
+  }
   static String uploadVisitPhoto({required int visitId}) {
     return '$_patientVisits/upload-visit-photo/$visitId';
   }
@@ -215,7 +222,7 @@ Future<ApiData> moveVisit(
 }) async {
   try {
     final response = await Api(context).patch(
-      path: PatientVisitRepository.reschedule(visitId: visitId),
+      path: PatientVisitRepository.move(visitId: visitId),
       data: {
         'visiteDateTimeFrom': from,
         'visitDateTimeTo': to,
@@ -289,5 +296,30 @@ Future<List<RescheduleReasonData>> getRescheduleReasonList(BuildContext context)
   } catch (e) {
     print("Error $e");
     return itemsList;
+  }
+}
+
+/// A supervising clinician takes a visit of their discipline (patient
+/// calendar "Assign to me"); the clinician who had it is notified.
+Future<ApiData> assignVisitToMe(BuildContext context, int visitId) async {
+  try {
+    final response = await Api(context).patch(
+      path: PatientVisitRepository.assignToMe(visitId: visitId),
+      data: const <String, dynamic>{},
+    );
+    final ok = response.statusCode == 200 || response.statusCode == 201;
+    return ApiData(
+      statusCode: response.statusCode ?? 500,
+      success: ok,
+      message: ok
+          ? 'Visit assigned to you'
+          : friendlyStatusError(response.statusCode, response.data),
+    );
+  } catch (e) {
+    return ApiData(
+      statusCode: e is DioException ? (e.response?.statusCode ?? 500) : 500,
+      success: false,
+      message: e is DioException ? friendlyApiError(e) : AppString.somethingWentWrong,
+    );
   }
 }

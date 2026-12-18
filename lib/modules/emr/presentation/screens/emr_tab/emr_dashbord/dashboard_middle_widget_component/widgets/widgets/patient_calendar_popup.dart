@@ -38,6 +38,7 @@ class PatientCalendarPopup extends StatefulWidget {
     this.moveVisit,
     this.onVisitMoved,
     this.loadReasons,
+    this.assignToMe,
   });
 
   final int patientId;
@@ -64,6 +65,11 @@ class PatientCalendarPopup extends StatefulWidget {
 
   /// Called after each visit moved (the list behind reloads on close).
   final VoidCallback? onVisitMoved;
+
+  /// "Assign to me" on a visit the server marks canAssignToMe; returns an
+  /// error to show, or null once assigned. Null: no such button.
+  final Future<String?> Function(
+      BuildContext context, ClinicianCalendarVisitData visit)? assignToMe;
 
   /// The reschedule reasons (default: the server's list).
   final VisitMoveReasonLoader? loadReasons;
@@ -164,7 +170,9 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
     final move = widget.moveVisit;
     if (move == null) return;
     if (!canMoveVisit(v)) {
-      setState(() => _notice = v.isVisitCompleted == true
+      setState(() => _notice = v.canMove == false
+          ? 'You can only move your own discipline\'s visits.'
+          : v.isVisitCompleted == true
           ? 'A completed visit can\'t be rescheduled.'
           : v.isVisitMissed == true
               ? 'A missed visit can\'t be rescheduled.'
@@ -203,6 +211,54 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
           : 'Visit rescheduled.';
       _day = landed ?? start;
     });
+  }
+
+  /// "Assign to me": asks first, then the visit becomes the signed-in
+  /// clinician's and its clinician gets a notification.
+  Future<void> _assignToMe(ClinicianCalendarVisitData v) async {
+    final assign = widget.assignToMe;
+    if (assign == null) return;
+    final who = (v.patientName ?? '').trim();
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black26,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Assign to me', style: emrT(15, FontWeight.w700)),
+        content: Text(
+          'This visit becomes yours'
+          '${who.isEmpty || who == 'Unassigned' ? '' : ' and $who is notified'}.',
+          style: emrT(13, FontWeight.w500, EmrC.ink3),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: EmrC.brand,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Yes, Assign'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final error = await assign(context, v);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() => _notice = error);
+      return;
+    }
+    widget.onVisitMoved?.call();
+    setState(() {
+      _notice = 'Visit assigned to you.'
+          '${who.isEmpty || who == 'Unassigned' ? '' : ' $who was notified.'}';
+      _visitsById.remove(v.visitId);
+    });
+    await _reloadLoaded();
   }
 
   /// Reloads every month already loaded (the moved visit's old and new days).
@@ -834,13 +890,24 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                 child: ListView(
                   padding: const EdgeInsets.only(left: 10, bottom: 8),
                   children: [
-                    for (final v in visits)
+                    for (final v in visits) ...[
                       EmrMonthListCard(
                         visit: v,
                         onTap: _canMove && _startOf(v) != null
                             ? () => _reschedule(v, _startOf(v)!)
                             : null,
                       ),
+                      if (widget.assignToMe != null && v.canAssignToMe == true)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () => _assignToMe(v),
+                            icon: const Icon(Icons.person_add_alt_1_outlined,
+                                size: 16),
+                            label: const Text('Assign to me'),
+                          ),
+                        ),
+                    ],
                   ],
                 ),
               ),

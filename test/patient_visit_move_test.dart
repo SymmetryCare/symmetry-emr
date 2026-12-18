@@ -11,6 +11,7 @@ ClinicianCalendarVisitData visit({
   bool completed = false,
   bool missed = false,
   bool onWay = false,
+  bool? canMove,
 }) =>
     ClinicianCalendarVisitData(
       visitId: id,
@@ -20,6 +21,7 @@ ClinicianCalendarVisitData visit({
       isVisitCompleted: completed,
       isVisitMissed: missed,
       onWay: onWay,
+      canMove: canMove,
     );
 
 void main() {
@@ -37,6 +39,10 @@ void main() {
     test('a visit without an id or start stays', () {
       expect(canMoveVisit(visit(id: 0)), isFalse);
       expect(canMoveVisit(visit(from: '')), isFalse);
+    });
+    test("another discipline's visit stays (the server says canMove false)", () {
+      expect(canMoveVisit(visit(canMove: false)), isFalse);
+      expect(canMoveVisit(visit(canMove: true)), isTrue);
     });
   });
 

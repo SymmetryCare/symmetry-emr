@@ -10,7 +10,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 // message and date in the notification's colour (patient names in bold), a
 // small X, and the row's action button(s) on the right.
 
-enum _NotifType { approval, warning, rejected, authorized, correction, hha, declined, visitRequest }
+enum _NotifType { approval, warning, rejected, authorized, correction, hha, declined, visitRequest, reassigned }
 
 _NotifType _typeFromString(String type) {
   switch (type.toLowerCase()) {
@@ -22,6 +22,7 @@ _NotifType _typeFromString(String type) {
     case 'lupa_risk':              return _NotifType.hha;
     case 'declined':               return _NotifType.declined;
     case 'visit_request_received': return _NotifType.visitRequest;
+    case 'visit_reassigned':       return _NotifType.reassigned;
     default:                       return _NotifType.approval;
   }
 }
@@ -37,6 +38,7 @@ String? _actionLabelFromType(_NotifType type) {
     case _NotifType.hha:        return 'Patient Schedule';
     case _NotifType.declined:   return 'My Schedule';
     case _NotifType.rejected:
+    case _NotifType.reassigned:
     case _NotifType.visitRequest:
       return null;
   }
@@ -95,6 +97,7 @@ _Tone _toneFor(_NotifType type, String serverColor) {
     case _NotifType.authorized:
     case _NotifType.correction:
     case _NotifType.hha:
+    case _NotifType.reassigned:
       return _Tone.orange;
   }
 }
@@ -109,6 +112,7 @@ IconData _iconFor(_NotifType type) {
     case _NotifType.hha:          return Icons.priority_high;
     case _NotifType.declined:     return Icons.thumb_down_alt_outlined;
     case _NotifType.visitRequest: return Icons.add;
+    case _NotifType.reassigned:   return Icons.swap_horiz;
   }
 }
 

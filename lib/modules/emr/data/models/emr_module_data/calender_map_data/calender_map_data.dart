@@ -18,6 +18,11 @@ class ClinicianCalendarVisitData {
   final List<HolidayData>? holidayList;
   final String? discipline; // employee type abbreviation: RN, LVN, PT ...
   final String? disciplineColor; // its colour, "#6c5ce7"
+  /// Whether the signed-in user may move it (a clinician only moves their
+  /// own discipline's visits); null when the server does not say.
+  final bool? canMove;
+  /// Whether the signed-in supervising clinician may take it ("Assign to me").
+  final bool? canAssignToMe;
 
   ClinicianCalendarVisitData({
     this.visitId,
@@ -39,6 +44,8 @@ class ClinicianCalendarVisitData {
     this.holidayList,
     this.discipline,
     this.disciplineColor,
+    this.canMove,
+    this.canAssignToMe,
   });
 }
 

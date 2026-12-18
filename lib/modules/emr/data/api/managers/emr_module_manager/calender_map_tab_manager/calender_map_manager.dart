@@ -135,5 +135,7 @@ ClinicianCalendarVisitData patientCalendarVisitFromJson(
     onWay: v['onWay'] == true,
     discipline: type['abbreviation']?.toString(),
     disciplineColor: type['color']?.toString(),
+    canMove: v['canMove'] is bool ? v['canMove'] as bool : null,
+    canAssignToMe: v['canAssignToMe'] == true,
   );
 }
