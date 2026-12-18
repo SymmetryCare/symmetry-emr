@@ -718,18 +718,33 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     final visit = row.visit;
     final visitId = visit?.visitId ?? 0;
     final patient = _patients[row.patientRecord.patientId];
+    // A PT / OT / ST reassessment of the nurse's patient: read-only, its
+    // therapist shown over Closest Scheduled Visit.
+    final teamVisit = visitId > 0 ? _calendar?.visit(visitId) : null;
+    final isTeamVisit = teamVisit?.teamVisit == true;
     final patientCell = _PatientCell(
       row: row,
       patient: patient,
       calendarDiagnosis: visit == null ? null : _calendar?.diagnosis(visit),
       scale: scale,
-      onPressed: visitId > 0 ? () => _openVisit(visitId) : null,
+      onPressed: visitId > 0 && !isTeamVisit ? () => _openVisit(visitId) : null,
     );
     final kind = tab.upcomingKind;
     final next = _next(kind, row);
     final scheduled = _scheduled(kind, row);
+    final teamClinician = isTeamVisit && (teamVisit!.clinicianName ?? '').isNotEmpty
+        ? VisitClinicianData(
+            employeeId: 0,
+            name: teamVisit.clinicianName!,
+            imageUrl: '',
+            phone: '',
+            employeeTypeId: 0,
+            employeeTypeAbbreviation: teamVisit.discipline ?? '',
+            employeeTypeColor: teamVisit.disciplineColor ?? '',
+          )
+        : null;
     final nextClinician = next == null || next.clinicianName.isEmpty
-        ? null
+        ? teamClinician
         : VisitClinicianData(
             employeeId: next.employeeId,
             name: next.clinicianName,
@@ -1345,12 +1360,18 @@ Future<List<ClinicianCalendarVisitData>?> loadRecertCalendar(
     BuildContext context, DateTime today) async {
   DateTime dayOffset(int days) =>
       DateTime(today.year, today.month, today.day + days);
-  final visits = await getClinicianCalendarVisits(
-    context: context,
-    dateFrom: ClinicTime.ymd(dayOffset(-90)),
-    dateTo: ClinicTime.ymd(dayOffset(14)),
-  );
-  if (visits != null) EmrDataCache.put(kRecertCalendarKey, visits);
+  final dateFrom = ClinicTime.ymd(dayOffset(-90));
+  final dateTo = ClinicTime.ymd(dayOffset(14));
+  // A nurse does no reassessments: their patients' PT / OT / ST ones are
+  // listed (read-only) so Upcoming Reassessments is not always empty.
+  final results = await Future.wait([
+    getClinicianCalendarVisits(context: context, dateFrom: dateFrom, dateTo: dateTo),
+    getTeamReassessments(context: context, dateFrom: dateFrom, dateTo: dateTo),
+  ]);
+  final own = results[0];
+  if (own == null) return null;
+  final visits = withTeamVisits(own, results[1]);
+  EmrDataCache.put(kRecertCalendarKey, visits);
   return visits;
 }
 

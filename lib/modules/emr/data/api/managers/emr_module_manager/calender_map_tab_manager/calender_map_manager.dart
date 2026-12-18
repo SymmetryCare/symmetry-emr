@@ -69,6 +69,51 @@ Future<List<ClinicianCalendarVisitData>?> getClinicianCalendarVisits({
   }
 }
 
+/// For a clinician who does not do reassessments (RN, LVN, ...): the PT / OT /
+/// ST reassessment visits of their patients between [dateFrom] and [dateTo]
+/// (YYYY-MM-DD), read-only ([ClinicianCalendarVisitData.teamVisit]). Empty
+/// for a PT / OT / ST; null when it could not load.
+Future<List<ClinicianCalendarVisitData>?> getTeamReassessments({
+  required BuildContext context,
+  required String dateFrom,
+  required String dateTo,
+}) async {
+  try {
+    final response = await Api(context).get(
+      path: ProfileSectonRepo.getTeamReassessments(dateFrom: dateFrom, dateTo: dateTo),
+    );
+    if (response.statusCode != 200 && response.statusCode != 201) return null;
+    final data = response.data;
+    final List<dynamic> list = data is Map ? (data['visits'] as List? ?? const []) : const [];
+    return [
+      for (final v in list.whereType<Map>())
+        ClinicianCalendarVisitData(
+          visitId: (v['visitId'] as num?)?.toInt() ?? 0,
+          patientId: (v['patientId'] as num?)?.toInt() ?? 0,
+          patientName: v['patientName']?.toString() ?? '',
+          patientImgUrl: v['patientImgUrl']?.toString() ?? '',
+          visitTypeName: v['visitTypeName']?.toString() ?? '',
+          visiteDateTimeFrom: v['visiteDateTimeFrom']?.toString() ?? '',
+          visitDateTimeTo: v['visitDateTimeTo']?.toString() ?? '',
+          isVisitCompleted: v['isVisitCompleted'] == true,
+          isVisitMissed: v['isVisitMissed'] == true,
+          isRescheduled: v['isRescheduled'] == true,
+          onWay: false,
+          inZone: false,
+          discipline: v['discipline']?.toString(),
+          disciplineColor: v['disciplineColor']?.toString(),
+          canMove: false,
+          canAssignToMe: false,
+          teamVisit: true,
+          clinicianName: v['clinicianName']?.toString(),
+        ),
+    ];
+  } catch (e) {
+    debugPrint('getTeamReassessments error: $e');
+    return null;
+  }
+}
+
 /// Every visit of one patient between [dateFrom] and [dateTo] (YYYY-MM-DD),
 /// all clinicians and disciplines, for the Patient Calendar. The patient is
 /// the same on every visit, so each one is named after its clinician:

@@ -5,6 +5,8 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wa
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_radio_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
 
+import 'supervisory_name_slot.dart';
+
 /// Skilled Nursing Supervisory Visit (form 76), laid out as its Figma: every
 /// question uses the card's full width (one-line labels, options on one line)
 /// and the Name box sits at the right of the first row, "Supervisory visit
@@ -20,39 +22,35 @@ class Question761146002 extends StatelessWidget {
 
   const Question761146002({super.key, required this.questionWrapper});
 
-  /// Where the Name box starts and how wide it is, as fractions of the card
-  /// (clear of LVN / HHA on the first row).
-  static const _nameStart = 0.72;
-  static const _nameWidth = 0.26;
-
   @override
   Widget build(BuildContext context) {
     final rows = questionWrapper.subQuestionWrappers;
     final isMobile = Responsive.isMobile(context);
-    final questions = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _required(0, StaticRadioWidget(subQuestionWrapper: rows[0])),
-        if (isMobile) _name(),
-        for (var i = 1; i <= 10; i++)
-          _required(i, StaticRadioWidget(subQuestionWrapper: rows[i])),
-        StaticTextFieldWidget(subQuestionWrapper: rows[11]),
-      ],
-    );
-    if (isMobile) return questions;
-    return LayoutBuilder(
-      builder: (context, constraints) => Stack(
+    Widget questions({required bool nameBelow}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _required(0, StaticRadioWidget(subQuestionWrapper: rows[0])),
+            if (nameBelow)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: _name(),
+              ),
+            for (var i = 1; i <= 10; i++)
+              _required(i, StaticRadioWidget(subQuestionWrapper: rows[i])),
+            StaticTextFieldWidget(subQuestionWrapper: rows[11]),
+          ],
+        );
+    if (isMobile) return questions(nameBelow: true);
+    return LayoutBuilder(builder: (context, constraints) {
+      final slot = supervisoryNameSlot(constraints.maxWidth);
+      if (slot == null) return questions(nameBelow: true);
+      return Stack(
         children: [
-          questions,
-          Positioned(
-            top: 0,
-            left: constraints.maxWidth * _nameStart,
-            width: constraints.maxWidth * _nameWidth,
-            child: _name(),
-          ),
+          questions(nameBelow: false),
+          Positioned(top: 0, left: slot.left, width: slot.width, child: _name()),
         ],
-      ),
-    );
+      );
+    });
   }
 
   /// "Name" on one line, vertically centred with its text box. Drawn here
