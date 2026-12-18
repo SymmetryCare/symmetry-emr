@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
@@ -8,8 +11,91 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_cons
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/physician_order/physician_order_screen.dart';
 
-class DiscontinuedMedicationPopup extends StatelessWidget {
-  const DiscontinuedMedicationPopup({super.key});
+/// Medications → "Discontinued Medications": the patient's discontinued
+/// medications, newest first (GET /patient-medications/discontinued).
+class DiscontinuedMedicationPopup extends StatefulWidget {
+  const DiscontinuedMedicationPopup({super.key, required this.ptId});
+
+  final int ptId;
+
+  @override
+  State<DiscontinuedMedicationPopup> createState() => _DiscontinuedMedicationPopupState();
+}
+
+class _DiscontinuedMedicationPopupState extends State<DiscontinuedMedicationPopup> {
+  late Future<PocMedicationList> _list;
+
+  @override
+  void initState() {
+    super.initState();
+    _list = getPocDiscontinuedMedications(context, widget.ptId);
+  }
+
+  String _or(String v) => v.trim().isEmpty ? 'N/A' : v.trim();
+
+  Widget _card(PocMedicationData m) => ListViewContainerConstantEMR(
+        paddingLeft: AppPadding.p20,
+        paddingBottom: AppPadding.p10,
+        paddingTop: AppPadding.p10,
+        paddingRight: AppPadding.p20,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Medication name (blue link): opens the Physician Order screen.
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () => openPhysicianOrderForm(context),
+                child: Text(
+                  [m.name, m.dose].where((s) => s.trim().isNotEmpty).join(' '),
+                  style: TextStyle(
+                    fontSize: FontSize.s13,
+                    fontWeight: FontWeight.w600,
+                    color: ColorManager.blueprime,
+                    decoration: TextDecoration.underline,
+                    decorationColor: ColorManager.blueprime,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSize.s16),
+            _DetailRow(label: 'Start Date:', value: _or(usFromIsoDate(m.startDate))),
+            const SizedBox(height: AppSize.s12),
+            Wrap(
+              spacing: AppSize.s45,
+              runSpacing: AppSize.s8,
+              children: [
+                _InlineDetail(label: 'Dose:', value: _or(m.dose)),
+                _InlineDetail(label: 'Frequency:', value: _or(m.frequency)),
+                _InlineDetail(label: 'Route:', value: _or(m.route)),
+              ],
+            ),
+            const SizedBox(height: AppSize.s12),
+            _DetailRow(label: 'Indication:', value: _or(m.indication)),
+            const SizedBox(height: AppSize.s12),
+            _DetailRow(label: 'Special Instruction:', value: _or(m.specialInstructions)),
+            if (m.discontinuedReason.trim().isNotEmpty) ...[
+              const SizedBox(height: AppSize.s12),
+              _DetailRow(label: 'Reason:', value: m.discontinuedReason.trim()),
+            ],
+            const SizedBox(height: AppSize.s16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  'DISCONTINUED DATE: ${_or(usFromIsoDate(m.discontinuedDate))}',
+                  style: TextStyle(
+                    fontSize: FontSize.s12,
+                    fontWeight: FontWeight.w700,
+                    color: ColorManager.red,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -18,103 +104,42 @@ class DiscontinuedMedicationPopup extends StatelessWidget {
       height: AppSize.s350,
       title: "Discontinued Medications",
       body: [
-      ListViewContainerConstantEMR(
-      paddingLeft: AppPadding.p20,
-      paddingBottom: AppPadding.p10,
-      paddingTop: AppPadding.p10,
-      paddingRight: AppPadding.p20,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Medication name (blue link): opens the Physician Order screen.
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              onTap: () => openPhysicianOrderForm(context),
-              child: Text(
-                'Apixaban (Eliquis) 5 Mg Tablet',
-                style: TextStyle(
-                  fontSize: FontSize.s13,
-                  fontWeight: FontWeight.w600,
-                  color: ColorManager.blueprime,
-                  decoration: TextDecoration.underline,
-                  decorationColor: ColorManager.blueprime,
+        FutureBuilder<PocMedicationList>(
+          future: _list,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Padding(
+                padding: EdgeInsets.all(AppPadding.p20),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (snap.hasError) {
+              return Column(children: [
+                Text('${snap.error}', style: TextStyle(fontSize: FontSize.s11, color: ColorManager.red)),
+                TextButton(
+                  onPressed: () => setState(() => _list = getPocDiscontinuedMedications(context, widget.ptId)),
+                  child: const Text('Try again'),
                 ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: AppSize.s16),
-          // Start Date
-          const _DetailRow(label: 'Start Date:', value: '08/15/2024'),
-          const SizedBox(height: AppSize.s12),
-
-          // Dose + Frequency + Route
-          const Row(
-            children: [
-              _InlineDetail(label: 'Dose:', value: '5 mg'),
-              SizedBox(width: AppSize.s45),
-              _InlineDetail(label: 'Frequency:', value: 'Daily'),
-              SizedBox(width: AppSize.s45),
-              _InlineDetail(label: 'Route:', value: 'Oral'),
-            ],
-          ),
-          const SizedBox(height: AppSize.s12),
-
-          // Indication
-          const _DetailRow(label: 'Indication:', value: 'Hypertension'),
-          const SizedBox(height: AppSize.s12),
-
-          // Classification
-          const _DetailRow(
-              label: 'Classification:',
-              value: 'ACE Inhibitor/Antihypertensive'),
-          const SizedBox(height: AppSize.s12),
-
-          // Special Instruction
-          const _DetailRow(label: 'Special Instruction:', value: 'N/A'),
-          const SizedBox(height: AppSize.s25),
-
-          // Medication Understanding
-          const _DetailRow(
-            label: 'Medication Understanding:',
-            value: 'Purpose – Y, Directions for Use – Y, Side Effects/Interactions – Y',
-          ),
-
-          const SizedBox(height: AppSize.s16),
-                   // Discontinued date
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              RichText(
-                text: TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'DISCONTINUED DATE: ',
-                      style: TextStyle(
-                        fontSize: FontSize.s12,
-                        fontWeight: FontWeight.w700,
-                        color: ColorManager.red,
-                      ),
-                    ),
-                    TextSpan(
-                      text: '01/16/2026',
-                      style: TextStyle(
-                        fontSize: FontSize.s12,
-                        fontWeight: FontWeight.w700,
-                        color: ColorManager.red,
-                      ),
-                    ),
-                  ],
+              ]);
+            }
+            final meds = snap.data?.data ?? const <PocMedicationData>[];
+            if (meds.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(AppPadding.p20),
+                child: Center(
+                  child: Text('No discontinued medications.',
+                      style: TextStyle(fontSize: FontSize.s12, color: ColorManager.mediumgrey)),
                 ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      )
-
+              );
+            }
+            return Column(children: [
+              for (int i = 0; i < meds.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSize.s12),
+                _card(meds[i]),
+              ],
+            ]);
+          },
+        ),
       ],
     );
   }

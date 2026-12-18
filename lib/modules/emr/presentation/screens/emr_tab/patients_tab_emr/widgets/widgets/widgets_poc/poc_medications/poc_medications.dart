@@ -295,12 +295,13 @@ class _AllergiesAndActions extends StatelessWidget {
           label: 'Discontinued Medications',
           onTap: () => showDialog(
               context: context,
-              builder: (_) => const DiscontinuedMedicationPopup()),
+              builder: (_) => DiscontinuedMedicationPopup(ptId: PocScope.ptIdOf(context))),
         ),
         _LinkButton(
           label: 'Check for Drug Interactions',
           onTap: () => showDialog(
-              context: context, builder: (_) => const DrugInteractionPopup()),
+              context: context,
+              builder: (_) => DrugInteractionPopup(ptId: PocScope.ptIdOf(context))),
         ),
       ],
     );

@@ -150,6 +150,13 @@ Future<PocMedicationList> getPocMedications(BuildContext context, int ptId) =>
       return PocMedicationList.fromJson(r.data);
     });
 
+/// GET /patient-medications/discontinued: newest discontinued first.
+Future<PocMedicationList> getPocDiscontinuedMedications(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: PocRepository.discontinued(ptId: ptId));
+      return PocMedicationList.fromJson(r.data);
+    });
+
 /// POST /patient-medications ([body] from medicationBody in add_medication_rules.dart).
 /// POST /patient-medications; the new medication's id (null when not returned).
 Future<int?> createPocMedication(BuildContext context, Map<String, dynamic> body) =>

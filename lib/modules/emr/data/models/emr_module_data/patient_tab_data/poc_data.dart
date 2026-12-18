@@ -392,6 +392,10 @@ class PocMedicationData {
   final bool isHighRisk;
   final bool isPrn;
   final String status; // active | on_hold | discontinued
+  /// YYYY-MM-DD when discontinued, else ''.
+  final String discontinuedDate;
+  /// Why it was discontinued ('' when not given).
+  final String discontinuedReason;
   const PocMedicationData({
     required this.id,
     required this.name,
@@ -405,6 +409,8 @@ class PocMedicationData {
     required this.isHighRisk,
     required this.isPrn,
     required this.status,
+    this.discontinuedDate = '',
+    this.discontinuedReason = '',
   });
 
   factory PocMedicationData.fromJson(Map<String, dynamic> m) => PocMedicationData(
@@ -420,6 +426,8 @@ class PocMedicationData {
         isHighRisk: _b(m['isHighRisk']),
         isPrn: _b(m['isPrn']),
         status: _s(m['status']),
+        discontinuedDate: _s(m['discontinuedDate']),
+        discontinuedReason: _s(m['reason']),
       );
 }
 

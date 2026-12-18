@@ -43,6 +43,8 @@ class PocRepository {
       '/patient-medications${_q({'patientId': '$ptId'})}';
   static String allergies({required int ptId}) =>
       '/patient-allergies${_q({'patientId': '$ptId'})}';
+  static String discontinued({required int ptId}) =>
+      '/patient-medications/discontinued${_q({'patientId': '$ptId'})}';
   static String interactions({required int ptId}) =>
       '/patient-medications/interactions${_q({'patientId': '$ptId', 'includeAllergies': 'true'})}';
   static String medicationsRoot() => '/patient-medications';

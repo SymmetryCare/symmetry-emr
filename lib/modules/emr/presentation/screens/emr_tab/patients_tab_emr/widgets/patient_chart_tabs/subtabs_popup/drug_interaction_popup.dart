@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/drug_interaction_rules.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
@@ -15,111 +18,125 @@ const _kText = Color(0xFF575757);
 const _kSoft = Color(0xFF838080);
 const _kCardBorder = Color(0xFFE4E4E4);
 const _kDuplicate = Color(0xFF2E6DA4);
-const _kModerate = Color(0xFFF7941D);
+const _kAllergy = Color(0xFFD32F2F);
 
-/// One interaction card: a coloured heading, "drug A with drug B", and a
-/// "Label - detail" line.
-class _Interaction {
-  final String heading;
-  final Color color;
-  final String drugA;
-  final String drugB;
-  final String label;
-  final String detail;
-  const _Interaction(
-      this.heading, this.color, this.drugA, this.drugB, this.label, this.detail);
+/// Medications → "Check for Drug Interactions": the patient's duplicate
+/// therapy and allergy matches (GET /patient-medications/interactions).
+class DrugInteractionPopup extends StatefulWidget {
+  const DrugInteractionPopup({super.key, required this.ptId});
 
-  String get asText => '$heading\n$drugA with $drugB\n$label - $detail';
+  final int ptId;
+
+  @override
+  State<DrugInteractionPopup> createState() => _DrugInteractionPopupState();
 }
 
-/// Medications → "Check for Drug Interactions" dialog.
-/// TODO(backend): load the interactions for the patient's medication list.
-class DrugInteractionPopup extends StatelessWidget {
-  const DrugInteractionPopup({super.key});
+class _DrugInteractionPopupState extends State<DrugInteractionPopup> {
+  late Future<List<PocInteraction>> _found;
 
-  static const _interactions = [
-    _Interaction(
-      'Duplicate Therapy:',
-      _kDuplicate,
-      'Hydrocodone/Acetaminophen 5 mg/325 mg tablet',
-      'Acetaminophen 650 mg tablet',
-      'Potential Abuse',
-      'No Abuse/Dependency Potential',
-    ),
-    _Interaction(
-      'Moderate Interaction:',
-      _kModerate,
-      'Metformin 500 mg tablet',
-      'Lisinopril 10 mg tablet',
-      'Action',
-      'Assess the risk to the patient and take action as needed',
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _found = getPocInteractions(context, widget.ptId);
+  }
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final width = (size.width - 32).clamp(320.0, 830.0);
     final height = (size.height - 32).clamp(300.0, 436.0);
+    const note = TextStyle(fontSize: FontSize.s10, color: _kSoft);
 
-    return DialogueTemplate(
-      width: width,
-      height: height,
-      title: 'Drug Interactions',
-      isScrollable: true,
-      body: [
-        for (int i = 0; i < _interactions.length; i++) ...[
-          if (i > 0) const SizedBox(height: AppSize.s12),
-          _InteractionCard(item: _interactions[i]),
-        ],
-      ],
-      bottomButtons: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CustomButtonTransparent(
-            text: 'Copy Interactions',
-            width: 112,
-            height: 24,
-            verticalPadding: 0,
-            borderRadius: 20,
-            style: TextStyle(
-              fontSize: FontSize.s9,
-              fontWeight: FontWeight.w600,
-              color: ColorManager.bluebottom,
+    return FutureBuilder<List<PocInteraction>>(
+      future: _found,
+      builder: (context, snap) {
+        final found = snap.data ?? const <PocInteraction>[];
+        final Widget content;
+        if (snap.connectionState != ConnectionState.done) {
+          content = const Padding(
+            padding: EdgeInsets.all(AppPadding.p20),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        } else if (snap.hasError) {
+          content = Column(children: [
+            Text('${snap.error}', style: TextStyle(fontSize: FontSize.s11, color: ColorManager.red)),
+            TextButton(
+              onPressed: () => setState(() => _found = getPocInteractions(context, widget.ptId)),
+              child: const Text('Try again'),
             ),
-            onPressed: () {
-              Clipboard.setData(ClipboardData(
-                  text: _interactions.map((e) => e.asText).join('\n\n')));
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                const SnackBar(content: Text('Interactions copied')),
-              );
-            },
+          ]);
+        } else if (found.isEmpty) {
+          content = const Padding(
+            padding: EdgeInsets.all(AppPadding.p20),
+            child: Center(child: Text(kNoInteractions, style: TextStyle(fontSize: FontSize.s12, color: _kText))),
+          );
+        } else {
+          content = Column(children: [
+            for (int i = 0; i < found.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSize.s12),
+              _InteractionCard(item: found[i]),
+            ],
+          ]);
+        }
+        return DialogueTemplate(
+          width: width,
+          height: height,
+          title: 'Drug Interactions',
+          isScrollable: true,
+          body: [
+            content,
+            const SizedBox(height: AppSize.s12),
+            const Text(kInteractionScope, style: note),
+          ],
+          bottomButtons: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CustomButtonTransparent(
+                text: 'Copy Interactions',
+                width: 112,
+                height: 24,
+                verticalPadding: 0,
+                borderRadius: 20,
+                style: TextStyle(
+                  fontSize: FontSize.s9,
+                  fontWeight: FontWeight.w600,
+                  color: ColorManager.bluebottom,
+                ),
+                onPressed: () {
+                  if (snap.connectionState != ConnectionState.done || snap.hasError) return;
+                  Clipboard.setData(ClipboardData(text: interactionsText(found)));
+                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                    const SnackBar(content: Text('Interactions copied')),
+                  );
+                },
+              ),
+              const SizedBox(width: AppSize.s14),
+              CustomElevatedButton(
+                text: 'Done',
+                width: 64,
+                height: 24,
+                borderRadius: 20,
+                paddingVertical: 0,
+                paddingHorizontal: 0,
+                style: const TextStyle(
+                  fontSize: FontSize.s9,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+                // Done → Start Visit for this patient (ProHealth design); the
+                // interactions stay open underneath.
+                onPressed: () => showStartPatientVisit(context),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSize.s14),
-          CustomElevatedButton(
-            text: 'Done',
-            width: 64,
-            height: 24,
-            borderRadius: 20,
-            paddingVertical: 0,
-            paddingHorizontal: 0,
-            style: const TextStyle(
-              fontSize: FontSize.s9,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-            // Done → Start Visit for this patient (ProHealth design); the
-            // interactions stay open underneath.
-            onPressed: () => showStartPatientVisit(context),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
 class _InteractionCard extends StatelessWidget {
-  final _Interaction item;
+  final PocInteraction item;
   const _InteractionCard({required this.item});
 
   @override
@@ -140,11 +157,11 @@ class _InteractionCard extends StatelessWidget {
           // Heading and the "Label - detail" line open the Physician Order
           // screen, like the medication name in Discontinued Medications.
           _OpensPhysicianOrder(
-            child: Text(item.heading,
+            child: Text(interactionHeading(item),
                 style: TextStyle(
                     fontSize: FontSize.s10,
                     fontWeight: FontWeight.w700,
-                    color: item.color)),
+                    color: item.type == 'allergy' ? _kAllergy : _kDuplicate)),
           ),
           const SizedBox(height: AppSize.s30),
           Center(
@@ -153,8 +170,10 @@ class _InteractionCard extends StatelessWidget {
                 style: const TextStyle(fontSize: FontSize.s10, color: _kSoft),
                 children: [
                   TextSpan(text: item.drugA, style: bold),
-                  const TextSpan(text: ' with '),
-                  TextSpan(text: item.drugB, style: bold),
+                  if (item.drugB.trim().isNotEmpty) ...[
+                    const TextSpan(text: ' with '),
+                    TextSpan(text: item.drugB, style: bold),
+                  ],
                 ],
               ),
               textAlign: TextAlign.center,
