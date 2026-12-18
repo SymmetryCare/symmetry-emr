@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/open_visit_form.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_medications/medication_profile_pdf.dart';
@@ -155,7 +156,14 @@ class PocMedications extends StatelessWidget {
                   onAddMedication: () async {
                     final saved = await showDialog<bool>(
                       context: context,
-                      builder: (_) => AddMedicationPopup(ptId: ptId),
+                      builder: (_) => AddMedicationPopup(
+                        ptId: ptId,
+                        // Create Order opens the Physician Order it started.
+                        openOrderForm: (context, patientFormId) => openVisitForm(
+                            context,
+                            patientFormId: patientFormId,
+                            patientId: ptId),
+                      ),
                     );
                     if (saved == true) ctl.reload();
                   },

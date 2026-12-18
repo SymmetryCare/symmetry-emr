@@ -151,9 +151,37 @@ Future<PocMedicationList> getPocMedications(BuildContext context, int ptId) =>
     });
 
 /// POST /patient-medications ([body] from medicationBody in add_medication_rules.dart).
-Future<void> createPocMedication(BuildContext context, Map<String, dynamic> body) =>
+/// POST /patient-medications; the new medication's id (null when not returned).
+Future<int?> createPocMedication(BuildContext context, Map<String, dynamic> body) =>
     _guard(() async {
-      await Api(context).post(path: PocRepository.medicationsRoot(), data: body);
+      final r = await Api(context).post(path: PocRepository.medicationsRoot(), data: body);
+      final data = r.data;
+      return data is Map ? (data['id'] as num?)?.toInt() : null;
+    });
+
+/// POST /patient-medications/:id/discontinue (date YYYY-MM-DD); the medication as it is now.
+Future<PocMedicationData?> discontinuePocMedication(
+        BuildContext context, int medicationId, {required String date}) =>
+    _guard(() async {
+      final r = await Api(context).post(
+        path: '${PocRepository.medication(medicationId: medicationId)}/discontinue',
+        data: {'date': date},
+      );
+      final data = r.data;
+      return data is Map ? PocMedicationData.fromJson(data.cast<String, dynamic>()) : null;
+    });
+
+/// POST /physician-orders/medications: ONE Physician Order (the chart's order
+/// form) for the ticked medications. Returns the order form's patientFormId.
+Future<int> createPocMedicationsOrderForm(
+        BuildContext context, {required int ptId, required List<int> medicationIds}) =>
+    _guard(() async {
+      final r = await Api(context).post(
+        path: '${PocRepository.ordersRoot()}/medications',
+        data: {'patientId': ptId, 'medicationIds': medicationIds},
+      );
+      final data = r.data;
+      return data is Map ? ((data['patientFormId'] as num?)?.toInt() ?? 0) : 0;
     });
 
 /// PATCH /patient-medications/:id: the backend marks it "changed".

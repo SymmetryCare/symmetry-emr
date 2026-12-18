@@ -3,7 +3,7 @@
 // PATCH /patient-medications/:id (Changed).
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 
-enum MedicationStatusType { existing, new_, changed }
+enum MedicationStatusType { existing, new_, changed, discontinued }
 
 /// Choices of the Frequency dropdown. The backend stores frequency as plain
 /// text, so the picked label is sent as it is (no backend list or change).
@@ -70,6 +70,12 @@ String usFromIsoDate(String iso) {
 /// TODO: require End Date when the medication is an antibiotic, once the form
 /// can tell (no antibiotic flag or drug class yet).
 String? medicationFormError(MedicationForm f, MedicationStatusType status, {int? changingId}) {
+  if (status == MedicationStatusType.discontinued) {
+    if (changingId == null) return 'Tick the one current medication you are discontinuing.';
+    if (f.endDate.trim().isEmpty) return 'Enter End Date (the day it stops).';
+    if (isoFromUsDate(f.endDate) == null) return 'End Date must be MM/DD/YYYY.';
+    return null;
+  }
   if (status == MedicationStatusType.changed && changingId == null) {
     return 'Tick the one current medication you are changing.';
   }
@@ -114,9 +120,23 @@ Map<String, dynamic> medicationBody(MedicationForm f, MedicationStatusType statu
   };
 }
 
-/// A new or changed medication with no physician order yet.
+/// A new, changed or discontinued medication with no physician order yet.
 bool medicationNeedsOrder(PocMedicationData m, Set<int> orderedIds) =>
-    (m.pocStatus == 'new' || m.pocStatus == 'changed') && !orderedIds.contains(m.id);
+    (m.pocStatus == 'new' || m.pocStatus == 'changed' || m.status == 'discontinued') &&
+    !orderedIds.contains(m.id);
+
+/// Shown when the popup is closed with medication changes that have no order.
+const String kMedicationOrderNeeded =
+    'Create an order for the medication changes before leaving.';
+
+/// The medications added, changed or discontinued in this popup that still
+/// have no physician order: while there are any, the popup stays open.
+List<int> unorderedChanges(
+        List<PocMedicationData> listed, Set<int> touched, Set<int> orderedIds) =>
+    [
+      for (final m in listed)
+        if (touched.contains(m.id) && medicationNeedsOrder(m, orderedIds)) m.id
+    ];
 
 /// The physician order raised for a medication: its type and one-line summary.
 ({String type, String summary}) medicationOrder(PocMedicationData m) {
@@ -125,6 +145,16 @@ bool medicationNeedsOrder(PocMedicationData m, Set<int> orderedIds) =>
   return (type: changed ? 'medication_change' : 'medication_add', summary: '${changed ? 'Change' : 'Add'} $what');
 }
 
-/// The patient's medications the popup lists on the left (discontinued ones left out).
-List<PocMedicationData> currentMedications(List<PocMedicationData> all) =>
-    [for (final m in all) if (m.status != 'discontinued') m];
+/// The patient's medications the popup lists on the left: discontinued ones
+/// left out, except those discontinued in this popup ([keep], with their last
+/// known data) so an order can be made for them.
+List<PocMedicationData> currentMedications(List<PocMedicationData> all,
+    {Map<int, PocMedicationData> keep = const {}}) {
+  final listed = [for (final m in all) if (m.status != 'discontinued') m];
+  return [
+    ...listed,
+    for (final k in keep.values)
+      if (!listed.any((m) => m.id == k.id))
+        all.where((m) => m.id == k.id).firstOrNull ?? k,
+  ];
+}

@@ -90,4 +90,31 @@ void main() {
   test('discontinued medications are not listed', () {
     expect(currentMedications([med(1), med(2, status: 'discontinued'), med(3, status: 'on_hold')]).map((m) => m.id), [1, 3]);
   });
+
+  group('medication changes need one order', () {
+    test('a discontinued medication needs an order too', () {
+      expect(medicationNeedsOrder(med(1, status: 'discontinued'), {}), isTrue);
+      expect(medicationNeedsOrder(med(1, status: 'discontinued'), {1}), isFalse);
+    });
+    test('discontinued here stays on the list for its order', () {
+      final gone = med(2, status: 'discontinued');
+      expect(currentMedications([med(1), gone]).map((m) => m.id), [1]);
+      expect(currentMedications([med(1), gone], keep: {2: gone}).map((m) => m.id), [1, 2]);
+      // Not in the server's list (it leaves discontinued ones out): the kept copy.
+      expect(currentMedications([med(1)], keep: {2: gone}).map((m) => m.id), [1, 2]);
+    });
+    test('only changes made here without an order keep the popup open', () {
+      final listed = [med(1, pocStatus: 'new'), med(2, pocStatus: 'new'), med(3), med(4, status: 'discontinued')];
+      expect(unorderedChanges(listed, {1, 3, 4}, {}), [1, 4]);
+      expect(unorderedChanges(listed, {1, 3, 4}, {1, 4}), isEmpty);
+      expect(unorderedChanges(listed, {}, {}), isEmpty);
+    });
+    test('discontinuing needs the ticked medication and its End Date', () {
+      const blank = MedicationForm(name: '', startDate: '', endDate: '', dose: '', frequency: '', indication: '', specialInstructions: '', purpose: false, directions: false, sideEffects: false);
+      expect(medicationFormError(blank, MedicationStatusType.discontinued), contains('Tick the one'));
+      expect(medicationFormError(blank, MedicationStatusType.discontinued, changingId: 1), contains('End Date'));
+      const dated = MedicationForm(name: '', startDate: '', endDate: '12/18/2026', dose: '', frequency: '', indication: '', specialInstructions: '', purpose: false, directions: false, sideEffects: false);
+      expect(medicationFormError(dated, MedicationStatusType.discontinued, changingId: 1), isNull);
+    });
+  });
 }

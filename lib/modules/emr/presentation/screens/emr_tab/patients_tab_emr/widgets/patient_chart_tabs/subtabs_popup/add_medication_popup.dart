@@ -77,9 +77,12 @@ class AppTextField extends StatelessWidget {
 // ── Main Popup ────────────────────────────────────────────────────────────────
 /// Plan of Care → Medications → Add Medications. Existing / New add a
 /// medication (POST /patient-medications); Changed changes the one ticked
-/// current medication (PATCH /patient-medications/:id). Create Order raises a
-/// physician order for the ticked medications. Pops `true` when anything was
-/// saved, so the list behind it reloads.
+/// current medication (PATCH /patient-medications/:id); Discontinued stops it
+/// (POST /patient-medications/:id/discontinue). Saving keeps the popup open:
+/// the medication shows on the left, ticked, with *Needs Order. Create Order
+/// starts ONE Physician Order for the ticked medications and opens it. The
+/// popup can't be closed while a medication changed here has no order. Pops
+/// `true` when anything was saved, so the list behind it reloads.
 class AddMedicationPopup extends StatefulWidget {
   final int ptId;
 
@@ -87,7 +90,10 @@ class AddMedicationPopup extends StatefulWidget {
   @visibleForTesting
   final Future<List<String>> Function(String q)? searchDrugs;
 
-  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs});
+  /// Opens the Physician Order form Create Order started (its patientFormId).
+  final Future<void> Function(BuildContext context, int patientFormId)? openOrderForm;
+
+  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm});
 
   @override
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
@@ -104,6 +110,24 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
 
   bool _saving = false;
   bool _savedAny = false;
+
+  /// Medications added, changed or discontinued in this popup.
+  final Set<int> _touched = {};
+
+  /// Medications discontinued in this popup, kept on the list for their order.
+  final Map<int, PocMedicationData> _discontinuedNow = {};
+
+  /// Those of [_touched] that still have no order: the popup stays open.
+  List<int> get _unordered => unorderedChanges(_current, _touched, _ordered);
+
+  /// Closes the popup, unless medication changes made here have no order.
+  void _tryClose() {
+    if (_unordered.isNotEmpty) {
+      _say(kMedicationOrderNeeded, error: true);
+      return;
+    }
+    Navigator.pop(context, _savedAny);
+  }
   String? _message;
   bool _messageIsError = false;
 
@@ -154,11 +178,14 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         getPocOrderedMedicationIds(context, widget.ptId),
       ]);
       if (!mounted) return;
-      final meds = currentMedications((results[0] as PocMedicationList).data);
+      final meds = currentMedications((results[0] as PocMedicationList).data,
+          keep: _discontinuedNow);
       setState(() {
         _current = meds;
         _ordered = results[1] as Set<int>;
         _checked.removeWhere((id) => !meds.any((m) => m.id == id));
+        // What was just added, changed or discontinued is ticked for its order.
+        _checked.addAll(unorderedChanges(meds, _touched, _ordered));
         _loadingCurrent = false;
       });
     } catch (e) {
@@ -180,10 +207,14 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     return null;
   }
 
-  /// Changed: the form starts from the ticked medication.
+  /// Changed / Discontinued: the form starts from the ticked medication.
   void _prefillFromChecked() {
     final m = _singleChecked;
-    if (_selectedStatus != MedicationStatusType.changed || m == null) return;
+    if ((_selectedStatus != MedicationStatusType.changed &&
+            _selectedStatus != MedicationStatusType.discontinued) ||
+        m == null) {
+      return;
+    }
     _medicationController.text = m.name;
     _doseController.text = m.dose;
     _frequencyController.text = m.frequency;
@@ -228,10 +259,14 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         _messageIsError = error;
       });
 
-  /// Saves the form; [close] pops the popup, otherwise it is cleared for the next one.
+  /// Saves the form and clears it for the next one. The popup stays open so
+  /// an order can be made for what was saved ([close] is kept for the buttons).
   Future<void> _save({required bool close}) async {
     if (_saving) return;
-    final changing = _selectedStatus == MedicationStatusType.changed ? _singleChecked : null;
+    final discontinuing = _selectedStatus == MedicationStatusType.discontinued;
+    final changing = _selectedStatus == MedicationStatusType.changed || discontinuing
+        ? _singleChecked
+        : null;
     final problem = medicationFormError(_form, _selectedStatus, changingId: changing?.id);
     if (problem != null) {
       _say(problem, error: true);
@@ -242,24 +277,49 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       _message = null;
     });
     try {
-      final body = medicationBody(_form, _selectedStatus, ptId: widget.ptId);
-      if (changing != null) {
-        await updatePocMedication(context, changing.id, body);
+      if (discontinuing) {
+        final stopped = await discontinuePocMedication(context, changing!.id,
+            date: isoFromUsDate(_endDateController.text)!);
+        _discontinuedNow[changing.id] = stopped ??
+            PocMedicationData(
+              id: changing.id,
+              name: changing.name,
+              dose: changing.dose,
+              frequency: changing.frequency,
+              route: changing.route,
+              indication: changing.indication,
+              specialInstructions: changing.specialInstructions,
+              startDate: changing.startDate,
+              pocStatus: changing.pocStatus,
+              isHighRisk: changing.isHighRisk,
+              isPrn: changing.isPrn,
+              status: 'discontinued',
+            );
+        _touched.add(changing.id);
       } else {
-        await createPocMedication(context, body);
+        final body = medicationBody(_form, _selectedStatus, ptId: widget.ptId);
+        if (changing != null) {
+          await updatePocMedication(context, changing.id, body);
+          _touched.add(changing.id);
+        } else {
+          final id = await createPocMedication(context, body);
+          if (id != null) _touched.add(id);
+        }
       }
       _savedAny = true;
       if (!mounted) return;
-      if (close) {
-        Navigator.pop(context, true);
-        return;
-      }
       setState(() {
         _clearForm();
         _checked.clear();
         _saving = false;
       });
-      _say(changing != null ? 'Medication changed.' : 'Medication added.');
+      _say(discontinuing
+          ? 'Medication discontinued. Create Order for it.'
+          : changing != null
+              ? 'Medication changed. Create Order for it.'
+              : _selectedStatus == MedicationStatusType.existing
+                  ? 'Medication added.'
+                  : 'Medication added. Create Order for it.');
       await _loadCurrent();
     } catch (e) {
       if (!mounted) return;
@@ -268,7 +328,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     }
   }
 
-  /// Raises a physician order for each ticked medication that has none yet.
+  /// Starts ONE Physician Order for the ticked medications that have none
+  /// yet, and opens it to review and sign.
   Future<void> _createOrders() async {
     if (_saving) return;
     final picked = [for (final m in _current) if (_checked.contains(m.id)) m];
@@ -286,18 +347,17 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       _message = null;
     });
     try {
-      for (final m in toOrder) {
-        final o = medicationOrder(m);
-        await createPocMedicationOrder(context,
-            ptId: widget.ptId, type: o.type, summary: o.summary, medicationId: m.id);
-      }
+      final formId = await createPocMedicationsOrderForm(context,
+          ptId: widget.ptId, medicationIds: [for (final m in toOrder) m.id]);
       if (!mounted) return;
       setState(() {
         _saving = false;
         _checked.clear();
       });
-      _say(toOrder.length == 1 ? 'Order created.' : '${toOrder.length} orders created.');
+      _say('Physician Order created in the chart (Physician Orders).');
       await _loadCurrent();
+      final open = widget.openOrderForm;
+      if (open != null && formId > 0 && mounted) await open(context, formId);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -605,7 +665,13 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         }
       });
     }
-    return Dialog(
+    return PopScope(
+      // Outside tap / Esc / back: blocked while a change made here has no order.
+      canPop: _unordered.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _say(kMedicationOrderNeeded, error: true);
+      },
+      child: Dialog(
       insetPadding: const EdgeInsets.symmetric(
           horizontal: AppPadding.p40, vertical: AppPadding.p20),
       shape: RoundedRectangleBorder(
@@ -644,7 +710,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                     hoverColor: Colors.transparent,
                     highlightColor: Colors.transparent,
                     focusColor: Colors.transparent,
-                    onTap: () => Navigator.pop(context, _savedAny),
+                    onTap: _tryClose,
                     child: const Icon(Icons.close,
                         color: Colors.white, size: AppSize.s18),
                   ),
@@ -734,6 +800,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                             ('Existing', MedicationStatusType.existing),
                                             ('New', MedicationStatusType.new_),
                                             ('Changed', MedicationStatusType.changed),
+                                            ('Discontinued', MedicationStatusType.discontinued),
                                           ].indexed) ...[
                                             if (i > 0) const SizedBox(height: AppSize.s8),
                                             SizedBox(
@@ -939,7 +1006,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                     children: [
                                       CustomButtonTransparent(
                                           text: "Cancel",
-                                          onPressed: () => Navigator.pop(context, _savedAny)),
+                                          onPressed: _tryClose),
                                       const SizedBox(width: AppSize.s10),
                                       CustomElevatedButton(
                                           onPressed: () => _save(close: true), text: "Save"),
@@ -1015,6 +1082,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
           ],
         ),
       ),
+    ),
     );
   }
 }
