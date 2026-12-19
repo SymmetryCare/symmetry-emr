@@ -198,12 +198,17 @@ Future<void> resumePocMedication(BuildContext context, int medicationId) => _gua
 
 /// POST /physician-orders/medications: ONE Physician Order (the chart's order
 /// form) for the ticked medications. Returns the order form's patientFormId.
-Future<int> createPocMedicationsOrderForm(
-        BuildContext context, {required int ptId, required List<int> medicationIds}) =>
+/// [combineWith]: today's pending order to write them in instead (5.3.1).
+Future<int> createPocMedicationsOrderForm(BuildContext context,
+        {required int ptId, required List<int> medicationIds, int? combineWith}) =>
     _guard(() async {
       final r = await Api(context).post(
         path: '${PocRepository.ordersRoot()}/medications',
-        data: {'patientId': ptId, 'medicationIds': medicationIds},
+        data: {
+          'patientId': ptId,
+          'medicationIds': medicationIds,
+          if (combineWith != null) 'combineWith': combineWith,
+        },
       );
       final data = r.data;
       return data is Map ? ((data['patientFormId'] as num?)?.toInt() ?? 0) : 0;
@@ -237,6 +242,38 @@ Future<void> deletePocMedication(BuildContext context, int medicationId) => _gua
       await Api(context).delete(path: PocRepository.medication(medicationId: medicationId));
     });
 
+/// The patient's pending Physician Order (not sent for signature), asked
+/// about on Create Order (5.3.1).
+class PendingPhysicianOrder {
+  const PendingPhysicianOrder({required this.patientFormId, required this.date, required this.sameDay});
+
+  final int patientFormId;
+
+  /// YYYY-MM-DD, the day it was started.
+  final String date;
+
+  /// Started today: only then can it be combined.
+  final bool sameDay;
+
+  static PendingPhysicianOrder? fromJson(Object? data) {
+    if (data is! Map) return null;
+    final id = data['patientFormId'];
+    if (id is! num || id <= 0) return null;
+    return PendingPhysicianOrder(
+      patientFormId: id.toInt(),
+      date: '${data['date'] ?? ''}',
+      sameDay: data['sameDay'] == true,
+    );
+  }
+}
+
+/// GET /physician-orders/pending: the patient's pending Physician Order, or null.
+Future<PendingPhysicianOrder?> getPendingPhysicianOrder(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: '${PocRepository.ordersRoot()}/pending?patientId=$ptId');
+      return PendingPhysicianOrder.fromJson(r.data);
+    });
+
 /// GET /physician-orders/deletable: the patient's Physician Order forms the
 /// signed-in user can delete (not sent for signature; a manager or the
 /// clinician who made it).
@@ -254,9 +291,17 @@ Future<Set<int>> getDeletablePhysicianOrders(BuildContext context, int ptId, {in
     });
 
 /// DELETE /physician-orders/form/:patientFormId: deletes a Physician Order not
-/// sent for signature. Its medications show Needs order again.
-Future<void> deletePhysicianOrderForm(BuildContext context, int patientFormId) => _guard(() async {
-      await Api(context).delete(path: '${PocRepository.ordersRoot()}/form/$patientFormId');
+/// sent for signature and everything it added (5.3.2). Returns how many
+/// medications, allergies, diagnoses and interventions it took back.
+Future<Map<String, int>> deletePhysicianOrderForm(BuildContext context, int patientFormId) =>
+    _guard(() async {
+      final r = await Api(context).delete(path: '${PocRepository.ordersRoot()}/form/$patientFormId');
+      final undone = r.data is Map ? (r.data as Map)['undone'] : null;
+      return {
+        if (undone is Map)
+          for (final e in undone.entries)
+            if (e.value is num) '${e.key}': (e.value as num).toInt(),
+      };
     });
 
 /// Medication names already used in this agency (there is no drug database).
@@ -310,6 +355,7 @@ Future<void> createPocAllergy(
   required String allergen,
   required String reaction,
   required String startDate,
+  int? patientFormId,
 }) =>
     _guard(() async {
       await Api(context).post(path: PocRepository.allergiesRoot(), data: {
@@ -317,6 +363,8 @@ Future<void> createPocAllergy(
         'allergen': allergen,
         'reaction': reaction,
         'startDate': startDate,
+        // The form it was added in (a Physician Order: deleting it takes the allergy back).
+        if (patientFormId != null && patientFormId > 0) 'patientFormId': patientFormId,
       });
     });
 
@@ -332,9 +380,12 @@ Future<List<String>> searchPocAllergens(BuildContext context, String q) => _guar
       ];
     });
 
-/// Ends the allergy (it stays in history).
-Future<void> removePocAllergy(BuildContext context, int allergyId) => _guard(() async {
-      await Api(context).delete(path: PocRepository.allergy(allergyId: allergyId));
+/// Ends the allergy (it stays in history). [patientFormId]: the form it was
+/// removed in (a Physician Order: deleting it puts the allergy back).
+Future<void> removePocAllergy(BuildContext context, int allergyId, {int? patientFormId}) =>
+    _guard(() async {
+      final form = patientFormId != null && patientFormId > 0 ? '?patientFormId=$patientFormId' : '';
+      await Api(context).delete(path: '${PocRepository.allergy(allergyId: allergyId)}$form');
     });
 
 /// Duplicate-therapy and allergy checks on the active medications.

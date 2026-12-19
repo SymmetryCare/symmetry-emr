@@ -304,3 +304,27 @@ String savedMedicationMessage({
   if (fromOrder || (existing && !discontinued && !changed)) return what;
   return '$what Create Order for it.';
 }
+
+/// Asked before deleting a pending Physician Order (5.3.2).
+const String kDeleteOrderQuestion =
+    'Delete this Physician Order? Everything it added is deleted too '
+    '(medications, allergies, diagnoses, interventions) and what it changed '
+    'is put back, whichever screen it was done on.';
+
+/// After deleting a Physician Order: what it took back, from the
+/// backend's { medications, allergies, diagnoses, interventions } counts.
+String orderDeletedMessage(Map<String, int> undone) {
+  String part(String key, String one, String many) {
+    final n = undone[key] ?? 0;
+    return n == 0 ? '' : '$n ${n == 1 ? one : many}';
+  }
+
+  final parts = [
+    part('medications', 'medication', 'medications'),
+    part('allergies', 'allergy', 'allergies'),
+    part('diagnoses', 'diagnosis', 'diagnoses'),
+    part('interventions', 'intervention', 'interventions'),
+  ].where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return 'Physician Order deleted.';
+  return 'Physician Order deleted, with what it added or changed: ${parts.join(', ')}.';
+}

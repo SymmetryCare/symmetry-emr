@@ -70,7 +70,7 @@ Future<bool> openOrderAllergies(BuildContext context,
   if (patientId == null || !context.mounted) return false;
   await showDialog<void>(
     context: context,
-    builder: (_) => PocAllergiesPopup(ptId: patientId),
+    builder: (_) => PocAllergiesPopup(ptId: patientId, patientFormId: patientFormId),
   );
   return true;
 }

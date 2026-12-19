@@ -111,14 +111,24 @@ class QaBadgeEMR extends StatelessWidget {
 class DeleteButtonEMR extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? color;
-  const DeleteButtonEMR({super.key, this.onTap, this.color});
+
+  /// The confirmation's title and question (default: deleting a form).
+  final String title;
+  final String message;
+  const DeleteButtonEMR({
+    super.key,
+    this.onTap,
+    this.color,
+    this.title = 'Delete form',
+    this.message = 'Are you sure you want to delete this form?',
+  });
 
   Future<void> _confirmDelete(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => ConfirmPopup(
-        title: 'Delete form',
-        message: 'Are you sure you want to delete this form?',
+        title: title,
+        message: message,
         confirmText: 'Yes',
         cancelText: 'No',
         danger: true,

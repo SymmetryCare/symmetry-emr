@@ -16,6 +16,10 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_cons
 class PocAllergiesPopup extends StatefulWidget {
   final int ptId;
 
+  /// Opened from a Physician Order (Plan of Care → Allergies): the allergies
+  /// added or removed here are that order's, so deleting it takes them back.
+  final int? patientFormId;
+
   /// Replace the allergies list / save APIs in tests.
   @visibleForTesting
   final Future<List<PocAllergyData>> Function()? loadAllergies;
@@ -23,7 +27,7 @@ class PocAllergiesPopup extends StatefulWidget {
   final Future<void> Function(String allergen, String reaction, String startDate)? saveAllergy;
 
   const PocAllergiesPopup(
-      {super.key, required this.ptId, this.loadAllergies, this.saveAllergy});
+      {super.key, required this.ptId, this.patientFormId, this.loadAllergies, this.saveAllergy});
 
   @override
   State<PocAllergiesPopup> createState() => _PocAllergiesPopupState();
@@ -91,6 +95,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
           allergen: allergen,
           reaction: reaction,
           startDate: startDate,
+          patientFormId: widget.patientFormId,
         );
       }
       if (mounted) setState(() => _busy = false);
@@ -122,7 +127,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
   Future<void> _remove(PocAllergyData a) async {
     setState(() => _busy = true);
     try {
-      await removePocAllergy(context, a.allergyId);
+      await removePocAllergy(context, a.allergyId, patientFormId: widget.patientFormId);
       _selected.remove(a.allergyId);
       if (mounted) setState(() => _busy = false);
       await _refresh();

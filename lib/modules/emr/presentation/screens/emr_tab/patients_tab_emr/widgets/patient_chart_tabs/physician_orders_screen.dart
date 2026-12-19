@@ -15,6 +15,7 @@ import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_form_emr_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
 import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 class PhysicianOrdersScreen extends StatefulWidget {
@@ -75,14 +76,14 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
     }
   }
 
-  /// Deletes an order not sent for signature: its medications are free again
-  /// (they show Needs order, and a new one added by mistake can be deleted).
+  /// Deletes an order not sent for signature and everything it added (5.3.2):
+  /// its medications, allergies, diagnoses and interventions; what it changed
+  /// is put back.
   Future<void> _deleteOrder(int patientFormId) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await deletePhysicianOrderForm(context, patientFormId);
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Physician Order deleted. Its medications need an order again.')));
+      final undone = await deletePhysicianOrderForm(context, patientFormId);
+      messenger.showSnackBar(SnackBar(content: Text(orderDeletedMessage(undone))));
       await _fetchData();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('$e')));
@@ -207,7 +208,10 @@ class _OasisNoteRow extends StatelessWidget {
             ],
             badgeBodyGap: AppSize.s6,
             deleteButton: onDelete != null && !_isCompleted
-                ? DeleteButtonEMR(onTap: onDelete)
+                ? DeleteButtonEMR(
+                    onTap: onDelete,
+                    title: 'Delete Physician Order',
+                    message: kDeleteOrderQuestion)
                 : null,
             padding: const EdgeInsets.only(right: 40.0),
             child: Row(

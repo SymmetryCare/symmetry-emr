@@ -4,6 +4,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/pending_order_dialog.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
@@ -122,7 +123,11 @@ class AddMedicationPopup extends StatefulWidget {
   @visibleForTesting
   final Future<String> Function(int orderFormId, List<int> medicationIds)? writeInOrder;
 
-  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm, this.changeMedicationId, this.fromOrder = false, this.orderFormId, this.onOrderNote, this.writeInOrder, this.loadCurrent});
+  /// Replaces GET /physician-orders/pending in tests (Create Order, 5.3.1).
+  @visibleForTesting
+  final Future<PendingPhysicianOrder?> Function()? findPendingOrder;
+
+  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm, this.changeMedicationId, this.fromOrder = false, this.orderFormId, this.onOrderNote, this.writeInOrder, this.findPendingOrder, this.loadCurrent});
 
   @override
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
@@ -477,16 +482,38 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       _saving = true;
       _message = null;
     });
+    // A pending order already: Combine with it (today's only) or a new one (5.3.1).
+    PendingPhysicianOrder? pending;
+    try {
+      pending = await (widget.findPendingOrder?.call() ??
+          getPendingPhysicianOrder(context, widget.ptId));
+    } catch (_) {
+      pending = null; // Cannot check: a new order, as before.
+    }
+    if (!mounted) return;
+    int? combineWith;
+    if (pending != null) {
+      final choice = await askPendingOrder(context, date: pending.date, sameDay: pending.sameDay);
+      if (!mounted) return;
+      if (choice == null) {
+        setState(() => _saving = false);
+        return;
+      }
+      if (choice == PendingOrderChoice.combine) combineWith = pending.patientFormId;
+    }
     try {
       final formId = await createPocMedicationsOrderForm(context,
-          ptId: widget.ptId, medicationIds: [for (final m in toOrder) m.id]);
+          ptId: widget.ptId,
+          medicationIds: [for (final m in toOrder) m.id],
+          combineWith: combineWith);
       if (!mounted) return;
       setState(() {
         _orderedHere.addAll([for (final m in toOrder) m.id]);
         _saving = false;
         _checked.clear();
       });
-      _say('Physician Order created. It is in the chart under Physician Orders'
+      _say('${combineWith != null ? 'Added to the pending Physician Order of ${pendingOrderUsDate(pending!.date)}' : 'Physician Order created'}. '
+          'It is in the chart under Physician Orders'
           '${had.isEmpty ? '' : '; ${alreadyOrderedMessage(had, _orders)}'}');
       await _loadCurrent();
       final open = widget.openOrderForm;
