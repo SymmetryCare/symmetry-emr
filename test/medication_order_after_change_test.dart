@@ -40,8 +40,8 @@ void main() {
 
   test('changed in this popup: the old order no longer counts (Save makes no order)', () {
     expect(currentlyOrdered([med(1)], orders, changedHere: {1}), isEmpty);
-    expect(medicationNeedsOrder(med(1, pocStatus: 'changed'),
-        currentlyOrdered([med(1, pocStatus: 'changed')], orders, changedHere: {1})), isTrue);
+    expect(medicationNeedsOrder(med(1, pocStatus: 'changed'), orders, changedHere: {1}),
+        isTrue);
   });
 
   test('Create Order in this popup covers it again', () {

@@ -13,6 +13,7 @@ import 'package:symmetry_emr/app/resources/common_resources/emr_theme_const.dart
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_form_emr_data.dart';
 import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
@@ -36,6 +37,10 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
   PatientFormEmrData? _emrData;
   bool _isLoading = true;
 
+  /// The orders the signed-in user can delete: not sent for signature yet,
+  /// and they are a manager or the clinician who made it.
+  Set<int> _deletable = const {};
+
   @override
   void initState() {
     super.initState();
@@ -52,11 +57,35 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
       page:         1,
       limit:        9999,
     );
+    Set<int> deletable = const {};
+    if (mounted) {
+      try {
+        deletable = await getDeletablePhysicianOrders(context, widget.patientId,
+            episodeId: widget.episodeId);
+      } catch (_) {
+        // No delete buttons when it cannot be checked.
+      }
+    }
     if (mounted) {
       setState(() {
         _emrData   = result;
+        _deletable = deletable;
         _isLoading = false;
       });
+    }
+  }
+
+  /// Deletes an order not sent for signature: its medications are free again
+  /// (they show Needs order, and a new one added by mistake can be deleted).
+  Future<void> _deleteOrder(int patientFormId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await deletePhysicianOrderForm(context, patientFormId);
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Physician Order deleted. Its medications need an order again.')));
+      await _fetchData();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
     }
   }
 
@@ -114,7 +143,11 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
                     separatorBuilder: (_, __) => const Divider(
                         height: 1, thickness: 1, color: Color(0xFFEEEEEE)),
                     itemBuilder: (context, index) =>
-                        _OasisNoteRow(note: _emrData!.data[index],onTapForm: () {
+                        _OasisNoteRow(note: _emrData!.data[index],
+                          onDelete: _deletable.contains(_emrData!.data[index].patientFormId)
+                              ? () => _deleteOrder(_emrData!.data[index].patientFormId)
+                              : null,
+                          onTapForm: () {
                           prividerData.onTap(context: context,
                               patientFormId: _emrData!.data[index].patientFormId,
                               ptId: _emrData!.data[index].patientId,
@@ -136,7 +169,9 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
 class _OasisNoteRow extends StatelessWidget {
   final FormEMRData note;
   final VoidCallback onTapForm;
-  const _OasisNoteRow({required this.note, required this.onTapForm});
+  /// Set only on an order the user may delete (not sent for signature).
+  final VoidCallback? onDelete;
+  const _OasisNoteRow({required this.note, required this.onTapForm, this.onDelete});
 
   bool get _isCompleted => isFormStatusCompleted(note.status);
 
@@ -171,8 +206,8 @@ class _OasisNoteRow extends StatelessWidget {
               ],
             ],
             badgeBodyGap: AppSize.s6,
-            deleteButton: !_isCompleted
-                ? DeleteButtonEMR(onTap: () {})
+            deleteButton: onDelete != null && !_isCompleted
+                ? DeleteButtonEMR(onTap: onDelete)
                 : null,
             padding: const EdgeInsets.only(right: 40.0),
             child: Row(

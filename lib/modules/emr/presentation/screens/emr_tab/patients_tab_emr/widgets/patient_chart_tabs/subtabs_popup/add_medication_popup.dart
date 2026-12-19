@@ -123,13 +123,17 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
 
   List<PocMedicationData> _current = const [];
   Map<int, MedicationOrderInfo> _orders = const {};
-  /// Medications whose current version has an order (an older order doesn't
-  /// cover a change saved here; see [currentlyOrdered]).
-  Set<int> get _ordered => currentlyOrdered(_current, _orders,
-      changedHere: _touched, orderedHere: _orderedHere);
-
   /// Ordered with Create Order in this popup.
   final Set<int> _orderedHere = {};
+
+  /// The order that still covers [m]: the backend's order dates, plus what
+  /// was changed or ordered in this popup (see [orderCovering]).
+  MedicationOrderInfo? _covering(PocMedicationData m) =>
+      orderCovering(m, _orders, changedHere: _touched, orderedHere: _orderedHere);
+
+  /// Whether [m] shows Needs order.
+  bool _needsOrder(PocMedicationData m) =>
+      medicationNeedsOrder(m, _orders, changedHere: _touched, orderedHere: _orderedHere);
   final Set<int> _checked = {};
   bool _loadingCurrent = true;
   bool _changeOpened = false;
@@ -144,11 +148,20 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   /// Medications discontinued in this popup, kept on the list for their order.
   final Map<int, PocMedicationData> _discontinuedNow = {};
 
-  /// Those of [_touched] that still have no order: the popup stays open.
-  List<int> get _unordered => unorderedChanges(_current, _touched, _ordered);
+  /// The listed medications that show Needs order: the popup stays open
+  /// while there are any (5.1.1), not only for those changed here.
+  List<int> get _unordered => medicationsNeedingOrder(_current, _orders,
+      changedHere: _touched, orderedHere: _orderedHere);
 
-  /// Closes the popup, unless medication changes made here have no order
-  /// (from a Physician Order it always closes: back to that order).
+  /// The ticked medication whose name is locked: Changed / Discontinued edit
+  /// that medication, and a different drug or strength is a new one (5.1.3).
+  bool get _nameLocked =>
+      (_selectedStatus == MedicationStatusType.changed ||
+          _selectedStatus == MedicationStatusType.discontinued) &&
+      _singleChecked != null;
+
+  /// Closes the popup, unless a medication shows Needs order (from a
+  /// Physician Order it always closes: back to that order).
   void _tryClose() {
     if (!widget.fromOrder && _unordered.isNotEmpty) {
       _say(kMedicationOrderNeeded, error: true);
@@ -219,7 +232,11 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         _orders = medicationOrdersFrom(results[1] as List<dynamic>);
         _checked.removeWhere((id) => !meds.any((m) => m.id == id));
         // What was just added, changed or discontinued is ticked for its order.
-        _checked.addAll(unorderedChanges(meds, _touched, _ordered));
+        _checked.addAll([
+          for (final id in medicationsNeedingOrder(meds, _orders,
+              changedHere: _touched, orderedHere: _orderedHere))
+            if (_touched.contains(id)) id
+        ]);
         _loadingCurrent = false;
         // Opened from a medication's Change: Changed, on that medication.
         final change = widget.changeMedicationId;
@@ -351,6 +368,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       _saving = true;
       _message = null;
     });
+    var orderedChange = true;
     try {
       if (discontinuing) {
         final stopped = await discontinuePocMedication(context, changing!.id,
@@ -371,11 +389,16 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
               status: 'discontinued',
             );
         _touched.add(changing.id);
+        _orderedHere.remove(changing.id);
       } else {
         final body = medicationBody(_form, _selectedStatus, ptId: widget.ptId);
         if (changing != null) {
+          orderedChange = changeNeedsOrder(changing, _form);
           await updatePocMedication(context, changing.id, body);
-          _touched.add(changing.id);
+          if (orderedChange) {
+            _touched.add(changing.id);
+            _orderedHere.remove(changing.id);
+          }
         } else {
           final id = await createPocMedication(context, body);
           if (id != null) _touched.add(id);
@@ -392,7 +415,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
           discontinued: discontinuing,
           changed: changing != null,
           existing: _selectedStatus == MedicationStatusType.existing,
-          fromOrder: widget.fromOrder));
+          fromOrder: widget.fromOrder,
+          changeNeedsOrder: orderedChange));
       await _loadCurrent();
     } catch (e) {
       if (!mounted) return;
@@ -410,8 +434,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       _say('Tick the medications to order.', error: true);
       return;
     }
-    final toOrder = [for (final m in picked) if (!_ordered.contains(m.id)) m];
-    final had = [for (final m in picked) if (_ordered.contains(m.id)) m];
+    final toOrder = [for (final m in picked) if (_covering(m) == null) m];
+    final had = [for (final m in picked) if (_covering(m) != null) m];
     if (toOrder.isEmpty) {
       _say(alreadyOrderedMessage(had, _orders), error: true);
       return;
@@ -434,6 +458,57 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       await _loadCurrent();
       final open = widget.openOrderForm;
       if (open != null && formId > 0 && mounted) await open(context, formId);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _say('$e', error: true);
+    }
+  }
+
+  /// The pencil on a medication: opens it on the right to edit (5.1.2).
+  void _openForEdit(PocMedicationData m) => setState(() {
+        _selectedStatus = MedicationStatusType.changed;
+        _message = null;
+        _checked
+          ..clear()
+          ..add(m.id);
+        _prefillFromChecked();
+      });
+
+  /// Trash on a new medication with no order: deletes one added by mistake
+  /// (5.1.5). Once it has an order the way out is Discontinue.
+  Future<void> _deleteMedication(PocMedicationData m) async {
+    if (_saving) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete medication?'),
+        content: Text('Delete ${m.name}? Use this only for a medication added '
+            'by mistake; it is removed from the list.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('Delete', style: TextStyle(color: ColorManager.red))),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    setState(() {
+      _saving = true;
+      _message = null;
+    });
+    try {
+      await deletePocMedication(context, m.id);
+      _savedAny = true;
+      _touched.remove(m.id);
+      if (!mounted) return;
+      setState(() {
+        if (_checked.remove(m.id)) _clearForm();
+        _saving = false;
+      });
+      _say('${m.name} deleted.');
+      await _loadCurrent();
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -524,11 +599,35 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                         ),
                       ),
                     ),
+                    if (m.status != 'discontinued') ...[
+                      const SizedBox(width: AppSize.s4),
+                      Tooltip(
+                        message: 'Edit',
+                        child: InkWell(
+                          key: Key('med-open-${m.id}'),
+                          onTap: () => _openForEdit(m),
+                          child: Icon(Icons.edit_outlined,
+                              size: AppSize.s14, color: ColorManager.blueprime),
+                        ),
+                      ),
+                    ],
+                    if (canDeleteMedication(m, _orders)) ...[
+                      const SizedBox(width: AppSize.s4),
+                      Tooltip(
+                        message: 'Delete (added by mistake)',
+                        child: InkWell(
+                          key: Key('med-delete-${m.id}'),
+                          onTap: () => _deleteMedication(m),
+                          child: Icon(Icons.delete_outline,
+                              size: AppSize.s14, color: ColorManager.red),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-                if (_ordered.contains(m.id) && _orders[m.id] != null)
-                  _orderedTag(_orders[m.id]!)
-                else if (medicationNeedsOrder(m, _ordered))
+                if (_covering(m) != null)
+                  _orderedTag(_covering(m)!)
+                else if (_needsOrder(m))
                   Padding(
                     padding: const EdgeInsets.only(left: AppSize.s20, top: AppSize.s2),
                     child: Text(
@@ -625,20 +724,33 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       },
       fieldViewBuilder: (context, controller, focusNode, onSubmit) => KeyedSubtree(
         key: _medicationFieldKey,
-        child: AppTextField(
-          controller: controller,
-          focusNode: focusNode,
-          hint: 'type medication and select from list',
-          // Down arrow: shows this is a pick-from-list field; tap opens the list.
-          suffixIcon: InkWell(
-            onTap: _openMedicationList,
-            child: Icon(
-              Icons.arrow_drop_down,
-              size: AppSize.s18,
-              color: ColorManager.darkgrey,
-            ),
-          ),
-        ),
+        child: _nameLocked
+            // Editing a medication: its name stays. A different drug or
+            // strength is Discontinue this one and add a new one (5.1.3).
+            ? Tooltip(
+                message: 'To change the medication, discontinue it and add the new one.',
+                child: AppTextField(
+                  controller: controller,
+                  readOnly: true,
+                  hint: 'type medication and select from list',
+                  suffixIcon: Icon(Icons.lock_outline,
+                      size: AppSize.s14, color: ColorManager.mediumgrey),
+                ),
+              )
+            : AppTextField(
+                controller: controller,
+                focusNode: focusNode,
+                hint: 'type medication and select from list',
+                // Down arrow: shows this is a pick-from-list field; tap opens the list.
+                suffixIcon: InkWell(
+                  onTap: _openMedicationList,
+                  child: Icon(
+                    Icons.arrow_drop_down,
+                    size: AppSize.s18,
+                    color: ColorManager.darkgrey,
+                  ),
+                ),
+              ),
       ),
       optionsViewBuilder: (context, onSelected, options) => Align(
         alignment: Alignment.topLeft,

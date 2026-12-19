@@ -217,6 +217,33 @@ Future<void> updatePocMedication(
           .patch(path: PocRepository.medication(medicationId: medicationId), data: body);
     });
 
+/// DELETE /patient-medications/:id: a new medication with no order (added by mistake).
+Future<void> deletePocMedication(BuildContext context, int medicationId) => _guard(() async {
+      await Api(context).delete(path: PocRepository.medication(medicationId: medicationId));
+    });
+
+/// GET /physician-orders/deletable: the patient's Physician Order forms the
+/// signed-in user can delete (not sent for signature; a manager or the
+/// clinician who made it).
+Future<Set<int>> getDeletablePhysicianOrders(BuildContext context, int ptId, {int? episodeId}) =>
+    _guard(() async {
+      final r = await Api(context).get(
+          path: '${PocRepository.ordersRoot()}/deletable?patientId=$ptId'
+              '${episodeId != null && episodeId > 0 ? '&episodeId=$episodeId' : ''}');
+      final ids = r.data is Map ? (r.data as Map)['patientFormIds'] : null;
+      return {
+        if (ids is List)
+          for (final e in ids)
+            if (e is num) e.toInt(),
+      };
+    });
+
+/// DELETE /physician-orders/form/:patientFormId: deletes a Physician Order not
+/// sent for signature. Its medications show Needs order again.
+Future<void> deletePhysicianOrderForm(BuildContext context, int patientFormId) => _guard(() async {
+      await Api(context).delete(path: '${PocRepository.ordersRoot()}/form/$patientFormId');
+    });
+
 /// Medication names already used in this agency (there is no drug database).
 Future<List<String>> searchPocDrugs(BuildContext context, String q) => _guard(() async {
       final r = await Api(context).get(path: PocRepository.drugSearch(q: q));

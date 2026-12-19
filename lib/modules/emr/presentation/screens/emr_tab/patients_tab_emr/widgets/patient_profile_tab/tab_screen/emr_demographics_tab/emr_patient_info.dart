@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
+import 'package:symmetry_emr/app/services/text/ssn_mask.dart';
 import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/intake/all_intake_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_demographics/demographic_patient_data.dart';
@@ -68,28 +70,28 @@ class _EmrPatientInfoState extends State<EmrPatientInfo> {
                   EmrInfoItem.text('City', d.city.demoCity),
                   EmrInfoItem.text('State', d.state.demoState),
                   EmrInfoItem.text('Zip Code', d.zipcode.demoZipcode),
-                  EmrInfoItem.text('Country', d.country.name),
-                  EmrInfoItem.text('Residence Type', d.residenceType.detail),
+                  EmrInfoItem.text('Country', pickedOrEmpty(d.country.name)),
+                  EmrInfoItem.text('Residence Type', pickedOrEmpty(d.residenceType.detail)),
                   EmrInfoItem.text('Facility Name', d.facilityName.demoFacilityName),
-                  EmrInfoItem.text('Zone', d.zone.zoneName),
+                  EmrInfoItem.text('Zone', pickedOrEmpty(d.zone.zoneName)),
                   EmrInfoItem.text('Location Notes', d.locationNotes.demoLocationNotes),
-                  EmrInfoItem.text('Primary Contact', d.primaryContact.demoPrimaryContact),
-                  EmrInfoItem.text('Primary Contact Name', d.primaryContactName.demoPrimaryContactName),
+                  EmrInfoItem.text('Primary Patient Representative', d.primaryContact.demoPrimaryContact),
+                  EmrInfoItem.text('Representative Name', d.primaryContactName.demoPrimaryContactName),
                   EmrInfoItem.text('Primary Phone #', d.primaryPhone.demoPrimaryPhone),
                   EmrInfoItem.text('Primary Email', d.primaryEmail.demoPrimaryEmail),
                   EmrInfoItem.text('CAHPS Contact', d.cahpsContact.demoCahpsContact),
-                  EmrInfoItem.text('Secondary Contact', d.secondaryContact.demoSecondaryContact),
-                  EmrInfoItem.text('Secondary Contact Name', d.secondaryContactName.demoSecondaryContactName),
+                  EmrInfoItem.text('Secondary Patient Representative', d.secondaryContact.demoSecondaryContact),
+                  EmrInfoItem.text('Representative Name', d.secondaryContactName.demoSecondaryContactName),
                   EmrInfoItem.text('Secondary Phone #', d.secondaryPhone.demoSecondaryPhone),
                   EmrInfoItem.text('Secondary Email', d.secondaryEmail.demoSecondaryEmail),
                 ]),
                 _section('Additional Information', [
                   EmrInfoItem.text('Date of Birth', usDateFromString(d.demoDob, empty: '')),
-                  EmrInfoItem.text('Gender', d.gender.gender),
+                  EmrInfoItem.text('Gender', pickedOrEmpty(d.gender.gender)),
                   EmrInfoItem.text('Primary Language', d.spokenLanguage.languageSpoken),
-                  EmrInfoItem.text('Social Security', d.socialSecurity.demoSocialSecurity),
-                  EmrInfoItem.text('Race/Ethnicity', d.race.race),
-                  EmrInfoItem.text('Marital Status', d.maritalStatus.maritalStatus),
+                  EmrInfoItem.text('Social Security', maskedSsn(d.socialSecurity.demoSocialSecurity)),
+                  EmrInfoItem.text('Race/Ethnicity', pickedOrEmpty(d.race.race)),
+                  EmrInfoItem.text('Marital Status', pickedOrEmpty(d.maritalStatus.maritalStatus)),
                 ]),
               ],
             );

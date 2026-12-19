@@ -102,10 +102,10 @@ Future<DemographicPatientDataModel> getDemographichPatientDetail({
 
 
     if (response.statusCode == 200 || response.statusCode == 201) {
-      // print('county data ${response.data['country']['name']??'null'}');
+      // print('county data ${response.data['country']?['name']??'null'}');
       // print('residence_type data ${response.data['residence_type']['detail']??'null'}');
-      // print('zone data ${response.data['zone']['zoneName']??'null'}');
-      // print('maritalStatus data ${response.data['maritalStatus']['maritalStatus']??'null'}');
+      // print('zone data ${response.data['zone']?['zoneName']??'null'}');
+      // print('maritalStatus data ${response.data['maritalStatus']?['maritalStatus']??'null'}');
 
       print('All Response ${response.data}');
         itemsData = DemographicPatientDataModel(
@@ -226,37 +226,37 @@ Future<DemographicPatientDataModel> getDemographichPatientDetail({
           fkMaritalStatus: response.data['fk_maritalStatus'] ?? 0,
           demoCreatedAt: response.data['demo_created_at'] != null ?convertIsoToDayMonthYear(response.data['demo_created_at']):'',
           gender: Gender(
-            genderId: response.data['gender']['genderId'] ?? 0,
-            gender: response.data['gender']['gender'] ?? "Select",
+            genderId: response.data['gender']?['genderId'] ?? 0,
+            gender: response.data['gender']?['gender'] ?? "Select",
           ),
           country: Country(
-            countryId: response.data['country']['countryId'] ?? 0,
-            name: response.data['country']['name'] ?? "Select",
-            short: response.data['country']['short'] ?? "",
+            countryId: response.data['country']?['countryId'] ?? 0,
+            name: response.data['country']?['name'] ?? "Select",
+            short: response.data['country']?['short'] ?? "",
           ),
           residenceType: ResidenceType(
-            id: response.data['residenceType']['id'] ?? 0,
-            detail: response.data['residenceType']['detail'] ?? "Select",
-            description: response.data['residenceType']['description'] ?? "",
+            id: response.data['residenceType']?['id'] ?? 0,
+            detail: response.data['residenceType']?['detail'] ?? "Select",
+            description: response.data['residenceType']?['description'] ?? "",
           ),
           zone: Zone(
-            zoneId: response.data['zone']['zone_id'] ?? 0,
-            zoneName: response.data['zone']['zoneName'] ?? "Select",
-            companyId: response.data['zone']['companyId'] ?? 0,
-            officeId: response.data['zone']['officeId'] ?? "",
-            countyId: response.data['zone']['county_id'] ?? 0,
+            zoneId: response.data['zone']?['zone_id'] ?? 0,
+            zoneName: response.data['zone']?['zoneName'] ?? "Select",
+            companyId: response.data['zone']?['companyId'] ?? 0,
+            officeId: response.data['zone']?['officeId'] ?? "",
+            countyId: response.data['zone']?['county_id'] ?? 0,
           ),
           spokenLanguage: SpokenLanguage(
-            languageSpokenId: response.data['spokenLanguage']['languageSpokenId'] ?? 0,
-            languageSpoken: response.data['spokenLanguage']['languageSpoken'] ?? "",
+            languageSpokenId: response.data['spokenLanguage']?['languageSpokenId'] ?? 0,
+            languageSpoken: response.data['spokenLanguage']?['languageSpoken'] ?? "",
           ),
           race: Race(
-            raceId: response.data['race']['raceId'] ?? 0,
-            race: response.data['race']['race'] ?? "Select",
+            raceId: response.data['race']?['raceId'] ?? 0,
+            race: response.data['race']?['race'] ?? "Select",
           ),
           maritalStatus: MaritalStatus(
-            maritalStatusId: response.data['maritalStatus']['maritalStatusId'] ?? 0,
-            maritalStatus: response.data['maritalStatus']['maritalStatus'] ?? "Select",
+            maritalStatusId: response.data['maritalStatus']?['maritalStatusId'] ?? 0,
+            maritalStatus: response.data['maritalStatus']?['maritalStatus'] ?? "Select",
           ),
         );
 
