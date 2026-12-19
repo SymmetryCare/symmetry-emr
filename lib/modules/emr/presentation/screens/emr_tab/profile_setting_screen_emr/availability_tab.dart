@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 // TODO: verify these import paths match your project structure
 import 'package:symmetry_emr/app/resources/value_manager.dart'; // AppPadding
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart'; // AllNoDataAvailable
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/calender_map_tab_manager/route_plan_manager.dart';
 
 class AvailabilityTab extends StatefulWidget {
   const AvailabilityTab({super.key});
@@ -31,6 +32,211 @@ class _AvailabilityTabState extends State<AvailabilityTab> {
   final Map<int, List<_Slot>> _slotsByDay = {
     8: [_Slot(label: 'Wed', from: '10:30 am', to: '04:00am')],
   };
+
+  // ---- Working hours (Map > Optimize Routes plans inside them) ---------
+  WorkHours? _hours;
+  bool _hoursLoading = true;
+  bool _hoursSaving = false;
+  TimeOfDay? _start;
+  TimeOfDay? _end;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadHours());
+  }
+
+  static TimeOfDay? _parseHhmm(String? v) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch((v ?? '').trim());
+    if (m == null) return null;
+    return TimeOfDay(hour: int.parse(m.group(1)!), minute: int.parse(m.group(2)!));
+  }
+
+  static String _hhmm(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  static int _mins(TimeOfDay t) => t.hour * 60 + t.minute;
+
+  Future<void> _loadHours() async {
+    if (!mounted) return;
+    setState(() => _hoursLoading = true);
+    final hours = await getWorkHours(context);
+    if (!mounted) return;
+    setState(() {
+      _hours = hours;
+      _hoursLoading = false;
+      _start = _parseHhmm(hours?.ownStart);
+      _end = _parseHhmm(hours?.ownEnd);
+    });
+  }
+
+  String? get _hoursProblem {
+    if ((_start == null) != (_end == null)) return 'Pick both a start and an end time.';
+    if (_start != null && _mins(_end!) <= _mins(_start!)) {
+      return 'The end time must be after the start time.';
+    }
+    return null;
+  }
+
+  Future<void> _saveHours({bool clear = false}) async {
+    if (!clear && _hoursProblem != null) return;
+    setState(() => _hoursSaving = true);
+    final result = await saveWorkHours(
+      context,
+      start: clear || _start == null ? null : _hhmm(_start!),
+      end: clear || _end == null ? null : _hhmm(_end!),
+    );
+    if (!mounted) return;
+    setState(() => _hoursSaving = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result.success
+            ? (clear ? 'Office hours will be used' : 'Working hours saved')
+            : result.message)));
+    if (result.success) _loadHours();
+  }
+
+  Future<void> _pickTime(bool start) async {
+    final initial = (start ? _start : _end) ??
+        _parseHhmm(start ? _hours?.start : _hours?.end) ??
+        TimeOfDay(hour: start ? 8 : 17, minute: 0);
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked == null || !mounted) return;
+    setState(() => start ? _start = picked : _end = picked);
+  }
+
+  String _show(String? hhmm) {
+    final t = _parseHhmm(hhmm);
+    return t == null ? '--' : t.format(context);
+  }
+
+  Widget _timeBox(String label, TimeOfDay? value, bool start) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: _textDark)),
+          const SizedBox(height: 6),
+          InkWell(
+            onTap: _hoursSaving ? null : () => _pickTime(start),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: value != null ? _accentBlueBg : Colors.white,
+                border: Border.all(color: value != null ? _accentBlue : _borderGrey),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                    value?.format(context) ?? 'Office hours',
+                    style: TextStyle(
+                        fontSize: 13,
+                        color: value != null ? _textDark : _textPlaceholder),
+                  ),
+                ),
+                const Icon(Icons.access_time, size: 16, color: _textMuted),
+              ]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _workingHoursCard() {
+    final hours = _hours;
+    final source = switch (hours?.source) {
+      'profile' => 'your hours',
+      'office' => 'office hours',
+      _ => 'default hours',
+    };
+    final problem = _hoursProblem;
+    final hasOwn = hours?.ownStart != null || hours?.ownEnd != null;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: _borderGrey),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Working Hours',
+              style: TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w700, color: _textDark)),
+          const SizedBox(height: 4),
+          const Text(
+            'Optimize Routes (Calendar > Map) plans your visits inside these hours. '
+            'Leave them empty to use the office hours.',
+            style: TextStyle(fontSize: 12, color: _textMuted),
+          ),
+          const SizedBox(height: 16),
+          if (_hoursLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                  child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2))),
+            )
+          else ...[
+            Row(children: [
+              _timeBox('Start', _start, true),
+              const SizedBox(width: 14),
+              _timeBox('End', _end, false),
+            ]),
+            if (problem != null) ...[
+              const SizedBox(height: 8),
+              Text(problem, style: const TextStyle(fontSize: 12, color: Colors.red)),
+            ],
+            const SizedBox(height: 12),
+            if (hours != null)
+              Text(
+                'Now used: ${_show(hours.start)} – ${_show(hours.end)} ($source)'
+                '${hours.officeStart != null && hours.officeEnd != null ? ' · Office: ${hours.officeStart} – ${hours.officeEnd}' : ''}',
+                style: const TextStyle(fontSize: 12, color: _textDark),
+              ),
+            const SizedBox(height: 16),
+            Row(children: [
+              ElevatedButton(
+                onPressed: _hoursSaving || problem != null || _start == null
+                    ? null
+                    : () => _saveHours(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _accentBlue,
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                child: _hoursSaving
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Text('Save',
+                        style: TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(width: 10),
+              if (hasOwn)
+                TextButton(
+                  onPressed: _hoursSaving ? null : () => _saveHours(clear: true),
+                  child: const Text('Use office hours'),
+                ),
+            ]),
+          ],
+        ],
+      ),
+    );
+  }
 
   static const List<String> _weekdayLabels = [
     'Mon',
@@ -104,15 +310,31 @@ class _AvailabilityTabState extends State<AvailabilityTab> {
     // Column, so Expanded has no valid Flex ancestor to attach its
     // FlexParentData to -> "Incorrect use of ParentDataWidget" crash.
     // SizedBox.expand fills the available space safely under any parent.
+    //
+    // Working Hours is live: Map > Optimize Routes plans inside them. The
+    // availability calendar below still waits for the forms builder.
     return SizedBox.expand(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppPadding.p40),
-          child: Text(
-            'Dependency on forms builder which is under development!',
-            textAlign: TextAlign.center,
-            style: AllNoDataAvailable.customTextStyle(context),
-          ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: _workingHoursCard(),
+            ),
+            const SizedBox(height: 40),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppPadding.p40),
+                child: Text(
+                  'Availability calendar: dependency on forms builder which is under development!',
+                  textAlign: TextAlign.center,
+                  style: AllNoDataAvailable.customTextStyle(context),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

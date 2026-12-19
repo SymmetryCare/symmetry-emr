@@ -79,6 +79,9 @@ Future<ClinicianVisitsMapData?> getClinicianTodayMapData(
         imageUrl:   c['imageUrl'],
         latitude:   (c['latitude'] as num).toDouble(),
         longitude:  (c['longitude'] as num).toDouble(),
+        workStart:  '${c['workStart'] ?? '08:00'}',
+        workEnd:    '${c['workEnd'] ?? '17:00'}',
+        workHoursSource: '${c['workHoursSource'] ?? 'default'}',
       );
 
       // ── Visits ─────────────────────────────────────────────────
@@ -100,6 +103,8 @@ Future<ClinicianVisitsMapData?> getClinicianTodayMapData(
             visitStatus:       v['visitStatus'] ?? 'NOT_STARTED',
             visitDateTimeFrom: v['visitDateTimeFrom'] ?? '',
             visitDateTimeTo:   v['visitDateTimeTo'] ?? '',
+            isVisitMissed:     v['isVisitMissed'] == true,
+            timeLocked:        v['timeLocked'] == true,
           ),
         );
       }

@@ -28,6 +28,9 @@ class ClinicianCalendarVisitData {
   final bool teamVisit;
   /// Who does a [teamVisit] ("Jane Doe"), else null.
   final String? clinicianName;
+  /// Locked: Map > Optimize Routes keeps its time (e.g. a patient seen only
+  /// at 9 AM).
+  final bool timeLocked;
 
   ClinicianCalendarVisitData({
     this.visitId,
@@ -53,6 +56,7 @@ class ClinicianCalendarVisitData {
     this.canAssignToMe,
     this.teamVisit = false,
     this.clinicianName,
+    this.timeLocked = false,
   });
 }
 

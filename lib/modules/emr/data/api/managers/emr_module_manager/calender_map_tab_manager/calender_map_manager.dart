@@ -54,6 +54,7 @@ Future<List<ClinicianCalendarVisitData>?> getClinicianCalendarVisits({
           holidayList: holidays,
           discipline: visit['discipline']?.toString(),
           disciplineColor: visit['disciplineColor']?.toString(),
+          timeLocked: visit['timeLocked'] == true,
         );
       }).toList();
     } else {

@@ -216,6 +216,7 @@ class _EMRCalendarScreenState extends State<EMRCalendarScreen> with EmrTabShown 
                               loadingVisits: _visibleLoading,
                               nav: _mapNav,
                               onRangeChanged: _ensureRange,
+                              onRefresh: _refreshVisible,
                             ),
                     ),
                     Positioned(
