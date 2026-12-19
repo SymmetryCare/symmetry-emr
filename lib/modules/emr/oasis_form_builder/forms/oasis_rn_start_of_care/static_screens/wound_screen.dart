@@ -1,4 +1,6 @@
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_leave_guard.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_page_nav.dart';
 import 'dart:developer';
 
 import 'package:flutter/material.dart';
@@ -84,6 +86,11 @@ class _WoundScreenState extends State<WoundScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Previous page, above the section title.
+                Padding(
+                  padding: EdgeInsets.only(left: 10.w, top: 10.h),
+                  child: const FormPageButton(next: false),
+                ),
                 Padding(
                   padding:
                       EdgeInsets.symmetric(vertical: 15.h, horizontal: 10.w),
@@ -106,7 +113,8 @@ class _WoundScreenState extends State<WoundScreen> {
                 ),
                 Expanded(
                   child: ListView(
-                    children: lockedForView(context, [
+                    children: [
+                      ...lockedForView(context, [
                       Responsive(
                         tablet: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,16 +156,19 @@ class _WoundScreenState extends State<WoundScreen> {
                           ],
                         ),
                       ),
-                      if (!FormReadOnly.of(context))
-                      Container(
-                        height: 200,
-                        width: double.maxFinite,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                      ]),
+                      // Under the section, outside the view-only lock: Previous page /
+                      // Next page, and Cancel / Save between them when it can be edited.
+                      FormPageNavRow(
+                        child: FormReadOnly.of(context) ? null :
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             InkWell(
                               onTap: () async {
-                                Navigator.pop(context);
+                                // Leaves the form: asks first, like Back.
+                                if (!await confirmLeaveForm(context)) return;
+                                if (context.mounted) Navigator.pop(context);
                               },
                               child: Container(
                                 decoration: BoxDecoration(
@@ -251,8 +262,8 @@ class _WoundScreenState extends State<WoundScreen> {
                             ),
                           ],
                         ),
-                      )
-                    ]),
+                      ),
+                    ],
                   ),
                 ),
               ],

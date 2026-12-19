@@ -1,4 +1,5 @@
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_leave_guard.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_page_nav.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_top_menu.dart';
@@ -152,6 +153,28 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
     provider.updateSideBarItem(sideDrawerItems[index + 1]);
   }
 
+  /// Previous page: opens the section before the open one.
+  void _goToPreviousSection() {
+    if (!mounted) return;
+    final provider = context.read<SideDrawerProvider>();
+    final index = sideDrawerItems.indexOf(provider.activeSideDrawerItem);
+    if (index <= 0) return;
+    provider.updateSideBarItem(sideDrawerItems[index - 1]);
+  }
+
+  /// The open section, inside a [FormPageScope] so its Previous page /
+  /// Next page buttons know where it sits.
+  Widget _openSection(SideDrawerProvider provider) {
+    final item = provider.activeSideDrawerItem;
+    return FormPageScope(
+      index: sideDrawerItems.indexOf(item),
+      count: sideDrawerItems.length,
+      onPrevious: _goToPreviousSection,
+      onNext: _goToNextSection,
+      child: item.widget,
+    );
+  }
+
   void _finishWithError(String message) {
     final hasPreviousForm = sideDrawerItems.isNotEmpty;
     setState(() {
@@ -299,7 +322,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
                     child: Consumer<SideDrawerProvider>(
                       builder: (BuildContext context, sideDrawerProvider,
                           Widget? child) {
-                        return sideDrawerProvider.activeSideDrawerItem.widget;
+                        return _openSection(sideDrawerProvider);
                       },
                     ),
                   ),
@@ -319,8 +342,8 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
                             splashColor: Colors.transparent,
                             highlightColor: Colors.transparent,
                             hoverColor: Colors.transparent,
-                            // Asks "Leave this form?" first when answers
-                            // were changed and not saved (never on a
+                            // Always asks "Leave this form?" first, also
+                            // when everything is saved (never on a
                             // view-only form).
                             onTap: () async {
                               if (!await confirmLeaveForm(context)) return;
@@ -376,7 +399,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
                     child: Consumer<SideDrawerProvider>(
                       builder: (BuildContext context, sideDrawerProvider,
                           Widget? child) {
-                        return sideDrawerProvider.activeSideDrawerItem.widget;
+                        return _openSection(sideDrawerProvider);
                       },
                     ),
                   ),

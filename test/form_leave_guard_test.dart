@@ -125,11 +125,14 @@ void main() {
     });
   });
 
-  testWidgets('Back with nothing changed leaves at once', (tester) async {
+  testWidgets('Back with nothing changed still asks', (tester) async {
     await _open(tester, _loaded());
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Leave this form?'), findsNothing);
+    expect(find.text('Leave this form?'), findsOneWidget);
+    expect(find.text("You're about to leave this form. Are you sure?"), findsOneWidget);
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
     expect(find.text('form'), findsNothing);
     expect(find.text('chart'), findsOneWidget);
   });
@@ -142,6 +145,7 @@ void main() {
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Leave this form?'), findsOneWidget);
+    expect(find.textContaining('Answers you have not saved will be lost.'), findsOneWidget);
     await tester.tap(find.text('Stay'));
     await tester.pumpAndSettle();
     expect(find.text('form'), findsOneWidget);
@@ -154,7 +158,7 @@ void main() {
     expect(find.text('chart'), findsOneWidget);
   });
 
-  testWidgets('Back after the edit was saved leaves at once', (tester) async {
+  testWidgets('Back after the edit was saved still asks, without the warning', (tester) async {
     final provider = _loaded();
     await _open(tester, provider);
     await tester.tap(find.text('answer Yes'));
@@ -163,7 +167,10 @@ void main() {
 
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Leave this form?'), findsNothing);
+    expect(find.text('Leave this form?'), findsOneWidget);
+    expect(find.textContaining('Answers you have not saved'), findsNothing);
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
     expect(find.text('chart'), findsOneWidget);
   });
 

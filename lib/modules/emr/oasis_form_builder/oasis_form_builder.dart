@@ -2,6 +2,8 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/freque
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/saved_comments.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_leave_guard.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_page_nav.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/not_attempted_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -555,6 +557,64 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     );
   }
 
+  /// Under the form: Previous page on the left, Next page on the right,
+  /// and between them the actions (Cancel, Save, Submit) for the roles and
+  /// documents that may change the form.
+  Widget _bottomBar() {
+    final showActions = !(widget.userRole == "DME" ||
+        widget.userRole == "Clinical Manager" ||
+        FormReadOnly.of(context));
+    final hasPages = FormPageScope.maybeOf(context)?.hasPages ?? false;
+    if (!showActions && !hasPages) return const SizedBox.shrink();
+    return SizedBox(
+      height: 200,
+      width: double.maxFinite,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 10.w),
+        child: Row(
+          children: [
+            const FormPageButton(next: false),
+            Expanded(
+              child: !showActions
+                  ? const SizedBox.shrink()
+                  : Wrap(
+                      alignment: WrapAlignment.center,
+                      runAlignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      // Closer together when Previous / Next page
+                      // take the two ends.
+                      spacing: hasPages ? 30 : 50,
+                      runSpacing: 16,
+                      children: [
+                        // Supervisory Note (Figma): Save and Close + Submit.
+                        // Other forms: Cancel, Save, Submit.
+                        if (!_isSupervisoryNote)
+                          _bottomActionButton(
+                            "Cancel",
+                            () async {
+                              // Leaves the form: asks first, like Back.
+                              if (!await confirmLeaveForm(context)) return;
+                              if (mounted) Navigator.pop(context);
+                            },
+                            outlined: true,
+                          ),
+                        _bottomActionButton(
+                          _saveLabel,
+                          _saveAction,
+                          outlined: _isSupervisoryNote,
+                        ),
+                        if (_isSupervisoryNote || _showBottomSubmit)
+                          _bottomActionButton(_submitLabel, _onSubmitTap),
+                      ],
+                    ),
+            ),
+            const FormPageButton(next: true),
+          ],
+        ),
+      ),
+    );
+  }
+
   Color? _unresolvedColor(QuestionDataModel question) {
     final hasUnresolved = question.preloadedComments
         .any((c) => c['resolution_status'] == false);
@@ -607,6 +667,16 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Previous page on the left of the top bar
+                  // (Save / Submit / Restart, or the role's own buttons).
+                  Row(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(left: 10.w, top: 10.h),
+                        child: const FormPageButton(next: false),
+                      ),
+                      Expanded(
+                        child:
                   widget.userRole == "DME" || widget.userRole == "Clinical Manager" ?
                       const Offstage() :
                 widget.userRole == "QA" ? Padding(
@@ -1205,6 +1275,9 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                       ],
                     ),
                   ),
+                      ),
+                    ],
+                  ),
                   Padding(
                         padding:
                             EdgeInsets.symmetric(vertical: 8.h, horizontal: 10.w),
@@ -1235,11 +1308,17 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                       children: [
                         Expanded(
                           child: ListView(
-                            key: widget.formId == 23
-                                ? ValueKey(
-                                    (widget.patientFormID, widget.subFormId))
-                                : null,
-                            children: lockedForView(context, [
+                            // One list (and scroll position) per section:
+                            // a page opened by Previous / Next page or Save
+                            // starts at its top, or where it was left.
+                            // Was a ValueKey for form 23 only.
+                            key: PageStorageKey<Object>((
+                              'oasis-section',
+                              widget.patientFormID,
+                              widget.subFormId,
+                            )),
+                            children: [
+                              ...lockedForView(context, [
                               ...wideWidgets,
                         Responsive(
                           tablet: Column(
@@ -1271,37 +1350,11 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             ],
                           ),
                         ),
-                              widget.userRole == "DME" || widget.userRole == "Clinical Manager" || FormReadOnly.of(context) ?
-                              const Offstage() :
-                              Container(
-                          height: 200,
-                          width: double.maxFinite,
-                          child: Wrap(
-                            alignment: WrapAlignment.center,
-                            runAlignment: WrapAlignment.center,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 50,
-                            runSpacing: 16,
-                            children: [
-                              // Supervisory Note (Figma): Save and Close +
-                              // Submit. Other forms: Cancel, Save, Submit.
-                              if (!_isSupervisoryNote)
-                                _bottomActionButton(
-                                  "Cancel",
-                                  () => Navigator.pop(context),
-                                  outlined: true,
-                                ),
-                              _bottomActionButton(
-                                _saveLabel,
-                                _saveAction,
-                                outlined: _isSupervisoryNote,
-                              ),
-                              if (_isSupervisoryNote || _showBottomSubmit)
-                                _bottomActionButton(_submitLabel, _onSubmitTap),
+                              ]),
+                              // Under the form, outside the view-only lock:
+                              // Previous page / Next page work on every form.
+                              _bottomBar(),
                             ],
-                          ),
-                        )
-                            ]),
                           ),
                         ),
                         if (_selectedQuestionId != null)
