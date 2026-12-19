@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/app/services/time/us_date.dart';
@@ -7,6 +6,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/intake/inirial_contac
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_initial_contact_data/initial_contact_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_profile_tab/emr_profile_info.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_profile_tab/tab_screen/intro_call_details_button.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/widgets/referral_Screen_const.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
@@ -84,10 +84,10 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
                       if (snapshot.hasError)
                         Text('Something went wrong!', style: AllNoDataAvailable.customTextStyle(context))
                       else ...[
-                        if (introDone) ...[
-                          _IntroCallButton(onPressed: _showIntroCallDetails),
-                          const SizedBox(height: 20),
-                        ],
+                        IntroCallDetailsButton(
+                          introCallComplete: introDone,
+                          onPressed: _showIntroCallDetails,
+                        ),
                         EmrInfoGrid(items: [
                           EmrInfoItem.yesNo('Intro Call Complete', introDone),
                           EmrInfoItem.yesNo('Demographics Confirmed', d?.demographicsConfirmed ?? false),
@@ -108,27 +108,6 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
           },
         );
       },
-    );
-  }
-}
-
-/// "Intro Call Details" — shown only once the intro call is complete.
-class _IntroCallButton extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _IntroCallButton({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return ElevatedButton(
-      key: const ValueKey('intro-call-details'),
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: ColorManager.blueprime,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      ),
-      child: Text('Intro Call Details', style: BlueButtonTextConst.customTextStyle(context)),
     );
   }
 }
