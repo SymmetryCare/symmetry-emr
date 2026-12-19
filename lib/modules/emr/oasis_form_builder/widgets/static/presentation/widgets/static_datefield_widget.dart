@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/date_formatter.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/title_description.dart';
@@ -235,12 +236,26 @@ class StaticDateFieldElement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (FormPatientScope.constrainControlsForComments(context)) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final padding = ((constraints.maxWidth - 108) / 2)
+              .clamp(0.0, 5.w)
+              .toDouble();
+          return _buildField(context, padding);
+        },
+      );
+    }
+    return _buildField(context, 5.w);
+  }
+
+  Widget _buildField(BuildContext context, double horizontalPadding) {
     return Container(
       decoration: BoxDecoration(
           border: Border.all(color: AppColors.textFieldBorderColor, width: 1),
           borderRadius: BorderRadius.circular(5.r),
           color: Colors.white),
-      padding: EdgeInsets.symmetric(horizontal: 5.w),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       child: InkWell(
         onTap: () async {
           if (enabled) {

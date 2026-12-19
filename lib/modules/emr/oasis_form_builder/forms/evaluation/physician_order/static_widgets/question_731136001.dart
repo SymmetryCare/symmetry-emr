@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_datefield_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/title_description.dart';
@@ -40,8 +41,11 @@ class Question731136001 extends StatelessWidget {
             StaticTextFieldWidget(subQuestionWrapper: subQuestionWrappers[11]),
           ],
         ),
-        desktop: Row(
-          spacing: 60.w,
+        desktop: LayoutBuilder(
+          builder: (context, constraints) => Row(
+          spacing: FormPatientScope.constrainControlsForComments(context)
+              ? 60.w.clamp(0.0, constraints.maxWidth * .18).toDouble()
+              : 60.w,
           children: [
             Expanded(
               child: Column(
@@ -85,6 +89,6 @@ class Question731136001 extends StatelessWidget {
               ),
             )
           ],
-        ));
+        )));
   }
 }

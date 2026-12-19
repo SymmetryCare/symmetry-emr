@@ -23,16 +23,24 @@ class Question340598001 extends StatelessWidget {
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
     final subQuestionWrappers = questionWrapper.subQuestionWrappers;
-    return Column(spacing: _isCarePlan ? 7 : 15, children: [
-      StaticCheckBoxWidget(subQuestionWrapper: subQuestionWrappers[0]),
-      _getRow(subQuestionWrappers[1], isMobile),
-      _getRow(subQuestionWrappers[2], isMobile),
-      _getRow(subQuestionWrappers[3], isMobile),
-      _getRow(subQuestionWrappers[4], isMobile),
-      _getRow(subQuestionWrappers[5], isMobile),
-      _getRow(subQuestionWrappers[6], isMobile),
-      _getRow(subQuestionWrappers[7], isMobile),
-    ]);
+    return Column(
+      spacing: _isCarePlan ? 5 : 15,
+      crossAxisAlignment:
+          _isCarePlan ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      children: [
+        StaticCheckBoxWidget(
+          subQuestionWrapper: subQuestionWrappers[0],
+          labelSpacing: _isCarePlan ? 24 : 4,
+        ),
+        _getRow(subQuestionWrappers[1], isMobile),
+        _getRow(subQuestionWrappers[2], isMobile),
+        _getRow(subQuestionWrappers[3], isMobile),
+        _getRow(subQuestionWrappers[4], isMobile),
+        _getRow(subQuestionWrappers[5], isMobile),
+        _getRow(subQuestionWrappers[6], isMobile),
+        _getRow(subQuestionWrappers[7], isMobile),
+      ],
+    );
   }
 
   Widget _getRow(SubQuestionWrapper subQuestionWrapper, bool isMobile) {
@@ -48,22 +56,38 @@ class Question340598001 extends StatelessWidget {
             subQuestionWrapper: subQuestionWrapper,
             optionIndex: option1.index,
             isEnabled: true,
+            labelSpacing: _isCarePlan ? 24 : 4,
             onChange: (_) => questionWrapper.forceNotify(),
           );
           if (_isCarePlan) {
-            return Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 5,
-              children: [
-                SizedBox(width: 164, child: checkbox),
-                for (final option in [option2, option3])
-                  SizedBox(
-                    width: 196,
-                    child: _getTextField(
-                        subQuestionWrapper, option, option1.selected, false),
-                  ),
-              ],
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                const labelWidth = 190.0;
+                const fieldWidth = 214.0;
+                const gap = 10.0;
+                final width = constraints.maxWidth;
+                final inline = width >= labelWidth + 2 * (fieldWidth + gap);
+                final responsiveFieldWidth = width < 260
+                    ? width
+                    : ((width - gap) / 2).clamp(0.0, fieldWidth).toDouble();
+                return Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: gap,
+                  runSpacing: 4,
+                  children: [
+                    SizedBox(
+                      width: inline ? labelWidth : width,
+                      child: checkbox,
+                    ),
+                    for (final option in [option2, option3])
+                      SizedBox(
+                        width: inline ? fieldWidth : responsiveFieldWidth,
+                        child: _getTextField(
+                            subQuestionWrapper, option, option1.selected, false),
+                      ),
+                  ],
+                );
+              },
             );
           }
           return Column(

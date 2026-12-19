@@ -60,7 +60,8 @@ class DynamicQuestion extends StatelessWidget {
       360615001 => EdgeInsets.zero,
       360615002 || 360615004 => const EdgeInsets.fromLTRB(24, 14, 40, 20),
       360613005 => const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
-      360618001 => const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      360618001 || 140436001 =>
+        const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
       701124002 || 701124004 || 701124005 =>
         const EdgeInsets.fromLTRB(20, 14, 24, 16),
       _ => EdgeInsets.symmetric(

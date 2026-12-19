@@ -8,6 +8,7 @@ class SubQuestionCheckbox extends StatelessWidget {
   final SubQuestionWrapper subQuestionWrapper;
   final int optionIndex;
   final bool isEnabled;
+  final double labelSpacing;
   final Function(bool value)? onChange;
 
   const SubQuestionCheckbox({
@@ -15,6 +16,7 @@ class SubQuestionCheckbox extends StatelessWidget {
     required this.subQuestionWrapper,
     required this.optionIndex,
     this.isEnabled = true,
+    this.labelSpacing = 4,
     this.onChange,
   });
 
@@ -23,6 +25,7 @@ class SubQuestionCheckbox extends StatelessWidget {
     final option = subQuestionWrapper.subQuestion.options[optionIndex];
     return DynamicCheckboxElement(
       label: option.label,
+      labelSpacing: labelSpacing,
       value: option.value,
       selected: option.selected,
       onTap: (value, __) {

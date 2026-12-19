@@ -2,6 +2,7 @@ import 'package:animated_custom_dropdown/custom_dropdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/overlays/anchored_form_dropdown.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_action_button.dart';
 import 'package:provider/provider.dart';
@@ -40,22 +41,9 @@ class DynamicInsertTemplatePopup extends StatelessWidget {
 
   Future<void> processShowDialog(
       BuildContext context, SubQuestionWrapper subQuestionWrapper) async {
-    const patientFormIds = {
-      5, // OASIS Transfer/Death
-      14, 15, 16, 17, // OASIS Discharge (Non-Visit)
-      18, 19, 20, 21, 22, // Discipline Discharge Summary (Non-Visit)
-      23, // Aide Care Plan
-      35, // Care Coordination Note
-      66, // Infection Control Report
-      68, // Patient Incident Report
-      70, // Physician DME Request
-      73, // Physician Order
-      76, // Supervisory Visit
-    };
     final label = subQuestionWrapper.subQuestion.options.first.label.trim();
-    final compact =
-        patientFormIds.contains(FormPatientScope.formIdOf(context)) &&
-            !RegExp(r'^[A-Z][0-9][A-Z0-9]+$').hasMatch(label);
+    final compact = FormPatientScope.usesAnchoredMenus(context) &&
+        !RegExp(r'^[A-Z][0-9][A-Z0-9]+$').hasMatch(label);
     await showDialog(
       context: context,
       builder: (context) {
@@ -214,6 +202,14 @@ class ChooseCategoryPopup extends StatefulWidget {
 
 class _ChooseCategoryPopupState extends State<ChooseCategoryPopup> {
   String selectedCategory = "";
+  String? _categorySelection;
+
+  static const _categories = [
+    "( No Category )",
+    "HOMEBOUND STATUS:",
+    "RECERTIFICATION OF PATIENT ELIGIBILITY.",
+    "FACE TO FACE ENCOUNTER :",
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -226,43 +222,49 @@ class _ChooseCategoryPopupState extends State<ChooseCategoryPopup> {
     final controls = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CustomDropdown<String>.search(
-          items: const [
-            "( No Category )",
-            "HOMEBOUND STATUS:",
-            "RECERTIFICATION OF PATIENT ELIGIBILITY.",
-            "FACE TO FACE ENCOUNTER :",
-          ],
-          onChanged: (newValue) {
-            // subQuestionWrapper.toggleOption(newOption!.index);
-          },
-          hintText: '(Select Category)',
-          listItemBuilder: (context, value, _, __) {
-            return Text(value, style: FormBuilderTextStyle.normal10style);
-          },
-          headerBuilder: (context, value, ___) {
-            return Text(
-              value,
-              style: FormBuilderTextStyle.normal10style
-                  .copyWith(fontWeight: FontWeight.bold),
-            );
-          },
-          decoration: CustomDropdownDecoration(
-            closedBorder: Border.all(color: AppColors.textFieldBorderColor),
-            closedBorderRadius: BorderRadius.circular(5),
-            hintStyle: FormBuilderTextStyle.normal10style,
+        if (compact)
+          AnchoredFormDropdown<String>(
+            items: _categories,
+            selected: _categorySelection,
+            labelFor: (category) => category,
+            onChanged: (category) =>
+                setState(() => _categorySelection = category),
+            hint: '(Select Category)',
+            fieldPadding:
+                const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+            fieldRadius: 5,
+            headerStyle: FormBuilderTextStyle.normal10style
+                .copyWith(fontWeight: FontWeight.bold),
+            maxMenuHeight: 220,
+            itemPadding:
+                const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
+            searchable: true,
+          )
+        else
+          CustomDropdown<String>.search(
+            items: _categories,
+            onChanged: (newValue) {
+              // subQuestionWrapper.toggleOption(newOption!.index);
+            },
+            hintText: '(Select Category)',
+            listItemBuilder: (context, value, _, __) {
+              return Text(value, style: FormBuilderTextStyle.normal10style);
+            },
+            headerBuilder: (context, value, ___) {
+              return Text(
+                value,
+                style: FormBuilderTextStyle.normal10style
+                    .copyWith(fontWeight: FontWeight.bold),
+              );
+            },
+            decoration: CustomDropdownDecoration(
+              closedBorder: Border.all(color: AppColors.textFieldBorderColor),
+              closedBorderRadius: BorderRadius.circular(5),
+              hintStyle: FormBuilderTextStyle.normal10style,
+            ),
+            closedHeaderPadding:
+                const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
           ),
-          closedHeaderPadding:
-              const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-          expandedHeaderPadding: compact
-              ? const EdgeInsets.symmetric(vertical: 6, horizontal: 10)
-              : null,
-          itemsListPadding: compact ? const EdgeInsets.all(4) : null,
-          listItemPadding: compact
-              ? const EdgeInsets.symmetric(vertical: 8, horizontal: 10)
-              : null,
-          overlayHeight: compact ? 220 : null,
-        ),
         sbh(compact ? 24 : 15),
         Text(
           selectedCategory.isEmpty
