@@ -70,9 +70,31 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
   /// Today's Documentation). Insurance goes to the API; form is matched here.
   DocFilterSelection _filters = const DocFilterSelection();
 
-  /// Form Date header sort (column 2) over the rows loaded so far; null =
-  /// the server's order.
+  /// Header sort (any column) over the rows loaded so far; null = the
+  /// server's order.
   EmrColumnSort? _sort;
+
+  /// Headings and their sort tooltip words, in column order.
+  static const _headings = [
+    ('Patient Name', EmrSortableHeading.textHints),
+    ('Form Name', EmrSortableHeading.textHints),
+    ('Form Date', ('oldest first', 'newest first')),
+    ('Insurance', EmrSortableHeading.textHints),
+  ];
+
+  /// The value a header sort orders [item] by.
+  static Comparable<Object?>? _sortKey(PhysicianOrderData item, int column) {
+    switch (column) {
+      case 0:
+        return item.patient.name;
+      case 1:
+        return item.formType;
+      case 2:
+        return ClinicTime.parse(item.formDate);
+      default:
+        return item.patient.primaryInsurance;
+    }
+  }
 
   /// Every form and insurance the panel offers, loaded once on first open
   /// (the list itself is paged, so its rows don't hold every option).
@@ -266,7 +288,7 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
     final sort = _sort;
     return sort == null
         ? matches
-        : sort.apply(matches, (item) => ClinicTime.parse(item.formDate));
+        : sort.apply(matches, (item) => _sortKey(item, sort.column));
   }
 
   Future<void> _showFilters() async {
@@ -411,29 +433,22 @@ class _NeedCorrectionPopupState extends State<NeedCorrectionPopup> {
                       ),
                       // Headings at the dashboard's size, as the rows.
                       child: EmrDialogFullText(scale: scale, child: _CorrectionColumns(cells: [
-                        for (final heading in const [
-                          'Patient Name',
-                          'Form Name',
-                        ])
-                          Text(heading,
-                              textAlign: TextAlign.center,
-                              style: _label(10 * scale, weight: FontWeight.w600)),
-                        EmrSortableHeading(
-                          label: 'Form Date',
-                          style: _label(10 * scale, weight: FontWeight.w600),
-                          ascending: _sort?.on(2),
-                          iconSize: 13 * scale,
-                          onTap: () {
-                            if (_scrollController.hasClients) {
-                              _scrollController.jumpTo(0);
-                            }
-                            setState(() =>
-                                _sort = EmrColumnSort.next(_sort, 2));
-                          },
-                        ),
-                        Text('Insurance',
-                            textAlign: TextAlign.center,
-                            style: _label(10 * scale, weight: FontWeight.w600)),
+                        for (var i = 0; i < _headings.length; i++)
+                          EmrSortableHeading(
+                            label: _headings[i].$1,
+                            style: _label(10 * scale, weight: FontWeight.w600),
+                            ascending: _sort?.on(i),
+                            iconSize: 13 * scale,
+                            ascendingHint: _headings[i].$2.$1,
+                            descendingHint: _headings[i].$2.$2,
+                            onTap: () {
+                              if (_scrollController.hasClients) {
+                                _scrollController.jumpTo(0);
+                              }
+                              setState(() =>
+                                  _sort = EmrColumnSort.next(_sort, i));
+                            },
+                          ),
                       ])),
                     ),
                   ),

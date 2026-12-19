@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// A date column sort in a dashboard card dialog table: which column (its
+/// A column sort in a dashboard card dialog table: which column (its
 /// index in the header row) and which way. No sort = null.
 ///
-/// A click on a date heading cycles ascending → descending → off, as the
+/// A click on a sortable heading cycles ascending → descending → off, as the
 /// Billing tables do.
 @immutable
 class EmrColumnSort {
@@ -24,11 +24,21 @@ class EmrColumnSort {
   /// [ascending] when this sort is on [column], else null.
   bool? on(int column) => this.column == column ? ascending : null;
 
-  /// [rows] in date order (a stable sort: equal dates keep their order).
-  /// Rows without a date always go last, whichever way.
-  List<T> apply<T>(List<T> rows, DateTime? Function(T row) dateOf) {
+  /// [rows] in [keyOf]'s order (a stable sort: equal keys keep their
+  /// order). Keys may be dates, numbers or text; text compares without case.
+  /// Rows without a key (null or blank text) always go last, whichever way.
+  List<T> apply<T>(List<T> rows, Comparable<Object?>? Function(T row) keyOf) {
+    Comparable<Object?>? key(T row) {
+      final value = keyOf(row);
+      if (value is String) {
+        final text = value.trim().toLowerCase();
+        return text.isEmpty || text == '-' || text == '—' ? null : text;
+      }
+      return value;
+    }
+
     final indexed = [
-      for (var i = 0; i < rows.length; i++) (i, rows[i], dateOf(rows[i])),
+      for (var i = 0; i < rows.length; i++) (i, rows[i], key(rows[i])),
     ];
     indexed.sort((a, b) {
       final x = a.$3, y = b.$3;
@@ -36,8 +46,8 @@ class EmrColumnSort {
         if (x == null && y == null) return a.$1.compareTo(b.$1);
         return x == null ? 1 : -1;
       }
-      final byDate = ascending ? x.compareTo(y) : y.compareTo(x);
-      return byDate != 0 ? byDate : a.$1.compareTo(b.$1);
+      final byKey = ascending ? x.compareTo(y) : y.compareTo(x);
+      return byKey != 0 ? byKey : a.$1.compareTo(b.$1);
     });
     return [for (final entry in indexed) entry.$2];
   }
@@ -52,9 +62,10 @@ class EmrColumnSort {
   int get hashCode => Object.hash(column, ascending);
 }
 
-/// A clickable date heading. No arrows while the table isn't sorted by it;
+/// A clickable sortable heading. No arrows while the table isn't sorted by it;
 /// while it is, a vertical pair ▲ over ▼ shows beside the blue heading, and
-/// only the active one is blue: ▲ oldest first, ▼ newest first.
+/// only the active one is blue: ▲ ascending, ▼ descending. [ascendingHint]
+/// and [descendingHint] word the tooltip ("oldest first" for dates).
 class EmrSortableHeading extends StatelessWidget {
   const EmrSortableHeading({
     super.key,
@@ -63,7 +74,18 @@ class EmrSortableHeading extends StatelessWidget {
     required this.ascending,
     required this.onTap,
     this.iconSize = 13,
+    this.ascendingHint = 'oldest first',
+    this.descendingHint = 'newest first',
   });
+
+  /// Tooltip words for a text column.
+  static const textHints = ('A to Z', 'Z to A');
+
+  /// Tooltip words for a number / percentage column.
+  static const numberHints = ('lowest first', 'highest first');
+
+  final String ascendingHint;
+  final String descendingHint;
 
   final String label;
   final TextStyle style;
@@ -92,9 +114,9 @@ class EmrSortableHeading extends StatelessWidget {
         );
     return Tooltip(
       message: ascending == null
-          ? 'Sort oldest first'
+          ? 'Sort $ascendingHint'
           : ascending
-              ? 'Sort newest first'
+              ? 'Sort $descendingHint'
               : 'Clear sort',
       waitDuration: const Duration(milliseconds: 400),
       child: MouseRegion(

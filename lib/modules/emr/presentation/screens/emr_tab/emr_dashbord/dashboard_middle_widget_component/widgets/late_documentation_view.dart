@@ -70,8 +70,14 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
   final _dayDetails = <String, Future<Map<int, PendingVisitItemData>>>{};
   DocFilterSelection _filters = const DocFilterSelection();
 
-  /// Form Date header sort (column 2); null = the order they came in.
+  /// Header sort (any column); null = the order they came in.
   EmrColumnSort? _sort;
+
+  /// Day details already loaded, so % Complete can sort by them.
+  final _loadedDetails = <String, Map<int, PendingVisitItemData>>{};
+
+  /// % Complete column index in the list.
+  static const _percentColumn = 4;
 
   String get _kind => widget.pending ? 'pending' : 'late';
 
@@ -92,12 +98,45 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
       final response = await widget
           .loadPendingVisits(day)
           .timeout(const Duration(seconds: 15));
-      return {
+      final byId = {
         for (final item in response?.visits ?? const <PendingVisitItemData>[])
           if (item.visitId > 0) item.visitId: item,
       };
+      _loadedDetails[day] = byId;
+      // Re-sort once a day's % arrives while sorted by % Complete.
+      if (mounted && _sort?.column == _percentColumn) setState(() {});
+      return byId;
     } catch (_) {
       return const {};
+    }
+  }
+
+  /// The row's % complete: the visit's own, else its day details' (when
+  /// loaded). Null (sorts last) when unknown or out of range.
+  int? _percentOf(_LateRow row) {
+    final from = row.visit.from;
+    final value = row.visit.completionPercentage ??
+        (from == null
+            ? null
+            : row
+                .matchDetails(_loadedDetails[ClinicTime.ymd(from)])
+                ?.reportedCompletionPercentage);
+    return value == null || value < 0 || value > 100 ? null : value;
+  }
+
+  /// The value a header sort orders [row] by.
+  Comparable<Object?>? _sortKey(_LateRow row, int column) {
+    switch (column) {
+      case 0:
+        return row.name;
+      case 1:
+        return row.visit.visitType;
+      case 2:
+        return row.visit.from;
+      case 3:
+        return row.insurance;
+      default:
+        return _percentOf(row);
     }
   }
 
@@ -140,8 +179,9 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
           terms.every(row.searchText.contains);
     }).toList();
     final sort = _sort;
-    final sorted =
-        sort == null ? filtered : sort.apply(filtered, (row) => row.visit.from);
+    final sorted = sort == null
+        ? filtered
+        : sort.apply(filtered, (row) => _sortKey(row, sort.column));
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = math
@@ -256,6 +296,13 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
                       sort: _sort,
                       onSort: (column) {
                         _sort = EmrColumnSort.next(_sort, column);
+                        // % can come from day details: load every day now,
+                        // not only the rows scrolled into view.
+                        if (_sort?.column == _percentColumn) {
+                          for (final row in filtered) {
+                            _details(row.visit);
+                          }
+                        }
                         _refreshList();
                       },
                       scale: scale,

@@ -31,6 +31,19 @@ void main() {
       expect(names(const EmrColumnSort(0, ascending: false)),
           ['c', 'b', 'b2', 'a', 'none']);
     });
+
+    test('sorts text without case and numbers, blanks last', () {
+      final text = ['beta', '', 'Alpha', 'gamma', '—'];
+      expect(const EmrColumnSort(0).apply(text, (t) => t),
+          ['Alpha', 'beta', 'gamma', '', '—']);
+      expect(const EmrColumnSort(0, ascending: false).apply(text, (t) => t),
+          ['gamma', 'beta', 'Alpha', '', '—']);
+      final numbers = <int?>[40, null, 5, 100];
+      expect(const EmrColumnSort(0).apply(numbers, (n) => n),
+          [5, 40, 100, null]);
+      expect(const EmrColumnSort(0, ascending: false).apply(numbers, (n) => n),
+          [100, 40, 5, null]);
+    });
   });
 
   testWidgets('Late Documentation Form Date heading sorts up, down, off',
@@ -102,5 +115,68 @@ void main() {
     expect(order(), ['Middle Case', 'Newest Case', 'Oldest Case']);
     expect(find.byIcon(Icons.arrow_drop_up), findsNothing);
     expect(find.byIcon(Icons.arrow_drop_down), findsNothing);
+  });
+
+  testWidgets('Late Documentation Patient Name and % Complete headings sort',
+      (tester) async {
+    tester.view.physicalSize = const Size(1100, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SummaryVisit visit(int id, String name, int percent) =>
+        SummaryVisit.fromJson({
+          'visitId': id,
+          'patientId': id,
+          'patientName': name,
+          'mrn': id + 1000,
+          'visitType': 'Skilled Nursing',
+          'visitDateTimeFrom': '2026-11-10T17:00:00Z',
+          'visitDateTimeTo': '2026-11-10T18:00:00Z',
+          'completionPercentage': percent,
+        });
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 880,
+          height: 560,
+          child: LateDocumentationView(
+            visits: [
+              visit(1, 'Carol', 10),
+              visit(2, 'alice', 90),
+              visit(3, 'Bob', 50),
+            ],
+            patients: const [],
+            loadPendingVisits: (_) async =>
+                PendingVisitsPopupData(date: '', visits: const []),
+            dueLabel: (_) => null,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    List<String> order() {
+      final names = ['Carol', 'alice', 'Bob'];
+      names.sort((a, b) => tester
+          .getTopLeft(find.text(a))
+          .dy
+          .compareTo(tester.getTopLeft(find.text(b)).dy));
+      return names;
+    }
+
+    await tester.tap(find.text('Patient Name'));
+    await tester.pumpAndSettle();
+    expect(order(), ['alice', 'Bob', 'Carol']);
+    await tester.tap(find.text('Patient Name'));
+    await tester.pumpAndSettle();
+    expect(order(), ['Carol', 'Bob', 'alice']);
+
+    // Another heading starts its own ascending sort.
+    await tester.tap(find.text('% Complete'));
+    await tester.pumpAndSettle();
+    expect(order(), ['Carol', 'Bob', 'alice']);
+    await tester.tap(find.text('% Complete'));
+    await tester.pumpAndSettle();
+    expect(order(), ['alice', 'Bob', 'Carol']);
   });
 }

@@ -25,8 +25,14 @@ class _LateList extends StatelessWidget {
     '% Complete'
   ];
 
-  /// The headings that sort on click: Form Date.
-  static const _dateColumns = {2};
+  /// Every heading sorts on click (▲ / ▼ / off): its tooltip words.
+  static const _hints = [
+    EmrSortableHeading.textHints,
+    EmrSortableHeading.textHints,
+    ('oldest first', 'newest first'),
+    EmrSortableHeading.textHints,
+    EmrSortableHeading.numberHints,
+  ];
   final EmrColumnSort? sort;
   final ValueChanged<int> onSort;
   final List<_LateRow> rows;
@@ -73,19 +79,15 @@ class _LateList extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4)),
                   child: _columns([
                     for (var i = 0; i < _headings.length; i++)
-                      _dateColumns.contains(i)
-                          ? EmrSortableHeading(
-                              label: _headings[i],
-                              style: _label(10 * scale,
-                                  weight: FontWeight.w600),
-                              ascending: sort?.on(i),
-                              iconSize: 13 * scale,
-                              onTap: () => onSort(i),
-                            )
-                          : Text(_headings[i],
-                              textAlign: TextAlign.center,
-                              style:
-                                  _label(10 * scale, weight: FontWeight.w600)),
+                      EmrSortableHeading(
+                        label: _headings[i],
+                        style: _label(10 * scale, weight: FontWeight.w600),
+                        ascending: sort?.on(i),
+                        iconSize: 13 * scale,
+                        ascendingHint: _hints[i].$1,
+                        descendingHint: _hints[i].$2,
+                        onTap: () => onSort(i),
+                      ),
                   ]),
                 ),
               ),
