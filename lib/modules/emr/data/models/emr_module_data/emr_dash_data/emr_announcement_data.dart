@@ -70,12 +70,23 @@ class ClinicianLocationData {
   final double latitude;
   final double longitude;
 
+  /// Working hours of the day ("08:00", "17:00"): the clinician's own from
+  /// the profile, else the office hours. Optimize Routes plans within them.
+  final String workStart;
+  final String workEnd;
+
+  /// "profile" | "office" | "default": where [workStart] / [workEnd] come from.
+  final String workHoursSource;
+
   ClinicianLocationData({
     required this.employeeId,
     required this.name,
     this.imageUrl,
     required this.latitude,
     required this.longitude,
+    this.workStart = '08:00',
+    this.workEnd = '17:00',
+    this.workHoursSource = 'default',
   });
 }
 
@@ -91,6 +102,10 @@ class VisitMapData {
   final String visitStatus; // NOT_STARTED | IN_PROGRESS | VISITED
   final String visitDateTimeFrom;
   final String visitDateTimeTo;
+  final bool isVisitMissed;
+
+  /// Locked: Optimize Routes keeps its time.
+  final bool timeLocked;
 
   VisitMapData({
     required this.visitId,
@@ -104,5 +119,7 @@ class VisitMapData {
     required this.visitStatus,
     required this.visitDateTimeFrom,
     required this.visitDateTimeTo,
+    this.isVisitMissed = false,
+    this.timeLocked = false,
   });
 }

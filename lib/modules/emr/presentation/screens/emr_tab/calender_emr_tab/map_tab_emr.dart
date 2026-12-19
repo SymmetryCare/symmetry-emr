@@ -1,5 +1,7 @@
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_map_marker.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_route_planner.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/route_schedule.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/calender_map_tab_manager/route_plan_manager.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
@@ -49,7 +51,10 @@ class MapView extends StatefulWidget {
   /// The day now on screen, so the screen can load its visits (once).
   final void Function(DateTime from, DateTime to)? onRangeChanged;
 
-  const MapView({super.key, required this.visits, this.loadingVisits = false, this.nav, this.onRangeChanged});
+  /// Reloads the visits after Optimize Routes saved new times.
+  final VoidCallback? onRefresh;
+
+  const MapView({super.key, required this.visits, this.loadingVisits = false, this.nav, this.onRangeChanged, this.onRefresh});
 
   @override
   State<MapView> createState() => _MapViewState();
@@ -100,6 +105,11 @@ class _MapViewState extends State<MapView> {
   // cleared on every reload.
   List<VisitMapData> _routeOrder = const [];
   RoutePlan? _routePlan;
+
+  // Visits whose time the clinician locked (or unlocked) here, until the
+  // data is reloaded with it. Optimize Routes keeps a locked visit's time.
+  final Map<int, bool> _lockOverrides = {};
+  final Set<int> _lockBusy = {};
 
   /// The optimised route's extent; the map zooms to it when it is drawn.
   LatLngBounds? _routeBounds;
@@ -551,34 +561,161 @@ class _MapViewState extends State<MapView> {
     }
   }
 
-  // ── Optimise Routes: the shortest order to drive ALL of the day's visits,
-  // from the clinician's start, found with A* (emr_route_planner.dart).
-  // The blue road route is drawn on the map with every patient on it, in
-  // route order (photo, stop number, name, visit number and time).
+  // ── Lock a visit's time (Optimize Routes keeps it) ──────────────────────
+  bool _isLocked(int visitId, {bool calendarLocked = false}) {
+    final own = _lockOverrides[visitId];
+    if (own != null) return own;
+    final onMap = _mapData?.visits.where((v) => v.visitId == visitId);
+    if (onMap != null && onMap.isNotEmpty) return onMap.first.timeLocked;
+    return calendarLocked;
+  }
+
+  Future<void> _toggleLock(int visitId, bool locked) async {
+    setState(() => _lockBusy.add(visitId));
+    final result = await setVisitTimeLock(context, visitId, locked);
+    if (!mounted) return;
+    setState(() {
+      _lockBusy.remove(visitId);
+      if (result.success) _lockOverrides[visitId] = locked;
+    });
+    EmrDataCache.remove(_mapCacheKey);
+    if (!result.success) _toast(result.message);
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// The lock in the top-left corner of a visit box.
+  Widget _lockButton(ClinicianCalendarVisitData v) {
+    final id = v.visitId;
+    if (id == null) return const SizedBox.shrink();
+    final locked = _isLocked(id, calendarLocked: v.timeLocked);
+    final done = v.isVisitCompleted == true ||
+        v.isVisitMissed == true ||
+        v.onWay == true;
+    final canToggle = !done && v.canMove == true;
+    if (!locked && !canToggle) return const SizedBox.shrink();
+    final busy = _lockBusy.contains(id);
+    return Tooltip(
+      message: locked
+          ? 'Time locked: Optimize Routes keeps this time'
+              '${canToggle ? ' (click to unlock)' : ''}'
+          : 'Lock this time (Optimize Routes will not move it)',
+      child: InkWell(
+        onTap: canToggle && !busy ? () => _toggleLock(id, !locked) : null,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: busy
+              ? const SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(strokeWidth: 1.5))
+              : Icon(locked ? Icons.lock : Icons.lock_open_outlined,
+                  size: 13,
+                  color: locked ? EmrC.brand : Colors.grey.shade400),
+        ),
+      ),
+    );
+  }
+
+  // ── Optimize Routes works for today and tomorrow only ────────────────────
+  bool get _isRouteDay {
+    final today = DateUtils.dateOnly(ClinicTime.now());
+    final day = DateUtils.dateOnly(_currentDate);
+    return day == today || day == DateUtils.addDaysToDate(today, 1);
+  }
+
+  bool get _isToday =>
+      DateUtils.isSameDay(_currentDate, ClinicTime.now());
+
+  /// "08:00" / "8:00 AM" → minutes after midnight.
+  static int? _clockMinutes(String? value) {
+    final m = RegExp(r'^\s*(\d{1,2}):(\d{2})\s*([AaPp][Mm])?\s*$')
+        .firstMatch(value ?? '');
+    if (m == null) return null;
+    var h = int.parse(m.group(1)!);
+    final min = int.parse(m.group(2)!);
+    final ap = m.group(3)?.toUpperCase();
+    if (ap == 'PM' && h < 12) h += 12;
+    if (ap == 'AM' && h == 12) h = 0;
+    return h * 60 + min;
+  }
+
+  static String _minutes12(int minutes) =>
+      ClinicTime.time12(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60));
+
+  // ── Optimize Routes: the day's visits in the best order with new times
+  // (route_schedule.dart): the shortest drive from the clinician's start,
+  // within their working hours, around the visits that keep their time
+  // (locked, done, started or missed). The route is drawn on the map and the
+  // new times are shown first; they are saved only on Apply.
   Future<void> _optimiseRoutes() async {
     if (_mapData == null || _mapData!.visits.isEmpty) return;
+    if (!_isRouteDay) return;
     setState(() => _optimising = true);
+    RouteSchedule? schedule;
+    Map<int, VisitMapData> byId = const {};
+    var noLocation = 0;
     try {
       final data = _mapData!;
       final start = LatLng(data.clinician.latitude, data.clinician.longitude);
       if (start.latitude == 0 && start.longitude == 0) {
-        debugPrint('_optimiseRoutes: clinician coordinates are 0,0; nothing to route from.');
+        _toast('Your start location is missing, so the route cannot be planned.');
         return;
       }
-      final candidates =
-          data.visits.where((v) => v.latitude != 0 || v.longitude != 0).toList();
+      final candidates = <VisitMapData>[];
+      final stops = <ScheduleStop>[];
+      for (final v in data.visits) {
+        final from = ClinicTime.parse(v.visitDateTimeFrom);
+        final to = ClinicTime.parse(v.visitDateTimeTo);
+        if (from == null || to == null) continue;
+        if (v.latitude == 0 && v.longitude == 0) {
+          noLocation++;
+          continue;
+        }
+        candidates.add(v);
+        stops.add(ScheduleStop(
+          id: v.visitId,
+          lat: v.latitude,
+          lng: v.longitude,
+          start: from,
+          end: to,
+          fixed: _isLocked(v.visitId) ||
+              v.isVisitMissed ||
+              v.visitStatus == 'VISITED' ||
+              v.visitStatus == 'IN_PROGRESS',
+        ));
+      }
       if (candidates.isEmpty) return;
+      byId = {for (final v in candidates) v.visitId: v};
 
-      final plan = planRoute(
+      final workStart = _clockMinutes(data.clinician.workStart) ?? 8 * 60;
+      final workEnd = _clockMinutes(data.clinician.workEnd) ?? 17 * 60;
+      schedule = scheduleRoute(
         fromLat: start.latitude,
         fromLng: start.longitude,
-        stops: [
-          for (final v in candidates)
-            RouteStop(id: v.visitId, lat: v.latitude, lng: v.longitude),
-        ],
+        stops: stops,
+        day: _currentDate,
+        workStart: workStart,
+        workEnd: workEnd,
+        now: ClinicTime.now(),
       );
-      final byId = {for (final v in candidates) v.visitId: v};
-      final order = [for (final id in plan.order) byId[id]!];
+      final order = [for (final s in schedule.visits) byId[s.id]!];
+      var km = 0.0;
+      var atLat = start.latitude, atLng = start.longitude;
+      for (final v in order) {
+        km += haversineKm(atLat, atLng, v.latitude, v.longitude);
+        atLat = v.latitude;
+        atLng = v.longitude;
+      }
+      final plan = RoutePlan(
+        order: [for (final v in order) v.visitId],
+        km: km,
+        optimal: true,
+      );
 
       // Road geometry for the native map's polyline (straight lines if the
       // router is unreachable).
@@ -632,12 +769,71 @@ class _MapViewState extends State<MapView> {
         _showEmbeddedRoute = false;
         _embedLoading = false;
       });
-      debugPrint('Optimised route (${plan.optimal ? 'A*' : '2-opt'}, '
-          '${plan.expanded} states): '
-          '${order.map((v) => '#${v.visitNumber}').join(' → ')} '
-          '— ${plan.miles.toStringAsFixed(1)} mi');
     } finally {
       if (mounted) setState(() => _optimising = false);
+    }
+    // Every early return is above, so the plan is ready here.
+    if (mounted) await _showRoutePreview(schedule, byId, noLocation);
+  }
+
+  /// The new times, old → new; Apply saves them.
+  Future<void> _showRoutePreview(RouteSchedule schedule,
+      Map<int, VisitMapData> byId, int noLocation) async {
+    final clinician = _mapData!.clinician;
+    final ws = _clockMinutes(clinician.workStart) ?? 8 * 60;
+    final we = _clockMinutes(clinician.workEnd) ?? 17 * 60;
+    final source = switch (clinician.workHoursSource) {
+      'profile' => 'from your profile',
+      'office' => 'office hours',
+      _ => 'default hours',
+    };
+    final changes = schedule.changes;
+
+    setState(() => _mapInteractionLocked = true);
+    _activeRouteIframe?.style.pointerEvents = 'none';
+    final apply = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black26,
+      builder: (ctx) => _RoutePreviewDialog(
+        dayLabel: _dayLabel,
+        hours: '${_minutes12(ws)} – ${_minutes12(we)} ($source)',
+        visits: schedule.visits,
+        byId: byId,
+        changes: changes.length,
+        afterHours: schedule.afterHours,
+        noLocation: noLocation,
+        lockedIds: {
+          for (final s in schedule.visits)
+            if (_isLocked(s.id)) s.id,
+        },
+      ),
+    );
+    if (mounted) setState(() => _mapInteractionLocked = false);
+    _activeRouteIframe?.style.pointerEvents = 'auto';
+    if (apply != true || !mounted || changes.isEmpty) return;
+
+    setState(() => _optimising = true);
+    final result = await applyOptimizedRoute(
+      context,
+      day: _selectedDateStr,
+      visits: [
+        for (final c in changes)
+          (
+            visitId: c.id,
+            from: ClinicTime.toWire(c.start),
+            to: ClinicTime.toWire(c.end),
+          ),
+      ],
+    );
+    if (!mounted) return;
+    setState(() => _optimising = false);
+    _toast(result.success
+        ? 'New times saved for ${changes.length} visit${changes.length == 1 ? '' : 's'}'
+        : result.message);
+    if (result.success) {
+      EmrDataCache.remove(_mapCacheKey);
+      _loadMapData();
+      widget.onRefresh?.call();
     }
   }
 
@@ -850,7 +1046,7 @@ class _MapViewState extends State<MapView> {
     final plan = _routePlan!;
     return Tooltip(
       message: plan.optimal
-          ? "Shortest order for all of today's visits (A* search, straight-line distance)"
+          ? 'Best order and times for the day, within working hours; locked visits keep their time'
           : 'Near-shortest order (nearest stop + 2-opt) for a long day',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -865,8 +1061,8 @@ class _MapViewState extends State<MapView> {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.alt_route, size: 16, color: EmrMapMarkers.routeBlue),
           const SizedBox(width: 6),
-          const Text("Today's best route",
-              style: TextStyle(
+          Text(_isToday ? "Today's best route" : "Tomorrow's best route",
+              style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: EmrMapMarkers.routeBlue)),
@@ -1091,8 +1287,12 @@ class _MapViewState extends State<MapView> {
                               // zero visits — nothing to optimise, so don't show
                               // an actionable-looking button that would just no-op.
                               if (_hasRoutableVisits)
-                                ElevatedButton.icon(
-                                  onPressed: _optimising ? null : _optimiseRoutes,
+                                Tooltip(
+                                  message: _isRouteDay
+                                      ? 'Best order and new times for the day (preview first)'
+                                      : 'Optimize Routes works for today and tomorrow',
+                                  child: ElevatedButton.icon(
+                                  onPressed: _optimising || !_isRouteDay ? null : _optimiseRoutes,
                                   icon: _optimising
                                       ? const SizedBox(
                                     width: 14,
@@ -1111,11 +1311,13 @@ class _MapViewState extends State<MapView> {
                                           fontWeight: FontWeight.w600)),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: ColorManager.blueprime,
+                                    disabledBackgroundColor: Colors.grey.shade400,
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 14, vertical: 10),
                                     shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(10)),
                                   ),
+                                ),
                                 ),
                             ],
                           ),
@@ -1304,7 +1506,8 @@ class _MapViewState extends State<MapView> {
                                   final timeRange =
                                       '${_fmtTime(v.visiteDateTimeFrom)}–${_fmtTime(v.visitDateTimeTo)}';
 
-                                  return InkWell(
+                                  return Stack(children: [
+                                  InkWell(
                                     splashColor: Colors.transparent,
                                     hoverColor: Colors.transparent,
                                     highlightColor: Colors.transparent,
@@ -1441,7 +1644,13 @@ class _MapViewState extends State<MapView> {
                                         ),
                                       ),
                                     ),
-                                  );
+                                  ),
+                                  Positioned(
+                                    top: 2,
+                                    left: 6,
+                                    child: _lockButton(v),
+                                  ),
+                                  ]);
                                 },
                               ),
                             ),
@@ -1472,5 +1681,157 @@ class _MapViewState extends State<MapView> {
               fontWeight: FontWeight.w600,
               color: Colors.grey.shade700)),
     ]);
+  }
+}
+
+/// Optimize Routes preview: each visit's time now → its new time. Nothing is
+/// saved until Apply.
+class _RoutePreviewDialog extends StatelessWidget {
+  const _RoutePreviewDialog({
+    required this.dayLabel,
+    required this.hours,
+    required this.visits,
+    required this.byId,
+    required this.changes,
+    required this.afterHours,
+    required this.noLocation,
+    required this.lockedIds,
+  });
+
+  final String dayLabel;
+  final String hours;
+  final List<ScheduledVisit> visits;
+  final Map<int, VisitMapData> byId;
+  final int changes;
+  final int afterHours;
+  final int noLocation;
+  final Set<int> lockedIds;
+
+  String _range(DateTime a, DateTime b) =>
+      '${ClinicTime.time12(a)} – ${ClinicTime.time12(b)}';
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Optimized route · $dayLabel',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      content: SizedBox(
+        width: 560,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              const Icon(Icons.schedule, size: 15, color: Colors.black54),
+              const SizedBox(width: 6),
+              Text('Working hours: $hours',
+                  style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
+            ]),
+            const SizedBox(height: 10),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: visits.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, i) {
+                  final s = visits[i];
+                  final v = byId[s.id];
+                  final locked = lockedIds.contains(s.id);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(children: [
+                      SizedBox(
+                        width: 24,
+                        child: Text('${i + 1}',
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              Flexible(
+                                child: Text(v?.patientName ?? 'Visit ${s.id}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                              if (locked) ...[
+                                const SizedBox(width: 4),
+                                const Tooltip(
+                                    message: 'Time locked',
+                                    child: Icon(Icons.lock, size: 13)),
+                              ],
+                            ]),
+                            if (s.fixed && !locked)
+                              const Text('Keeps its time (done, started or missed)',
+                                  style: TextStyle(
+                                      fontSize: 11, color: Colors.black54)),
+                            if (s.afterHours)
+                              const Text('Ends after working hours',
+                                  style: TextStyle(
+                                      fontSize: 11, color: Colors.red)),
+                          ],
+                        ),
+                      ),
+                      if (s.changed) ...[
+                        Text(_range(s.oldStart, s.oldEnd),
+                            style: const TextStyle(
+                                fontSize: 11.5,
+                                color: Colors.black45,
+                                decoration: TextDecoration.lineThrough)),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 6),
+                          child: Icon(Icons.arrow_forward, size: 13),
+                        ),
+                      ],
+                      Text(_range(s.start, s.end),
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: s.afterHours
+                                  ? Colors.red
+                                  : s.changed
+                                      ? EmrC.brand
+                                      : Colors.black87)),
+                    ]),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (noLocation > 0)
+              Text(
+                  '$noLocation visit${noLocation == 1 ? ' has' : 's have'} no location and '
+                  'keep${noLocation == 1 ? 's' : ''} ${noLocation == 1 ? 'its' : 'their'} time.',
+                  style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+            if (afterHours > 0)
+              Text(
+                  '$afterHours visit${afterHours == 1 ? '' : 's'} end after your working hours.',
+                  style: const TextStyle(fontSize: 11.5, color: Colors.red)),
+            Text(
+                changes == 0
+                    ? 'The visits are already in the best order; nothing to change.'
+                    : 'Please let the patients know about their new times after applying.',
+                style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: changes == 0 ? null : () => Navigator.of(context).pop(true),
+          style: ElevatedButton.styleFrom(backgroundColor: ColorManager.blueprime),
+          child: Text(changes == 0 ? 'Apply' : 'Apply ($changes)',
+              style: const TextStyle(color: Colors.white)),
+        ),
+      ],
+    );
   }
 }
