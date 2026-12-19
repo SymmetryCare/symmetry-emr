@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/employee_incident_report/static_widgets/question_691122001.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_check_box_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
@@ -14,6 +15,9 @@ class Question691122002 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (questionWrapper.question.id == 681119002) {
+      return PatientIncidentNotificationRows(questionWrapper: questionWrapper);
+    }
     final bool isMobile = Responsive.isMobile(context);
 
     return Column(

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/physician_dme_request_order/static_widgets/question_701124003.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_discharge_non_visit/static_widgets/question_140436002.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_discharge_non_visit/static_widgets/question_140437013.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/full_static_question_repo.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/static_question_renderer.dart';
@@ -27,6 +30,12 @@ class StaticQuestionBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final question = questionWrapper.question;
+    final isCarePlanTask = question.id >= 231145002 && question.id <= 231145008;
+    final isDisciplineInstructions =
+        DisciplineDischargeInstructions.questionIds.contains(question.id);
+    final isDisciplineCoordination =
+        question.id == Question140437013.transferSummaryId ||
+            Question140437013.disciplineNonVisitIds.contains(question.id);
     final isDesktop = Responsive.isDesktop(context);
     final type = question.answerType;
     final isRnStartOfCareAdvanceDirectives = question.id == 10001005;
@@ -61,6 +70,8 @@ class StaticQuestionBox extends StatelessWidget {
             flags: question.flags,
           );
     final cardPadding = switch (question.id) {
+      _ when isDisciplineInstructions || isDisciplineCoordination =>
+        const EdgeInsets.fromLTRB(24, 16, 24, 22),
       10001005 => const EdgeInsets.symmetric(horizontal: 19, vertical: 18),
       10001008 => const EdgeInsets.fromLTRB(26, 22, 26, 34),
       10004002 || 10004003 =>
@@ -86,6 +97,21 @@ class StaticQuestionBox extends StatelessWidget {
       360615003 => const EdgeInsets.symmetric(horizontal: 24),
       360617002 => const EdgeInsets.fromLTRB(30, 18, 30, 24),
       360618002 => EdgeInsets.fromLTRB(18, 16, 28, isDesktop ? 140 : 36),
+      761146002 => const EdgeInsets.fromLTRB(8, 18, 24, 28),
+      701124001 => const EdgeInsets.fromLTRB(24, 22, 24, 26),
+      701124003 => const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+      50141001 || 50141002 =>
+        const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
+      681118001 || 681118002 || 681119001 || 681119002 =>
+        const EdgeInsets.symmetric(horizontal: 26, vertical: 18),
+      661110002 => const EdgeInsets.fromLTRB(28, 14, 28, 20),
+      661110003 || 661110004 || 661110005 || 661110006 || 661110007 || 661110010 =>
+        const EdgeInsets.fromLTRB(16, 14, 38, 20),
+      230514001 || 230514002 =>
+        const EdgeInsets.fromLTRB(22, 15, 22, 20),
+      _ when isCarePlanTask => const EdgeInsets.fromLTRB(20, 12, 20, 14),
+      _ when Question140436002.disciplineNonVisitIds.contains(question.id) =>
+        const EdgeInsets.fromLTRB(10, 22, 26, 34),
       10019002 || 10019003 || 10019005 =>
         const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       10024002 || 10024003 =>
@@ -94,8 +120,12 @@ class StaticQuestionBox extends StatelessWidget {
           horizontal: 10.w, vertical: isDesktop ? 10.h : 20.h),
     };
     return Padding(
-      padding: EdgeInsets.symmetric(
-          horizontal: 10.w, vertical: isDesktop ? 10.h : 0),
+      padding: isDesktop && (question.id == 50141001 || question.id == 50141002)
+          ? EdgeInsetsDirectional.fromSTEB(10.w, 18, 10, 18)
+          : EdgeInsets.symmetric(
+              horizontal: 10.w,
+              vertical: isDesktop ? (isCarePlanTask ? 9 : 10.h) : 0,
+            ),
       child: Column(
         children: [
           Material(
@@ -208,7 +238,13 @@ class StaticQuestionBox extends StatelessWidget {
                       _buildAppetite(title)
                     else ...[
                       title,
-                      if (question.answerType == AnswerType.static)
+                      if (question.id == 701124001)
+                        PhysicianDmeDetails(questionWrapper: questionWrapper)
+                      else if (isDisciplineInstructions)
+                        DisciplineDischargeInstructions(
+                          questionWrapper: questionWrapper,
+                        )
+                      else if (question.answerType == AnswerType.static)
                         FullyStaticQuestionRepo.getQuestion(
                             questionWrapper, templetName)
                       else

@@ -16,9 +16,9 @@ class Question661110001 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isMobile = Responsive.isMobile(context);
+    final isDesktop = Responsive.isDesktop(context);
     final subQuestionWrappers = questionWrapper.subQuestionWrappers;
-    return isMobile
+    return !isDesktop
         ? Padding(
           padding:  EdgeInsets.symmetric(horizontal: 10.w),
           child: Column(
@@ -33,37 +33,65 @@ class Question661110001 extends StatelessWidget {
             ),
         )
         : Padding(
-            padding: const EdgeInsets.only(left: 50),
+            padding: const EdgeInsetsDirectional.only(start: 50),
             child: Row(
+              spacing: 28,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                    child: StaticInfoWidget(
-                        subQuestion: subQuestionWrappers[0].subQuestion)),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 565,
+                      child: StaticInfoWidget(
+                          subQuestion: subQuestionWrappers[0].subQuestion),
+                    ),
+                  ),
+                ),
                 Expanded(
                   child: Column(
+                    spacing: 24,
                     children: [
-                      AppCardWidget(
-                        backgroundColor: Colors.white,
-                        children: [
-                          StaticDateFieldWidget(
-                              subQuestionWrapper: subQuestionWrappers[1])
-                        ],
-                      ),
-                      AppCardWidget(
-                        backgroundColor: Colors.white,
-                        children: [
-                          StaticTextFieldWidget(
-                              subQuestionWrapper: subQuestionWrappers[2])
-                        ],
-                      ),
-                      AppCardWidget(
-                        backgroundColor: Colors.white,
-                        children: [
-                          StaticTextFieldWidget(
-                              subQuestionWrapper: subQuestionWrappers[3])
-                        ],
-                      ),
+                      for (final group in subQuestionWrappers.skip(1))
+                        AppCardWidget(
+                          backgroundColor: Colors.white,
+                          margin: EdgeInsets.zero,
+                          padding: const EdgeInsets.fromLTRB(46, 16, 28, 16),
+                          children: [
+                            ListenableBuilder(
+                              listenable: group,
+                              builder: (context, _) {
+                                final isDate = group == subQuestionWrappers[1];
+                                final date = StaticDateFieldWidget(
+                                    subQuestionWrapper: group);
+                                final text = StaticTextFieldWidget(
+                                    subQuestionWrapper: group);
+                                return Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 124,
+                                      child: isDate
+                                          ? date.getTitleWidget(
+                                              context, group.subQuestion)
+                                          : text.getTitleWidget(
+                                              context, group.subQuestion),
+                                    ),
+                                    Flexible(
+                                      child: SizedBox(
+                                        width: isDate ? 166 : 432,
+                                        child: isDate
+                                            ? date.getOptionsWidgets(
+                                                context, group, false).single
+                                            : text.getOptionsWidgets(
+                                                context, group).single,
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 ),

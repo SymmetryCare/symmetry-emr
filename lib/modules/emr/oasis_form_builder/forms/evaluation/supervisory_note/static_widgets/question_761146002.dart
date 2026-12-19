@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
+import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_radio_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
 
@@ -25,32 +26,100 @@ class Question761146002 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = questionWrapper.subQuestionWrappers;
-    final isMobile = Responsive.isMobile(context);
-    Widget questions({required bool nameBelow}) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final followUp = StaticTextFieldWidget(
+      subQuestionWrapper: rows[11],
+      showTitle: false,
+    );
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final slot = supervisoryNameSlot(width);
+
+      Widget questionRow(Widget label, Widget control) {
+        if (width < 620) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [label, control],
+          );
+        }
+        return Row(
           children: [
-            _required(0, StaticRadioWidget(subQuestionWrapper: rows[0])),
-            if (nameBelow)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: _name(),
-              ),
-            for (var i = 1; i <= 10; i++)
-              _required(i, StaticRadioWidget(subQuestionWrapper: rows[i])),
-            StaticTextFieldWidget(subQuestionWrapper: rows[11]),
+            SizedBox(width: width * supervisoryLabelFraction, child: label),
+            Expanded(child: control),
           ],
         );
-    if (isMobile) return questions(nameBelow: true);
-    return LayoutBuilder(builder: (context, constraints) {
-      final slot = supervisoryNameSlot(constraints.maxWidth);
-      if (slot == null) return questions(nameBelow: true);
-      return Stack(
+      }
+
+      Widget radioRow(int index) {
+        final group = rows[index];
+        final radio = StaticRadioWidget(subQuestionWrapper: group);
+        return _required(
+          index,
+          questionRow(
+            radio.getTitleWidget(context, group.subQuestion),
+            _radioOptions(group),
+          ),
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
         children: [
-          questions(nameBelow: false),
-          Positioned(top: 0, left: slot.left, width: slot.width, child: _name()),
+          if (slot == null) ...[
+            radioRow(0),
+            SizedBox(width: 402, child: _name()),
+          ] else
+            Row(
+              children: [
+                SizedBox(width: slot.left, child: radioRow(0)),
+                SizedBox(width: slot.width, child: _name()),
+              ],
+            ),
+          const SizedBox(height: 2),
+          for (var i = 1; i <= 10; i++) radioRow(i),
+          Padding(
+            padding: const EdgeInsets.only(left: 7),
+            child: questionRow(
+              followUp.getTitleWidget(context, rows[11].subQuestion),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(width: 346, child: followUp),
+              ),
+            ),
+          ),
         ],
       );
     });
+  }
+
+  Widget _radioOptions(SubQuestionWrapper group) {
+    return ChangeNotifierProvider.value(
+      value: group,
+      child: Consumer<SubQuestionWrapper>(
+        builder: (context, group, _) {
+          final options = group.subQuestion.options;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final option in options)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: option == options.first ? 96 : 0,
+                  ),
+                  child: StaticRadioElement(
+                    subQueWrapper: group,
+                    optionIndex: option.index,
+                    compact: true,
+                    tightLabel: true,
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   /// "Name" on one line, vertically centred with its text box. Drawn here

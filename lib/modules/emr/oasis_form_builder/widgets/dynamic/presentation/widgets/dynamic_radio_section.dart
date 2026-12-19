@@ -28,9 +28,12 @@ class DynamicRadioSection extends StatelessWidget {
         return question.optionsAlignment == OptionsAlignment.horizontal
             ? getWrappedOptionsWidget(context, questionWrapper)
             : Padding(
-                padding: const EdgeInsets.only(left: 5),
+                padding: question.id == 50141005
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.only(left: 5),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: question.id == 50141005 ? 4 : 0,
                   children: getWidget(context, questionWrapper),
                 ),
               );
@@ -44,6 +47,19 @@ class DynamicRadioSection extends StatelessWidget {
     var groupValue = subQuestion.options
         ?.firstWhereOrNull((option) => option.selected)
         ?.value;
+    if (subQuestion.id == 50141003) {
+      return Wrap(
+        spacing: 12,
+        children: [
+          for (final option in subQuestion.options!)
+            SizedBox(
+              width: 112,
+              child: _getRadio(
+                  option, groupValue, context, questionWrapper, subQuestion),
+            ),
+        ],
+      );
+    }
     return LayoutBuilder(builder: (context, constraints) {
       final columnCount = subQuestion.id == 10005001
           ? (constraints.maxWidth / 100).floor().clamp(1, 3)
@@ -83,7 +99,9 @@ class DynamicRadioSection extends StatelessWidget {
       BuildContext context,
       QuestionWrapper questionWrapper,
       QuestionDataModel subQuestion) {
-    final compact = subQuestion.id == 10005001;
+    final compact = subQuestion.id == 10005001 ||
+        subQuestion.id == 50141003 ||
+        subQuestion.id == 50141005;
     final labelStyle = FormBuilderTextStyle.htmlTextStyle(false);
     if (compact) labelStyle['body']!.margin = Margins.zero;
     return Row(
@@ -123,7 +141,7 @@ class DynamicRadioSection extends StatelessWidget {
             ),
           ),
         ),
-        customWidth(compact ? 6 : 1.w),
+        customWidth(subQuestion.id == 50141005 ? 16 : (compact ? 6 : 1.w)),
         Flexible(
           child: Html(
             data: option.label,

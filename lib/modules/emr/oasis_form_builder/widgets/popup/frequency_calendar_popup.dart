@@ -13,9 +13,13 @@ import 'frequency_calendar_rules.dart';
 /// (a Physician Order's "Edit Frequencies" opens the patient's calendar).
 class FormPatientScope extends InheritedWidget {
   const FormPatientScope(
-      {super.key, required this.patientFormId, required super.child});
+      {super.key, required this.patientFormId, this.formId, required super.child});
 
   final int patientFormId;
+  final int? formId;
+
+  static int? formIdOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FormPatientScope>()?.formId;
 
   /// The patient form around [context], or null outside a saved form.
   static int? of(BuildContext context) {
@@ -27,7 +31,7 @@ class FormPatientScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(FormPatientScope oldWidget) =>
-      oldWidget.patientFormId != patientFormId;
+      oldWidget.patientFormId != patientFormId || oldWidget.formId != formId;
 }
 
 /// "Edit Frequencies": the patient's calendar (all clinicians' visits), with

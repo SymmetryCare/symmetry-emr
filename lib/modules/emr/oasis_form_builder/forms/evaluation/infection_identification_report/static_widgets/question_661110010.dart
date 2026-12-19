@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_radio_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/title_description.dart';
 import 'package:provider/provider.dart';
 
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
 
@@ -16,58 +14,66 @@ class Question661110010 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
+    final radioGroup = questionWrapper.subQuestionWrappers.first;
+    final textGroup = questionWrapper.subQuestionWrappers.last;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
       children: [
-        Container(
-          constraints: BoxConstraints(maxWidth: 350.w),
-          child: StaticRadioWidget(
-              subQuestionWrapper: questionWrapper.subQuestionWrappers.first),
+        ListenableBuilder(
+          listenable: radioGroup,
+          builder: (context, _) {
+            final radio = StaticRadioWidget(
+                subQuestionWrapper: radioGroup, compact: true);
+            return Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 272,
+                  child: radio.getTitleWidget(context, radioGroup.subQuestion),
+                ),
+                ...radio.getWidget(context, radioGroup),
+              ],
+            );
+          },
         ),
-        if (isMobile) Column(
-          spacing: 10.h,
+        Wrap(
+          spacing: 94,
+          runSpacing: 8,
           children: [
-            _getTextField(questionWrapper.subQuestionWrappers.last, 0,isMobile),
-            _getTextField(questionWrapper.subQuestionWrappers.last, 1,isMobile),
-          ],
-        ) else Row(
-          spacing: 30.w,
-          children: [
-            Expanded(child: _getTextField(questionWrapper.subQuestionWrappers.last, 0,isMobile)),
-            Expanded(child: _getTextField(questionWrapper.subQuestionWrappers.last, 1,isMobile)),
+            _getTextField(textGroup, 0, labelWidth: 280),
+            _getTextField(textGroup, 1, labelWidth: 88),
           ],
         ),
       ],
     );
   }
 
-  Widget _getTextField(SubQuestionWrapper subQuestionWrapper, int optionIndex, bool isMobile) {
+  Widget _getTextField(SubQuestionWrapper subQuestionWrapper, int optionIndex,
+      {required double labelWidth}) {
     return ChangeNotifierProvider<SubQuestionWrapper>.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
         builder:
             (BuildContext context, SubQuestionWrapper value, Widget? child) {
-          return isMobile?Column(
+          final question = value.subQuestion;
+          final option = question.options[optionIndex];
+          return Wrap(
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              TitleDescription(title: subQuestionWrapper.subQuestion.options[optionIndex].label,),
-              StaticTextFieldElement(
-                  option: subQuestionWrapper.subQuestion.options[optionIndex],
-                  subQuestion: subQuestionWrapper.subQuestion,
-                  onUpdate: (optionIndex, value) {
-                    subQuestionWrapper.updateTextFieldValue(optionIndex, value);
-                  })
-            ],
-          ):Row(
-            children: [
-              Expanded(child: TitleDescription(title: subQuestionWrapper.subQuestion.options[optionIndex].label,)),
-              Expanded(
+              SizedBox(
+                width: labelWidth,
+                child: TitleDescription(title: option.label),
+              ),
+              SizedBox(
+                width: 350,
                 child: StaticTextFieldElement(
-                    option: subQuestionWrapper.subQuestion.options[optionIndex],
-                    subQuestion: subQuestionWrapper.subQuestion,
-                    onUpdate: (optionIndex, value) {
-                      subQuestionWrapper.updateTextFieldValue(optionIndex, value);
-                    }),
+                  option: option,
+                  subQuestion: question,
+                  onUpdate: value.updateTextFieldValue,
+                ),
               ),
             ],
           );

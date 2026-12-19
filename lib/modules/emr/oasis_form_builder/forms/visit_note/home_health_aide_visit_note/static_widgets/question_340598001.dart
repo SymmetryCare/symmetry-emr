@@ -17,11 +17,13 @@ class Question340598001 extends StatelessWidget {
 
   const Question340598001({super.key, required this.questionWrapper});
 
+  bool get _isCarePlan => questionWrapper.question.id == 230514001;
+
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
     final subQuestionWrappers = questionWrapper.subQuestionWrappers;
-    return Column(spacing: 15, children: [
+    return Column(spacing: _isCarePlan ? 7 : 15, children: [
       StaticCheckBoxWidget(subQuestionWrapper: subQuestionWrappers[0]),
       _getRow(subQuestionWrappers[1], isMobile),
       _getRow(subQuestionWrappers[2], isMobile),
@@ -42,20 +44,35 @@ class Question340598001 extends StatelessWidget {
           final option1 = subQuestionWrapper.subQuestion.options[0];
           final option2 = subQuestionWrapper.subQuestion.options[1];
           final option3 = subQuestionWrapper.subQuestion.options[2];
+          final checkbox = SubQuestionCheckbox(
+            subQuestionWrapper: subQuestionWrapper,
+            optionIndex: option1.index,
+            isEnabled: true,
+            onChange: (_) => questionWrapper.forceNotify(),
+          );
+          if (_isCarePlan) {
+            return Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 5,
+              children: [
+                SizedBox(width: 164, child: checkbox),
+                for (final option in [option2, option3])
+                  SizedBox(
+                    width: 196,
+                    child: _getTextField(
+                        subQuestionWrapper, option, option1.selected, false),
+                  ),
+              ],
+            );
+          }
           return Column(
             children: [
               Row(
                 spacing: 10.w,
                 children: [
                   Expanded(
-                    child: SubQuestionCheckbox(
-                      subQuestionWrapper: subQuestionWrapper,
-                      optionIndex: option1.index,
-                      isEnabled: true,
-                      onChange: (_) {
-                        questionWrapper.forceNotify();
-                      },
-                    ),
+                    child: checkbox,
                   ),
                   if (!isMobile)
                     Expanded(
@@ -114,7 +131,7 @@ class Question340598001 extends StatelessWidget {
             ],
           )
         : Row(
-            spacing: 10.w,
+            spacing: _isCarePlan ? 4 : 10.w,
             children: [
               Html(
                 data: option.label,
@@ -130,6 +147,7 @@ class Question340598001 extends StatelessWidget {
                         optionIndex, newValue);
                   },
                   enabled: isEnabled,
+                  singleLine: _isCarePlan,
                 ),
               ),
             ],

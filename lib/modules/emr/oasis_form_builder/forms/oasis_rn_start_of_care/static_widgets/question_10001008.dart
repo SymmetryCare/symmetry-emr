@@ -231,9 +231,16 @@ class _ConsentField extends StatelessWidget {
 class StaticDateTimeFieldElement extends StatelessWidget {
   final SubQuestionWrapper subQuestionWrapper;
   final bool compact;
+  final bool separateFields;
+  final double? separateFieldPadding;
 
-  const StaticDateTimeFieldElement(
-      {super.key, required this.subQuestionWrapper, this.compact = false});
+  const StaticDateTimeFieldElement({
+    super.key,
+    required this.subQuestionWrapper,
+    this.compact = false,
+    this.separateFields = false,
+    this.separateFieldPadding,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -241,14 +248,14 @@ class StaticDateTimeFieldElement extends StatelessWidget {
         ? FormBuilderTextStyle.normal10style.copyWith(fontSize: 15)
         : FormBuilderTextStyle.normal10style;
     final hintStyle = fieldStyle.copyWith(
-      fontSize: compact ? 15 : 10.sp,
+      fontSize: separateFields ? fieldStyle.fontSize : (compact ? 15 : 10.sp),
       fontWeight: FontWeight.w400,
       color: AppColors.hintGreyColor,
     );
     final contentPadding = compact
         ? const EdgeInsets.symmetric(horizontal: 6, vertical: 11)
         : const EdgeInsets.symmetric(horizontal: 10, vertical: 10);
-    return !compact && Responsive.isMobile(context)
+    return !compact && !separateFields && Responsive.isMobile(context)
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -414,7 +421,7 @@ class StaticDateTimeFieldElement extends StatelessWidget {
           )
         : Row(
             children: [
-              if (!compact)
+              if (!compact && !separateFields)
                 Expanded(
                   flex: 4,
                   child: TitleDescription(
@@ -432,28 +439,39 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                       DateTime? oldDate = DateTime.tryParse(option.value);
                       print(oldDate);
                       return Container(
-                        decoration: BoxDecoration(
-                            border: Border.all(
-                                color: AppColors.textFieldBorderColor,
-                                width: 1),
-                            borderRadius:
-                                BorderRadius.circular(compact ? 6 : 5.r),
-                            color: Colors.white),
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        decoration: separateFields
+                            ? null
+                            : BoxDecoration(
+                                border: Border.all(
+                                  color: AppColors.textFieldBorderColor,
+                                  width: 1,
+                                ),
+                                borderRadius:
+                                    BorderRadius.circular(compact ? 6 : 5.r),
+                                color: Colors.white,
+                              ),
+                        padding: separateFields
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.symmetric(horizontal: 5),
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final stacked =
-                                compact && constraints.maxWidth < 310;
+                                (compact && constraints.maxWidth < 310) ||
+                                (separateFields && constraints.maxWidth < 300);
                             return Flex(
                               direction:
                                   stacked ? Axis.vertical : Axis.horizontal,
                               crossAxisAlignment: stacked
                                   ? CrossAxisAlignment.stretch
                                   : CrossAxisAlignment.center,
-                              spacing: compact && !stacked ? 6 : 0,
+                              spacing: separateFields
+                                  ? 16
+                                  : (compact && !stacked ? 6 : 0),
                               children: [
                                 Expanded(
-                                  flex: stacked ? 0 : (compact ? 10 : 1),
+                                  flex: stacked
+                                      ? 0
+                                      : (compact || separateFields ? 10 : 1),
                                   child: InkWell(
                                     onTap: () async {
                                       final date = await showDatePicker(
@@ -482,27 +500,18 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                         }
                                       }
                                     },
-                                    child: Row(
+                                    child: _frameField(Row(
                                       children: [
                                         Expanded(
-                                          child: AbsorbPointer(
-                                            absorbing: true,
-                                            child: TextFormField(
-                                              key: UniqueKey(),
-                                              initialValue: oldDate == null
-                                                  ? null
-                                                  : DateFormat('MM/dd/yyyy')
-                                                      .format(oldDate!),
-                                              readOnly: true,
-                                              decoration: InputDecoration(
-                                                border: InputBorder.none,
-                                                isDense: true,
-                                                contentPadding: contentPadding,
-                                                hintStyle: hintStyle,
-                                                hintText: "MM-DD-YYYY",
-                                              ),
-                                              style: fieldStyle,
-                                            ),
+                                          child: _fieldValue(
+                                            value: oldDate == null
+                                                ? null
+                                                : DateFormat('MM/dd/yyyy')
+                                                    .format(oldDate!),
+                                            hint: 'MM-DD-YYYY',
+                                            style: fieldStyle,
+                                            hintStyle: hintStyle,
+                                            contentPadding: contentPadding,
                                           ),
                                         ),
                                         Icon(
@@ -511,11 +520,13 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                           color: AppColors.textGreyColor,
                                         ),
                                       ],
-                                    ),
+                                    )),
                                   ),
                                 ),
                                 Expanded(
-                                  flex: stacked ? 0 : (compact ? 13 : 1),
+                                  flex: stacked
+                                      ? 0
+                                      : (compact || separateFields ? 13 : 1),
                                   child: InkWell(
                                     onTap: () async {
                                       final timeOfDay = await showTimePicker(
@@ -546,27 +557,18 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                         }
                                       }
                                     },
-                                    child: Row(
+                                    child: _frameField(Row(
                                       children: [
                                         Expanded(
-                                          child: AbsorbPointer(
-                                            absorbing: true,
-                                            child: TextFormField(
-                                              key: UniqueKey(),
-                                              initialValue: oldDate == null
-                                                  ? null
-                                                  : DateFormat('hh:mm:ss a')
-                                                      .format(oldDate!),
-                                              readOnly: true,
-                                              decoration: InputDecoration(
-                                                border: InputBorder.none,
-                                                isDense: true,
-                                                contentPadding: contentPadding,
-                                                hintStyle: hintStyle,
-                                                hintText: "HH:MM:SS AM/PM",
-                                              ),
-                                              style: fieldStyle,
-                                            ),
+                                          child: _fieldValue(
+                                            value: oldDate == null
+                                                ? null
+                                                : DateFormat('hh:mm:ss a')
+                                                    .format(oldDate!),
+                                            hint: 'HH:MM:SS AM/PM',
+                                            style: fieldStyle,
+                                            hintStyle: hintStyle,
+                                            contentPadding: contentPadding,
                                           ),
                                         ),
                                         Icon(
@@ -575,7 +577,7 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                           color: AppColors.textGreyColor,
                                         ),
                                       ],
-                                    ),
+                                    )),
                                   ),
                                 ),
                               ],
@@ -589,6 +591,59 @@ class StaticDateTimeFieldElement extends StatelessWidget {
               )
             ],
           );
+  }
+
+  Widget _fieldValue({
+    required String? value,
+    required String hint,
+    required TextStyle style,
+    required TextStyle hintStyle,
+    required EdgeInsets contentPadding,
+  }) {
+    if (separateFields) {
+      return Semantics(
+        textField: true,
+        readOnly: true,
+        child: Text(
+          value ?? hint,
+          style: value == null ? hintStyle : style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+
+    return AbsorbPointer(
+      absorbing: true,
+      child: TextFormField(
+        key: UniqueKey(),
+        initialValue: value,
+        readOnly: true,
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: contentPadding,
+          hintStyle: hintStyle,
+          hintText: hint,
+        ),
+        style: style,
+      ),
+    );
+  }
+
+  Widget _frameField(Widget field) {
+    if (!separateFields) return field;
+
+    return Container(
+      height: 31,
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.textFieldBorderColor),
+        borderRadius: BorderRadius.circular(5.r),
+        color: Colors.white,
+      ),
+      padding: EdgeInsets.symmetric(horizontal: separateFieldPadding ?? 5.w),
+      child: field,
+    );
   }
 }
 

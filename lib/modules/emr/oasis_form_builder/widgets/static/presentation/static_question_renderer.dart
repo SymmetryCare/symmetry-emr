@@ -15,6 +15,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/prese
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_time_picker_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_upload_widget.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/title_description.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 
@@ -33,6 +34,32 @@ class StaticQuestionRenderer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final subQuestion = subQuestionWrapper.subQuestion;
+    if ((questionId == 661110003 || questionId == 661110004) &&
+        subQuestion.type == AnswerType.checkbox) {
+      return ListenableBuilder(
+        listenable: subQuestionWrapper,
+        builder: (context, _) => _buildInfectionCheckboxGrid(context),
+      );
+    }
+    if (questionId == 50141001) {
+      return ChangeNotifierProvider.value(
+        value: subQuestionWrapper,
+        child: Consumer<SubQuestionWrapper>(
+          builder: (context, wrapper, _) =>
+              _buildTransferAdministrativeRow(context, wrapper),
+        ),
+      );
+    }
+    if (questionId == 50141002) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: 540,
+          child: FullyStaticSubQuestionRepo.getQuestion(
+              subQuestionWrapper, questionId),
+        ),
+      );
+    }
     if (questionId == 360617002 && subQuestion.type == AnswerType.checkbox) {
       return ChangeNotifierProvider.value(
         value: subQuestionWrapper,
@@ -127,6 +154,13 @@ class StaticQuestionRenderer extends StatelessWidget {
       case AnswerType.dropdown:
         content = StaticDropdownWidget(
           subQuestionWrapper: subQuestionWrapper,
+          openBelowField: const {
+            180499004,
+            190502004,
+            200505004,
+            210508004,
+            220511004,
+          }.contains(questionId),
         );
         break;
       case AnswerType.radio:
@@ -173,12 +207,123 @@ class StaticQuestionRenderer extends StatelessWidget {
     }
     return Container(
       padding: EdgeInsets.only(
-        bottom: questionId == 10024002
+        bottom: questionId == 661110004
+            ? 0
+            : questionId == 10024002
             ? (subQuestion.id == 1 ? 18 : 4)
             : compact || questionId == 10018005 || questionId == 360610002
                 ? 4
                 : (alignLivingArrangementDetails ? 8 : 10.h),
       ),
+      child: content,
+    );
+  }
+
+  Widget _buildInfectionCheckboxGrid(BuildContext context) {
+    final question = subQuestionWrapper.subQuestion;
+    final checkbox = StaticCheckBoxWidget(subQuestionWrapper: subQuestionWrapper);
+    final options =
+        checkbox.getWidget(context, subQuestionWrapper: subQuestionWrapper);
+    final isSiteCard = questionId == 661110003;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (question.title.isNotEmpty)
+          checkbox.getTitleWidget(context, question),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: isSiteCard ? 1120 : 990),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns =
+                  (constraints.maxWidth / 186).floor().clamp(1, isSiteCard ? 5 : 4);
+              final cellWidth =
+                  (constraints.maxWidth / columns).floorToDouble();
+              return Wrap(
+                children: [
+                  for (final option in options)
+                    SizedBox(width: cellWidth, child: option),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  Widget _buildTransferAdministrativeRow(
+      BuildContext context, SubQuestionWrapper wrapper) {
+    const labelWidth = 136.0;
+    const dateWidth = 164.0;
+    const toLabelWidth = 44.0;
+    final question = wrapper.subQuestion;
+    final text = StaticTextFieldWidget(subQuestionWrapper: wrapper);
+    final date = StaticDateFieldWidget(subQuestionWrapper: wrapper);
+    final isCertification = question.id == 7;
+    final isStartOfCare = question.id == 6;
+    final isDate = isStartOfCare || question.type == AnswerType.date;
+
+    final label = isStartOfCare
+        ? TitleDescription(
+            code: question.code, title: question.title, flags: question.flags)
+        : isDate
+            ? date.getTitleWidget(context, question)
+            : text.getTitleWidget(context, question);
+    final fields = isDate
+        ? date.getOptionsWidgets(
+            context,
+            wrapper,
+            false,
+            optionLabelWidths:
+                isCertification ? [labelWidth, toLabelWidth] : null,
+          )
+        : text.getOptionsWidgets(context, wrapper);
+
+    final Widget content;
+    if (question.id == 1 || isCertification) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          label,
+          if (isCertification)
+            Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              children: [
+                SizedBox(width: labelWidth + dateWidth, child: fields[0]),
+                SizedBox(width: toLabelWidth + dateWidth, child: fields[1]),
+              ],
+            )
+          else
+            SizedBox(width: 520, child: fields.single),
+        ],
+      );
+    } else {
+      final field = SizedBox(
+        width: question.id == 4 ? 250 : 164,
+        child: fields.single,
+      );
+      content = LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < labelWidth + dateWidth) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [label, field],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: labelWidth, child: label),
+              Flexible(child: field),
+            ],
+          );
+        },
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.only(bottom: isCertification ? 0 : 10),
       child: content,
     );
   }

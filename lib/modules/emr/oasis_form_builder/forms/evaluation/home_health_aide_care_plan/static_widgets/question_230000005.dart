@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_html/flutter_html.dart';
+
+import 'care_plan_task_table.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_html/flutter_html.dart';
 import 'package:get/get.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_option_model.dart';
@@ -9,7 +11,6 @@ import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/static_decoration.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/wrapper_checkbox.dart';
@@ -20,59 +21,23 @@ class Question230000005 extends StatelessWidget {
 
   Question230000005({super.key, required this.questionWrapper});
 
-  final double maxWidthForMobile = 600;
-  final scrollController = ScrollController();
-
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
-    return isMobile
-        ? Container(
-            constraints:
-                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
-            child: Scrollbar(
-              controller: scrollController,
-              thumbVisibility: true,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  controller: scrollController,
-                  child: Column(
-                    spacing: 10.h,
-                    children: [
-                      _getHeadingRow(isMobile),
-                      ...questionWrapper.subQuestionWrappers.map(
-                        (subQuestionWrapper) => Column(
-                          children: [
-                            _getDataRow(subQuestionWrapper, isMobile),
-                            const Divider(),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          )
-        : Column(
-            spacing: 10.h,
-            children: [
-              _getHeadingRow(isMobile),
-              ...questionWrapper.subQuestionWrappers.map(
-                (subQuestionWrapper) => Column(
-                  children: [
-                    _getDataRow(subQuestionWrapper, isMobile),
-                    const Divider(),
-                  ],
-                ),
-              ),
-            ],
-          );
+    return CarePlanTaskTable(
+      child: Column(
+        spacing: CarePlanTaskTable.rowGap,
+        children: [
+          CarePlanTaskTable.heading(),
+          for (final group in questionWrapper.subQuestionWrappers) ...[
+            _getDataRow(group),
+            const Divider(height: 8, thickness: 1),
+          ],
+        ],
+      ),
+    );
   }
 
-  Widget _getDataRow(SubQuestionWrapper subQuestionWrapper, bool isMobile) {
+  Widget _getDataRow(SubQuestionWrapper subQuestionWrapper) {
     return ChangeNotifierProvider.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
@@ -80,13 +45,11 @@ class Question230000005 extends StatelessWidget {
             Widget? child) {
           final options = subQuestionWrapper.subQuestion.options;
           return Container(
-            constraints:
-                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: CarePlanTaskTable.columnGap,
               children: [
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[0],
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -103,49 +66,21 @@ class Question230000005 extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  flex: isMobile ? 2 : 1,
+                  flex: CarePlanTaskTable.columnFlex[1],
                   child: Center(child: _getCheckBox(subQuestionWrapper, 0)),
                 ),
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[2],
                   child: _getTextField(subQuestionWrapper, 1),
                 ),
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[3],
                   child: _getTextField(subQuestionWrapper, 2),
                 ),
               ],
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _getHeadingRow(bool isMobile) {
-    return Container(
-      constraints:
-      isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
-      child: Row(
-        spacing: isMobile ? 10 : 20.w,
-        children: [
-          ...List.generate(4, (index) {
-            final titleList = [
-              "Task",
-              "Assigned",
-              "Frequency",
-              "Notes",
-            ];
-            return Expanded(
-                flex: isMobile ? [0, 2, 3].contains(index) ? 3 : 2:1,
-            child: TitleDescription(
-            title: index == 0
-            ? "<b>${titleList[index]}</b>"
-                : "<div style='text-align:center'><b>${titleList[index]}</b></div>",
-            )
-            );
-          }),
-        ],
       ),
     );
   }
@@ -220,7 +155,7 @@ class Question230000005 extends StatelessWidget {
     final option = subQuestionWrapper.subQuestion.options[optionIndex];
 
     return SizedBox(
-      width: 100.w,
+      width: double.infinity,
       child: StaticTextFieldElement(
         option: option,
         subQuestion: subQuestionWrapper.subQuestion,

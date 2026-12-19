@@ -130,26 +130,35 @@ class StaticDateFieldWidget extends StatelessWidget {
     );
   }
 
-  List<Widget> getOptionsWidgets(BuildContext context,
-      SubQuestionWrapper subQuestionWrapper, bool isMobile) {
+  List<Widget> getOptionsWidgets(
+    BuildContext context,
+    SubQuestionWrapper subQuestionWrapper,
+    bool isMobile, {
+    List<double>? optionLabelWidths,
+  }) {
     final subQuestion = subQuestionWrapper.subQuestion;
-    return subQuestion.options
-        .map((option) =>
-            isMobile ? _getMobileView(option, subQuestionWrapper) : _getDesktopView(option,subQuestionWrapper))
-        .toList();
+    return [
+      for (final (position, option) in subQuestion.options.indexed)
+        isMobile
+            ? _getMobileView(option, subQuestionWrapper)
+            : _getDesktopView(
+                option, subQuestionWrapper, optionLabelWidths?[position]),
+    ];
   }
 
-  Widget _getDesktopView(StaticOptionModel option, SubQuestionWrapper subQuestionWrapper) {
+  Widget _getDesktopView(StaticOptionModel option,
+      SubQuestionWrapper subQuestionWrapper, double? labelWidth) {
+    final label = Html(
+      data: option.label,
+      style: FormBuilderTextStyle.htmlTextStyle(false),
+    );
     return Row(
       children: [
         if (option.label.isNotEmpty)
-          Expanded(
-            flex: 4,
-            child: Html(
-              data: option.label,
-              style: FormBuilderTextStyle.htmlTextStyle(false),
-            ),
-          ),
+          if (labelWidth == null)
+            Expanded(flex: 4, child: label)
+          else
+            SizedBox(width: labelWidth, child: label),
         Expanded(
           flex: 5,
           child: Row(

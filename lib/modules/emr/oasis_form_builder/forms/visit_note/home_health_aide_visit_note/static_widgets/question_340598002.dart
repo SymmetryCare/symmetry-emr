@@ -16,10 +16,18 @@ class Question340598002 extends StatelessWidget {
 
   const Question340598002({super.key, required this.questionWrapper});
 
+  bool get _isCarePlan => questionWrapper.question.id == 230514002;
+
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
     final subQuestionWrappers = questionWrapper.subQuestionWrappers;
+    if (_isCarePlan) {
+      return ListenableBuilder(
+        listenable: questionWrapper,
+        builder: (context, _) => _buildCarePlan(context, subQuestionWrappers),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 10,
@@ -30,6 +38,66 @@ class Question340598002 extends StatelessWidget {
         _getRow3(subQuestionWrappers[3], isMobile),
         _getRow4(subQuestionWrappers[4], isMobile),
         StaticCheckBoxWidget(subQuestionWrapper: subQuestionWrappers[5]),
+      ],
+    );
+  }
+
+  Widget _buildCarePlan(BuildContext context, List<SubQuestionWrapper> groups) {
+    final heading = StaticCheckBoxWidget(subQuestionWrapper: groups[0]);
+
+    Widget line(List<Widget> children, {double spacing = 4}) => Wrap(
+          spacing: spacing,
+          runSpacing: 5,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: children,
+        );
+
+    bool selected(int group) => groups[group].subQuestion.options.first.selected;
+
+    Widget field(int group, int option, double width) => SizedBox(
+          width: width,
+          child: _getTextField(groups[group], option, isEnabled: selected(group)),
+        );
+
+    Widget label(String text, int group) => Html(
+          data: text,
+          shrinkWrap: true,
+          style: FormBuilderTextStyle.enableDisableHtmlStyle(selected(group)),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 7,
+      children: [
+        line([
+          heading.getTitleWidget(context, groups[0].subQuestion),
+          ...heading.getWidget(context, subQuestionWrapper: groups[0]),
+        ], spacing: 18),
+        line([
+          SizedBox(width: 118, child: _getCheckBox(groups[1], 0)),
+          line([field(1, 1, 104), label('days', 1)]),
+        ]),
+        line([
+          SizedBox(width: 118, child: _getCheckBox(groups[2], 0)),
+          field(2, 1, 306),
+        ]),
+        line([
+          _getCheckBox(groups[3], 0),
+          _getCheckBox(groups[3], 1, isEnabled: selected(3)),
+          _getCheckBox(groups[3], 2, isEnabled: selected(3)),
+        ]),
+        line([
+          _getCheckBox(groups[4], 0),
+          _getCheckBox(groups[4], 1, isEnabled: selected(4)),
+          _getCheckBox(groups[4], 2, isEnabled: selected(4)),
+          line([
+            label('Of', 4),
+            field(4, 3, 98),
+            label('lb. Over', 4),
+          ], spacing: 0),
+          line([field(4, 4, 98), label('(Time Period)', 4)], spacing: 0),
+        ], spacing: 0),
+        StaticCheckBoxWidget(subQuestionWrapper: groups[5]),
       ],
     );
   }
@@ -239,6 +307,7 @@ class Question340598002 extends StatelessWidget {
         subQuestionWrapper.updateTextFieldValue(optionIndex, value);
       },
       enabled: isEnabled,
+      singleLine: _isCarePlan,
     );
   }
 }
