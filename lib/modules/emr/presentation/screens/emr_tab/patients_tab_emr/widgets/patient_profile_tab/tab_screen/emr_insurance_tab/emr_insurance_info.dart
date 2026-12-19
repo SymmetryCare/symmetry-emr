@@ -34,6 +34,7 @@ class EmrInsuranceInfo extends StatefulWidget {
 class _EmrInsuranceInfoState extends State<EmrInsuranceInfo> {
   late final Future<List<PatientInsuranceInfoData>> _insuranceFuture;
   late final Future<List<PatientInsuranceDocumentData>> _docFuture;
+  Future<bool?>? _selfPayFuture;
 
   @override
   void initState() {
@@ -68,6 +69,7 @@ class _EmrInsuranceInfoState extends State<EmrInsuranceInfo> {
                 ? all.take(1).toList()
                 : (all.length > 1 ? all.sublist(1) : const <PatientInsuranceInfoData>[]);
             if (policies.isEmpty) {
+              if (widget.primary && all.isEmpty) return _noInsurance(context);
               return _message(
                 context,
                 widget.primary ? 'No insurance data available!' : 'No secondary insurance on file.',
@@ -98,6 +100,30 @@ class _EmrInsuranceInfoState extends State<EmrInsuranceInfo> {
               ],
             );
           },
+        );
+      },
+    );
+  }
+
+  /// No insurance on file: shows the patient's Self Pay flag, as RIS does
+  /// (a patient without insurance is Self Pay unless it says otherwise).
+  Widget _noInsurance(BuildContext context) {
+    return FutureBuilder<bool?>(
+      future: _selfPayFuture ??= getPatientSelfPay(context: context, ptId: widget.patientId),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 1, height: 80);
+        }
+        return _section(
+          'Policy Details',
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              EmrInfoGrid(items: [EmrInfoItem.yesNo('Self Pay', snap.data ?? true)]),
+              const SizedBox(height: 16),
+              Text('No insurance on file.', style: AllNoDataAvailable.customTextStyle(context)),
+            ],
+          ),
         );
       },
     );

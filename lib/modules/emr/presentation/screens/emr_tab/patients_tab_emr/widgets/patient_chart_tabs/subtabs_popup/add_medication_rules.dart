@@ -133,26 +133,55 @@ class MedicationOrderInfo {
     final d = createdAt;
     if (d == null) return 'Order created';
     String two(int n) => n.toString().padLeft(2, '0');
-    return 'Order created ${two(d.month)}/${two(d.day)}/${d.year}';
+    final local = d.toLocal();
+    return 'Order created ${two(local.month)}/${two(local.day)}/${local.year}';
   }
 }
 
 /// Each medication's latest order, from the physician order rows (newest
-/// first, as GET /physician-orders returns them).
+/// first, as GET /physician-orders returns them). Only rows written in a
+/// Physician Order form are orders; a row with no form only notes that a
+/// change after the plan was signed needs one. The backend leaves out the
+/// rows of a deleted order, so its medications need an order again.
 Map<int, MedicationOrderInfo> medicationOrdersFrom(List<dynamic> rows) {
   final out = <int, MedicationOrderInfo>{};
   for (final e in rows) {
     if (e is! Map || !'${e['type']}'.startsWith('medication_')) continue;
     final id = e['relatedId'];
-    if (id is! num || out.containsKey(id.toInt())) continue;
     final form = e['patientFormId'];
+    if (id is! num || form is! num || form <= 0 || out.containsKey(id.toInt())) continue;
     out[id.toInt()] = MedicationOrderInfo(
-      patientFormId: form is num && form > 0 ? form.toInt() : null,
-      createdAt: DateTime.tryParse('${e['createdAt']}')?.toLocal(),
+      patientFormId: form.toInt(),
+      createdAt: DateTime.tryParse('${e['createdAt']}'),
     );
   }
   return out;
 }
+
+/// The order that still covers [m]: one made after its name, dose or
+/// frequency last changed (5.1.4). Null when it has none.
+MedicationOrderInfo? orderCovering(PocMedicationData m, Map<int, MedicationOrderInfo> orders) {
+  final order = orders[m.id];
+  if (order == null) return null;
+  final due = DateTime.tryParse(m.orderDueAt);
+  final made = order.createdAt;
+  if (due == null || made == null) return order;
+  return made.isBefore(due) ? null : order;
+}
+
+/// Changed: whether the edit changes what the physician orders (name, dose or
+/// frequency). End date, indication, special instructions and medication
+/// understanding do not need a new order.
+bool changeNeedsOrder(PocMedicationData m, MedicationForm f) =>
+    f.name.trim() != m.name.trim() ||
+    f.dose.trim() != m.dose.trim() ||
+    f.frequency.trim() != m.frequency.trim();
+
+/// Trash (5.1.5): a new medication with no order (added by mistake). Once it
+/// has an order the way out is Discontinue; if the order is deleted, it can be
+/// deleted again.
+bool canDeleteMedication(PocMedicationData m, Map<int, MedicationOrderInfo> orders) =>
+    m.pocStatus == 'new' && m.status != 'discontinued' && orders[m.id] == null;
 
 /// Create Order with ticked medications that already have an order: which
 /// ones, so the user knows ("Vitamin D3 already has an order (12/18/2026).").
@@ -174,23 +203,20 @@ String medicationTagLabel(String pocStatus) => switch (pocStatus) {
       _ => '',
     };
 
-/// A new, changed or discontinued medication with no physician order yet.
-bool medicationNeedsOrder(PocMedicationData m, Set<int> orderedIds) =>
+/// A new, changed or discontinued medication with no order covering it.
+bool medicationNeedsOrder(PocMedicationData m, Map<int, MedicationOrderInfo> orders) =>
     (m.pocStatus == 'new' || m.pocStatus == 'changed' || m.status == 'discontinued') &&
-    !orderedIds.contains(m.id);
+    orderCovering(m, orders) == null;
 
-/// Shown when the popup is closed with medication changes that have no order.
+/// Shown when the popup is closed while a medication shows Needs order.
 const String kMedicationOrderNeeded =
-    'Create an order for the medication changes before leaving.';
+    'Create an order for the medications that show Needs order before leaving.';
 
-/// The medications added, changed or discontinued in this popup that still
-/// have no physician order: while there are any, the popup stays open.
-List<int> unorderedChanges(
-        List<PocMedicationData> listed, Set<int> touched, Set<int> orderedIds) =>
-    [
-      for (final m in listed)
-        if (touched.contains(m.id) && medicationNeedsOrder(m, orderedIds)) m.id
-    ];
+/// The listed medications that show Needs order: while there are any, the
+/// popup stays open (5.1.1).
+List<int> medicationsNeedingOrder(
+        List<PocMedicationData> listed, Map<int, MedicationOrderInfo> orders) =>
+    [for (final m in listed) if (medicationNeedsOrder(m, orders)) m.id];
 
 /// The physician order raised for a medication: its type and one-line summary.
 ({String type, String summary}) medicationOrder(PocMedicationData m) {

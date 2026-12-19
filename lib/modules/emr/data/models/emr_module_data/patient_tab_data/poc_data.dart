@@ -403,6 +403,9 @@ class PocMedicationData {
   final String holdUntilDate;
   /// same_regimen | changed_regimen ('' when not on hold).
   final String holdResumeType;
+  /// When its name, dose or frequency last changed (ISO, '' when never): an
+  /// order made before that no longer covers it.
+  final String orderDueAt;
   const PocMedicationData({
     required this.id,
     required this.name,
@@ -422,6 +425,7 @@ class PocMedicationData {
     this.holdDoses,
     this.holdUntilDate = '',
     this.holdResumeType = '',
+    this.orderDueAt = '',
   });
 
   factory PocMedicationData.fromJson(Map<String, dynamic> m) => PocMedicationData(
@@ -443,6 +447,7 @@ class PocMedicationData {
         holdDoses: _i(_m(m['hold'])['doses']),
         holdUntilDate: _s(_m(m['hold'])['untilDate']),
         holdResumeType: _s(_m(m['hold'])['resumeType']),
+        orderDueAt: _s(m['orderDueAt']),
       );
 }
 

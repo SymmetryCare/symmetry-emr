@@ -2,7 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
 
-PocMedicationData med(int id, {String pocStatus = 'existing', String status = 'active'}) => PocMedicationData(
+final ordered = MedicationOrderInfo(patientFormId: 900, createdAt: DateTime.utc(2026, 12, 18, 15));
+Map<int, MedicationOrderInfo> orderFor(Set<int> ids) => {for (final id in ids) id: ordered};
+
+PocMedicationData med(int id, {String pocStatus = 'existing', String status = 'active', String orderDueAt = ''}) => PocMedicationData(
       id: id,
       name: 'Lasix',
       dose: '20 mg',
@@ -15,6 +18,7 @@ PocMedicationData med(int id, {String pocStatus = 'existing', String status = 'a
       isHighRisk: false,
       isPrn: false,
       status: status,
+      orderDueAt: orderDueAt,
     );
 
 const full = MedicationForm(
@@ -81,7 +85,7 @@ void main() {
 
   test('new or changed medications without an order need one', () {
     expect(medicationNeedsOrder(med(1, pocStatus: 'new'), {}), isTrue);
-    expect(medicationNeedsOrder(med(1, pocStatus: 'new'), {1}), isFalse);
+    expect(medicationNeedsOrder(med(1, pocStatus: 'new'), orderFor({1})), isFalse);
     expect(medicationNeedsOrder(med(1), {}), isFalse);
     expect(medicationOrder(med(1, pocStatus: 'changed')).type, 'medication_change');
     expect(medicationOrder(med(1, pocStatus: 'new')).summary, 'Add Lasix, 20 mg, Daily');
@@ -94,7 +98,7 @@ void main() {
   group('medication changes need one order', () {
     test('a discontinued medication needs an order too', () {
       expect(medicationNeedsOrder(med(1, status: 'discontinued'), {}), isTrue);
-      expect(medicationNeedsOrder(med(1, status: 'discontinued'), {1}), isFalse);
+      expect(medicationNeedsOrder(med(1, status: 'discontinued'), orderFor({1})), isFalse);
     });
     test('discontinued here stays on the list for its order', () {
       final gone = med(2, status: 'discontinued');
@@ -103,11 +107,32 @@ void main() {
       // Not in the server's list (it leaves discontinued ones out): the kept copy.
       expect(currentMedications([med(1)], keep: {2: gone}).map((m) => m.id), [1, 2]);
     });
-    test('only changes made here without an order keep the popup open', () {
-      final listed = [med(1, pocStatus: 'new'), med(2, pocStatus: 'new'), med(3), med(4, status: 'discontinued')];
-      expect(unorderedChanges(listed, {1, 3, 4}, {}), [1, 4]);
-      expect(unorderedChanges(listed, {1, 3, 4}, {1, 4}), isEmpty);
-      expect(unorderedChanges(listed, {}, {}), isEmpty);
+    test('any medication that shows Needs order keeps the popup open (5.1.1)', () {
+      final listed = [med(1, pocStatus: 'new'), med(2, pocStatus: 'changed'), med(3), med(4, status: 'discontinued')];
+      expect(medicationsNeedingOrder(listed, {}), [1, 2, 4]);
+      expect(medicationsNeedingOrder(listed, orderFor({1, 2, 4})), isEmpty);
+    });
+    test('a name, dose or frequency change after the order needs a new one (5.1.4)', () {
+      final before = med(1, pocStatus: 'changed', orderDueAt: '2026-12-18T10:00:00.000Z');
+      final after = med(1, pocStatus: 'changed', orderDueAt: '2026-12-18T16:00:00.000Z');
+      expect(orderCovering(before, orderFor({1})), isNotNull);
+      expect(orderCovering(after, orderFor({1})), isNull);
+      expect(medicationNeedsOrder(after, orderFor({1})), isTrue);
+    });
+    test('only name, dose or frequency make a change need an order (5.1.4)', () {
+      MedicationForm f({String dose = '20 mg', String frequency = 'Daily', String indication = 'Edema', String end = ''}) =>
+          MedicationForm(name: 'Lasix', startDate: '', endDate: end, dose: dose, frequency: frequency, indication: indication, specialInstructions: 'with food');
+      expect(changeNeedsOrder(med(1), f()), isFalse);
+      expect(changeNeedsOrder(med(1), f(indication: 'Swelling', end: '01/01/2027')), isFalse);
+      expect(changeNeedsOrder(med(1), f(dose: '40 mg')), isTrue);
+      expect(changeNeedsOrder(med(1), f(frequency: 'Twice daily')), isTrue);
+    });
+    test('only a new medication with no order can be deleted (5.1.5)', () {
+      expect(canDeleteMedication(med(1, pocStatus: 'new'), {}), isTrue);
+      expect(canDeleteMedication(med(1, pocStatus: 'new'), orderFor({1})), isFalse);
+      expect(canDeleteMedication(med(1), {}), isFalse);
+      expect(canDeleteMedication(med(1, pocStatus: 'changed'), {}), isFalse);
+      expect(canDeleteMedication(med(1, pocStatus: 'new', status: 'discontinued'), {}), isFalse);
     });
     test('discontinuing needs the ticked medication and its End Date', () {
       const blank = MedicationForm(name: '', startDate: '', endDate: '', dose: '', frequency: '', indication: '', specialInstructions: '', purpose: false, directions: false, sideEffects: false);
@@ -125,11 +150,12 @@ void main() {
       {'type': 'medication_add', 'relatedId': 6, 'patientFormId': null, 'createdAt': 'x'},
       {'type': 'poc_change', 'relatedId': 7},
     ]);
-    expect(orders.keys, [5, 6]);
+    // A row with no Physician Order form (a deleted order's rows are left out
+    // by the server) is not an order: the medication needs one again.
+    expect(orders.keys, [5]);
     expect(orders[5]!.patientFormId, 900);
     expect(orders[5]!.label, startsWith('Order created 12/1'));
-    expect(orders[6]!.patientFormId, isNull);
-    expect(orders[6]!.label, 'Order created');
+    expect(const MedicationOrderInfo().label, 'Order created');
   });
 
   test('Create Order names the ticked medications that already have one', () {

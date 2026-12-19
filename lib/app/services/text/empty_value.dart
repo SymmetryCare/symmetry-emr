@@ -16,3 +16,8 @@ bool isBlankValue(String? v) => v == null || _blankMarkers.contains(v.trim());
 /// [v] trimmed, or [fallback] ("N/A" by default) when it is missing.
 String orEmpty(String? v, {String fallback = kEmptyValue}) =>
     isBlankValue(v) ? fallback : v!.trim();
+
+/// A dropdown value read back for display: its "Select" placeholder (nothing
+/// picked) is shown as N/A, like any other missing value.
+String pickedOrEmpty(String? v) =>
+    v != null && v.trim().toLowerCase() == 'select' ? kEmptyValue : orEmpty(v);

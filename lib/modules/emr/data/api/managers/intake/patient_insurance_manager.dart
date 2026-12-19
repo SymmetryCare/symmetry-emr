@@ -657,3 +657,18 @@ class PatientInsuranceDocumentRepository {
     return '$_base/$patientId/$isPrimary';
   }
 }
+
+/// GET /patient-insurance/patient/:id/self-pay: the patient's own Self Pay
+/// flag, for a patient with no insurance on file (as RIS reads it). Null when
+/// it cannot be read.
+Future<bool?> getPatientSelfPay({required BuildContext context, required int ptId}) async {
+  try {
+    final response = await Api(context).get(path: '/patient-insurance/patient/$ptId/self-pay');
+    if ((response.statusCode == 200 || response.statusCode == 201) && response.data is Map) {
+      return response.data['is_selfPay'] == true;
+    }
+  } catch (e) {
+    debugPrint('Self pay lookup failed: $e');
+  }
+  return null;
+}
