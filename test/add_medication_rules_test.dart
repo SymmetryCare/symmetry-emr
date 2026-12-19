@@ -119,6 +119,16 @@ void main() {
       expect(orderCovering(after, orderFor({1})), isNull);
       expect(medicationNeedsOrder(after, orderFor({1})), isTrue);
     });
+    test('a changed medication: only its add order no longer covers it', () {
+      final changed = med(1, pocStatus: 'changed');
+      MedicationOrderInfo order(String type) =>
+          MedicationOrderInfo(patientFormId: 900, createdAt: DateTime.utc(2026, 12, 18, 15), type: type);
+      expect(orderCovering(changed, {1: order('medication_add')}), isNull);
+      expect(orderCovering(changed, {1: order('medication_change')}), isNotNull);
+      // Changed, ordered, then held: the hold order still covers it.
+      expect(orderCovering(changed, {1: order('medication_hold')}), isNotNull);
+      expect(medicationNeedsOrder(med(1, pocStatus: 'changed', status: 'on_hold'), {1: order('medication_hold')}), isFalse);
+    });
     test('only name, dose or frequency make a change need an order (5.1.4)', () {
       MedicationForm f({String dose = '20 mg', String frequency = 'Daily', String indication = 'Edema', String end = ''}) =>
           MedicationForm(name: 'Lasix', startDate: '', endDate: end, dose: dose, frequency: frequency, indication: indication, specialInstructions: 'with food');

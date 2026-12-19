@@ -167,15 +167,16 @@ Map<int, MedicationOrderInfo> medicationOrdersFrom(List<dynamic> rows) {
 /// - [orderedHere]: ordered with Create Order in this popup: covered.
 /// - [changedHere]: changed in this popup (name, dose or frequency), so an
 ///   older order no longer covers it, even before the list reloads.
-/// - A medication marked "changed" whose latest order is not a change order
-///   (it was only ordered when added) needs a new order too.
+/// - A medication marked "changed" whose latest order is the one made when
+///   it was added needs a new order too. A later order of another kind
+///   (change, hold, discontinue) still covers it.
 MedicationOrderInfo? orderCovering(PocMedicationData m, Map<int, MedicationOrderInfo> orders,
     {Set<int> changedHere = const {}, Set<int> orderedHere = const {}}) {
   final order = orders[m.id];
   if (order == null) return null;
   if (orderedHere.contains(m.id)) return order;
   if (changedHere.contains(m.id)) return null;
-  if (m.pocStatus == 'changed' && order.type.isNotEmpty && order.type != 'medication_change') {
+  if (m.pocStatus == 'changed' && order.type == 'medication_add') {
     return null;
   }
   final due = DateTime.tryParse(m.orderDueAt);
