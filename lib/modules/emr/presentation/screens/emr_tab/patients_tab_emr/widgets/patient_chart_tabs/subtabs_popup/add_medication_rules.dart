@@ -281,7 +281,7 @@ List<PocMedicationData> currentMedications(List<PocMedicationData> all,
 /// Under Current Medications when Add Medications is opened from a
 /// Physician Order (instead of Create Order).
 const String kFromOrderNote =
-    'Opened from this Physician Order. Close to go back to it.';
+    'Opened from this Physician Order: medications saved here are written in it. Close to go back to it.';
 
 /// The message after a medication is saved in Add Medications. From a
 /// Physician Order it never asks for another order. A change that leaves

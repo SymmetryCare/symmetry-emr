@@ -47,6 +47,19 @@ class QuestionWrapper extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sets a text option from code, not typing: the text box shows it too
+  /// (its controller is kept, which [updateTextFieldValue]'s copy drops).
+  void setTextFieldValue(int optionIndex, String value) {
+    final old = question.options![optionIndex];
+    final controller = old.textEditingController;
+    question.options![optionIndex] = old.copyWith(value: value)
+      ..textEditingController = controller
+      ..selected = value.trim().isNotEmpty;
+    if (controller != null && controller.text != value) controller.text = value;
+    _checkIsAnswered();
+    notifyListeners();
+  }
+
   void updateUploadImageValue(int optionIndex, XFile? image, String value) {
     if (question.options![optionIndex].image == null &&
         question.options![optionIndex].value.isNotEmpty) {

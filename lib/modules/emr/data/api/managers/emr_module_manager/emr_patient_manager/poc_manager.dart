@@ -209,6 +209,21 @@ Future<int> createPocMedicationsOrderForm(
       return data is Map ? ((data['patientFormId'] as num?)?.toInt() ?? 0) : 0;
     });
 
+/// POST /physician-orders/form/:patientFormId/medications: writes the
+/// medications in that open Physician Order (Edit Medications from the
+/// order, 5.2.7), never a second order. Returns the order's medication note
+/// for its S-BAR (medication lines + drug interactions).
+Future<String> addMedicationsToPhysicianOrder(BuildContext context,
+        {required int patientFormId, required List<int> medicationIds}) =>
+    _guard(() async {
+      final r = await Api(context).post(
+        path: '${PocRepository.ordersRoot()}/form/$patientFormId/medications',
+        data: {'medicationIds': medicationIds},
+      );
+      final data = r.data;
+      return data is Map ? (data['note'] as String? ?? '') : '';
+    });
+
 /// PATCH /patient-medications/:id: the backend marks it "changed".
 Future<void> updatePocMedication(
         BuildContext context, int medicationId, Map<String, dynamic> body) =>

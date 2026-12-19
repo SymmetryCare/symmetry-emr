@@ -108,11 +108,21 @@ class AddMedicationPopup extends StatefulWidget {
   /// Opened from a Physician Order ("Edit Medications" under Order Type):
   /// that order is the one being written, so there is no Create Order and
   /// closing always goes back to it.
-  /// TODO(backend): link medications added here to that order; today they
-  /// keep "Needs Order" until an order is created for them.
   final bool fromOrder;
 
-  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm, this.changeMedicationId, this.fromOrder = false, this.loadCurrent});
+  /// From a Physician Order: that order's patientFormId. What is added,
+  /// changed or discontinued here and needs an order is written in it (5.2.7).
+  final int? orderFormId;
+
+  /// From a Physician Order: the order's new medication note (medication
+  /// lines + drug interactions) for its S-BAR, after each write.
+  final void Function(String note)? onOrderNote;
+
+  /// Replaces the write-in-the-order API in tests.
+  @visibleForTesting
+  final Future<String> Function(int orderFormId, List<int> medicationIds)? writeInOrder;
+
+  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm, this.changeMedicationId, this.fromOrder = false, this.orderFormId, this.onOrderNote, this.writeInOrder, this.loadCurrent});
 
   @override
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
@@ -418,9 +428,32 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
           fromOrder: widget.fromOrder,
           changeNeedsOrder: orderedChange));
       await _loadCurrent();
+      if (widget.fromOrder) await _writeInOrder();
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
+      _say('$e', error: true);
+    }
+  }
+
+  /// From a Physician Order: the medications added, changed or discontinued
+  /// here that need an order are written in THAT order (never a second one),
+  /// and its S-BAR gets the new medication note (5.2.7).
+  Future<void> _writeInOrder() async {
+    final formId = widget.orderFormId;
+    if (formId == null || formId <= 0) return;
+    final ids = [for (final id in _unordered) if (_touched.contains(id)) id];
+    if (ids.isEmpty) return;
+    try {
+      final write = widget.writeInOrder ??
+          (int form, List<int> meds) => addMedicationsToPhysicianOrder(context,
+              patientFormId: form, medicationIds: meds);
+      final note = await write(formId, ids);
+      if (!mounted) return;
+      setState(() => _orderedHere.addAll(ids));
+      if (note.isNotEmpty) widget.onOrderNote?.call(note);
+    } catch (e) {
+      if (!mounted) return;
       _say('$e', error: true);
     }
   }
