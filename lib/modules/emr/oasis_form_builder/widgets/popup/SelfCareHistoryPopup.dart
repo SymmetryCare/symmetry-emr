@@ -1,12 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 
-class SelfCareHistoryPopup extends StatelessWidget {
+class SelfCareHistoryPopup extends StatefulWidget {
   const SelfCareHistoryPopup({super.key});
 
   @override
+  State<SelfCareHistoryPopup> createState() => _SelfCareHistoryPopupState();
+}
+
+class _SelfCareHistoryPopupState extends State<SelfCareHistoryPopup> {
+  final _horizontalController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    const minTableWidth = 960.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= minTableWidth) return _buildTable();
+
+        return Scrollbar(
+          controller: _horizontalController,
+          thumbVisibility: true,
+          child: SingleChildScrollView(
+            controller: _horizontalController,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SizedBox(width: minTableWidth, child: _buildTable()),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTable() {
     return Column(
       children: [
         Container(
@@ -30,21 +63,24 @@ class SelfCareHistoryPopup extends StatelessWidget {
                     name: 'Olivia Smith',
                     fillDate: '05/08/2025',
                     employeeType: 'RN'),
-              ),Expanded(
+              ),
+              Expanded(
                 child: _getFillerInformation(
                     formName: 'ROC',
                     imageUrl: 'https://avatar.iran.liara.run/public/40',
                     name: 'Jeh Scott',
                     fillDate: '10/06/2025',
                     employeeType: 'RN'),
-              ),Expanded(
+              ),
+              Expanded(
                 child: _getFillerInformation(
                     formName: 'Recert',
                     imageUrl: 'https://avatar.iran.liara.run/public/30',
                     name: 'Eva Watson',
                     fillDate: '04/12/2025',
                     employeeType: 'RN'),
-              ),Expanded(
+              ),
+              Expanded(
                 child: _getFillerInformation(
                     formName: 'Discharge',
                     imageUrl: 'https://avatar.iran.liara.run/public/20',
@@ -73,12 +109,12 @@ class SelfCareHistoryPopup extends StatelessWidget {
     );
   }
 
-  Widget _getDivider()
-  {
+  Widget _getDivider() {
     return const Divider();
   }
 
-  Widget _getDataRow(String title, String score1, String score2, String score3, String score4){
+  Widget _getDataRow(String title, String score1, String score2, String score3,
+      String score4) {
     return Container(
       padding: const EdgeInsets.all(10),
       child: Row(
@@ -91,7 +127,8 @@ class SelfCareHistoryPopup extends StatelessWidget {
                 style: FormBuilderTextStyle.bold10Style,
               ),
             ),
-          ),Expanded(
+          ),
+          Expanded(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
@@ -100,7 +137,8 @@ class SelfCareHistoryPopup extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ),
-          ),Expanded(
+          ),
+          Expanded(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
@@ -109,7 +147,8 @@ class SelfCareHistoryPopup extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ),
-          ),Expanded(
+          ),
+          Expanded(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
@@ -118,7 +157,8 @@ class SelfCareHistoryPopup extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ),
-          ),Expanded(
+          ),
+          Expanded(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
@@ -128,7 +168,6 @@ class SelfCareHistoryPopup extends StatelessWidget {
               ),
             ),
           ),
-
         ],
       ),
     );
@@ -152,19 +191,30 @@ class SelfCareHistoryPopup extends StatelessWidget {
           spacing: 10,
           children: [
             Stack(
-              clipBehavior: Clip.none,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100),
-                  child: Image.network(
-                    imageUrl,
-                    height: 50,
-                    width: 50,
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: ClipOval(
+                    child: Image.network(
+                      imageUrl,
+                      height: 50,
+                      width: 50,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox.square(
+                        dimension: 50,
+                        child: ColoredBox(
+                          color: Color(0x082EA3D4),
+                          child: Icon(Icons.person,
+                              color: AppColors.textGreyColor),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                Positioned(
+                PositionedDirectional(
                   bottom: 0,
-                  right: -8,
+                  end: 0,
                   child: Container(
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
@@ -187,27 +237,29 @@ class SelfCareHistoryPopup extends StatelessWidget {
                 )
               ],
             ),
-            sbw(1),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 5,
-              children: [
-                Text(
-                  name,
-                  style: FormBuilderTextStyle.bold10Style,
-                ),
-                RichText(
-                  text: TextSpan(
-                    text: 'Date of Form: ',
-                    children: [
-                      TextSpan(
-                          text: fillDate,
-                          style: FormBuilderTextStyle.normal10style)
-                    ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 5,
+                children: [
+                  Text(
+                    name,
                     style: FormBuilderTextStyle.bold10Style,
                   ),
-                )
-              ],
+                  Text.rich(
+                    TextSpan(
+                      text: 'Date of Form: ',
+                      children: [
+                        TextSpan(
+                          text: fillDate,
+                          style: FormBuilderTextStyle.normal10style,
+                        ),
+                      ],
+                    ),
+                    style: FormBuilderTextStyle.bold10Style,
+                  ),
+                ],
+              ),
             )
           ],
         )

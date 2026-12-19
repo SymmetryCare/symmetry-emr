@@ -2,6 +2,7 @@ import 'package:animated_custom_dropdown/custom_dropdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_action_button.dart';
 import 'package:provider/provider.dart';
 
@@ -39,73 +40,95 @@ class DynamicInsertTemplatePopup extends StatelessWidget {
 
   Future<void> processShowDialog(
       BuildContext context, SubQuestionWrapper subQuestionWrapper) async {
+    const patientFormIds = {
+      5, // OASIS Transfer/Death
+      14, 15, 16, 17, // OASIS Discharge (Non-Visit)
+      18, 19, 20, 21, 22, // Discipline Discharge Summary (Non-Visit)
+      23, // Aide Care Plan
+      35, // Care Coordination Note
+      66, // Infection Control Report
+      68, // Patient Incident Report
+      70, // Physician DME Request
+      73, // Physician Order
+      76, // Supervisory Visit
+    };
+    final label = subQuestionWrapper.subQuestion.options.first.label.trim();
+    final compact =
+        patientFormIds.contains(FormPatientScope.formIdOf(context)) &&
+            !RegExp(r'^[A-Z][0-9][A-Z0-9]+$').hasMatch(label);
     await showDialog(
       context: context,
       builder: (context) {
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Html(
+              data: '<b>MENTAL STATUS</b>',
+              style: FormBuilderTextStyle.htmlTextStyle(false),
+            ),
+            sbh(compact ? 12 : 20),
+            Html(
+              data: '<b>Patient: OASIS, E - 43761</b>',
+              style: FormBuilderTextStyle.htmlTextStyle(false),
+            ),
+            sbh(compact ? 8 : 15),
+            Html(
+              data: '<b>Chart # 3 | Lead</b>',
+              style: FormBuilderTextStyle.htmlTextStyle(false),
+            ),
+            sbh(compact ? 16 : 20),
+            InkWell(
+              onTap: () {
+                showDialog(
+                    context: context,
+                    builder: (context) {
+                      return ChooseCategoryPopup(compact: compact);
+                    });
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                    border: Border.all(
+                      color: AppColors.greyColor,
+                    ),
+                    borderRadius: BorderRadius.circular(5)),
+                width: compact ? 184 : null,
+                alignment: compact ? Alignment.center : null,
+                padding: compact
+                    ? const EdgeInsets.symmetric(vertical: 6, horizontal: 8)
+                    : EdgeInsets.symmetric(vertical: 5.h, horizontal: 25.w),
+                child: Text(
+                  'Insert From Template',
+                  style: FormBuilderTextStyle.normal10style,
+                ),
+              ),
+            ),
+            sbh(10),
+            _TemplateDialogActions(
+              compact: compact,
+              insert: CommonButton(onTap: () {}, label: 'Insert To Form'),
+              cancel: CommonButton(
+                onTap: () {
+                  if (compact && ModalRoute.of(context)?.isCurrent == true) {
+                    Navigator.of(context).pop();
+                  }
+                },
+                label: 'Cancel',
+                buttonColor: Colors.white,
+                textColor: AppColors.textGreyColor,
+              ),
+            )
+          ],
+        );
         return Dialog(
+          insetPadding: compact ? _templateDialogInsets : null,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Container(
-            constraints: BoxConstraints(maxWidth: 450.w),
-            padding: const EdgeInsets.all(30),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Html(
-                  data: '<b>MENTAL STATUS</b>',
-                  style: FormBuilderTextStyle.htmlTextStyle(false),
-                ),
-                sbh(20),
-                Html(
-                  data: '<b>Patient: OASIS, E - 43761</b>',
-                  style: FormBuilderTextStyle.htmlTextStyle(false),
-                ),
-                sbh(15),
-                Html(
-                  data: '<b>Chart # 3 | Lead</b>',
-                  style: FormBuilderTextStyle.htmlTextStyle(false),
-                ),
-                sbh(20),
-                InkWell(
-                  onTap: () {
-                    showDialog(
-                        context: context,
-                        builder: (context) {
-                          return const ChooseCategoryPopup();
-                        });
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                        border: Border.all(
-                          color: AppColors.greyColor,
-                        ),
-                        borderRadius: BorderRadius.circular(5)),
-                    padding: EdgeInsets.symmetric(
-                      vertical: 5.h,
-                      horizontal: 25.w,
-                    ),
-                    child: Text(
-                      'Insert From Template',
-                      style: FormBuilderTextStyle.normal10style,
-                    ),
-                  ),
-                ),
-                sbh(10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    CommonButton(onTap: () {}, label: 'Insert To Form'),
-                    CommonButton(
-                      onTap: () {},
-                      label: 'Cancel',
-                      buttonColor: Colors.white,
-                      textColor: AppColors.textGreyColor,
-                    ),
-                  ],
-                )
-              ],
-            ),
+            width: compact ? _templateDialogWidth(context) : null,
+            constraints: compact ? null : BoxConstraints(maxWidth: 450.w),
+            padding: EdgeInsets.all(compact ? 24 : 30),
+            child: compact ? SingleChildScrollView(child: content) : content,
           ),
         );
       },
@@ -133,8 +156,57 @@ class DynamicInsertTemplatePopup extends StatelessWidget {
   }
 }
 
+const _templateDialogInsets =
+    EdgeInsets.symmetric(horizontal: 20, vertical: 24);
+
+double _templateDialogWidth(BuildContext context) {
+  final width = MediaQuery.sizeOf(context).width;
+  return width < 680
+      ? width - 40
+      : (width * .60).clamp(400.0, 1060.0).toDouble();
+}
+
+class _TemplateDialogActions extends StatelessWidget {
+  const _TemplateDialogActions({
+    required this.compact,
+    required this.insert,
+    required this.cancel,
+  });
+
+  final bool compact;
+  final Widget insert;
+  final Widget cancel;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!compact) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [insert, cancel],
+      );
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          SizedBox(width: 196, child: insert),
+          Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: SizedBox(width: 196, child: cancel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ChooseCategoryPopup extends StatefulWidget {
-  const ChooseCategoryPopup({super.key});
+  const ChooseCategoryPopup({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   State<ChooseCategoryPopup> createState() => _ChooseCategoryPopupState();
@@ -145,97 +217,117 @@ class _ChooseCategoryPopupState extends State<ChooseCategoryPopup> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = widget.compact;
+    final categoryLabel = Text(
+      'Category:',
+      style: FormBuilderTextStyle.normal10style,
+      textAlign: TextAlign.center,
+    );
+    final controls = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CustomDropdown<String>.search(
+          items: const [
+            "( No Category )",
+            "HOMEBOUND STATUS:",
+            "RECERTIFICATION OF PATIENT ELIGIBILITY.",
+            "FACE TO FACE ENCOUNTER :",
+          ],
+          onChanged: (newValue) {
+            // subQuestionWrapper.toggleOption(newOption!.index);
+          },
+          hintText: '(Select Category)',
+          listItemBuilder: (context, value, _, __) {
+            return Text(value, style: FormBuilderTextStyle.normal10style);
+          },
+          headerBuilder: (context, value, ___) {
+            return Text(
+              value,
+              style: FormBuilderTextStyle.normal10style
+                  .copyWith(fontWeight: FontWeight.bold),
+            );
+          },
+          decoration: CustomDropdownDecoration(
+            closedBorder: Border.all(color: AppColors.textFieldBorderColor),
+            closedBorderRadius: BorderRadius.circular(5),
+            hintStyle: FormBuilderTextStyle.normal10style,
+          ),
+          closedHeaderPadding:
+              const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+          expandedHeaderPadding: compact
+              ? const EdgeInsets.symmetric(vertical: 6, horizontal: 10)
+              : null,
+          itemsListPadding: compact ? const EdgeInsets.all(4) : null,
+          listItemPadding: compact
+              ? const EdgeInsets.symmetric(vertical: 8, horizontal: 10)
+              : null,
+          overlayHeight: compact ? 220 : null,
+        ),
+        sbh(compact ? 24 : 15),
+        Text(
+          selectedCategory.isEmpty
+              ? 'Please Select a Category'
+              : selectedCategory,
+          style: FormBuilderTextStyle.normal10style,
+          textAlign: compact ? TextAlign.center : null,
+        ),
+        sbh(compact ? 40 : 15),
+        Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.greyColor),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          padding: compact
+              ? const EdgeInsets.symmetric(vertical: 6, horizontal: 8)
+              : EdgeInsets.symmetric(vertical: 5.h, horizontal: 20.w),
+          width: double.infinity,
+          child: Center(
+            child: Text(
+              'Insert Template To ELIGIBILITY',
+              textAlign: compact ? TextAlign.center : null,
+              style: FormBuilderTextStyle.normal10style,
+            ),
+          ),
+        ),
+      ],
+    );
+    final categoryRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (compact)
+          SizedBox(
+            width: 92,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: categoryLabel,
+            ),
+          )
+        else
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: categoryLabel,
+            ),
+          ),
+        Expanded(flex: 2, child: controls),
+      ],
+    );
     return Dialog(
+      insetPadding: compact ? _templateDialogInsets : null,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Container(
-        constraints: BoxConstraints(maxWidth: 400.w),
-        padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 30),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                    child: Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    'Category:',
-                    style: FormBuilderTextStyle.normal10style,
-                    textAlign: TextAlign.center,
-                  ),
-                )),
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    children: [
-                      CustomDropdown<String>.search(
-                        items: const [
-                          "( No Category )",
-                          "HOMEBOUND STATUS:",
-                          "RECERTIFICATION OF PATIENT ELIGIBILITY.",
-                          "FACE TO FACE ENCOUNTER :",
-                        ],
-                        onChanged: (newValue) {
-                          // subQuestionWrapper.toggleOption(newOption!.index);
-                        },
-                        hintText: '(Select Category)',
-                        listItemBuilder: (context, value, _, __) {
-                          return Text(
-                            value,
-                            style: FormBuilderTextStyle.normal10style,
-                          );
-                        },
-                        headerBuilder: (context, value, ___) {
-                          return Text(
-                            value,
-                            style: FormBuilderTextStyle.normal10style
-                                .copyWith(fontWeight: FontWeight.bold),
-                          );
-                        },
-                        decoration: CustomDropdownDecoration(
-                          closedBorder:
-                              Border.all(color: AppColors.textFieldBorderColor),
-                          closedBorderRadius: BorderRadius.circular(5),
-                          hintStyle: FormBuilderTextStyle.normal10style,
-                        ),
-                        closedHeaderPadding:
-                            const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                      ),
-                      sbh(15),
-                      Text(
-                        selectedCategory.isEmpty
-                            ? 'Please Select a Category'
-                            : selectedCategory,
-                        style: FormBuilderTextStyle.normal10style,
-                      ),
-                      sbh(15),
-                      Container(
-                        decoration: BoxDecoration(
-                            border: Border.all(
-                              color: AppColors.greyColor,
-                            ),
-                            borderRadius: BorderRadius.circular(5)),
-                        padding: EdgeInsets.symmetric(
-                          vertical: 5.h,
-                          horizontal: 20.w,
-                        ),
-                        width: double.infinity,
-                        child: Center(
-                          child: Text(
-                            'Insert Template To ELIGIBILITY',
-                            style: FormBuilderTextStyle.normal10style,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+        width: compact ? _templateDialogWidth(context) : null,
+        constraints: compact ? null : BoxConstraints(maxWidth: 400.w),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(20, 30, 20, 44)
+            : const EdgeInsets.symmetric(vertical: 60, horizontal: 30),
+        child: compact
+            ? SingleChildScrollView(
+                child: Align(
+                  child: SizedBox(width: 400, child: categoryRow),
                 ),
-              ],
-            ),
-          ],
-        ),
+              )
+            : categoryRow,
       ),
     );
   }
