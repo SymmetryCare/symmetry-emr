@@ -1,4 +1,5 @@
 import 'package:animated_custom_dropdown/custom_dropdown.dart';
+import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -21,8 +22,15 @@ class StaticDropdownWidget extends StatelessWidget {
   /// In the horizontal layout an empty title still reserves 4/9 of the width.
   /// Set this when the caller draws its own label beside the dropdown.
   final bool hideEmptyTitle;
+  final bool openBelowField;
 
-  const StaticDropdownWidget({super.key, required this.subQuestionWrapper,  this.forceScrollAxis=false, this.hideEmptyTitle = false});
+  const StaticDropdownWidget({
+    super.key,
+    required this.subQuestionWrapper,
+    this.forceScrollAxis = false,
+    this.hideEmptyTitle = false,
+    this.openBelowField = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +134,7 @@ class StaticDropdownWidget extends StatelessWidget {
               flex: 5,
               child: StaticDropdownElement(
                 subQuestionWrapper: subQuestionWrapper,
+                openBelowField: openBelowField,
                 onChanged: (newOption) {
                   subQuestionWrapper.setOption(newOption!.index);
                 },
@@ -142,17 +151,22 @@ class StaticDropdownElement extends StatelessWidget {
   final SubQuestionWrapper subQuestionWrapper;
   final Function(StaticOptionModel? option) onChanged;
   final bool compact;
+  final bool openBelowField;
 
   const StaticDropdownElement({
     super.key,
     required this.subQuestionWrapper,
     required this.onChanged,
     this.compact = false,
+    this.openBelowField = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final subQuestion = subQuestionWrapper.subQuestion;
+    if (openBelowField) {
+      return _buildBelowFieldDropdown(context, subQuestion.options);
+    }
     return CustomDropdown<StaticOptionModel>(
       items: subQuestionWrapper.subQuestion.options,
       onChanged: (newItem) {
@@ -200,6 +214,76 @@ class StaticDropdownElement extends StatelessWidget {
               horizontal: 10,
               vertical: Responsive.isDesktop(context) ? 5 : 10,
             ),
+    );
+  }
+
+  Widget _buildBelowFieldDropdown(
+    BuildContext context,
+    List<StaticOptionModel> options,
+  ) {
+    final selected = options.firstWhereOrNull((option) => option.selected);
+    final style = FormBuilderTextStyle.normal10style;
+    return DropdownButtonHideUnderline(
+      child: DropdownButton2<StaticOptionModel>(
+        isExpanded: true,
+        customButton: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: Responsive.isDesktop(context) ? 5 : 10,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: AppColors.textFieldBorderColor),
+            borderRadius: BorderRadius.circular(5.r),
+          ),
+          child: Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                child: Text(selected?.label ?? '(Select)', style: style),
+              ),
+              const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+            ],
+          ),
+        ),
+        dropdownStyleData: DropdownStyleData(
+          maxHeight: 173,
+          padding: EdgeInsets.zero,
+          elevation: 0,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(20),
+                blurRadius: 24,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          scrollbarTheme: ScrollbarThemeData(
+            thumbVisibility: const WidgetStatePropertyAll(true),
+            thickness: const WidgetStatePropertyAll(5),
+            radius: const Radius.circular(4),
+            thumbColor: WidgetStatePropertyAll(Colors.grey[300]),
+          ),
+        ),
+        menuItemStyleData: const MenuItemStyleData(
+          height: 41,
+          padding: EdgeInsets.symmetric(horizontal: 16),
+        ),
+        items: [
+          for (final option in options)
+            if (option != selected || options.length == 1)
+              DropdownMenuItem(
+                value: option,
+                child: Text(option.label, style: style),
+              ),
+        ],
+        onChanged: (option) {
+          if (option != null && option != selected) onChanged(option);
+        },
+      ),
     );
   }
 }

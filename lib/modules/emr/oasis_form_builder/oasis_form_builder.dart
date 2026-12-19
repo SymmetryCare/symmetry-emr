@@ -92,6 +92,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   String? _selectedQuestionTitle;
 
   Future<int>? _formFuture;
+  // A replaced FutureBuilder stops listening, but its load can still finish.
+  int _formLoadGeneration = 0;
   List<Map<String, dynamic>> _pendingComments = [];
   Map<int, List<Map<String, dynamic>>> _preloadedCommentsByQuestion = {};
   Map<String, dynamic> _commentUsers = {};
@@ -101,6 +103,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     if (!mounted) return;
     setState(() {
       _formFuture = null;
+      _formLoadGeneration++;
       _pendingComments = [];
       _preloadedCommentsByQuestion = {};
       _commentUsers = {};
@@ -115,6 +118,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
         oldWidget.patientFormID != widget.patientFormID ||
         oldWidget.formId != widget.formId) {
       _formFuture = null;
+      _formLoadGeneration++;
       _selectedQuestionId = null;
       _selectedQuestionTitle = null;
       _pendingComments = [];
@@ -571,9 +575,22 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   @override
   Widget build(BuildContext context) {
     ScreenUtil.init(context);
-    _formFuture ??= widget.patientFormID == -1
-        ? getForm2(context, formID: widget.formId, subFormID: widget.subFormId)
-        : getForm(context, patientFormID: widget.patientFormID, subFormId: widget.subFormId);
+    if (_formFuture == null) {
+      final generation = _formLoadGeneration;
+      _formFuture = widget.patientFormID == -1
+          ? getForm2(
+              context,
+              formID: widget.formId,
+              subFormID: widget.subFormId,
+              generation: generation,
+            )
+          : getForm(
+              context,
+              patientFormID: widget.patientFormID,
+              subFormId: widget.subFormId,
+              generation: generation,
+            );
+    }
     return FormPatientScope(
       patientFormId: widget.patientFormID,
       child: Scaffold(
@@ -1217,6 +1234,10 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                       children: [
                         Expanded(
                           child: ListView(
+                            key: widget.formId == 23
+                                ? ValueKey(
+                                    (widget.patientFormID, widget.subFormId))
+                                : null,
                             children: lockedForView(context, [
                               ...wideWidgets,
                         Responsive(
@@ -1437,11 +1458,15 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   Future<int> getForm(
     BuildContext context, {
     required int patientFormID,
-        required int subFormId
-  }) async
-  {
-    final result = await FormBuilderManager()
-        .getPatientFormByPatientFormID(context, patientFormId: patientFormID, subFormId: subFormId);
+    required int subFormId,
+    required int generation,
+  }) async {
+    final result = await FormBuilderManager().getPatientFormByPatientFormID(
+      context,
+      patientFormId: patientFormID,
+      subFormId: subFormId,
+    );
+    if (!mounted || generation != _formLoadGeneration) return 0;
     final List<QuestionDataModel> response = (result['questions'] as List)
         .cast<QuestionDataModel>()
         .where((q) => !(_isSupervisoryNote && isSupervisoryNotApplicableBox(q)))
@@ -1552,8 +1577,12 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     return 1;
   }
 
-  Future<int> getForm2(BuildContext context,
-      {required int formID, required int subFormID}) async {
+  Future<int> getForm2(
+    BuildContext context, {
+    required int formID,
+    required int subFormID,
+    required int generation,
+  }) async {
     // List<ChartQuestionDataModel> response = await FormBuilderManager()
     //     .getPatientFormByID(context, patientId: patientId);
     List<QuestionDataModel> response =
@@ -1563,12 +1592,16 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
       formId: formID,
     );
 
-    columns = await FormBuilderManager()
+    final loadedColumns = await FormBuilderManager()
         .getColumns(patientId: subFormID, formId: formID);
-    widget.formTitle = await FormBuilderManager()
+    final loadedTitle = await FormBuilderManager()
         .getFormTitle(patientId: subFormID, formId: formID);
-    widget.templateName = await FormBuilderManager()
+    final loadedTemplate = await FormBuilderManager()
         .getFormTemplateName(patientId: subFormID, formId: formID);
+    if (!mounted || generation != _formLoadGeneration) return 0;
+    columns = loadedColumns;
+    widget.formTitle = loadedTitle;
+    widget.templateName = loadedTemplate;
     final formProvider =
         Provider.of<FormBuilderProvider>(context, listen: false);
     formProvider.clear();

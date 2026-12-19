@@ -10,20 +10,22 @@ class AppCardWidget extends StatelessWidget {
       this.children = const <Widget>[],
       this.backgroundColor,
       this.childrenSpacing = 0,
-      this.margin});
+      this.margin,
+      this.padding});
 
   final String title;
   final List<Widget> children;
   final Color? backgroundColor;
   final double childrenSpacing;
   final EdgeInsets? margin;
+  final EdgeInsets? padding;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.maxFinite,
       margin: margin ?? EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
-      padding: EdgeInsets.symmetric(
+      padding: padding ?? EdgeInsets.symmetric(
           horizontal: Responsive.isMobile(context) ? 18.w : 20.w,
           vertical: 20.h),
       decoration: BoxDecoration(

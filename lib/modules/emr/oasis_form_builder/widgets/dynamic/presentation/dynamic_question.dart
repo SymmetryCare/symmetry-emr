@@ -36,16 +36,33 @@ class DynamicQuestion extends StatelessWidget {
     final question = questionWrapper.question;
     final type = question.answerType!;
     final isRnAssessmentDate = question.id == 10003006;
+    final isTransferAssessmentDate = question.id == 50141004;
+    final isTransferSummaryDate = question.id == 50145004;
+    final isTransferAdministrative =
+        question.id >= 50141003 && question.id <= 50141006;
+    final isTransferLeftCard = isTransferAdministrative && question.id <= 50141004;
     final isRnMaritalStatus = question.id == 10005001;
     final isRnVitalsBmi = question.id == 10008004;
     final isRnSelfMonitoring = question.id == 10008002;
     final isInfusionComments = question.id == 360613005;
+    final isIncidentFollowUp = question.id == 681120001;
     final isGenerateSummary = question.id == 360615001;
+    final isDmeEquipment = question.id == 701124004 || question.id == 701124005;
     final cardPadding = switch (question.id) {
+      50141003 || 50141004 =>
+        const EdgeInsets.symmetric(horizontal: 26, vertical: 18),
+      50141005 || 50141006 =>
+        const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
+      50145004 => const EdgeInsets.fromLTRB(24, 18, 24, 24),
+      681120001 => EdgeInsets.fromLTRB(24, 16, isDesktop ? 76 : 24, 24),
+      661110008 => const EdgeInsets.fromLTRB(16, 14, 38, 20),
+      661110011 => const EdgeInsets.fromLTRB(26, 14, 38, 20),
       360615001 => EdgeInsets.zero,
       360615002 || 360615004 => const EdgeInsets.fromLTRB(24, 14, 40, 20),
       360613005 => const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
       360618001 => const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      701124002 || 701124004 || 701124005 =>
+        const EdgeInsets.fromLTRB(20, 14, 24, 16),
       _ => EdgeInsets.symmetric(
           horizontal: isRnAssessmentDate ||
                   isRnMaritalStatus ||
@@ -63,14 +80,21 @@ class DynamicQuestion extends StatelessWidget {
       isScrollAxisHorizontal = false;
     }
 
-    return (!isDesktop &&
+    final card = (!isDesktop &&
             type == AnswerType.info &&
             (question.title?.trim().isEmpty ?? true) &&
             (question.description?.trim().isEmpty ?? true))
         ? const SizedBox()
         : Padding(
-            padding: EdgeInsets.symmetric(
-                horizontal: 10.w, vertical: isDesktop ? 10.h : 0),
+            padding: isDesktop && isTransferAdministrative
+                ? EdgeInsetsDirectional.fromSTEB(
+                    isTransferLeftCard ? 10.w : 10,
+                    18,
+                    isTransferLeftCard ? 10 : 10.w,
+                    18,
+                  )
+                : EdgeInsets.symmetric(
+                    horizontal: 10.w, vertical: isDesktop ? 10.h : 0),
             child: Column(
               children: [
                 Material(
@@ -96,7 +120,7 @@ class DynamicQuestion extends StatelessWidget {
                             color: isGenerateSummary
                                 ? Colors.transparent
                                 : highlightColor ??
-                                    (isAnswered
+                                    (isAnswered || isTransferAssessmentDate
                                         ? AppColors.cardBackGColor
                                         : Colors.white),
                             borderRadius: isDesktop
@@ -124,8 +148,9 @@ class DynamicQuestion extends StatelessWidget {
                                 child: getWidgetByAnswerType(type),
                               ),
                             )
-                          else if (isRnAssessmentDate)
-                            _buildAssessmentDate()
+                          else if (isRnAssessmentDate || isTransferAssessmentDate)
+                            _buildAssessmentDate(
+                                compact: isTransferAssessmentDate)
                           else if (isRnMaritalStatus)
                             _buildMaritalStatus()
                           else if (isRnVitalsBmi)
@@ -155,7 +180,11 @@ class DynamicQuestion extends StatelessWidget {
                               description: question.description,
                               flags: question.flags,
                               options:
-                                  isScrollAxisHorizontal && !isInfusionComments
+                                  isScrollAxisHorizontal &&
+                                          !isInfusionComments &&
+                                          !isDmeEquipment &&
+                                          !isTransferSummaryDate &&
+                                          !isIncidentFollowUp
                                       ? getWidgetByAnswerType(type)
                                       : null,
                               questionLookupEnabled:
@@ -168,6 +197,28 @@ class DynamicQuestion extends StatelessWidget {
                                   width: 334,
                                   child: getWidgetByAnswerType(type),
                                 ),
+                              )
+                            else if (isDmeEquipment)
+                              FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: .91,
+                                child: getWidgetByAnswerType(type),
+                              )
+                            else if (isTransferSummaryDate)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: SizedBox(
+                                    width: 172,
+                                    child: getWidgetByAnswerType(type),
+                                  ),
+                                ),
+                              )
+                            else if (isIncidentFollowUp)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: getWidgetByAnswerType(type),
                               )
                             else if (!isScrollAxisHorizontal)
                               getWidgetByAnswerType(type),
@@ -191,9 +242,15 @@ class DynamicQuestion extends StatelessWidget {
               ],
             ),
           );
+    return isDesktop && isIncidentFollowUp
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(widthFactor: .5, child: card),
+          )
+        : card;
   }
 
-  Widget _buildAssessmentDate() {
+  Widget _buildAssessmentDate({bool compact = false}) {
     final question = questionWrapper.question;
     final label = TitleDescription(
       code: question.code,
@@ -203,6 +260,16 @@ class DynamicQuestion extends StatelessWidget {
       questionLookupEnabled: question.questionLookupEnabled ?? false,
     );
     final dateField = DynamicDateFieldSection(questionWrapper: questionWrapper);
+    if (compact) {
+      return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 6,
+        children: [
+          SizedBox(width: 300, child: label),
+          SizedBox(width: 164, child: dateField),
+        ],
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 420) {

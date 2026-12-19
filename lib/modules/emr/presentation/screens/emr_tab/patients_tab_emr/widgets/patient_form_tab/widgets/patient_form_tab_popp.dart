@@ -138,8 +138,8 @@ class _PatientFormTabPoppState extends State<PatientFormTabPopp> {
     final c = widget.completion;
     return DialogueTemplate(
       width: AppSize.s400,
-      height: 480,
       isScrollable: true,
+      footerPadding: const EdgeInsets.only(bottom: AppPadding.p20),
       title: "Confirm Details",
       body: [
         Padding(

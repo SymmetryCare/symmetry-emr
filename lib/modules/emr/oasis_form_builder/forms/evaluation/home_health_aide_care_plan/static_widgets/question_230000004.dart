@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import 'care_plan_task_table.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/wrapper_checkbox.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/title_description.dart';
 import 'package:provider/provider.dart';
 
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
 
@@ -15,118 +15,73 @@ class Question230000004 extends StatelessWidget {
 
   Question230000004({super.key, required this.questionWrapper});
 
-  final double maxWidthForMobile = 600;
-  final scrollController = ScrollController();
-
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
-    return isMobile
-        ? Container(
-            constraints:
-                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
-            child: Scrollbar(
-              controller: scrollController,
-              thumbVisibility: true,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  controller: scrollController,
-                  child: Column(
-                    spacing: 10.h,
-                    children: [
-                      _getHeadingRow(isMobile),
-                      _getDataRow(
-                          questionWrapper.subQuestionWrappers[0], isMobile),
-                      const Divider(),
-                      _getDataRow(
-                          questionWrapper.subQuestionWrappers[1], isMobile),
-                      const Divider(),
-                      _getDataRow(
-                          questionWrapper.subQuestionWrappers[2], isMobile),
-                      const Divider(),
-                      _getDataRow4(
-                          questionWrapper.subQuestionWrappers[3], isMobile),
-                      const Divider(),
-                      _getDataRow5(
-                          questionWrapper.subQuestionWrappers[4], isMobile),
-                      const Divider(),
-                      _getDataRow(
-                          questionWrapper.subQuestionWrappers[5], isMobile),
-                      const Divider(),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          )
-        : Column(
-            spacing: 10.h,
-            children: [
-              _getHeadingRow(isMobile),
-              _getDataRow(questionWrapper.subQuestionWrappers[0], isMobile),
-              const Divider(),
-              _getDataRow(questionWrapper.subQuestionWrappers[1], isMobile),
-              const Divider(),
-              _getDataRow(questionWrapper.subQuestionWrappers[2], isMobile),
-              const Divider(),
-              _getDataRow4(questionWrapper.subQuestionWrappers[3], isMobile),
-              const Divider(),
-              _getDataRow5(questionWrapper.subQuestionWrappers[4], isMobile),
-              const Divider(),
-              _getDataRow(questionWrapper.subQuestionWrappers[5], isMobile),
-              const Divider(),
-            ],
-          );
+    return CarePlanTaskTable(
+      child: Column(
+        spacing: CarePlanTaskTable.rowGap,
+        children: [
+          CarePlanTaskTable.heading(),
+          for (final group in questionWrapper.subQuestionWrappers) ...[
+            switch (group.subQuestion.id) {
+              4 => _getDataRow4(group),
+              5 => _getDataRow5(group),
+              _ => _getDataRow(group),
+            },
+            const Divider(height: 8, thickness: 1),
+          ],
+        ],
+      ),
+    );
   }
 
-  Widget _getDataRow4(SubQuestionWrapper subQuestionWrapper, bool isMobile) {
+  Widget _getDataRow4(SubQuestionWrapper subQuestionWrapper) {
     return ChangeNotifierProvider.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
         builder: (BuildContext context, SubQuestionWrapper subQuestionWrapper,
             Widget? child) {
-    //      final options = subQuestionWrapper.subQuestion.options;
+          //      final options = subQuestionWrapper.subQuestion.options;
           return Container(
-            constraints:
-                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: CarePlanTaskTable.columnGap,
               children: [
                 Expanded(
-                  flex: isMobile ? 3 : 1,
-                  child: isMobile?Column(
-                    children: [
-                      TitleDescription(
-                        textAlign: 'left',
+                  flex: CarePlanTaskTable.columnFlex[0],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final label = TitleDescription(
                         title: subQuestionWrapper.subQuestion.title,
-                      ),
-                      _getTextField(subQuestionWrapper, 3),
-                    ],
-                  ):Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TitleDescription(
-                          textAlign: 'left',
-                          title: subQuestionWrapper.subQuestion.title,
-                        ),
-                      ),
-                      Expanded(child: _getTextField(subQuestionWrapper, 3)),
-                    ],
+                        textAlign: 'left',
+                      );
+                      final field = _getTextField(subQuestionWrapper, 3);
+                      if (constraints.maxWidth < 192) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 4,
+                          children: [label, SizedBox(width: 96, child: field)],
+                        );
+                      }
+                      return Row(
+                        spacing: 4,
+                        children: [
+                          Expanded(child: label),
+                          SizedBox(width: 96, child: field),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 Expanded(
-                  flex: isMobile ? 2 : 1,
+                  flex: CarePlanTaskTable.columnFlex[1],
                   child: Center(child: _getCheckBox(subQuestionWrapper, 0)),
                 ),
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[2],
                   child: _getTextField(subQuestionWrapper, 1),
                 ),
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[3],
                   child: _getTextField(subQuestionWrapper, 2),
                 ),
               ],
@@ -137,21 +92,19 @@ class Question230000004 extends StatelessWidget {
     );
   }
 
-  Widget _getDataRow5(SubQuestionWrapper subQuestionWrapper, bool isMobile) {
+  Widget _getDataRow5(SubQuestionWrapper subQuestionWrapper) {
     return ChangeNotifierProvider.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
         builder: (BuildContext context, SubQuestionWrapper subQuestionWrapper,
             Widget? child) {
-        //  final options = subQuestionWrapper.subQuestion.options;
+          //  final options = subQuestionWrapper.subQuestion.options;
           return Container(
-            constraints:
-                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: CarePlanTaskTable.columnGap,
               children: [
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[0],
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -177,15 +130,15 @@ class Question230000004 extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  flex: isMobile ? 2 : 1,
+                  flex: CarePlanTaskTable.columnFlex[1],
                   child: Center(child: _getCheckBox(subQuestionWrapper, 0)),
                 ),
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[2],
                   child: _getTextField(subQuestionWrapper, 1),
                 ),
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[3],
                   child: _getTextField(subQuestionWrapper, 2),
                 ),
               ],
@@ -196,7 +149,7 @@ class Question230000004 extends StatelessWidget {
     );
   }
 
-  Widget _getDataRow(SubQuestionWrapper subQuestionWrapper, bool isMobile) {
+  Widget _getDataRow(SubQuestionWrapper subQuestionWrapper) {
     return ChangeNotifierProvider.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
@@ -204,13 +157,11 @@ class Question230000004 extends StatelessWidget {
             Widget? child) {
           final options = subQuestionWrapper.subQuestion.options;
           return Container(
-            constraints:
-                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: CarePlanTaskTable.columnGap,
               children: [
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[0],
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -227,49 +178,21 @@ class Question230000004 extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  flex: isMobile ? 2 : 1,
+                  flex: CarePlanTaskTable.columnFlex[1],
                   child: Center(child: _getCheckBox(subQuestionWrapper, 0)),
                 ),
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[2],
                   child: _getTextField(subQuestionWrapper, 1),
                 ),
                 Expanded(
-                  flex: isMobile ? 3 : 1,
+                  flex: CarePlanTaskTable.columnFlex[3],
                   child: _getTextField(subQuestionWrapper, 2),
                 ),
               ],
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _getHeadingRow(bool isMobile) {
-    return Container(
-      constraints:
-      isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
-      child: Row(
-        spacing: isMobile ? 10 : 20.w,
-        children: [
-          ...List.generate(4, (index) {
-            final titleList = [
-              "Task",
-              "Assigned",
-              "Frequency",
-              "Notes",
-            ];
-            return Expanded(
-                flex: isMobile ? [0, 2, 3].contains(index) ? 3 : 2:1,
-            child: TitleDescription(
-            title: index == 0
-            ? "<b>${titleList[index]}</b>"
-                : "<div style='text-align:center'><b>${titleList[index]}</b></div>"
-            )
-            );
-          }),
-        ],
       ),
     );
   }
@@ -287,7 +210,7 @@ class Question230000004 extends StatelessWidget {
     final option = subQuestionWrapper.subQuestion.options[optionIndex];
 
     return SizedBox(
-      width: 100.w,
+      width: double.infinity,
       child: StaticTextFieldElement(
         option: option,
         subQuestion: subQuestionWrapper.subQuestion,

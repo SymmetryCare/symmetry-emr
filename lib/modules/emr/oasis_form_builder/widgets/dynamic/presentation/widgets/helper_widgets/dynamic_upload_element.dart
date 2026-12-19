@@ -28,7 +28,11 @@ class DynamicUploadElement extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _getUploadButton(context, questionWrapper, option),
-        customWidth(16), // fixed: 20.w grew to ~80 px on desktop
+        customWidth(switch (questionWrapper.question.id) {
+          701124002 => 30,
+          661110011 => 40,
+          _ => 16,
+        }),
         Flexible(child: _getFileStatusButton(context, questionWrapper, option)),
       ],
     );
@@ -59,12 +63,20 @@ class DynamicUploadElement extends StatelessWidget {
   Widget _getUploadButton(BuildContext context, QuestionWrapper questionWrapper,
       OptionDataModel option) {
     final isVisitNotePatientSignature = questionWrapper.question.id == 360602001;
+    final isDmeSignature = questionWrapper.question.id == 701124002;
+    final isInfectionSignature = questionWrapper.question.id == 661110011;
     return PrimaryButton(
         width: 137.w,
-        padding: isVisitNotePatientSignature
+        padding: isInfectionSignature
+            ? const EdgeInsets.symmetric(horizontal: 24, vertical: 13)
+            : isVisitNotePatientSignature || isDmeSignature
             ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
             : null,
-        iconSpacing: isVisitNotePatientSignature ? 8 : null,
+        iconSpacing: isVisitNotePatientSignature ||
+                isDmeSignature ||
+                isInfectionSignature
+            ? 8
+            : null,
         icon: SvgPicture.asset(
           AppAsset.uploadSvgIcon,
         ),

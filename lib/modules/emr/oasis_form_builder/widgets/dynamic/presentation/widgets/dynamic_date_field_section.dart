@@ -34,7 +34,9 @@ class DynamicDateFieldSection extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _getTitle(option),
+                    if (option.label.isNotEmpty ||
+                        (question.id != 50141004 && question.id != 50145004))
+                      _getTitle(option),
                     _getOptions(context, questionWrapper, option, initialDate),
                   ],
                 ),

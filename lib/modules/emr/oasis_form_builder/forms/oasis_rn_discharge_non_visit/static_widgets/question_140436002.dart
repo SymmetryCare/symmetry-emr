@@ -12,10 +12,18 @@ class Question140436002 extends StatelessWidget {
 
   const Question140436002({super.key, required this.questionWrapper});
 
+  static const disciplineNonVisitIds = {
+    180500002,
+    190503002,
+    200506002,
+    210509002,
+  };
+
   @override
   Widget build(BuildContext context) {
-    if (questionWrapper.question.id == 360618002) {
-      return _buildSkilledNursingLayout();
+    final id = questionWrapper.question.id;
+    if (id == 360618002 || disciplineNonVisitIds.contains(id)) {
+      return _buildAlignedLayout();
     }
     final isMobile = Responsive.isMobile(context);
     return Row(
@@ -79,7 +87,7 @@ class Question140436002 extends StatelessWidget {
     );
   }
 
-  Widget _buildSkilledNursingLayout() {
+  Widget _buildAlignedLayout() {
     final groups = questionWrapper.subQuestionWrappers;
     final name = StaticTextFieldWidget(
       subQuestionWrapper: groups[12],
@@ -169,6 +177,23 @@ class Question140436002 extends StatelessWidget {
       child: Consumer<SubQuestionWrapper>(
         builder: (context, group, _) {
           final options = group.subQuestion.options;
+          Widget radio(int index) => StaticRadioElement(
+                subQueWrapper: group,
+                optionIndex: index,
+                compact: true,
+                tightLabel: true,
+              );
+          if (disciplineNonVisitIds.contains(questionWrapper.question.id) &&
+              options.length == 3) {
+            return Row(
+              spacing: 8,
+              children: [
+                SizedBox(width: 96, child: radio(options[0].index)),
+                SizedBox(width: 64, child: radio(options[1].index)),
+                Flexible(child: radio(options[2].index)),
+              ],
+            );
+          }
           return Wrap(
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -178,12 +203,7 @@ class Question140436002 extends StatelessWidget {
                   constraints: BoxConstraints(
                     minWidth: option == options.first ? 96 : 0,
                   ),
-                  child: StaticRadioElement(
-                    subQueWrapper: group,
-                    optionIndex: option.index,
-                    compact: true,
-                    tightLabel: true,
-                  ),
+                  child: radio(option.index),
                 ),
             ],
           );

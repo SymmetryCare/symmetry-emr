@@ -63,6 +63,7 @@ class DynamicCheckBoxSection extends StatelessWidget {
 
   Widget _getCheckBox(QuestionWrapper questionWrapper, OptionDataModel option,
       OptionsAlignment optionsAlignment) {
+    final isTransferPayment = questionWrapper.question.id == 50141006;
     return DynamicCheckboxElement(
       label: option.label,
       value: option.value,
@@ -71,9 +72,12 @@ class DynamicCheckBoxSection extends StatelessWidget {
         questionWrapper.toggleOption(index);
       },
       index: option.index,
-      padding: questionWrapper.question.id == 10008002
-          ? const EdgeInsets.only(left: 5)
-          : null,
+      padding: switch (questionWrapper.question.id) {
+        10008002 => const EdgeInsets.only(left: 5),
+        50141006 => const EdgeInsets.symmetric(vertical: 4),
+        _ => null,
+      },
+      labelSpacing: isTransferPayment ? 18 : 4,
       optionsAlignment: optionsAlignment,
       hint: option.hint,
       popupCode: option.popupCode,

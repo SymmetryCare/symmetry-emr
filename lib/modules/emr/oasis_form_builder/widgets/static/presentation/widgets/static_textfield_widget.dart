@@ -258,6 +258,7 @@ StaticTextFieldElement extends StatelessWidget {
   final Function(int index, String value) onUpdate;
   final bool enabled;
   final bool compact;
+  final bool singleLine;
 
   const StaticTextFieldElement({
     super.key,
@@ -266,6 +267,7 @@ StaticTextFieldElement extends StatelessWidget {
     required this.onUpdate,
     this.enabled = true,
     this.compact = false,
+    this.singleLine = false,
   });
 
   @override
@@ -277,7 +279,8 @@ StaticTextFieldElement extends StatelessWidget {
     return TextField(
       enabled: enabled,
       controller: option.textEditingController,
-      maxLines: subQuestion.type == AnswerType.textArea ? 4 : null,
+      maxLines:
+          singleLine ? 1 : (subQuestion.type == AnswerType.textArea ? 4 : null),
       onChanged: (value){
         onUpdate(option.index, value);
       },
