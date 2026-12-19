@@ -133,4 +133,44 @@ void main() {
     expect(tester.getSize(card).height, closeTo(120, 1));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a visit that may move gets a pencil for an exact time; a done one none', (tester) async {
+    tester.view.physicalSize = const Size(1500, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final today = ClinicTime.today();
+    String at(int h, int m) => ClinicTime.toWire(DateTime(today.year, today.month, today.day, h, m));
+    final edited = <int>[];
+    final opened = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: EmrVisitCalendar(
+          visits: [_visit(1, at(9, 0), at(10, 0)), _visit(2, at(13, 0), at(14, 0), done: true)],
+          view: 'Week',
+          onView: (_) {},
+          day: today,
+          onDayChanged: (_) {},
+          onOpenVisit: opened.add,
+          heightPerMinute: 2.0,
+          onMoveVisit: (_, __) {},
+          canMove: (v) => v.isVisitCompleted != true,
+          onEditVisit: (v) => edited.add(v.visitId!),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    expect(find.byType(Draggable<EmrCalVisit>), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.edit_outlined), warnIfMissed: true);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(edited, [1]);
+    // The pencil only: the card under it does not open the visit.
+    expect(opened, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
 }

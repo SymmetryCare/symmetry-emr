@@ -14,6 +14,8 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_ma
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_scrollbar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_calender_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/emr_miss_visit_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/patient_visit_move.dart';
 
 /// ── HOLIDAY STYLE CONSTANTS ────────────────────────────────────────────────
 class HolidayStyle {
@@ -177,6 +179,39 @@ class _CalendarViewState extends State<CalendarView> {
       ..sort((a, b) => a.date.compareTo(b.date));
   }
 
+  /// Opens [PatientVisitMoveDialog] for [v] at [start] (the drop's, or its
+  /// own from the pencil); once saved, the calendar reloads. A move out of
+  /// the visit's frequency week comes back from the server as the error.
+  Future<void> _reschedule(ClinicianCalendarVisitData v, DateTime start,
+      {bool dragged = false}) async {
+    if (!canMoveVisit(v)) return;
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black26,
+      builder: (_) => PatientVisitMoveDialog(
+        visit: v,
+        start: start,
+        others: const [],
+        save: (s, e, reasonId) async {
+          final result = await moveVisit(
+            context,
+            v.visitId!,
+            from: ClinicTime.toWire(s),
+            to: ClinicTime.toWire(e),
+            reasonId: reasonId,
+          );
+          return result.success ? null : result.message;
+        },
+        loadReasons: (context) async => [
+          for (final r in await getRescheduleReasonList(context))
+            (id: r.rescheduleReasonId, label: r.reason),
+        ],
+        dragged: dragged,
+      ),
+    );
+    if (saved == true && mounted) widget.onRefresh?.call();
+  }
+
   void _openVisitDetails(int visitId) {
     context.read<EMRNavigationController>().passVisitId(id: visitId);
     context.read<EMRNavigationController>().openVisit();
@@ -283,6 +318,15 @@ class _CalendarViewState extends State<CalendarView> {
         showDiscipline: false,
         // Taller cards: room for the patient photo and visit type.
         heightPerMinute: 2.0,
+        // Like Google Calendar: drag a visit to another time or day, or
+        // the pencil for an exact time. The server keeps it in its
+        // frequency week.
+        onMoveVisit: (v, start) => _reschedule(v, start, dragged: true),
+        canMove: canMoveVisit,
+        onEditVisit: (v) {
+          final start = visitStart(v);
+          if (start != null) _reschedule(v, start);
+        },
       );
     }
 

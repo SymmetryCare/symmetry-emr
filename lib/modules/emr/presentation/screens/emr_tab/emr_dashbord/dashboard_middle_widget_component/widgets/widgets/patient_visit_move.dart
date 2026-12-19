@@ -103,8 +103,8 @@ class PatientVisitMoveDialog extends StatefulWidget {
     required this.visit,
     required this.start,
     required this.others,
-    required this.dueDate,
-    required this.dueLabel,
+    this.dueDate,
+    this.dueLabel = '',
     required this.save,
     this.loadReasons = noVisitMoveReasons,
     this.dragged = false,
@@ -117,7 +117,10 @@ class PatientVisitMoveDialog extends StatefulWidget {
 
   /// The patient's other visits (one visit per clinician a day).
   final List<ClinicianCalendarVisitData> others;
-  final DateTime dueDate;
+
+  /// The follow-up's due date, shown under the new time; null (the
+  /// clinician's Calendar) shows none.
+  final DateTime? dueDate;
 
   /// "Reassessment Due" / "Supervisory Due".
   final String dueLabel;
@@ -214,7 +217,8 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
       others: widget.others,
       now: ClinicTime.now(),
     );
-    final beforeDue = onOrBeforeDue(_start, widget.dueDate);
+    final dueDate = widget.dueDate;
+    final beforeDue = dueDate == null || onOrBeforeDue(_start, dueDate);
     final due = widget.dueLabel.toLowerCase();
     final name = v.patientName ?? '';
     return Dialog(
@@ -337,18 +341,20 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
                         );
                       },
                     ),
+                    if (dueDate != null) ...[
                     const SizedBox(height: 12),
                     _note(
                       beforeDue
                           ? 'On or before the $due date '
-                              '(${_date.format(widget.dueDate)}).'
+                              '(${_date.format(dueDate)}).'
                           : 'After the $due date '
-                              '(${_date.format(widget.dueDate)}).',
+                              '(${_date.format(dueDate)}).',
                       beforeDue ? EmrC.completed : EmrC.onTheWay,
                       beforeDue
                           ? Icons.check_circle_outline
                           : Icons.warning_amber_rounded,
                     ),
+                    ],
                     if ((_error ?? problem) case final message?) ...[
                       const SizedBox(height: 8),
                       _note(message, EmrC.missed, Icons.error_outline),

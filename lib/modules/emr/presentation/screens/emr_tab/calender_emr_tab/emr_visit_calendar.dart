@@ -120,9 +120,13 @@ class EmrVisitCalendar extends StatefulWidget {
 
   /// Drag & drop: a visit that [canMove] allows can be dragged to another
   /// day / time; on drop this is called with the visit and the new start
-  /// (snapped to 15 minutes). Null (the Calendar tab): nothing moves.
+  /// (snapped to 15 minutes). Null: nothing moves.
   final void Function(ClinicianCalendarVisitData visit, DateTime start)? onMoveVisit;
   final bool Function(ClinicianCalendarVisitData visit)? canMove;
+
+  /// The pencil on a card that may move: change it to an exact date and
+  /// time instead of dragging. Null: no pencil.
+  final void Function(ClinicianCalendarVisitData visit)? onEditVisit;
 
   /// Visits at the same time side by side, each its own card (the patient
   /// calendar: every one can be seen, clicked and dragged). False (the
@@ -144,6 +148,7 @@ class EmrVisitCalendar extends StatefulWidget {
     this.heightPerMinute = 1.6,
     this.onMoveVisit,
     this.canMove,
+    this.onEditVisit,
     this.sideBySide = false,
   });
 
@@ -429,17 +434,49 @@ class _EmrVisitCalendarState extends State<EmrVisitCalendar> {
           _draggable(
             first,
             movable,
-            _SlotCard(
-              visits: shownVisits,
-              height: cardHeight,
-              width: boundary.width,
-              onOpen: _open,
-              onOpenSlot: (list) => _showSlotVisits(context, list),
+            _withPencil(
+              first,
+              movable,
+              _SlotCard(
+                visits: shownVisits,
+                height: cardHeight,
+                width: boundary.width,
+                onOpen: _open,
+                onOpenSlot: (list) => _showSlotVisits(context, list),
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// A pencil at the card's bottom right (a card that may move, when
+  /// [EmrVisitCalendar.onEditVisit] is set): type an exact date and time.
+  Widget _withPencil(EmrCalVisit v, bool movable, Widget card) {
+    if (!movable || widget.onEditVisit == null) return card;
+    return Stack(children: [
+      Positioned.fill(child: card),
+      Positioned(
+        right: 3,
+        bottom: 3,
+        child: Tooltip(
+          message: 'Change date / time',
+          child: Material(
+            color: Colors.white,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => widget.onEditVisit?.call(v.raw),
+              child: const Padding(
+                padding: EdgeInsets.all(3),
+                child: Icon(Icons.edit_outlined, size: 13, color: EmrC.brand),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
   }
 
   /// A card that can be picked up (drag & drop); the card stays faded in
