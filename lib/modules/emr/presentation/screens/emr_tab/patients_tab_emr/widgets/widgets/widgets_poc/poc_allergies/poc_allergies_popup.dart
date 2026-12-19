@@ -15,7 +15,15 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_cons
 /// saved with POST. Run Interactions calls GET /patient-medications/interactions.
 class PocAllergiesPopup extends StatefulWidget {
   final int ptId;
-  const PocAllergiesPopup({super.key, required this.ptId});
+
+  /// Replace the allergies list / save APIs in tests.
+  @visibleForTesting
+  final Future<List<PocAllergyData>> Function()? loadAllergies;
+  @visibleForTesting
+  final Future<void> Function(String allergen, String reaction, String startDate)? saveAllergy;
+
+  const PocAllergiesPopup(
+      {super.key, required this.ptId, this.loadAllergies, this.saveAllergy});
 
   @override
   State<PocAllergiesPopup> createState() => _PocAllergiesPopupState();
@@ -46,7 +54,9 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
       _loadError = null;
     });
     try {
-      final list = await getPocAllergies(context, widget.ptId);
+      final load = widget.loadAllergies ??
+          () => getPocAllergies(context, widget.ptId);
+      final list = await load();
       if (!mounted) return;
       setState(() {
         _allergies = list;
@@ -70,13 +80,19 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
     }
     setState(() => _busy = true);
     try {
-      await createPocAllergy(
-        context,
-        ptId: widget.ptId,
-        allergen: allergen,
-        reaction: _reactionController.text.trim(),
-        startDate: _date == null ? '' : DateFormat('yyyy-MM-dd').format(_date!),
-      );
+      final reaction = _reactionController.text.trim();
+      final startDate = _date == null ? '' : DateFormat('yyyy-MM-dd').format(_date!);
+      if (widget.saveAllergy != null) {
+        await widget.saveAllergy!(allergen, reaction, startDate);
+      } else {
+        await createPocAllergy(
+          context,
+          ptId: widget.ptId,
+          allergen: allergen,
+          reaction: reaction,
+          startDate: startDate,
+        );
+      }
       if (mounted) setState(() => _busy = false);
       return true;
     } catch (e) {
@@ -88,10 +104,10 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
     }
   }
 
-  Future<void> _saveAndClose() async {
-    if (await _save() && mounted) Navigator.pop(context, true);
-  }
-
+  /// Save and Save & Add Additional: the allergy is added to Current
+  /// Allergies on the left, the form is cleared for the next one, and the
+  /// popup stays open (client, Dec 18 2026: Save must not close it). Cancel
+  /// or X closes it.
   Future<void> _saveAndAdd() async {
     if (!await _save() || !mounted) return;
     _allergyController.clear();
@@ -399,7 +415,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
             ),
             _FilledPillButton(
               label: _busy ? 'Saving...' : 'Save',
-              onTap: _busy ? () {} : _saveAndClose,
+              onTap: _busy ? () {} : _saveAndAdd,
             ),
             _FilledPillButton(
               label: 'Save & Add Additional',

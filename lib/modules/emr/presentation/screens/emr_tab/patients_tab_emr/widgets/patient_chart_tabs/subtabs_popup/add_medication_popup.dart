@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_scrollbar.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
@@ -94,13 +95,24 @@ class AddMedicationPopup extends StatefulWidget {
   @visibleForTesting
   final Future<List<String>> Function(String q)? searchDrugs;
 
+  /// Replaces the current medications + their orders APIs in tests.
+  @visibleForTesting
+  final Future<(PocMedicationList, List<dynamic>)> Function()? loadCurrent;
+
   /// Opens on this medication as Changed (a medication's popup → Change).
   final int? changeMedicationId;
 
   /// Opens the Physician Order form Create Order started (its patientFormId).
   final Future<void> Function(BuildContext context, int patientFormId)? openOrderForm;
 
-  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm, this.changeMedicationId});
+  /// Opened from a Physician Order ("Edit Medications" under Order Type):
+  /// that order is the one being written, so there is no Create Order and
+  /// closing always goes back to it.
+  /// TODO(backend): link medications added here to that order; today they
+  /// keep "Needs Order" until an order is created for them.
+  final bool fromOrder;
+
+  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm, this.changeMedicationId, this.fromOrder = false, this.loadCurrent});
 
   @override
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
@@ -111,7 +123,13 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
 
   List<PocMedicationData> _current = const [];
   Map<int, MedicationOrderInfo> _orders = const {};
-  Set<int> get _ordered => _orders.keys.toSet();
+  /// Medications whose current version has an order (an older order doesn't
+  /// cover a change saved here; see [currentlyOrdered]).
+  Set<int> get _ordered => currentlyOrdered(_current, _orders,
+      changedHere: _touched, orderedHere: _orderedHere);
+
+  /// Ordered with Create Order in this popup.
+  final Set<int> _orderedHere = {};
   final Set<int> _checked = {};
   bool _loadingCurrent = true;
   bool _changeOpened = false;
@@ -129,9 +147,10 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   /// Those of [_touched] that still have no order: the popup stays open.
   List<int> get _unordered => unorderedChanges(_current, _touched, _ordered);
 
-  /// Closes the popup, unless medication changes made here have no order.
+  /// Closes the popup, unless medication changes made here have no order
+  /// (from a Physician Order it always closes: back to that order).
   void _tryClose() {
-    if (_unordered.isNotEmpty) {
+    if (!widget.fromOrder && _unordered.isNotEmpty) {
       _say(kMedicationOrderNeeded, error: true);
       return;
     }
@@ -141,6 +160,9 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   bool _messageIsError = false;
 
   final TextEditingController _medicationController = TextEditingController();
+
+  /// Current Medications scrolls on its own; Create Order stays under it.
+  final ScrollController _currentScroll = ScrollController();
   final FocusNode _medicationFocus = FocusNode();
   final GlobalKey _medicationFieldKey = GlobalKey();
   bool _medicationListLoading = false;
@@ -166,6 +188,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   @override
   void dispose() {
     _medicationController.dispose();
+    _currentScroll.dispose();
     _medicationFocus.dispose();
     _startDateController.dispose();
     _endDateController.dispose();
@@ -182,10 +205,12 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       _loadError = null;
     });
     try {
-      final results = await Future.wait([
-        getPocMedications(context, widget.ptId),
-        getPocOrders(context, widget.ptId),
-      ]);
+      final results = widget.loadCurrent != null
+          ? await widget.loadCurrent!().then((r) => [r.$1, r.$2])
+          : await Future.wait([
+              getPocMedications(context, widget.ptId),
+              getPocOrders(context, widget.ptId),
+            ]);
       if (!mounted) return;
       final meds = currentMedications((results[0] as PocMedicationList).data,
           keep: _discontinuedNow);
@@ -363,13 +388,11 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         _checked.clear();
         _saving = false;
       });
-      _say(discontinuing
-          ? 'Medication discontinued. Create Order for it.'
-          : changing != null
-              ? 'Medication changed. Create Order for it.'
-              : _selectedStatus == MedicationStatusType.existing
-                  ? 'Medication added.'
-                  : 'Medication added. Create Order for it.');
+      _say(savedMedicationMessage(
+          discontinued: discontinuing,
+          changed: changing != null,
+          existing: _selectedStatus == MedicationStatusType.existing,
+          fromOrder: widget.fromOrder));
       await _loadCurrent();
     } catch (e) {
       if (!mounted) return;
@@ -402,6 +425,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
           ptId: widget.ptId, medicationIds: [for (final m in toOrder) m.id]);
       if (!mounted) return;
       setState(() {
+        _orderedHere.addAll([for (final m in toOrder) m.id]);
         _saving = false;
         _checked.clear();
       });
@@ -502,7 +526,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                     ),
                   ],
                 ),
-                if (_orders[m.id] != null)
+                if (_ordered.contains(m.id) && _orders[m.id] != null)
                   _orderedTag(_orders[m.id]!)
                 else if (medicationNeedsOrder(m, _ordered))
                   Padding(
@@ -720,8 +744,9 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       });
     }
     return PopScope(
-      // Outside tap / Esc / back: blocked while a change made here has no order.
-      canPop: _unordered.isEmpty,
+      // Outside tap / Esc / back: blocked while a change made here has no
+      // order, except from a Physician Order (back to that order).
+      canPop: widget.fromOrder || _unordered.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _say(kMedicationOrderNeeded, error: true);
       },
@@ -773,14 +798,12 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
             ),
 
             // ── Body ───────────────────────────────────────────
-            Flexible(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppPadding.p16),
-                  child: Column(
-                    children: [
-                      const SizedBox(height: AppSize.s10),
-                      IntrinsicHeight(
+            // The panels share the dialog's height: the medications list
+            // scrolls inside the left one, so Create Order is always shown.
+            Expanded(
+              child: Padding(
+                  padding: const EdgeInsets.fromLTRB(AppPadding.p16,
+                      AppPadding.p16 + AppSize.s10, AppPadding.p16, AppPadding.p16),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -789,7 +812,6 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                               flex: 3,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
                                     'Current Medications:',
@@ -800,14 +822,35 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                     ),
                                   ),
                                   const SizedBox(height: AppSize.s20),
-                                  _currentMedicationsList(),
-                                  const SizedBox(height: AppSize.s25),
-                                  Center(
-                                    child: CustomElevatedButton(
-                                      onPressed: _createOrders,
-                                      child: const Text('Create Order'),
+                                  Expanded(
+                                    child: EmrScrollbar(
+                                      controller: _currentScroll,
+                                      child: SingleChildScrollView(
+                                        controller: _currentScroll,
+                                        // The compact checkboxes draw a little
+                                        // outside their box; keep it unclipped.
+                                        padding: EdgeInsets.fromLTRB(AppSize.s4,
+                                            AppSize.s2, EmrScrollbar.gutter(1), AppSize.s2),
+                                        child: _currentMedicationsList(),
+                                      ),
                                     ),
                                   ),
+                                  const SizedBox(height: AppSize.s16),
+                                  // From a Physician Order: that order is
+                                  // the one being written, no second one.
+                                  if (widget.fromOrder)
+                                    Text(kFromOrderNote,
+                                        style: TextStyle(
+                                            fontSize: FontSize.s11,
+                                            fontStyle: FontStyle.italic,
+                                            color: ColorManager.mediumgrey))
+                                  else
+                                    Center(
+                                      child: CustomElevatedButton(
+                                        onPressed: _createOrders,
+                                        child: const Text('Create Order'),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
@@ -823,6 +866,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                             // ── RIGHT PANEL ───────────────────────
                             Expanded(
                               flex: 7,
+                              child: SingleChildScrollView(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
@@ -1124,13 +1168,10 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                   ),
                                 ],
                               ),
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ),
           ],

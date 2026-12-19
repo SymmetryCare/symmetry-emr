@@ -176,16 +176,28 @@ class _AnchoredFormDropdownState<T> extends State<AnchoredFormDropdown<T>> {
                 borderRadius: BorderRadius.circular(12),
                 clipBehavior: Clip.antiAlias,
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: height),
-                  child: Scrollbar(
-                    controller: _scroll,
-                    thumbVisibility: true,
-                    thickness: 5,
-                    radius: const Radius.circular(4),
-                    child: SingleChildScrollView(
-                      controller: _scroll,
-                      child: _buildOptionRows(),
-                    ),
+                  // The search box (when shown) stays on top; only the
+                  // options scroll under it.
+                  constraints: BoxConstraints(
+                      maxHeight: height + (widget.searchable ? _searchHeight : 0)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.searchable) _buildSearchField(),
+                      Flexible(
+                        child: Scrollbar(
+                          controller: _scroll,
+                          thumbVisibility: true,
+                          thickness: 5,
+                          radius: const Radius.circular(4),
+                          child: SingleChildScrollView(
+                            controller: _scroll,
+                            child: _buildOptionRows(),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -214,39 +226,12 @@ class _AnchoredFormDropdownState<T> extends State<AnchoredFormDropdown<T>> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (widget.searchable)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                child: TextField(
-                  controller: _search,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: const Color(0xFFFAFAFA),
-                    constraints: const BoxConstraints.tightFor(height: 40),
-                    contentPadding: const EdgeInsets.all(8),
-                    hintText: 'Search',
-                    prefixIcon: const Icon(Icons.search, size: 22),
-                    suffixIcon: GestureDetector(
-                      onTap: _search.clear,
-                      child: const Icon(Icons.close, size: 20),
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: Colors.grey.withOpacity(.25)),
-                    ),
-                  ),
-                ),
-              ),
             if (widget.searchable && options.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Center(
-                  child:
-                      Text('No result found.', style: TextStyle(fontSize: 16)),
+                  child: Text('No result found.',
+                      style: FormBuilderTextStyle.normal10style),
                 ),
               ),
             for (final option in options)
@@ -267,6 +252,48 @@ class _AnchoredFormDropdownState<T> extends State<AnchoredFormDropdown<T>> {
           ],
         );
       },
+    );
+  }
+
+  /// Room the search box takes above the options.
+  static const double _searchHeight = 52;
+
+  Widget _buildSearchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+      child: TextField(
+        controller: _search,
+        autofocus: true,
+        style: FormBuilderTextStyle.normal10style,
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: const Color(0xFFFAFAFA),
+          constraints: const BoxConstraints.tightFor(height: 40),
+          contentPadding: const EdgeInsets.all(8),
+          hintText: 'Search',
+          hintStyle: FormBuilderTextStyle.normal10style
+              .copyWith(color: AppColors.hintGreyColor),
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixIcon: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _search,
+            builder: (context, value, _) => value.text.isEmpty
+                ? const SizedBox.shrink()
+                : InkWell(
+                    onTap: _search.clear,
+                    child: const Icon(Icons.close, size: 18),
+                  ),
+          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: Colors.grey.withAlpha(64)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.textFieldBorderColor),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/physician_order_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/model/question_data_model.dart';
 
 class FormBuilderProvider with ChangeNotifier {
@@ -104,8 +105,12 @@ class FormBuilderProvider with ChangeNotifier {
 
   /// The section's questions not answered yet (info text aside): the "Not
   /// Attempted Questions" list. Submit needs it empty; Save does not.
+  /// Optional questions (see [isOptionalQuestion]) are left out.
   List<QuestionWrapper> get notAttempted => wrapperQuestions
-      .where((q) => !q.isAnswered && q.question.answerType != AnswerType.info)
+      .where((q) =>
+          !q.isAnswered &&
+          q.question.answerType != AnswerType.info &&
+          !isOptionalQuestion(q.question.id))
       .toList();
 
   /// A question's title for lists (its own, else its first sub question's).

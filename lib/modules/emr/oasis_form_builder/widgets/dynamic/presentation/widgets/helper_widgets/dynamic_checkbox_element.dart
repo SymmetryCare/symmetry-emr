@@ -6,6 +6,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/popup_handler.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_rules.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/order_medications_popup.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 
@@ -51,6 +52,7 @@ class DynamicCheckboxElement extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showDetail = selected && (popupCode ?? '').isNotEmpty;
+    final wraps = !alignDetail && _trailing(context, showDetail).isNotEmpty;
     return Padding(
       padding:
           padding ?? const EdgeInsets.symmetric(vertical: 0, horizontal: 0),
@@ -66,6 +68,10 @@ class DynamicCheckboxElement extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.start,
+              // A wrapped row keeps the box beside the label's first line.
+              crossAxisAlignment: wraps
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
               children: [
                 // Fixed logical px: ScreenUtil runs on a 360-wide design, so
                 // `20.w` was ~94 px on desktop and squeezed the label.
@@ -97,38 +103,39 @@ class DynamicCheckboxElement extends StatelessWidget {
                   ),
                 ),
                 if (label.isNotEmpty) SizedBox(width: labelSpacing),
-                if (label.isNotEmpty)
+                // Label, detail and the View buttons wrap as whole pieces
+                // when the row is narrow (e.g. the comment panel is open);
+                // squeezed side by side they broke one letter per line.
+                if (wraps)
                   Flexible(
-                    fit: alignDetail && showDetail
-                        ? FlexFit.tight
-                        : FlexFit.loose,
-                    flex: alignDetail && showDetail ? 2 : 1,
-                    child: Html(
-                      data: label,
-                      shrinkWrap: true,
-                      style: FormBuilderTextStyle.enableDisableHtmlStyle(
-                          enabled),
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      // Each piece only as wide as its text (an Html box
+                      // otherwise fills the whole line).
+                      children: [
+                        if (label.isNotEmpty) IntrinsicWidth(child: _labelHtml()),
+                        for (final w in _trailing(context, showDetail))
+                          w is Html ? IntrinsicWidth(child: w) : w,
+                      ],
                     ),
-                  ),
-                if (showDetail)
-                  Flexible(
-                    fit: alignDetail ? FlexFit.tight : FlexFit.loose,
-                    flex: alignDetail ? 3 : 1,
-                    child: Html(
-                      data: ': <i>$value</i>',
-                      shrinkWrap: true,
-                      style: FormBuilderTextStyle.htmlTextStyle(false),
+                  )
+                else ...[
+                  if (label.isNotEmpty)
+                    Flexible(
+                      fit: alignDetail && showDetail
+                          ? FlexFit.tight
+                          : FlexFit.loose,
+                      flex: alignDetail && showDetail ? 2 : 1,
+                      child: _labelHtml(),
                     ),
-                  ),
-                // Edit Frequencies: the patient's calendar, opened again.
-                if (selected && _calendarFormId(context) != null)
-                  TextButton.icon(
-                    onPressed: () => openFrequencyCalendar(context,
-                        patientFormId: _calendarFormId(context)!,
-                        detail: value),
-                    icon: const Icon(Icons.calendar_month, size: 16),
-                    label: const Text('View Calendar'),
-                  ),
+                  if (showDetail)
+                    Flexible(
+                      fit: alignDetail ? FlexFit.tight : FlexFit.loose,
+                      flex: alignDetail ? 3 : 1,
+                      child: _detailHtml(),
+                    ),
+                  ..._buttons(context),
+                ],
                 if (hint != null &&
                     hint!.isNotEmpty &&
                     !Responsive.isMobile(context))
@@ -145,6 +152,44 @@ class DynamicCheckboxElement extends StatelessWidget {
     );
   }
 
+  Widget _labelHtml() => Html(
+        data: label,
+        shrinkWrap: true,
+        style: FormBuilderTextStyle.enableDisableHtmlStyle(enabled),
+      );
+
+  Widget _detailHtml() => Html(
+        data: ': <i>$value</i>',
+        shrinkWrap: true,
+        style: FormBuilderTextStyle.htmlTextStyle(false),
+      );
+
+  /// The detail and the View buttons after the label.
+  List<Widget> _trailing(BuildContext context, bool showDetail) => [
+        if (showDetail) _detailHtml(),
+        ..._buttons(context),
+      ];
+
+  /// The Physician Order's View Calendar / View Medications, once ticked.
+  List<Widget> _buttons(BuildContext context) => [
+        // Edit Frequencies: the patient's calendar, opened again.
+        if (selected && _calendarFormId(context) != null)
+          TextButton.icon(
+            onPressed: () => openFrequencyCalendar(context,
+                patientFormId: _calendarFormId(context)!, detail: value),
+            icon: const Icon(Icons.calendar_month, size: 16),
+            label: const Text('View Calendar'),
+          ),
+        // Edit Medications: the Add Medications popup, opened again.
+        if (selected && _medicationsFormId(context) != null)
+          TextButton.icon(
+            onPressed: () => openOrderMedications(context,
+                patientFormId: _medicationsFormId(context)!),
+            icon: const Icon(Icons.medication_outlined, size: 16),
+            label: const Text('View Medications'),
+          ),
+      ];
+
   Widget _getHintWidget(String hint) {
     return Html(
       data: hint,
@@ -158,10 +203,23 @@ class DynamicCheckboxElement extends StatelessWidget {
   int? _calendarFormId(BuildContext context) =>
       isEditFrequencies(label) ? FormPatientScope.of(context) : null;
 
+  /// The patient form whose Add Medications "Edit Medications" opens; null
+  /// for every other option (and outside a saved form).
+  int? _medicationsFormId(BuildContext context) =>
+      isEditMedications(label) ? FormPatientScope.of(context) : null;
+
   void processOnTap(BuildContext context, bool? value) {
     if (value != null) {
       final calendarFormId = _calendarFormId(context);
-      if (value == true && calendarFormId != null) {
+      final medicationsFormId = _medicationsFormId(context);
+      if (value == true && medicationsFormId != null) {
+        // Edit Medications: the patient's Add Medications popup; ticked once
+        // it opened. Closing it comes back here, no second order.
+        openOrderMedications(context, patientFormId: medicationsFormId)
+            .then((opened) {
+          if (opened) onTap(true, index);
+        });
+      } else if (value == true && calendarFormId != null) {
         // Edit Frequencies: the patient's calendar (with the new visit), not a text box.
         openFrequencyCalendar(context,
                 patientFormId: calendarFormId, detail: this.value)

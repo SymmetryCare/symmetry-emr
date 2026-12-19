@@ -123,10 +123,13 @@ Map<String, dynamic> medicationBody(MedicationForm f, MedicationStatusType statu
 /// A medication's physician order: when it was made and the Physician Order
 /// form (patientFormId) it is in, when known.
 class MedicationOrderInfo {
-  const MedicationOrderInfo({this.patientFormId, this.createdAt});
+  const MedicationOrderInfo({this.patientFormId, this.createdAt, this.type = ''});
 
   final int? patientFormId;
   final DateTime? createdAt;
+
+  /// medication_add, medication_change, …
+  final String type;
 
   /// "Order created 12/18/2026".
   String get label {
@@ -149,6 +152,7 @@ Map<int, MedicationOrderInfo> medicationOrdersFrom(List<dynamic> rows) {
     out[id.toInt()] = MedicationOrderInfo(
       patientFormId: form is num && form > 0 ? form.toInt() : null,
       createdAt: DateTime.tryParse('${e['createdAt']}')?.toLocal(),
+      type: '${e['type']}',
     );
   }
   return out;
@@ -175,6 +179,31 @@ String medicationTagLabel(String pocStatus) => switch (pocStatus) {
     };
 
 /// A new, changed or discontinued medication with no physician order yet.
+/// The medications whose CURRENT version has a physician order. An order
+/// made before a change doesn't cover the change: Save only saves, and the
+/// medication shows *Needs Order until Create Order makes a new one.
+/// - [orderedHere]: ordered with Create Order in this popup.
+/// - [changedHere]: added, changed or discontinued in this popup; an older
+///   order no longer counts for them.
+/// - A medication marked "changed" whose latest order is not a change order
+///   (it was only ordered when added) needs a new order too.
+Set<int> currentlyOrdered(
+  List<PocMedicationData> meds,
+  Map<int, MedicationOrderInfo> orders, {
+  Set<int> changedHere = const {},
+  Set<int> orderedHere = const {},
+}) =>
+    {
+      for (final m in meds)
+        if (orderedHere.contains(m.id) ||
+            (!changedHere.contains(m.id) &&
+                orders[m.id] != null &&
+                !(m.pocStatus == 'changed' &&
+                    orders[m.id]!.type.isNotEmpty &&
+                    orders[m.id]!.type != 'medication_change')))
+          m.id
+    };
+
 bool medicationNeedsOrder(PocMedicationData m, Set<int> orderedIds) =>
     (m.pocStatus == 'new' || m.pocStatus == 'changed' || m.status == 'discontinued') &&
     !orderedIds.contains(m.id);
@@ -211,4 +240,26 @@ List<PocMedicationData> currentMedications(List<PocMedicationData> all,
       if (!listed.any((m) => m.id == k.id))
         all.where((m) => m.id == k.id).firstOrNull ?? k,
   ];
+}
+
+/// Under Current Medications when Add Medications is opened from a
+/// Physician Order (instead of Create Order).
+const String kFromOrderNote =
+    'Opened from this Physician Order. Close to go back to it.';
+
+/// The message after a medication is saved in Add Medications. From a
+/// Physician Order it never asks for another order.
+String savedMedicationMessage({
+  required bool discontinued,
+  required bool changed,
+  required bool existing,
+  bool fromOrder = false,
+}) {
+  final what = discontinued
+      ? 'Medication discontinued.'
+      : changed
+          ? 'Medication changed.'
+          : 'Medication added.';
+  if (fromOrder || (existing && !discontinued && !changed)) return what;
+  return '$what Create Order for it.';
 }

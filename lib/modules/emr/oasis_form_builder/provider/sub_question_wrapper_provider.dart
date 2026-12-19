@@ -101,6 +101,15 @@ class SubQuestionWrapper extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ticks or unticks one option and leaves the others as they are (a list
+  /// that holds several choices, like a Physician Order's Plan of Care).
+  void setOptionSelected(int optionIndex, bool selected) {
+    if (optionIndex < 0 || optionIndex >= subQuestion.options.length) return;
+    subQuestion.options[optionIndex].selected = selected;
+    _checkIsAnswered();
+    notifyListeners();
+  }
+
   void forceNotify() {
     _checkIsAnswered();
     notifyListeners();

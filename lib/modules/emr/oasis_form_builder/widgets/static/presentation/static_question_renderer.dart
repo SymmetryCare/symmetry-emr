@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/physician_order/static_widgets/order_plan_of_care_dropdown.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:provider/provider.dart';
@@ -148,6 +149,13 @@ class StaticQuestionRenderer extends StatelessWidget {
         break;
       case AnswerType.time:
         content = StaticTimePickerWidget(
+          subQuestionWrapper: subQuestionWrapper,
+        );
+        break;
+      case AnswerType.dropdown when questionId == orderPlanOfCareQuestionId:
+        // Physician Order → Plan of Care: searchable; Allergies opens the
+        // patient's Edit Allergies popup.
+        content = OrderPlanOfCareDropdown(
           subQuestionWrapper: subQuestionWrapper,
         );
         break;
