@@ -435,10 +435,10 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
         // The Supervisory Note opened from the patient chart comes with the
         // backend's names ("Supervisory Note" / "Supervision"); show the
         // Figma's one heading, as the dashboard copy does.
-        final isSupervisoryNote = form.formID == supervisoryNoteFormId;
-        final sectionName =
-            isSupervisoryNote ? supervisoryNoteTitle : subForm.subFormName;
-        final formName = isSupervisoryNote ? supervisoryNoteTitle : form.formName;
+        // The therapists' Supervisory Visits (77-79) likewise.
+        final supervisoryTitle = supervisoryFormTitles[form.formID];
+        final sectionName = supervisoryTitle ?? subForm.subFormName;
+        final formName = supervisoryTitle ?? form.formName;
         return SideDrawerItem(
           itemTitle: sectionName,
           widget: OasisFormBuilder(

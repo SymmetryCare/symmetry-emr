@@ -1,23 +1,60 @@
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/generate_options.dart';
 
+/// The Supervisory Visits, one per supervising discipline: Skilled Nursing
+/// (form 76, the RN's), Physical, Occupational and Speech Therapy (77-79).
+/// All four ask the same questions; only "Supervisory visit for" lists that
+/// discipline's assistants.
 class FormDataSupervisoryNote {
   static Map<int, Map<String,dynamic>> drawerItems = {
     38: supervision,
   };
+  static Map<int, Map<String, dynamic>> ptDrawerItems = {
+    38: supervisionFor(
+        formId: 77,
+        subFormId: 1147,
+        title: 'Physical Therapy Supervisory Visit',
+        assistants: ['PTA', 'HHA']),
+  };
+  static Map<int, Map<String, dynamic>> otDrawerItems = {
+    38: supervisionFor(
+        formId: 78,
+        subFormId: 1148,
+        title: 'Occupational Therapy Supervisory Visit',
+        assistants: ['COTA', 'HHA']),
+  };
+  static Map<int, Map<String, dynamic>> stDrawerItems = {
+    38: supervisionFor(
+        formId: 79,
+        subFormId: 1149,
+        title: 'Speech Therapy Supervisory Visit',
+        assistants: ['HHA']),
+  };
 
-  //TODO NO ID FOUND IN API
-  static Map<String,dynamic> supervision = {
+  static Map<String, dynamic> supervision = supervisionFor(
+      formId: 76,
+      subFormId: 1146,
+      title: 'Skilled Nursing Supervisory Visit',
+      assistants: ['LVN', 'HHA']);
+
+  /// One supervisory form; its question id is 0<formId><subFormId>002
+  /// (761146002 for form 76), drawn by Question761146002.
+  static Map<String, dynamic> supervisionFor({
+    required int formId,
+    required int subFormId,
+    required String title,
+    required List<String> assistants,
+  }) => {
     // Same as the title, so the form shows one heading (Figma).
-    "template_name": "Skilled Nursing Supervisory Visit",
+    "template_name": title,
     "cols": 1,
-    "title": "Skilled Nursing Supervisory Visit",
-    "formId": 76,
-    "subFormId": 1146,
+    "title": title,
+    "formId": formId,
+    "subFormId": subFormId,
     'questions': [
       // No "This page is not applicable" box: this is a standalone note, and
       // the Figma (Skilled Nursing Supervisory Visit) has none.
       {
-        "question_type_id": 0761146002, //571065002,
+        "question_type_id": formId * 10000000 + subFormId * 1000 + 2,
         "dynamic_type": false,
         "type": "STATIC",
         "question_type": "COMPREHENSIVE",
@@ -28,11 +65,9 @@ class FormDataSupervisoryNote {
             "options_alignment": "HORIZONTAL",
             "scroll_axis": "HORIZONTAL",
             "title": "Supervisory visit for:",
-            // A nurse supervises an LVN or a home health aide (Figma). The PT,
-            // OT and ST supervisory notes list their own assistants.
-            "options": generateOptions(
-              ['LVN', 'HHA'],
-            ),
+            // A nurse supervises an LVN or a home health aide (Figma); a
+            // PT a PTA or an aide, an OT a COTA or an aide, an ST an aide.
+            "options": generateOptions(assistants),
           },
           {
             'question_id': 2,

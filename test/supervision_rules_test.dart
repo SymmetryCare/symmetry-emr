@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/schedule_visit_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/dashboard_summary_model.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/supervision_rules.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_form_tab/new_forms_menu.dart';
 
 VisitClinicianData _staff(int id, String abbr) => VisitClinicianData(
       employeeId: id,
@@ -96,5 +97,63 @@ void main() {
     expect(f.nextReassessment!.employeeTypeAbbreviation, 'PT');
     expect(f.nextSupervisory, isNull);
     expect(SummaryNextVisit.fromJson({'visitId': 1}), isNull);
+  });
+
+  group('only the pairs a discipline supervises', () {
+    final careTeam = [
+      _staff(1, 'RN'),
+      _staff(3, 'HHA'),
+      _staff(5, 'PTA'),
+      _staff(6, 'LVN'),
+      _staff(7, 'COTA'),
+      _staff(9, 'LPN'),
+    ];
+    List<int> listed(String? supervisor, [List<VisitClinicianData>? t]) =>
+        supervisoryClinicians(t ?? careTeam, supervisor: supervisor)
+            .map((c) => c.employeeId)
+            .toList();
+
+    test('RN: LVN (LPN) and HHA; PT: PTA and HHA; OT: COTA and HHA; ST: HHA', () {
+      expect(listed('RN'), [3, 6, 9]);
+      expect(listed('PT'), [3, 5]);
+      expect(listed('ot'), [3, 7]);
+      expect(listed('ST'), [3]);
+    });
+
+    test('office staff (no discipline) see every aide and assistant', () {
+      expect(listed(null), [3, 5, 6, 7, 9]);
+      expect(listed(''), [3, 5, 6, 7, 9]);
+    });
+
+    test('a discipline that supervises nobody lists nobody, never the whole team', () {
+      expect(listed('LVN'), isEmpty);
+      expect(listed('MSW'), isEmpty);
+      expect(listed('PT', [_staff(1, 'RN'), _staff(6, 'LVN')]), isEmpty);
+    });
+
+    test("a patient with nobody the supervisor supervises is left out", () {
+      final teams = <String, List<VisitClinicianData>?>{
+        'aide': [_staff(3, 'HHA'), _staff(6, 'LVN')],
+        'lvn only': [_staff(1, 'RN'), _staff(6, 'LVN')],
+        'loading': null,
+      };
+      final rows = supervisoryRows(['aide', 'lvn only', 'loading'], (p) => teams[p],
+          supervisor: 'PT');
+      expect(rows.map((r) => (r.row, r.clinician?.employeeId)).toList(), [
+        ('aide', 3),
+        ('loading', null),
+      ]);
+    });
+  });
+
+  test("the note icon opens the discipline's own Supervisory Visit form", () {
+    NewFormsMenu menu(String d, int? id) => NewFormsMenu(discipline: d, columns: [
+          [const NewFormEntry(formId: 35, label: 'Care Coordination Note')],
+          [if (id != null) NewFormEntry(formId: id, label: 'Supervisory Visit')],
+        ]);
+    expect(supervisoryFormIdIn(menu('RN', 76)), 76);
+    expect(supervisoryFormIdIn(menu('PT', 77)), 77);
+    expect(supervisoryFormIdIn(menu('ST', 79)), 79);
+    expect(supervisoryFormIdIn(menu('LVN', null)), isNull);
   });
 }

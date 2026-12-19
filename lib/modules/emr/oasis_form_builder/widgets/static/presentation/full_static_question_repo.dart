@@ -2817,8 +2817,12 @@ class FullyStaticQuestionRepo {
       case 540971005:
       case 520925002:
         return InsertFromTemplatePopup(questionWrapper: questionWrapper);
-      // Skilled Nursing Supervisory Visit (standalone note, its own layout).
+      // The Supervisory Visits (standalone notes, their own layout): Skilled
+      // Nursing, Physical, Occupational and Speech Therapy.
       case 761146002:
+      case 771147002:
+      case 781148002:
+      case 791149002:
         return Question761146002(questionWrapper: questionWrapper);
       default:
         return const SizedBox(); // Default return

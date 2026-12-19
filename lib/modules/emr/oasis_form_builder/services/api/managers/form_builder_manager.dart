@@ -855,5 +855,8 @@ Map<int, Map> formMapper = {
   74: FormDataMedicationProfile.drawerItems,
   75: FormDataNutritionalAssessmentAndServicePlan.drawerItems,
   76: FormDataSupervisoryNote.drawerItems,
+  77: FormDataSupervisoryNote.ptDrawerItems,
+  78: FormDataSupervisoryNote.otDrawerItems,
+  79: FormDataSupervisoryNote.stDrawerItems,
 };
 

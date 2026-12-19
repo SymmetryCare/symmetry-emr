@@ -188,7 +188,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   /// The Skilled Nursing Supervisory Visit note (form 76). Its Figma has
   /// "Save and Close" and "Submit"; like every form, both show at the top and
   /// under the form.
-  bool get _isSupervisoryNote => widget.formId == supervisoryNoteFormId;
+  bool get _isSupervisoryNote => isSupervisoryForm(widget.formId);
 
   /// Submit (top button and the one under the form).
   Future<void> _onSubmitTap() async {

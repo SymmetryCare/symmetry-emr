@@ -22,6 +22,7 @@ import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'dashboard_summary.dart';
 import 'open_visit_form.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_form_tab/new_forms_menu.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/sucess_failed_popup_const.dart';
 import 'open_emr_patient.dart';
 import 'supervision_rules.dart';
@@ -160,6 +161,19 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   /// they are the one assigned to the closest scheduled visit.
   int _employeeId = 0;
 
+  /// The signed-in clinician's Patient Forms menu: their discipline (RN, PT,
+  /// ...) picks whom Upcoming Supervisory Visits lists, and its Supervisory
+  /// Visit the form the note icon opens. Null until loaded, or when it could
+  /// not be (then every aide and assistant, and the nurse's form).
+  NewFormsMenu? _formsMenu;
+
+  String? get _supervisor => _formsMenu?.discipline;
+
+  /// Null when the clinician's discipline has no supervisory form: no icon.
+  int? get _supervisoryFormId => _formsMenu == null
+      ? kSupervisoryNoteFormId
+      : supervisoryFormIdIn(_formsMenu!);
+
   @override
   void initState() {
     super.initState();
@@ -177,6 +191,9 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       if (!mounted) return;
       _loadSummary();
       _loadCalendar();
+      FormBuilderManager().getNewFormsMenu(context).then((menu) {
+        if (mounted && menu != null) setState(() => _formsMenu = menu);
+      });
       if (EmrDataCache.needsRefresh(_assignedPatientsCacheKey)) {
         _loadPatients();
       }
@@ -296,12 +313,14 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   }
 
   /// Document icon in Upcoming Supervisory Visits: starts (or reopens the
-  /// clinician's draft of) a real Supervisory Note (form 76) on the patient's
-  /// current episode, linked to the supervisory visit, and opens it. Saved
-  /// and submitted like any chart form, so it shows in the patient chart.
+  /// clinician's draft of) a real Supervisory Visit on the patient's current
+  /// episode, linked to the supervisory visit, and opens it: the form of the
+  /// clinician's discipline (RN 76, PT 77, OT 78, ST 79). Saved and
+  /// submitted like any chart form, so it shows in the patient chart.
   Future<void> _openSupervisoryNote(
     UpcomingVisitRow row,
     AssignedPatientData? patient,
+    int supervisoryFormId,
   ) async {
     Future<void> fail(String message) => showDialog<void>(
           context: context,
@@ -323,7 +342,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           patientID: patientId,
           chartID: chartId,
           episodeID: episodeId,
-          formID: kSupervisoryNoteFormId,
+          formID: supervisoryFormId,
           visitId: visitId != null && visitId > 0 ? visitId : null,
         ) ??
         0;
@@ -500,7 +519,8 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     // Supervisory: one row per supervised clinician (a patient with three
     // assistants gets three rows), once the patient's care team is known.
     final rows = tab == _VisitTab.supervisory
-        ? supervisoryRows(patientRows, (row) => _teams[_teamVisitId(row)])
+        ? supervisoryRows(patientRows, (row) => _teams[_teamVisitId(row)],
+            supervisor: _supervisor)
         : [for (final row in patientRows) SupervisoryRow(row, null)];
     final sort = _sorts[tab];
     final shown = sort == null
@@ -884,6 +904,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         final teamVisitId = _teamVisitId(row);
         final details = teamVisitId > 0 ? _careTeam(teamVisitId) : null;
         final interval = _rowInterval(row, clinician);
+        final supervisoryFormId = _supervisoryFormId;
         return [
           patientCell,
           // One supervised clinician per row; while the care team loads, the
@@ -895,7 +916,8 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
               future: details,
               builder: (_, snapshot) {
                 final shown =
-                    supervisoryClinicians(snapshot.data?.clinicians ?? const []);
+                    supervisoryClinicians(snapshot.data?.clinicians ?? const [],
+                        supervisor: _supervisor);
                 return shown.isEmpty
                     ? unavailable
                     : _ClinicianCell(clinicians: shown, scale: scale);
@@ -914,13 +936,15 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              // Only a discipline with a supervisory form (RN, PT, OT, ST).
+              if (supervisoryFormId != null)
               IconButton(
                 tooltip: 'Supervisory Visit Note',
                 constraints: BoxConstraints.tightFor(
                     width: 36 * scale, height: 36 * scale),
                 padding: EdgeInsets.zero,
                 onPressed: row.patientRecord.patientId > 0
-                    ? () => _openSupervisoryNote(row, patient)
+                    ? () => _openSupervisoryNote(row, patient, supervisoryFormId)
                     : null,
                 color: _blue,
                 // The original document icon as an SVG. Its viewBox is square
