@@ -1,21 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/intake/intake_physician_info_manager.dart';
-import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/refferals_manager/refferals_patient_manager.dart';
 
-import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
-import 'package:symmetry_emr/app/resources/font_manager.dart';
-import 'package:symmetry_emr/app/resources/theme_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/sm_physician_info/physician_dropdown_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/sm_physician_info/physician_info.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/manage_hr/manage_employee_documents/widgets/radio_button_tile_const.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_Intake/widgets/intake_orders/intake_orders_screen.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_Intake/widgets/intake_update_schedular/information_update.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/widgets/referral_Screen_const.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/textfield_dropdown_constant/schedular_textfield_const.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/widgets/constant_widgets/dropdown_constant_sm.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_profile_tab/emr_profile_info.dart';
 
 class EmrPhysicianInfoTab extends StatefulWidget {
   final int patientId;
@@ -52,65 +44,32 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
   // ── State ─────────────────────────────────────────────────────────────────
   String? statustype;
   int     physicianSelectedId = 0;
-  String  selectedPhyName     = 'Select';
 
   Future<List<PhysicianInfoPrefillData>>? _physicianFuture;
 
-  // ── Cached future — prevents refetch/rebuild loop on every build ──
-  late Future<List<PhysicianDropDownData>> _physicianDropDownFuture;
 
   // ── Shared gaps ───────────────────────────────────────────────────────────
-  static const _gap    = SizedBox(width: AppSize.s35);
   static const _rowGap = SizedBox(height: AppSize.s16);
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
   @override
   void initState() {
     super.initState();
-    _physicianDropDownFuture = getPhysicianDropDown(context: context);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final providerTabSave = Provider.of<InformationUpdateProvider>(context, listen: false);
-      // Get physicianId from provider — set by setPatientStatusFromModel
-      physicianSelectedId = providerTabSave.physicianId;
-      _refreshPhysicianFuture(
-        patientId:   widget.patientId,
-        physicianId: physicianSelectedId,
-      );
-    });
+    _physicianFuture = _loadPhysician();
   }
 
-  void _refreshPhysicianFuture({int? patientId, int? physicianId}) {
-    setState(() {
-      _physicianFuture = getPhysicianInfoById(
-        context:     context,
-        patientId:   patientId   ?? widget.patientId,
-        physicianId: physicianId ?? physicianSelectedId,
-      );
-    });
-  }
-
-  void clearControllers() {
-    physicianIdController.clear();
-    nameController.clear();
-    lastController.clear();
-    suffixController.clear();
-    streetController.clear();
-    suitapiController.clear();
-    cityController.clear();
-    stateController.clear();
-    zipcodeController.clear();
-    phonenumberController.clear();
-    faxnumController.clear();
-    emailController.clear();
-    npiController.clear();
-    upiController.clear();
-    protocalController.clear();
-    noteController.clear();
-    verificationController.clear();
-    trakingController.clear();
-    pecosController.clear();
-    pecosStatus.clear();
-    statustype = null;
+  // The patient's own primary physician (fk_pt_pcp). The old tab read it
+  // from the RIS intake provider, which EMR never fills, so it asked for
+  // physician 0 and always showed "No physician data available!".
+  Future<List<PhysicianInfoPrefillData>> _loadPhysician() async {
+    final patient = await getPatientReffrealsDataUsingId(context: context, patientId: widget.patientId);
+    physicianSelectedId = patient.fkPtPcp;
+    if (physicianSelectedId == 0 || !mounted) return const [];
+    return getPhysicianInfoById(
+      context: context,
+      patientId: widget.patientId,
+      physicianId: physicianSelectedId,
+    );
   }
 
   void _populateControllers(PhysicianInfoPrefillData d) {
@@ -139,23 +98,7 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
 
   // ── Build ─────────────────────────────────────────────────────────────────
   @override
-  Widget build(BuildContext context) {
-    return Consumer<InformationUpdateProvider>(
-      builder: (context, providerTabSave, _) {
-        // Re-sync whenever provider's physicianId changes
-        if (physicianSelectedId != providerTabSave.physicianId) {
-          physicianSelectedId = providerTabSave.physicianId;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _refreshPhysicianFuture(
-              patientId:   widget.patientId,
-              physicianId: providerTabSave.physicianId,
-            );
-          });
-        }
-        return _buildMainContent(widget.patientId);
-      },
-    );
-  }
+  Widget build(BuildContext context) => _buildMainContent(widget.patientId);
 
   Widget _buildMainContent(int currentPatientId) {
     if (_physicianFuture == null) {
@@ -204,220 +147,62 @@ class _EmrPhysicianInfoTabState extends State<EmrPhysicianInfoTab> {
     Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)),
   ]);
 
-  // ── Physician Form ────────────────────────────────────────────────────────
+  // ── Physician Info (read-only, RIS saved style) ──────────────────────────
+  // Entered in RIS; EMR only shows it. No database picker, no input boxes.
   Widget _buildPhysicianForm() {
     return BlueBGHeadConst(
       collapsedHeight: 0,
       HeadText: 'Certifying F2F Physician Or Allowed Practitioner',
-      body: Column(
-        children: [
-          const SizedBox(height: AppSize.s10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 25),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _rowGap,
-
-                // ── Row 1 — Select DB | First Name | Last Name | Suffix | (empty)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(child: _buildPhysicianDropdown()),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: nameController, labelText: 'First Name*', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: lastController, labelText: 'Last Name*', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: suffixController, labelText: 'Suffix', enable: false)),
-                    _gap,
-                    const Flexible(child: SizedBox()),
-                  ],
-                ),
-                _rowGap,
-
-                // ── Row 2 — Street | Suite/Apt | City | State | Zip Code
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: streetController, labelText: 'Street*', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: suitapiController, labelText: 'Suite/Apt#', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: cityController, labelText: 'City*', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: stateController, labelText: 'State*', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: zipcodeController, labelText: 'Zip Code*', enable: false)),
-                  ],
-                ),
-                _rowGap,
-
-                // ── Row 3 — Phone | Fax | Email | Contact Icon
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: phonenumberController, labelText: 'Phone Number*', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: faxnumController, labelText: 'Fax Number', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: emailController, labelText: 'Email', enable: false)),
-                    _gap,
-                    Flexible(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const SizedBox(height: 18),
-                          Icon(Icons.contact_page_outlined, color: ColorManager.blueprime, size: 32),
-                          Text('Contact', style: TextStyle(color: ColorManager.blueprime, fontSize: FontSize.s12)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                _rowGap,
-
-                // ── Row 4 — NPI | UPI | Protocols | Notes
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: npiController, labelText: 'NPI Number', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: upiController, labelText: 'UPI Number', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: protocalController, labelText: 'Protocols', enable: false)),
-                    _gap,
-                    Flexible(child: SchedularTextField(isIconVisible: true, controller: noteController, labelText: 'Notes', enable: false)),
-                  ],
-                ),
-                _rowGap,
-
-                _buildPecosSection(),
-              ],
-            ),
-          ),
-          const Divider(height: AppSize.s56),
-        ],
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(25, 20, 25, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            EmrInfoGrid(items: [
+              EmrInfoItem.text('Name', '${nameController.text} ${lastController.text}'.trim()),
+              EmrInfoItem.field('Suffix', suffixController),
+              EmrInfoItem.field('Street', streetController),
+              EmrInfoItem.field('Suite/Apt#', suitapiController),
+              EmrInfoItem.field('City', cityController),
+              EmrInfoItem.field('State', stateController),
+              EmrInfoItem.field('Zip Code', zipcodeController),
+              EmrInfoItem.field('Phone Number', phonenumberController),
+              EmrInfoItem.field('Fax Number', faxnumController),
+              EmrInfoItem.field('Email', emailController),
+              EmrInfoItem.field('NPI Number', npiController),
+              EmrInfoItem.field('UPI Number', upiController),
+              EmrInfoItem.field('Protocols', protocalController),
+              EmrInfoItem.field('Notes', noteController),
+            ]),
+            _rowGap,
+            _rowGap,
+            _buildPecosSection(),
+          ],
+        ),
       ),
     );
   }
 
-  // ── Physician DB Dropdown ─────────────────────────────────────────────────
-  Widget _buildPhysicianDropdown() {
-    return FutureBuilder<List<PhysicianDropDownData>>(
-      future: _physicianDropDownFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return SchedularTextField(
-            readOnly: true,
-            isIconVisible: false,
-            controller: TextEditingController(text: selectedPhyName),
-            labelText: 'Select from Database',
-            enable: false,
-          );
-        }
-        if (!snapshot.hasData) return const Offstage();
-        return CustomDropdownTextFieldsm(
-          readOnly: true,
-          initialValue: selectedPhyName,
-          headText: 'Select from Database',
-          dropDownMenuList: snapshot.data!
-              .map((i) => DropdownMenuItem<String>(
-            value: i.physicianName,
-            child: Text(i.physicianName!),
-          ))
-              .toList(),
-          onChanged: (newValue) {
-            for (final a in snapshot.data!) {
-              if (a.physicianName == newValue) {
-                setState(() {
-                  selectedPhyName     = a.physicianName!;
-                  physicianSelectedId = a.id;
-                  clearControllers();
-                });
-                _refreshPhysicianFuture(
-                  patientId:   widget.patientId,
-                  physicianId: physicianSelectedId,
-                );
-                break;
-              }
-            }
-          },
-        );
-      },
-    );
-  }
+  // The backend sends PECOS enrollment as true / false.
+  static String _pecosText(String raw) => switch (raw.trim().toLowerCase()) {
+        'true' => 'Enrolled',
+        'false' => 'Not Enrolled',
+        _ => raw,
+      };
 
-  // ── PECOS Section ─────────────────────────────────────────────────────────
+  // ── PECOS (read-only) ─────────────────────────────────────────────────────
   Widget _buildPecosSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Check PECOS Eligibility Status',
-          style: CustomTextStylesCommon.commonStyle(
-            fontSize:   FontSize.s14,
-            fontWeight: FontWeight.w700,
-            color:      ColorManager.blueprime,
-          ),
-        ),
-        _rowGap,
-
-        // Sub-row A — Physician Verified | PECOS Status
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Flexible(
-              child: SizedBox(
-                width: 220,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Physician Verified',
-                        style: SMTextfieldHeadings.customTextStyle(context)),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        Expanded(child: CustomRadioListTileSMp(title: 'No',  value: 'No',  groupValue: statustype, onChanged: null)),
-                        Expanded(child: CustomRadioListTileSMp(title: 'Yes', value: 'Yes', groupValue: statustype, onChanged: null)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            _gap,
-            Flexible(
-              child: SizedBox(
-                width: 250,
-                child: SchedularTextField(
-                  readOnly: true,
-                  isIconVisible: false,
-                  controller: pecosStatus,
-                  labelText:  'PECOS Status',
-                  enable:     false,
-                  textStyle: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize:   FontSize.s12,
-                    color:      ColorManager.greenDark,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        _rowGap,
-
-        // Sub-row B — Verification Details | Tracking Notes
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-             const Flexible( flex:2,child: SizedBox(width: 10,)),
-            Flexible(child: SchedularTextField(isIconVisible: true, controller: verificationController, labelText: 'Verification Details', enable: false)),
-            _gap,
-            Flexible(child: SchedularTextField(isIconVisible: true, controller: trakingController, labelText: 'Tracking Notes', enable: false)),
-          ],
-        ),
+        const EmrInfoSubheading('PECOS Eligibility Status'),
+        EmrInfoGrid(items: [
+          EmrInfoItem.yesNo('Physician Verified', statustype == 'Yes'),
+          EmrInfoItem.text('PECOS Status', _pecosText(pecosStatus.text)),
+          EmrInfoItem.field('Verification Details', verificationController),
+          EmrInfoItem.field('Tracking Notes', trakingController),
+        ]),
+        const Divider(height: AppSize.s56),
       ],
     );
   }

@@ -1,31 +1,22 @@
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
-import 'package:symmetry_emr/app/constants/app_config.dart';
+import 'package:symmetry_emr/data/appconfige_data/app_confige_data.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/app/resources/const_string.dart';
-import 'package:symmetry_emr/modules/emr/resources/establishment_resources/establish_theme_manager.dart';
-import 'package:symmetry_emr/app/resources/font_manager.dart';
-import 'package:symmetry_emr/app/resources/provider/sm_provider/sm_slider_provider.dart';
-import 'package:symmetry_emr/app/resources/theme_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
-import 'package:symmetry_emr/modules/emr/data/api/managers/refferals_manager/master_patient_manager.dart';
+import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/refferals_manager/refferals_patient_manager.dart';
-import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_model_data/patient_insurances_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_model_data/referral_service_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_model_data/sm_patient_refferal_data.dart';
-import 'package:symmetry_emr/data/appconfige_data/app_confige_data.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/constant_widgets/const_checckboxtile.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/r_p_eye_pageview_screen.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_profile_tab/emr_profile_info.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/widgets/referral_Screen_const.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/textfield_dropdown_constant/schedular_textfield_const.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/widgets/constant_widgets/dropdown_constant_sm.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/widgets/constant_widgets/pdf_viewer.dart';
 
+/// Patient Profile → Orders.
+///
+/// Entered during RIS intake; EMR only shows it, the way RIS shows a section
+/// after it is saved. Disciplines and special-order flags read Yes / No.
 class EmrOrderTab extends StatefulWidget {
   final int patientId;
   const EmrOrderTab({super.key, required this.patientId});
@@ -34,1244 +25,235 @@ class EmrOrderTab extends StatefulWidget {
   State<EmrOrderTab> createState() => _EmrOrderTabState();
 }
 
-class _EmrOrderTabState extends State<EmrOrderTab>
-    with TickerProviderStateMixin {
+class _EmrOrderTabState extends State<EmrOrderTab> {
+  // Fetched once; the old tab re-fired the diagnosis call on every rebuild.
+  late final Future<List<PatientOrderData>> _orderFuture;
+  late final Future<List<PatientDiagnosisWithIdData>> _diagnosisFuture;
+  late final Future<List<EmployeeClinicalData>> _disciplinesFuture;
+  late final Future<List<PatientMarketerData>> _marketerFuture;
+  late final Future<List<ReferralSourcesData>> _referralSourceFuture;
+  late final Future<List<SpacialOrderData>> _specialOrderFuture;
 
-  // ── Streams ───────────────────────────────────────────────────────────────
-  final StreamController<List<PatientDiagnosisWithIdData>> _streamDiagnosis =
-  StreamController<List<PatientDiagnosisWithIdData>>.broadcast();
-
-  // ── Controllers ───────────────────────────────────────────────────────────
-  TextEditingController possible             = TextEditingController();
-  TextEditingController icd                  = TextEditingController();
-  TextEditingController pdgm                 = TextEditingController();
-  TextEditingController receivedDateController = TextEditingController();
-  TextEditingController orderDateController  = TextEditingController();
-  TextEditingController caseManagerController = TextEditingController();
-  TextEditingController trackingNotesController = TextEditingController();
-  TextEditingController residencyController  = TextEditingController();
-
-  // ── State ─────────────────────────────────────────────────────────────────
-  int?   selectedOrderId;
-  int?   Marketerid     = 0;
-  int?   refersourceid  = 0;
-  String? selectedSource  = 'Select';
-  String? selectedMarketer = 'Select';
-  bool   ordersSignAndDate = false;
-
-  List<int>           trueSelectedList  = [];
-  List<int>           falseSelectedList = [];
-  Map<String, Set<int>> selectedTitleToIds = {};
-  List<int>           selectedOrderIds  = [];
-
-  // ── Sidebar animation ─────────────────────────────────────────────────────
-  late AnimationController _animationLeftController;
-  late Animation<Offset>   _slideLeftAnimation;
-  bool isSidebarLeftOpen = false;
-
-  // ── Cached future ─────────────────────────────────────────────────────────
-  late Future<List<PatientOrderData>> _orderFuture;
-
-  // ── Cached "referred from" PDF text-extraction future — recomputed only
-  // when the linked file actually changes, not on every rebuild ───────────
-  String? _lastExtractedLinkOpen;
-  late Future<String> _extractedTextFuture;
-
-  // ── Cached dropdown/list futures — these sit inside a Consumer that
-  // rebuilds on every provider notification (e.g. every field edit), so
-  // calling the API inline inside their FutureBuilders was re-firing on
-  // every such rebuild. Fetched once here instead. ──────────────────────
-  late Future<List<EmployeeClinicalData>> _clinicalInReferralsFuture;
-  late Future<List<PatientMarketerData>> _marketerFuture;
-  late Future<List<ReferralSourcesData>> _referralSourceFuture;
-  late Future<List<SpacialOrderData>> _specialOrderFuture;
+  static const _sectionPadding = EdgeInsets.symmetric(horizontal: 35);
+  static const _bodyPadding = EdgeInsets.fromLTRB(25, 20, 25, 0);
 
   @override
   void initState() {
     super.initState();
-
-    _animationLeftController = AnimationController(
-      duration: const Duration(milliseconds: 300),
-      vsync: this,
-    );
-    _slideLeftAnimation = Tween<Offset>(
-      begin: const Offset(-1.0, 0.0),
-      end:   const Offset(0.0, 0.0),
-    ).animate(CurvedAnimation(
-        parent: _animationLeftController, curve: Curves.easeInOut));
-
-    // FIX: Initialize the future directly in initState.
-    // addPostFrameCallback fires AFTER the first build, so the FutureBuilder
-    // would access _orderFuture before it was set -> LateInitializationError.
-    _orderFuture = getPatientOrderprifill(
-      context: context,
-      patientId: widget.patientId,
-    );
-    _clinicalInReferralsFuture =
-        getEmployeeClinicalInReffreals(context: context);
+    _orderFuture = getPatientOrderprifill(context: context, patientId: widget.patientId);
+    _diagnosisFuture = getPatientDiagnosisData(context: context, ptId: widget.patientId);
+    _disciplinesFuture = getEmployeeClinicalInReffreals(context: context);
     _marketerFuture = getMarketerWithDeptId(
       context: context,
       deptId: FrontendConfigStore.data!.config.salesId,
     );
     _referralSourceFuture = getReferalSourceDD(context: context);
     _specialOrderFuture = getSpecialOrder(context: context);
-    // _prefillData uses setState so addPostFrameCallback is fine here.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _prefillData());
   }
 
-  void toggleLeftSidebar() {
-    setState(() {
-      isSidebarLeftOpen = !isSidebarLeftOpen;
-      if (isSidebarLeftOpen) {
-        _animationLeftController.forward();
-      } else {
-        _animationLeftController.reverse();
-      }
-    });
-  }
-
-  Future<void> _prefillData() async {
-    try {
-      final orders = await getPatientOrderprifill(
-        context: context,
-        patientId: widget.patientId,
-      );
-
-      if (orders.isNotEmpty) {
-        final first = orders.first;
-        setState(() {
-          selectedOrderId              = first.orderId;
-          ordersSignAndDate            = first.ordersSignedDate;
-          receivedDateController.text  = first.dateReceived;
-          orderDateController.text     = first.orderDate;
-          caseManagerController.text   = first.caseManager.caseManager;
-          trackingNotesController.text = first.trackingNotes.trackingNotes;
-          trueSelectedList             = first.ptDisciplines;
-          Marketerid                   = first.marketerId;
-          refersourceid                = first.referralSourceId;
-          selectedOrderIds             = first.specialOrderIds;
-        });
-      }
-    } catch (e) {
-      debugPrint('❌ Error in _prefillData: $e');
-    }
-  }
-
-  @override
-  void dispose() {
-    possible.dispose();
-    icd.dispose();
-    pdgm.dispose();
-    receivedDateController.dispose();
-    orderDateController.dispose();
-    caseManagerController.dispose();
-    trackingNotesController.dispose();
-    residencyController.dispose();
-    _streamDiagnosis.close();
-    _animationLeftController.dispose();
-    super.dispose();
-  }
-
-  // ── Build ─────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    final providerContact =
-    Provider.of<SmIntakeProviderManager>(context, listen: false);
-
-    // FIX: only recompute the extraction future when the linked file
-    // actually changes — previously this ran inline inside the
-    // FutureBuilder below, re-firing on every rebuild of this tab.
-    if (_lastExtractedLinkOpen != providerContact.isLinkeOpen) {
-      _lastExtractedLinkOpen = providerContact.isLinkeOpen;
-      _extractedTextFuture = extractTextFromPdf(providerContact.isLinkeOpen);
-    }
-
-    return Row(
-      children: [
-        // ── Left reference sidebar ────────────────────────────────────────
-        isSidebarLeftOpen
-            ? Flexible(
-          flex: 0,
-          child: AnimatedBuilder(
-            animation: _slideLeftAnimation,
-            builder: (context, child) {
-              return SlideTransition(
-                position: _slideLeftAnimation,
-                child: Align(
-                  alignment: Alignment.center,
-                  child: Padding(
-                    padding:
-                    const EdgeInsets.only(top: 5, left: 10),
-                    child: Container(
-                      width:
-                      MediaQuery.of(context).size.width * 0.24,
-                      color: Colors.white,
-                      padding: const EdgeInsets.all(1),
-                      child: ScrollConfiguration(
-                        behavior: ScrollConfiguration.of(context)
-                            .copyWith(scrollbars: false),
-                        child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight:
-                              MediaQuery.of(context).size.height,
-                              minWidth:
-                              MediaQuery.of(context).size.height,
-                            ),
-                            child: IntrinsicHeight(
-                              child: Column(
-                                crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: 100),
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                        top: 5,
-                                        bottom: 10,
-                                        left: 20),
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: RichText(
-                                        text: TextSpan(
-                                          text: 'Referred from ',
-                                          style: CustomTextStylesCommon
-                                              .commonStyle(
-                                            color: const Color(
-                                                0xFF686464),
-                                            fontWeight:
-                                            FontWeight.w700,
-                                            fontSize: 12,
-                                          ),
-                                          children: [
-                                            TextSpan(
-                                              text:
-                                              '${providerContact.isLinkeFileName} ',
-                                              style: CustomTextStylesCommon
-                                                  .commonStyle(
-                                                color: const Color(
-                                                    0xFF51B5E6),
-                                                fontWeight:
-                                                FontWeight.w700,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                            TextSpan(
-                                              text:
-                                              '(Page No.${providerContact.pageCountFromLink})',
-                                              style: CustomTextStylesCommon
-                                                  .commonStyle(
-                                                color: const Color(
-                                                    0xFF51B5E6),
-                                                fontWeight:
-                                                FontWeight.w700,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  FutureBuilder<String>(
-                                    future: _extractedTextFuture,
-                                    builder: (context, snapshot) {
-                                      return EmrLoadSwitch(
-                                        loading: snapshot.connectionState == ConnectionState.waiting,
-                                        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 5, height: 140),
-                                        builder: (context) {
-                                      if (snapshot.data!.isEmpty) {
-                                        return Padding(
-                                          padding:
-                                          const EdgeInsets.symmetric(
-                                              vertical: 50),
-                                          child: Center(
-                                            child: Text(
-                                              'No Data!',
-                                              style: AllNoDataAvailable.customTextStyle(context),
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                      return Container(
-                                        width: MediaQuery.of(context)
-                                            .size
-                                            .width,
-                                        decoration: BoxDecoration(
-                                          color:
-                                          const Color(0xFFEEEEEE),
-                                          borderRadius:
-                                          BorderRadius.circular(8),
-                                        ),
-                                        child: Padding(
-                                          padding:
-                                          const EdgeInsets.all(20),
-                                          child: Container(
-                                            color: Colors.white,
-                                            padding:
-                                            const EdgeInsets.all(10),
-                                            child: Text(
-                                              snapshot.data!,
-                                              style: CustomTextStylesCommon
-                                                  .commonStyle(
-                                                color: const Color(
-                                                    0xFF686464),
-                                                fontWeight:
-                                                FontWeight.w400,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                        },
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 100),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ),
-                    ),
-                  ),
+    return FutureBuilder<List<PatientOrderData>>(
+      future: _orderFuture,
+      builder: (context, snapshot) {
+        return EmrLoadSwitch(
+          loading: snapshot.connectionState == ConnectionState.waiting,
+          skeleton: const Padding(
+            padding: _sectionPadding,
+            child: Row(children: [
+              Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)),
+              Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)),
+              Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)),
+            ]),
+          ),
+          builder: (context) {
+            if (snapshot.hasError) {
+              return SizedBox(
+                height: 300,
+                child: Center(
+                  child: Text('Something went wrong!', style: AllNoDataAvailable.customTextStyle(context)),
                 ),
               );
-            },
+            }
+            final orders = snapshot.data ?? const <PatientOrderData>[];
+            final order = orders.isEmpty ? null : orders.first;
+            return Padding(
+              padding: const EdgeInsets.only(top: AppSize.s12),
+              child: Column(
+                children: [
+                  _section('Order Details', _orderDetails(order)),
+                  const SizedBox(height: AppSize.s5),
+                  _section('Primary Diagnosis', _diagnoses()),
+                  const SizedBox(height: AppSize.s5),
+                  _section('Special Orders', _specialOrders(order)),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _section(String title, Widget body) {
+    return Padding(
+      padding: _sectionPadding,
+      child: BlueBGHeadConst(
+        collapsedHeight: 0,
+        HeadText: title,
+        body: Padding(
+          padding: _bodyPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [body, const Divider(height: AppSize.s56)],
           ),
-        )
-            : const Offstage(),
+        ),
+      ),
+    );
+  }
 
-        // ── Main content ──────────────────────────────────────────────────
-        Flexible(
-          child: FutureBuilder<List<PatientOrderData>>(
-            future: _orderFuture,
-            builder: (context, snapshotPatient) {
-              return EmrLoadSwitch(
-                loading: snapshotPatient.connectionState == ConnectionState.waiting,
-                skeleton: const Padding(padding: EdgeInsets.symmetric(horizontal: 35), child: Row(children: [Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)), Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300)), Expanded(child: EmrPanelShimmer(kind: EmrSkeleton.lines, count: 4, height: 300))])),
-                builder: (context) {
-              if (snapshotPatient.hasError) {
-                return const SizedBox(
-                  height: 300,
-                  child: Center(
-                      child: Text('Something went wrong!')),
-                );
-              }
+  // ── Order Details ─────────────────────────────────────────────────────────
+  Widget _orderDetails(PatientOrderData? order) {
+    return FutureBuilder<List<Object>>(
+      future: Future.wait<Object>([_marketerFuture, _referralSourceFuture]),
+      builder: (context, snap) {
+        String? marketer;
+        String? source;
+        if (snap.hasData && order != null) {
+          for (final m in snap.data![0] as List<PatientMarketerData>) {
+            if (m.employeeId == order.marketerId) marketer = m.firstName;
+          }
+          for (final s in snap.data![1] as List<ReferralSourcesData>) {
+            if (s.refsouid == order.referralSourceId) source = s.sourcename;
+          }
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            EmrInfoGrid(items: [
+              EmrInfoItem.text('Date Received', usDateFromString(order?.dateReceived, empty: '')),
+              EmrInfoItem.text('Order Date', usDateFromString(order?.orderDate, empty: '')),
+              EmrInfoItem.yesNo('Orders Signed and Date', order?.ordersSignedDate ?? false),
+              EmrInfoItem.text('Marketer', marketer),
+              EmrInfoItem.text('Referral Source', source),
+              EmrInfoItem.text('Case Manager', order?.caseManager.caseManager),
+              EmrInfoItem.text('Tracking Notes', order?.trackingNotes.trackingNotes),
+            ]),
+            const SizedBox(height: 28),
+            const EmrInfoSubheading('Disciplines'),
+            _disciplines(order),
+          ],
+        );
+      },
+    );
+  }
 
-              // FIX: guard empty list before accessing [0]
-              final bool hasOrderData = snapshotPatient.hasData &&
-                  snapshotPatient.data!.isNotEmpty;
+  Widget _disciplines(PatientOrderData? order) {
+    return FutureBuilder<List<EmployeeClinicalData>>(
+      future: _disciplinesFuture,
+      builder: (context, snap) {
+        return EmrLoadSwitch(
+          loading: snap.connectionState == ConnectionState.waiting,
+          skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 3, height: 90),
+          builder: (context) {
+            // One row per discipline type; several employee types can share a title.
+            final titleToIds = <String, Set<int>>{};
+            for (final item in snap.data ?? const <EmployeeClinicalData>[]) {
+              final title = item.empType.trim();
+              if (title.isNotEmpty) titleToIds.putIfAbsent(title, () => <int>{}).add(item.emptypeId);
+            }
+            if (titleToIds.isEmpty) return _none(context, 'No disciplines found!');
+            final ordered = order?.ptDisciplines ?? const <int>[];
+            return EmrInfoGrid(items: [
+              for (final e in titleToIds.entries)
+                EmrInfoItem.yesNo(e.key, e.value.any(ordered.contains)),
+            ]);
+          },
+        );
+      },
+    );
+  }
 
-              return Consumer<SmIntakeProviderManager>(
-                builder: (context, providerState, child) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Column(
-                        children: [
-                          // Review hint
-                          Padding(
-                            padding: const EdgeInsets.only(
-                                top: AppSize.s25,
-                                bottom: 10,
-                                right: 35),
-                            child: Row(
-                              mainAxisAlignment:
-                              MainAxisAlignment.end,
-                              children: [
-                                Text(
-                                  'Review and confirm the data pulled is correct ',
-                                  style: SMItalicTextConst
-                                      .customTextStyle(context),
-                                ),
-                              ],
-                            ),
-                          ),
+  // ── Primary Diagnosis ─────────────────────────────────────────────────────
+  Widget _diagnoses() {
+    return FutureBuilder<List<PatientDiagnosisWithIdData>>(
+      future: _diagnosisFuture,
+      builder: (context, snap) {
+        return EmrLoadSwitch(
+          loading: snap.connectionState == ConnectionState.waiting,
+          skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 2, height: 160),
+          builder: (context) {
+            final list = snap.data ?? const <PatientDiagnosisWithIdData>[];
+            if (list.isEmpty) return _none(context, AppStringSMModule.patientDiagnosisNoData);
+            return Column(
+              children: [
+                for (var i = 0; i < list.length; i++) ...[
+                  if (i > 0) Divider(color: ColorManager.containerBorderGrey, height: 32),
+                  _diagnosisRow(list[i]),
+                ],
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
 
-                          // Go Back (sidebar open)
-                          providerState.isLeftSidebarOpen
-                              ? InkWell(
-                            splashColor: Colors.transparent,
-                            highlightColor: Colors.transparent,
-                            hoverColor: Colors.transparent,
-                            onTap: () {
-                              toggleLeftSidebar();
-                              providerContact
-                                  .toogleContactProvider();
-                              providerContact
-                                  .toogleLeftSidebarProvider();
-                              providerState.setLinkAndPageClear();
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 35, vertical: 10),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.arrow_back,
-                                      size: IconSize.I16,
-                                      color:
-                                      ColorManager.mediumgrey),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    'Go Back',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color:
-                                      ColorManager.mediumgrey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                              : const Offstage(),
-
-                          // ── Order Details ─────────────────────────
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 35),
-                            child: BlueBGHeadConst(
-                              collapsedHeight: 0,
-                              HeadText: 'Order Details',
-                              body: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                    AppPadding.p30, AppPadding.p12,
-                                    AppPadding.p30, AppPadding.p24),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: AppPadding.p30),
-                                  decoration: BoxDecoration(
-                                    color: ColorManager.white,
-                                    border: Border(
-                                      bottom: BorderSide(
-                                          width: 0.5,
-                                          color: ColorManager.lightGrey),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Row(
-                                        mainAxisAlignment:
-                                        MainAxisAlignment
-                                            .spaceBetween,
-                                        crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                        children: [
-                                          // Left — dates + checkbox
-                                          Expanded(
-                                            flex: 2,
-                                            child: Column(
-                                              crossAxisAlignment:
-                                              CrossAxisAlignment
-                                                  .start,
-                                              children: [
-                                                SchedularTextField(
-                                                  readOnly: true,
-                                                  dateFormateMMDDYYYY:
-                                                  true,
-                                                  width: providerState
-                                                      .isContactTrue
-                                                      ? AppSize.s200
-                                                      : AppSize.s300,
-                                                  controller:
-                                                  receivedDateController,
-                                                  labelText:
-                                                  'Date Received',
-                                                  enable: false,
-                                                  showDatePicker: true,
-                                                ),
-                                                const SizedBox(
-                                                    height:
-                                                    AppSize.s14),
-                                                SchedularTextField(
-                                                  readOnly: true,
-                                                  dateFormateMMDDYYYY:
-                                                  true,
-                                                  width: providerState
-                                                      .isContactTrue
-                                                      ? AppSize.s200
-                                                      : AppSize.s300,
-                                                  controller:
-                                                  orderDateController,
-                                                  labelText:
-                                                  'Order Date',
-                                                  enable: false,
-                                                  showDatePicker: true,
-                                                ),
-                                                const SizedBox(
-                                                    height:
-                                                    AppSize.s14),
-                                                StatefulBuilder(
-                                                  builder: (context,
-                                                      setLocal) {
-                                                    return SizedBox(
-                                                      width: 210,
-                                                      child:
-                                                      ExpCheckboxTileoo(
-                                                        title:
-                                                        'Orders Signed and Date',
-                                                        value:
-                                                        ordersSignAndDate,
-                                                        isInfoIconVisible:
-                                                        false,
-                                                        onChanged:
-                                                            null,
-                                                      ),
-                                                    );
-                                                  },
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-
-                                          // Centre — disciplines
-                                          Expanded(
-                                            flex: 3,
-                                            child: Padding(
-                                              padding:
-                                              const EdgeInsets.only(
-                                                  left: 0),
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                CrossAxisAlignment
-                                                    .start,
-                                                children: [
-                                                  Padding(
-                                                    padding:
-                                                    const EdgeInsets
-                                                        .only(
-                                                        top: 3.3),
-                                                    child: Text(
-                                                      'Disciplines',
-                                                      style: AllPopupHeadings
-                                                          .customTextStyle(
-                                                          context),
-                                                    ),
-                                                  ),
-                                                  FutureBuilder<
-                                                      List<
-                                                          EmployeeClinicalData>>(
-                                                    future:
-                                                    _clinicalInReferralsFuture,
-                                                    builder: (context,
-                                                        snapshot) {
-                                                      return EmrLoadSwitch(
-                                                        loading: snapshot.connectionState == ConnectionState.waiting,
-                                                        skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 3, height: 90, padding: EdgeInsets.all(12)),
-                                                        builder: (context) {
-                                                      if (snapshot
-                                                          .hasError ||
-                                                          !snapshot
-                                                              .hasData ||
-                                                          snapshot.data!
-                                                              .isEmpty) {
-                                                        return const SizedBox
-                                                            .shrink();
-                                                      }
-
-                                                      final clinicalData =
-                                                      snapshot.data!;
-                                                      final Map<String,
-                                                          Set<int>>
-                                                      titleToIds = {};
-                                                      for (final item
-                                                      in clinicalData) {
-                                                        final title =
-                                                        item.empType
-                                                            .trim();
-                                                        if (title
-                                                            .isNotEmpty) {
-                                                          titleToIds
-                                                              .putIfAbsent(
-                                                              title,
-                                                                  () => <
-                                                                  int>{})
-                                                              .add(item
-                                                              .emptypeId);
-                                                        }
-                                                      }
-
-                                                      final visibleTitles =
-                                                      titleToIds.keys
-                                                          .toList();
-
-                                                      return Container(
-                                                        padding:
-                                                        const EdgeInsets
-                                                            .all(12),
-                                                        child:
-                                                        LayoutBuilder(
-                                                          builder: (context,
-                                                              constraints) {
-                                                            final double
-                                                            itemWidth =
-                                                            providerState
-                                                                .isContactTrue
-                                                                ? (constraints.maxWidth -
-                                                                2 *
-                                                                    12) /
-                                                                2
-                                                                : (constraints.maxWidth -
-                                                                2 *
-                                                                    12) /
-                                                                3;
-                                                            return Wrap(
-                                                              spacing: 12,
-                                                              runSpacing:
-                                                              6,
-                                                              children: visibleTitles
-                                                                  .map(
-                                                                      (title) {
-                                                                    final ids =
-                                                                    titleToIds[title]!;
-                                                                    bool
-                                                                    isChecked =
-                                                                    ids.any((id) =>
-                                                                        trueSelectedList
-                                                                            .contains(id));
-                                                                    return SizedBox(
-                                                                      width:
-                                                                      itemWidth,
-                                                                      child:
-                                                                      StatefulBuilder(
-                                                                        builder: (context,
-                                                                            setTile) {
-                                                                          return ExpCheckboxTile(
-                                                                            readOnly: true,
-                                                                            title:
-                                                                            title,
-                                                                            initialValue:
-                                                                            isChecked,
-                                                                            onChanged:
-                                                                                (value) {
-                                                                              setTile(() {
-                                                                                isChecked = value ??  false;
-                                                                                if (isChecked) {
-                                                                                  for (var id in ids) {
-                                                                                    if (!trueSelectedList.contains(id)) trueSelectedList.add(id);
-                                                                                    falseSelectedList.remove(id);
-                                                                                  }
-                                                                                  selectedTitleToIds[title] = ids;
-                                                                                } else {
-                                                                                  for (var id in ids) {
-                                                                                    if (!falseSelectedList.contains(id)) falseSelectedList.add(id);
-                                                                                    trueSelectedList.remove(id);
-                                                                                  }
-                                                                                  selectedTitleToIds.remove(title);
-                                                                                }
-                                                                              });
-                                                                            },
-                                                                          );
-                                                                        },
-                                                                      ),
-                                                                    );
-                                                                  }).toList(),
-                                                            );
-                                                          },
-                                                        ),
-                                                      );
-                                                        },
-                                                      );
-                                                    },
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-
-                                          // Right — Marketer / Referral Source / Case Manager
-                                          Expanded(
-                                            flex: 2,
-                                            child: Column(
-                                              crossAxisAlignment:
-                                              CrossAxisAlignment
-                                                  .end,
-                                              children: [
-                                                // Marketer
-                                                FutureBuilder<
-                                                    List<PatientMarketerData>>(
-                                                  future:
-                                                  _marketerFuture,
-                                                  builder: (context,
-                                                      snapshot) {
-                                                    if (snapshot
-                                                        .connectionState ==
-                                                        ConnectionState
-                                                            .waiting) {
-                                                      return SchedularTextField(
-                                                        readOnly: true,
-                                                        width: providerState
-                                                            .isContactTrue
-                                                            ? AppSize
-                                                            .s190
-                                                            : AppSize
-                                                            .s300,
-                                                        controller:
-                                                        residencyController,
-                                                        labelText:
-                                                        'Marketer',
-                                                      );
-                                                    }
-                                                    if (snapshot
-                                                        .hasData) {
-                                                      final items =
-                                                      <DropdownMenuItem<
-                                                          String>>[];
-                                                      for (var i in snapshot
-                                                          .data!) {
-                                                        items.add(
-                                                            DropdownMenuItem(
-                                                              child: Text(
-                                                                  i.firstName),
-                                                              value:
-                                                              i.firstName,
-                                                            ));
-                                                        if (i.employeeId ==
-                                                            Marketerid) {
-                                                          selectedMarketer =
-                                                              i.firstName;
-                                                        }
-                                                      }
-                                                      return Padding(
-                                                        padding:
-                                                        const EdgeInsets
-                                                            .symmetric(
-                                                            vertical:
-                                                            4),
-                                                        child:
-                                                        CustomDropdownTextFieldsm(
-                                                          readOnly: true,
-                                                          width: providerState
-                                                              .isContactTrue
-                                                              ? AppSize
-                                                              .s190
-                                                              : AppSize
-                                                              .s300,
-                                                          headText:
-                                                          'Marketer',
-                                                          dropDownMenuList:
-                                                          items,
-                                                          hintText:
-                                                          selectedMarketer ??
-                                                              'Select',
-                                                          onChanged:
-                                                              (newValue) {
-                                                            for (var a
-                                                            in snapshot
-                                                                .data!) {
-                                                              if (a.firstName ==
-                                                                  newValue) {
-                                                                selectedMarketer =
-                                                                    a.firstName;
-                                                                Marketerid =
-                                                                    a.employeeId;
-                                                              }
-                                                            }
-                                                          },
-                                                        ),
-                                                      );
-                                                    }
-                                                    return const Offstage();
-                                                  },
-                                                ),
-
-                                                const SizedBox(
-                                                    height:
-                                                    AppSize.s14),
-
-                                                // Referral Source
-                                                FutureBuilder<
-                                                    List<
-                                                        ReferralSourcesData>>(
-                                                  future:
-                                                  _referralSourceFuture,
-                                                  builder: (context,
-                                                      snapshot) {
-                                                    if (snapshot
-                                                        .connectionState ==
-                                                        ConnectionState
-                                                            .waiting) {
-                                                      return SchedularTextField(
-                                                        readOnly: true,
-                                                        width: providerState
-                                                            .isContactTrue
-                                                            ? AppSize
-                                                            .s190
-                                                            : AppSize
-                                                            .s300,
-                                                        controller:
-                                                        residencyController,
-                                                        labelText:
-                                                        'Referral Source',
-                                                      );
-                                                    }
-                                                    if (snapshot
-                                                        .hasData) {
-                                                      final items =
-                                                      <DropdownMenuItem<
-                                                          String>>[];
-                                                      for (var i in snapshot
-                                                          .data!) {
-                                                        items.add(
-                                                            DropdownMenuItem(
-                                                              child: Text(
-                                                                  i.sourcename),
-                                                              value:
-                                                              i.sourcename,
-                                                            ));
-                                                        if (i.refsouid ==
-                                                            refersourceid) {
-                                                          selectedSource =
-                                                              i.sourcename;
-                                                        }
-                                                      }
-                                                      return Padding(
-                                                        padding:
-                                                        const EdgeInsets
-                                                            .symmetric(
-                                                            vertical:
-                                                            4),
-                                                        child:
-                                                        CustomDropdownTextFieldsm(
-                                                          readOnly: true,
-                                                          width: providerState
-                                                              .isContactTrue
-                                                              ? AppSize
-                                                              .s190
-                                                              : AppSize
-                                                              .s300,
-                                                          headText:
-                                                          'Referral Source',
-                                                          hintText:
-                                                          selectedSource ??
-                                                              'Select',
-                                                          dropDownMenuList:
-                                                          items,
-                                                          onChanged:
-                                                              (newValue) {
-                                                            for (var a
-                                                            in snapshot
-                                                                .data!) {
-                                                              if (a.sourcename ==
-                                                                  newValue) {
-                                                                selectedSource =
-                                                                    a.sourcename;
-                                                                refersourceid =
-                                                                    a.refsouid;
-                                                              }
-                                                            }
-                                                          },
-                                                        ),
-                                                      );
-                                                    }
-                                                    return const Offstage();
-                                                  },
-                                                ),
-
-                                                const SizedBox(
-                                                    height:
-                                                    AppSize.s14),
-
-                                                // Case Manager
-                                                SchedularTextField(
-                                                  readOnly: true,
-                                                  isIClicked: providerContact
-                                                      .isRightSliderOpen
-                                                      ? () {}
-                                                      : () {
-                                                    toggleLeftSidebar();
-                                                    providerContact
-                                                        .toogleContactProvider();
-                                                    providerContact
-                                                        .toogleLeftSidebarProvider();
-                                                    if (hasOrderData) {
-                                                      providerState
-                                                          .setLinkAndPageNumber(
-                                                        selectLink: Uri.parse(snapshotPatient.data![0].caseManager.caseManagerLink).pathSegments.last,
-                                                        pageNo: snapshotPatient.data![0].caseManager.caseManagerPgNo,
-                                                        isLinkeOpen: snapshotPatient.data![0].caseManager.caseManagerLink,
-                                                      );
-                                                    }
-                                                  },
-                                                  isIconVisible: hasOrderData
-                                                      ? snapshotPatient
-                                                      .data![0]
-                                                      .caseManager
-                                                      .caseManagerLink
-                                                      .isEmpty
-                                                      : true,
-                                                  width: providerState
-                                                      .isContactTrue
-                                                      ? AppSize.s190
-                                                      : AppSize.s300,
-                                                  controller:
-                                                  caseManagerController,
-                                                  labelText:
-                                                  'Case Manager',
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-
-                                      // Tracking Notes row
-                                      Row(
-                                        crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                        mainAxisAlignment:
-                                        MainAxisAlignment.start,
-                                        children: [
-                                          SchedularTextField(
-                                            readOnly: true,
-                                            isIClicked: providerContact
-                                                .isRightSliderOpen
-                                                ? () {}
-                                                : () {
-                                              toggleLeftSidebar();
-                                              providerContact
-                                                  .toogleContactProvider();
-                                              providerContact
-                                                  .toogleLeftSidebarProvider();
-                                              if (hasOrderData) {
-                                                providerState
-                                                    .setLinkAndPageNumber(
-                                                  selectLink: Uri.parse(snapshotPatient.data![0].trackingNotes.trackingNotesLink).pathSegments.last,
-                                                  pageNo: snapshotPatient.data![0].trackingNotes.trackingNotesPgNo,
-                                                  isLinkeOpen: snapshotPatient.data![0].trackingNotes.trackingNotesLink,
-                                                );
-                                              }
-                                            },
-                                            isIconVisible: hasOrderData
-                                                ? snapshotPatient
-                                                .data![0]
-                                                .trackingNotes
-                                                .trackingNotesLink
-                                                .isEmpty
-                                                : true,
-                                            width: providerState
-                                                .isContactTrue
-                                                ? AppSize.s190
-                                                : AppSize.s300,
-                                            controller:
-                                            trackingNotesController,
-                                            labelText: 'Tracking Notes',
-                                            hintText: 'Enter Text',
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: AppSize.s24),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: AppSize.s5),
-
-                          // ── Primary Diagnosis ─────────────────────
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 35),
-                            child: BlueBGHeadConst(
-                              collapsedHeight: 0,
-                              HeadText: 'Primary Diagnosis',
-                              body: Column(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 10),
-                                    child: StreamBuilder<
-                                        List<
-                                            PatientDiagnosisWithIdData>>(
-                                      stream:
-                                      _streamDiagnosis.stream,
-                                      builder:
-                                          (context, snapshotDiagnosis) {
-                                        getPatientDiagnosisData(
-                                          context: context,
-                                          ptId:
-                                          widget.patientId,
-                                        ).then((data) {
-                                          _streamDiagnosis.add(data);
-                                        }).catchError((error) {});
-
-                                        return EmrLoadSwitch(
-                                          loading: snapshotDiagnosis.connectionState == ConnectionState.waiting,
-                                          skeleton: const EmrPanelShimmer(kind: EmrSkeleton.rows, count: 2, height: 160),
-                                          builder: (context) {
-
-                                        // Guard empty
-                                        if (!snapshotDiagnosis.hasData ||
-                                            snapshotDiagnosis
-                                                .data!.isEmpty) {
-                                          return Center(
-                                            child: Padding(
-                                              padding:
-                                              const EdgeInsets.symmetric(
-                                                  vertical: 76),
-                                              child: Text(
-                                                AppStringSMModule
-                                                    .patientDiagnosisNoData,
-                                                style: AllNoDataAvailable
-                                                    .customTextStyle(
-                                                    context),
-                                              ),
-                                            ),
-                                          );
-                                        }
-
-                                        return ListView.builder(
-                                          shrinkWrap: true,
-                                          physics:
-                                          const NeverScrollableScrollPhysics(),
-                                          itemCount: snapshotDiagnosis
-                                              .data!.length,
-                                          itemBuilder: (context, index) {
-                                            final item = snapshotDiagnosis
-                                                .data![index];
-                                            possible =
-                                                TextEditingController(
-                                                    text: item.dgnName);
-                                            icd = TextEditingController(
-                                                text: item.dgnCode);
-                                            pdgm = TextEditingController(
-                                                text: item.pdgm
-                                                    ? 'YES'
-                                                    : 'NO');
-
-                                            return Padding(
-                                              padding:
-                                              const EdgeInsets.symmetric(
-                                                  horizontal: 0),
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                CrossAxisAlignment
-                                                    .start,
-                                                children: [
-                                                  Row(children: [
-                                                    Container(
-                                                      height: 90,
-                                                      width: 5,
-                                                      color: item.colorId ==
-                                                          0
-                                                          ? ColorManager.red
-                                                          : item.colorId ==
-                                                          1
-                                                          ? ColorManager
-                                                          .greenDark
-                                                          : Colors.white,
-                                                    ),
-                                                    const SizedBox(
-                                                        width:
-                                                        AppSize.s30),
-                                                    Expanded(
-                                                      child:
-                                                      SchedularTextField(
-                                                        readOnly: true,
-                                                        controller: possible,
-                                                        isIconVisible: true,
-                                                        labelText:
-                                                        'Possible Diagnosis',
-                                                      ),
-                                                    ),
-                                                    const SizedBox(
-                                                        width:
-                                                        AppSize.s60),
-                                                    Expanded(
-                                                      child:
-                                                      SchedularTextField(
-                                                        readOnly: true,
-                                                        controller: icd,
-                                                        isIconVisible: true,
-                                                        labelText:
-                                                        'ICD Code',
-                                                      ),
-                                                    ),
-                                                    const SizedBox(
-                                                        width:
-                                                        AppSize.s60),
-                                                    Expanded(
-                                                      child:
-                                                      SchedularTextField(
-                                                        readOnly: true,
-                                                        controller: pdgm,
-                                                        isIconVisible: true,
-                                                        textColor: item
-                                                            .colorId ==
-                                                            0
-                                                            ? ColorManager
-                                                            .red
-                                                            : item.colorId ==
-                                                            1
-                                                            ? ColorManager
-                                                            .greenDark
-                                                            : Colors
-                                                            .black,
-                                                        labelText:
-                                                        'PDGM - Acceptable',
-                                                      ),
-                                                    ),
-                                                    const SizedBox(
-                                                        width:
-                                                        AppSize.s30),
-                                                    if (!providerState
-                                                        .isContactTrue) ...[
-                                                      Expanded(
-                                                          child: Container(
-                                                              height: 30,
-                                                              width: AppSize
-                                                                  .s354)),
-                                                      const SizedBox(
-                                                          width:
-                                                          AppSize.s30),
-                                                      Expanded(
-                                                          child: Container(
-                                                              height: 30,
-                                                              width: AppSize
-                                                                  .s354)),
-                                                    ],
-                                                  ]),
-                                                  if (index + 1 < snapshotDiagnosis.data!.length)
-                                                    Divider(
-                                                      color: ColorManager
-                                                          .containerBorderGrey,
-                                                      thickness: 1,
-                                                      height: AppSize.s56,
-                                                    ),
-                                                ],
-                                              ),
-                                            );
-                                          },
-                                        );
-                                          },
-                                        );
-                                      },
-                                    ),
-                                  ),
-
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                        horizontal: 50),
-                                    child: Divider(height: AppSize.s56),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: AppSize.s5),
-
-                          // ── Special Orders ────────────────────────
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 35),
-                            child: BlueBGHeadConst(
-                              collapsedHeight: 0,
-                              HeadText: 'Special Orders',
-                              body: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 60),
-                                child: Column(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                          top: 20),
-                                      child: Text(
-                                        'Flags',
-                                        style: SMTextfieldHeadings
-                                            .customTextStyle(context),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    FutureBuilder<List<SpacialOrderData>>(
-                                      future: _specialOrderFuture,
-                                      builder: (context, snapshot) {
-                                        return EmrLoadSwitch(
-                                          loading: snapshot.connectionState == ConnectionState.waiting,
-                                          skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 3, height: 80, padding: EdgeInsets.symmetric(vertical: 8)),
-                                          builder: (context) {
-                                        if (snapshot.hasError) {
-                                          return const Text(
-                                              'Failed to load special orders.');
-                                        }
-                                        if (!snapshot.hasData ||
-                                            snapshot.data!.isEmpty) {
-                                          return Text('No special orders found!',
-                                          style: AllNoDataAvailable.customTextStyle(context),);
-                                        }
-
-                                        final specialOrders =
-                                        snapshot.data!;
-                                        return Wrap(
-                                          spacing: 70.0,
-                                          runSpacing: 0.0,
-                                          children: specialOrders
-                                              .map((order) {
-                                            return StatefulBuilder(
-                                              builder:
-                                                  (context, setTile) {
-                                                bool isChecked =
-                                                selectedOrderIds
-                                                    .contains(order
-                                                    .spcialorderid);
-                                                return SizedBox(
-                                                  width: 170,
-                                                  child: ExpCheckboxTile(
-                                                    readOnly: true,
-                                                    title: order
-                                                        .spcialordername,
-                                                    initialValue:
-                                                    isChecked,
-                                                    isInfoIconVisible:
-                                                    false,
-                                                    onChanged: (value) {
-                                                      setTile(() {
-                                                        if (value ==
-                                                            true) {
-                                                          if (!selectedOrderIds
-                                                              .contains(order
-                                                              .spcialorderid)) {
-                                                            selectedOrderIds
-                                                                .add(order
-                                                                .spcialorderid);
-                                                          }
-                                                        } else {
-                                                          selectedOrderIds
-                                                              .remove(order
-                                                              .spcialorderid);
-                                                        }
-                                                      });
-                                                    },
-                                                  ),
-                                                );
-                                              },
-                                            );
-                                          }).toList(),
-                                        );
-                                          },
-                                        );
-                                      },
-                                    ),
-                                    const Divider(height: AppSize.s56),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-
-                        ],
-                      ),
-                  );
-                },
-              );
-                },
-              );
-            },
+  Widget _diagnosisRow(PatientDiagnosisWithIdData d) {
+    // Red = not PDGM-acceptable, green = acceptable (colour from RIS).
+    final Color? flag = switch (d.colorId) {
+      0 => ColorManager.red,
+      1 => ColorManager.greenDark,
+      _ => null,
+    };
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(width: 4, color: flag ?? Colors.transparent),
+          const SizedBox(width: 16),
+          Expanded(
+            child: EmrInfoGrid(items: [
+              EmrInfoItem.text('Possible Diagnosis', d.dgnName),
+              EmrInfoItem.text('ICD Code', d.dgnCode),
+              EmrInfoItem.yesNo('PDGM - Acceptable', d.pdgm),
+            ]),
           ),
+        ],
+      ),
+    );
+  }
+
+  // ── Special Orders ────────────────────────────────────────────────────────
+  Widget _specialOrders(PatientOrderData? order) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const EmrInfoSubheading('Flags'),
+        FutureBuilder<List<SpacialOrderData>>(
+          future: _specialOrderFuture,
+          builder: (context, snap) {
+            return EmrLoadSwitch(
+              loading: snap.connectionState == ConnectionState.waiting,
+              skeleton: const EmrPanelShimmer(kind: EmrSkeleton.paragraph, count: 3, height: 80),
+              builder: (context) {
+                if (snap.hasError) return _none(context, 'Failed to load special orders.');
+                final list = snap.data ?? const <SpacialOrderData>[];
+                if (list.isEmpty) return _none(context, 'No special orders found!');
+                final selected = order?.specialOrderIds ?? const <int>[];
+                return EmrInfoGrid(items: [
+                  for (final o in list) EmrInfoItem.yesNo(o.spcialordername, selected.contains(o.spcialorderid)),
+                ]);
+              },
+            );
+          },
         ),
       ],
     );
   }
+
+  Widget _none(BuildContext context, String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: Text(text, style: AllNoDataAvailable.customTextStyle(context))),
+      );
 }
