@@ -464,23 +464,33 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
               ),
               SizedBox(height: compact ? 12 : 35 * scale),
               SizedBox(
-                width: 474 * scale,
+                width: dialogWidth,
                 // Tab text at the dashboard's size, as the tables.
                 child: EmrDialogFullText(
                   scale: scale,
+                  // Each title on one line ("Upcoming Supervisory Visits"
+                  // wrapped in a third of a fixed 474 px bar): every tab as
+                  // wide as its title, the row centred.
                   child: TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.center,
                   indicatorColor: _teal,
                   indicatorSize: TabBarIndicatorSize.tab,
                   dividerColor: Colors.transparent,
                   labelColor: _teal,
                   unselectedLabelColor: _ink,
                   labelStyle: EmrDialogText.tab(scale),
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+                  labelPadding: EdgeInsets.symmetric(horizontal: 14 * scale),
                   tabs: [
                     for (final tab in _VisitTab.values)
                       Tab(
                         height: 34 * scale,
-                        child: Text(tab.label, textAlign: TextAlign.center),
+                        child: Text(
+                          tab.label,
+                          maxLines: 1,
+                          softWrap: false,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                   ],
                 ),
