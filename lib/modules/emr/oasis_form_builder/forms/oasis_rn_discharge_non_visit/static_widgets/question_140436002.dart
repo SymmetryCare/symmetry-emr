@@ -12,6 +12,7 @@ class Question140436002 extends StatelessWidget {
 
   const Question140436002({super.key, required this.questionWrapper});
 
+  static const rnDischargeNonVisitId = 140436002;
   static const disciplineNonVisitIds = {
     180500002,
     190503002,
@@ -22,7 +23,9 @@ class Question140436002 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final id = questionWrapper.question.id;
-    if (id == 360618002 || disciplineNonVisitIds.contains(id)) {
+    if (id == rnDischargeNonVisitId ||
+        id == 360618002 ||
+        disciplineNonVisitIds.contains(id)) {
       return _buildAlignedLayout();
     }
     final isMobile = Responsive.isMobile(context);
@@ -89,6 +92,7 @@ class Question140436002 extends StatelessWidget {
 
   Widget _buildAlignedLayout() {
     final groups = questionWrapper.subQuestionWrappers;
+    final isRnDischarge = questionWrapper.question.id == rnDischargeNonVisitId;
     final name = StaticTextFieldWidget(
       subQuestionWrapper: groups[12],
       titleFlex: 1,
@@ -143,6 +147,7 @@ class Question140436002 extends StatelessWidget {
                   : _buildRadioOptions(groups.first),
             ),
             if (!inlineName) nameField,
+            if (isRnDischarge && inlineName) const SizedBox(height: 2),
             for (final group in groups.skip(1).take(10))
               questionRow(
                 StaticRadioWidget(subQuestionWrapper: group)
@@ -154,7 +159,7 @@ class Question140436002 extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: SizedBox(
-                  width: 338,
+                  width: isRnDischarge ? 346 : 338,
                   child: ChangeNotifierProvider.value(
                     value: groups[11],
                     child: Consumer<SubQuestionWrapper>(
@@ -172,6 +177,7 @@ class Question140436002 extends StatelessWidget {
   }
 
   Widget _buildRadioOptions(SubQuestionWrapper group) {
+    final id = questionWrapper.question.id;
     return ChangeNotifierProvider.value(
       value: group,
       child: Consumer<SubQuestionWrapper>(
@@ -183,8 +189,28 @@ class Question140436002 extends StatelessWidget {
                 compact: true,
                 tightLabel: true,
               );
-          if (disciplineNonVisitIds.contains(questionWrapper.question.id) &&
-              options.length == 3) {
+          if (id == rnDischargeNonVisitId && options.length == 3) {
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 300;
+                return Row(
+                  spacing: 8,
+                  children: [
+                    SizedBox(
+                      width: narrow ? constraints.maxWidth * .22 : 96,
+                      child: radio(options[0].index),
+                    ),
+                    SizedBox(
+                      width: narrow ? constraints.maxWidth * .20 : 64,
+                      child: radio(options[1].index),
+                    ),
+                    Flexible(child: radio(options[2].index)),
+                  ],
+                );
+              },
+            );
+          }
+          if (disciplineNonVisitIds.contains(id) && options.length == 3) {
             return Row(
               spacing: 8,
               children: [

@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/overlays/anchored_form_dropdown.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_option_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +15,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/popup_handler.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 
 class StaticDropdownWidget extends StatelessWidget {
   final SubQuestionWrapper subQuestionWrapper;
@@ -164,6 +166,32 @@ class StaticDropdownElement extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final subQuestion = subQuestionWrapper.subQuestion;
+    if (FormPatientScope.usesAnchoredMenus(context)) {
+      final options = subQuestion.options;
+      final style = FormBuilderTextStyle.normal10style;
+      return AnchoredFormDropdown<StaticOptionModel>(
+        items: options,
+        selected: options.firstWhereOrNull((option) => option.selected),
+        labelFor: (option) => option.label,
+        onChanged: onChanged,
+        hint: '(Select)',
+        fieldPadding: compact
+            ? const EdgeInsets.fromLTRB(12, 11, 10, 11)
+            : EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: Responsive.isDesktop(context) ? 5 : 10,
+              ),
+        fieldRadius: compact ? 6 : 5.r,
+        headerStyle: compact ? style.copyWith(fontSize: 15) : style,
+        hintStyle: compact
+            ? style.copyWith(fontSize: 15, color: AppColors.hintGreyColor)
+            : style,
+        downIcon: compact
+            ? const Icon(Icons.arrow_drop_down, size: 20, color: AppColors.textGreyColor)
+            : const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+        maxMenuHeight: openBelowField ? 173 : (options.length > 4 ? 225 : double.infinity),
+      );
+    }
     if (openBelowField) {
       return _buildBelowFieldDropdown(context, subQuestion.options);
     }

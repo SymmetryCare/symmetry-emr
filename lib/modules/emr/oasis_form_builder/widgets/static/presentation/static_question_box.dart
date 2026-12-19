@@ -97,6 +97,8 @@ class StaticQuestionBox extends StatelessWidget {
       360615003 => const EdgeInsets.symmetric(horizontal: 24),
       360617002 => const EdgeInsets.fromLTRB(30, 18, 30, 24),
       360618002 => EdgeInsets.fromLTRB(18, 16, 28, isDesktop ? 140 : 36),
+      Question140436002.rnDischargeNonVisitId =>
+        EdgeInsets.fromLTRB(16, 16, 28, isDesktop ? 124 : 36),
       761146002 => const EdgeInsets.fromLTRB(8, 18, 24, 28),
       701124001 => const EdgeInsets.fromLTRB(24, 22, 24, 26),
       701124003 => const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
@@ -107,8 +109,8 @@ class StaticQuestionBox extends StatelessWidget {
       661110002 => const EdgeInsets.fromLTRB(28, 14, 28, 20),
       661110003 || 661110004 || 661110005 || 661110006 || 661110007 || 661110010 =>
         const EdgeInsets.fromLTRB(16, 14, 38, 20),
-      230514001 || 230514002 =>
-        const EdgeInsets.fromLTRB(22, 15, 22, 20),
+      230514001 => const EdgeInsets.fromLTRB(24, 12, 28, 30),
+      230514002 => const EdgeInsets.fromLTRB(24, 12, 24, 14),
       _ when isCarePlanTask => const EdgeInsets.fromLTRB(20, 12, 20, 14),
       _ when Question140436002.disciplineNonVisitIds.contains(question.id) =>
         const EdgeInsets.fromLTRB(10, 22, 26, 34),
@@ -120,12 +122,18 @@ class StaticQuestionBox extends StatelessWidget {
           horizontal: 10.w, vertical: isDesktop ? 10.h : 20.h),
     };
     return Padding(
-      padding: isDesktop && (question.id == 50141001 || question.id == 50141002)
-          ? EdgeInsetsDirectional.fromSTEB(10.w, 18, 10, 18)
-          : EdgeInsets.symmetric(
-              horizontal: 10.w,
-              vertical: isDesktop ? (isCarePlanTask ? 9 : 10.h) : 0,
-            ),
+      padding: switch (question.id) {
+        50141001 || 50141002 when isDesktop =>
+          EdgeInsetsDirectional.fromSTEB(10.w, 18, 10, 18),
+        230514001 when isDesktop =>
+          EdgeInsetsDirectional.fromSTEB(10.w, 10.h, 10, 10.h),
+        230514002 when isDesktop =>
+          EdgeInsetsDirectional.fromSTEB(10, 10.h, 10.w, 10.h),
+        _ => EdgeInsets.symmetric(
+            horizontal: 10.w,
+            vertical: isDesktop ? (isCarePlanTask ? 9 : 10.h) : 0,
+          ),
+      },
       child: Column(
         children: [
           Material(

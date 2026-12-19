@@ -21,6 +21,19 @@ class FormPatientScope extends InheritedWidget {
   static int? formIdOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<FormPatientScope>()?.formId;
 
+  static bool usesAnchoredMenus(BuildContext context) => const {
+        5, // OASIS Transfer/Death
+        14, 15, 16, 17, // OASIS Discharge (Non-Visit)
+        18, 19, 20, 21, 22, // Discipline Discharge Summary (Non-Visit)
+        23, // Aide Care Plan
+        35, // Care Coordination Note
+        66, // Infection Control Report
+        68, // Patient Incident Report
+        70, // Physician DME Request
+        73, // Physician Order
+        76, // Supervisory Visit
+      }.contains(formIdOf(context));
+
   /// The patient form around [context], or null outside a saved form.
   static int? of(BuildContext context) {
     final id = context

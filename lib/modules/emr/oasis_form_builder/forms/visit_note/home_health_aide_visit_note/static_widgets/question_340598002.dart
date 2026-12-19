@@ -53,6 +53,11 @@ class Question340598002 extends StatelessWidget {
         );
 
     bool selected(int group) => groups[group].subQuestion.options.first.selected;
+    Widget leadingCheckbox(int group) => _getCheckBox(
+          groups[group],
+          0,
+          labelSpacing: 24,
+        );
 
     Widget field(int group, int option, double width) => SizedBox(
           width: width,
@@ -67,27 +72,27 @@ class Question340598002 extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 7,
+      spacing: 5,
       children: [
         line([
           heading.getTitleWidget(context, groups[0].subQuestion),
           ...heading.getWidget(context, subQuestionWrapper: groups[0]),
-        ], spacing: 18),
+        ], spacing: 22),
         line([
-          SizedBox(width: 118, child: _getCheckBox(groups[1], 0)),
+          SizedBox(width: 136, child: leadingCheckbox(1)),
           line([field(1, 1, 104), label('days', 1)]),
         ]),
         line([
-          SizedBox(width: 118, child: _getCheckBox(groups[2], 0)),
-          field(2, 1, 306),
+          SizedBox(width: 136, child: leadingCheckbox(2)),
+          field(2, 1, 326),
         ]),
         line([
-          _getCheckBox(groups[3], 0),
+          SizedBox(width: 194, child: leadingCheckbox(3)),
           _getCheckBox(groups[3], 1, isEnabled: selected(3)),
           _getCheckBox(groups[3], 2, isEnabled: selected(3)),
         ]),
         line([
-          _getCheckBox(groups[4], 0),
+          SizedBox(width: 136, child: leadingCheckbox(4)),
           _getCheckBox(groups[4], 1, isEnabled: selected(4)),
           _getCheckBox(groups[4], 2, isEnabled: selected(4)),
           line([
@@ -97,7 +102,7 @@ class Question340598002 extends StatelessWidget {
           ], spacing: 0),
           line([field(4, 4, 98), label('(Time Period)', 4)], spacing: 0),
         ], spacing: 0),
-        StaticCheckBoxWidget(subQuestionWrapper: groups[5]),
+        StaticCheckBoxWidget(subQuestionWrapper: groups[5], labelSpacing: 24),
       ],
     );
   }
@@ -288,11 +293,12 @@ class Question340598002 extends StatelessWidget {
   }
 
   Widget _getCheckBox(SubQuestionWrapper subQuestionWrapper, int optionIndex,
-      {bool isEnabled = true}) {
+      {bool isEnabled = true, double labelSpacing = 4}) {
     return SubQuestionCheckbox(
       subQuestionWrapper: subQuestionWrapper,
       optionIndex: optionIndex,
       isEnabled: isEnabled,
+      labelSpacing: labelSpacing,
     );
   }
 
