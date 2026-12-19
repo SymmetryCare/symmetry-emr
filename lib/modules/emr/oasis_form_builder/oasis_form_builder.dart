@@ -52,6 +52,10 @@ class OasisFormBuilder extends StatefulWidget {
   /// Called after a successful Save: the form opens its next section.
   final VoidCallback? onGoToNextSection;
 
+  /// The section's number of questions with an open comment changed (a
+  /// comment sent, resolved or deleted): the side drawer shows it.
+  final ValueChanged<int>? onCommentCountChanged;
+
   OasisFormBuilder({
     super.key,
     required this.subFormId,
@@ -65,6 +69,7 @@ class OasisFormBuilder extends StatefulWidget {
     this.onOrderAdded,
     this.onFormChange,
     this.onGoToNextSection,
+    this.onCommentCountChanged,
     this.lastFormFillByAssist = "Clinitian",
   });
 
@@ -96,6 +101,86 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   Map<int, List<Map<String, dynamic>>> _preloadedCommentsByQuestion = {};
   Map<String, dynamic> _commentUsers = {};
   int _commentReloadToken = 0;
+
+  /// Bumped whenever the comments change, so the questions turn red (or
+  /// back) at once, without a reload.
+  final ValueNotifier<int> _commentsChanged = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _commentsChanged.dispose();
+    super.dispose();
+  }
+
+  /// Questions of this section with an open (unresolved) comment.
+  int get _openCommentQuestions {
+    final ids = <int>{
+      for (final e in _preloadedCommentsByQuestion.entries)
+        if (e.value.any((c) => c['resolution_status'] == false)) e.key,
+      for (final c in _pendingComments)
+        if (c['resolution_status'] == false) c['question_id'] as int,
+    };
+    return ids.length;
+  }
+
+  void _commentsUpdated() {
+    _commentsChanged.value++;
+    widget.onCommentCountChanged?.call(_openCommentQuestions);
+  }
+
+  /// [build] with the question's highlight, rebuilt whenever the comments
+  /// change.
+  Widget _live(QuestionWrapper wrapper, Widget Function(Color? highlight) build) =>
+      ValueListenableBuilder<int>(
+        valueListenable: _commentsChanged,
+        builder: (_, __, ___) => build(_unresolvedColor(wrapper.question)),
+      );
+
+  /// Saves the whole form with its comments, as Save does. On success the
+  /// sent comments become the form's own.
+  Future<bool> _saveWithComments() async {
+    if (_isLocalForm) return false;
+    final formProvider = Provider.of<FormBuilderProvider>(context, listen: false);
+    await uploadAllImages(context, formProvider.uploadTypeQuestions,
+        deletedImageUrls: formProvider.consumeDeletedImageUrlsQueue());
+    if (!mounted) return false;
+    final saved = await FormBuilderManager().savePatientForm(
+      context,
+      patientFormID: widget.patientFormID,
+      formData: {
+        "subFormDataId": widget.subFormId,
+        "data": {
+          "questions": _buildQuestionsWithComments(formProvider.toJson()),
+        }
+      },
+    );
+    if (!mounted) return false;
+    if (saved != true) {
+      LocalNotificationManager.showErrorNotification(context, 'Not Saved!',
+          subtitle: 'Please check your connection and try again.');
+      return false;
+    }
+    if (_pendingComments.isNotEmpty) {
+      final usrId = await TokenManager.getuserId();
+      final userName = await TokenManager.getUserName();
+      if (!mounted) return true;
+      setState(() {
+        _preloadedCommentsByQuestion =
+            savedCommentsByQuestion(_preloadedCommentsByQuestion, _pendingComments);
+        _pendingComments = [];
+        _commentUsers = {
+          ..._commentUsers,
+          '$usrId': _commentUsers['$usrId'] ??
+              {'name': userName.isEmpty ? 'You' : userName},
+        };
+        _commentReloadToken++;
+      });
+    }
+    LocalNotificationManager.showSuccessNotification(context, 'Saved!',
+        subtitle: 'Form has been saved successfully!');
+    _commentsUpdated();
+    return true;
+  }
 
   void _reloadForm() {
     if (!mounted) return;
@@ -162,6 +247,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     );
   }
 
+  // Resolving or deleting a comment is saved at once, like sending one.
   void _resolvePreloadedComment(int questionId, int listIndex) {
     final comments = _preloadedCommentsByQuestion[questionId];
     if (comments == null || listIndex >= comments.length) return;
@@ -169,6 +255,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
       comments[listIndex] = Map<String, dynamic>.from(comments[listIndex])
         ..['resolution_status'] = true;
     });
+    _commentsUpdated();
+    _saveWithComments();
   }
 
   void _deletePreloadedComment(int questionId, int listIndex) {
@@ -177,6 +265,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     setState(() {
       comments.removeAt(listIndex);
     });
+    _commentsUpdated();
+    _saveWithComments();
   }
 
   /// patientFormID -1 = the form's built-in questions with no saved record
@@ -552,8 +642,10 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   }
 
   Color? _unresolvedColor(QuestionDataModel question) {
-    final hasUnresolved = question.preloadedComments
-        .any((c) => c['resolution_status'] == false);
+    final hasUnresolved = (_preloadedCommentsByQuestion[question.id] ?? const [])
+            .any((c) => c['resolution_status'] == false) ||
+        _pendingComments.any((c) =>
+            c['question_id'] == question.id && c['resolution_status'] == false);
     return hasUnresolved ? Colors.red.withValues(alpha: 0.08) : null;
   }
 
@@ -1301,6 +1393,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                               }),
                               onCommentAdded: (qId, comment, index) async{
                                 final usrId = await TokenManager.getuserId();
+                                if (!mounted) return;
                                 setState(() {
                                   _pendingComments.add({
                                     'question_id': qId,
@@ -1311,50 +1404,12 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                     "resolution_status":false,
                                     "index":index,
                                   });
-                                  print('Pending Comments: $_pendingComments');
                                 });
+                                _commentsUpdated();
                                 if (!context.mounted || _isLocalForm) return;
-                                final formProvider = Provider.of<FormBuilderProvider>(
-                                    context, listen: false);
-                                await uploadAllImages(context,
-                                    formProvider.uploadTypeQuestions,
-                                    deletedImageUrls: formProvider
-                                        .consumeDeletedImageUrlsQueue());
-                                if (!context.mounted) return;
-                                // A comment is saved as soon as it is sent.
-                                final saved = await FormBuilderManager().savePatientForm(
-                                  context,
-                                  patientFormID: widget.patientFormID,
-                                  formData: {
-                                    "subFormDataId": widget.subFormId,
-                                    "data": {
-                                      "questions": _buildQuestionsWithComments(
-                                          formProvider.toJson()),
-                                    }
-                                  },
-                                );
-                                if (!mounted) return;
-                                if (saved == true) {
-                                  final userName = await TokenManager.getUserName();
-                                  if (!mounted) return;
-                                  // Saved: the comments are now the form's own, so the
-                                  // panel shows them as saved (no "Unsaved" tag) and a
-                                  // later Save doesn't send them twice.
-                                  setState(() {
-                                    _preloadedCommentsByQuestion = savedCommentsByQuestion(
-                                        _preloadedCommentsByQuestion, _pendingComments);
-                                    _pendingComments = [];
-                                    _commentUsers = {
-                                      ..._commentUsers,
-                                      '$usrId': _commentUsers['$usrId'] ?? {'name': userName.isEmpty ? 'You' : userName},
-                                    };
-                                    _commentReloadToken++;
-                                  });
-                                } else if (context.mounted) {
-                                  LocalNotificationManager.showErrorNotification(
-                                      context, 'Comment not saved',
-                                      subtitle: 'Please check your connection and send it again.');
-                                }
+                                // A comment is saved as soon as it is sent,
+                                // with the whole form (like Save).
+                                await _saveWithComments();
                               },
                             ),
                           ),
@@ -1476,19 +1531,19 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
         if (wrapper.question.dynamicType!) {
           if (wrapper.question.questionType == QuestionType.comprehensive) {
             comprehensiveQtn.add(_wrapWithCommentTab(
-              DynamicQuestion(questionWrapper: wrapper, highlightColor: _unresolvedColor(wrapper.question)),
+              _live(wrapper, (c) => DynamicQuestion(questionWrapper: wrapper, highlightColor: c)),
               wrapper.question,
               onQuestionTap,
             ));
           } else if (wrapper.question.questionType == QuestionType.both) {
             wideWidgets.add(_wrapWithCommentTab(
-              DynamicQuestion(questionWrapper: wrapper, highlightColor: _unresolvedColor(wrapper.question)),
+              _live(wrapper, (c) => DynamicQuestion(questionWrapper: wrapper, highlightColor: c)),
               wrapper.question,
               onQuestionTap,
             ));
           } else if (!_isEmptyCardiovascularCard(wrapper.question)) {
             nonComprehensiveQtn.add(_wrapWithCommentTab(
-              DynamicQuestion(questionWrapper: wrapper, highlightColor: _unresolvedColor(wrapper.question)),
+              _live(wrapper, (c) => DynamicQuestion(questionWrapper: wrapper, highlightColor: c)),
               wrapper.question,
               onQuestionTap,
             ));
@@ -1496,31 +1551,31 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
         } else {
           if (wrapper.question.questionType == QuestionType.comprehensive) {
             comprehensiveQtn.add(_wrapWithCommentTab(
-              StaticQuestionBox(
+              _live(wrapper, (c) => StaticQuestionBox(
                 questionWrapper: wrapper,
                 templetName: widget.templateName,
-                highlightColor: _unresolvedColor(wrapper.question),
-              ),
+                highlightColor: c,
+              )),
               wrapper.question,
               onQuestionTap,
             ));
           } else if (wrapper.question.questionType == QuestionType.both) {
             wideWidgets.add(_wrapWithCommentTab(
-              StaticQuestionBox(
+              _live(wrapper, (c) => StaticQuestionBox(
                 templetName: widget.templateName,
                 questionWrapper: wrapper,
-                highlightColor: _unresolvedColor(wrapper.question),
-              ),
+                highlightColor: c,
+              )),
               wrapper.question,
               onQuestionTap,
             ));
           } else {
             nonComprehensiveQtn.add(_wrapWithCommentTab(
-              StaticQuestionBox(
+              _live(wrapper, (c) => StaticQuestionBox(
                 templetName: widget.templateName,
                 questionWrapper: wrapper,
-                highlightColor: _unresolvedColor(wrapper.question),
-              ),
+                highlightColor: c,
+              )),
               wrapper.question,
               onQuestionTap,
             ));
@@ -1598,19 +1653,19 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
         if (wrapper.question.dynamicType!) {
           if (wrapper.question.questionType == QuestionType.comprehensive) {
             comprehensiveQtn.add(_wrapWithCommentTab(
-              DynamicQuestion(questionWrapper: wrapper, highlightColor: _unresolvedColor(wrapper.question)),
+              _live(wrapper, (c) => DynamicQuestion(questionWrapper: wrapper, highlightColor: c)),
               wrapper.question,
               onQuestionTap,
             ));
           } else if (wrapper.question.questionType == QuestionType.both) {
             wideWidgets.add(_wrapWithCommentTab(
-              DynamicQuestion(questionWrapper: wrapper, highlightColor: _unresolvedColor(wrapper.question)),
+              _live(wrapper, (c) => DynamicQuestion(questionWrapper: wrapper, highlightColor: c)),
               wrapper.question,
               onQuestionTap,
             ));
           } else if (!_isEmptyCardiovascularCard(wrapper.question)) {
             nonComprehensiveQtn.add(_wrapWithCommentTab(
-              DynamicQuestion(questionWrapper: wrapper, highlightColor: _unresolvedColor(wrapper.question)),
+              _live(wrapper, (c) => DynamicQuestion(questionWrapper: wrapper, highlightColor: c)),
               wrapper.question,
               onQuestionTap,
             ));
@@ -1618,31 +1673,31 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
         } else {
           if (wrapper.question.questionType == QuestionType.comprehensive) {
             comprehensiveQtn.add(_wrapWithCommentTab(
-              StaticQuestionBox(
+              _live(wrapper, (c) => StaticQuestionBox(
                 templetName: widget.templateName,
                 questionWrapper: wrapper,
-                highlightColor: _unresolvedColor(wrapper.question),
-              ),
+                highlightColor: c,
+              )),
               wrapper.question,
               onQuestionTap,
             ));
           } else if (wrapper.question.questionType == QuestionType.both) {
             wideWidgets.add(_wrapWithCommentTab(
-              StaticQuestionBox(
+              _live(wrapper, (c) => StaticQuestionBox(
                 templetName: widget.templateName,
                 questionWrapper: wrapper,
-                highlightColor: _unresolvedColor(wrapper.question),
-              ),
+                highlightColor: c,
+              )),
               wrapper.question,
               onQuestionTap,
             ));
           } else {
             nonComprehensiveQtn.add(_wrapWithCommentTab(
-              StaticQuestionBox(
+              _live(wrapper, (c) => StaticQuestionBox(
                 templetName: widget.templateName,
                 questionWrapper: wrapper,
-                highlightColor: _unresolvedColor(wrapper.question),
-              ),
+                highlightColor: c,
+              )),
               wrapper.question,
               onQuestionTap,
             ));

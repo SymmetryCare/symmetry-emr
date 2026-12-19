@@ -129,9 +129,17 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
     final items = targetForm.subForms
         .map((section) => _buildSidebarItem(targetForm, section))
         .toList();
-    final index = targetForm.subForms.indexWhere(
+    var index = targetForm.subForms.indexWhere(
       (section) => section.subFormID == widget.subForm.subFormID,
     );
+    // A note sent back for correction opens on the first section with a
+    // correction (an open QA comment), not on its first page.
+    if (!_openedOnce && index <= 0 && _inCorrection(targetForm)) {
+      final firstCorrection =
+          targetForm.subForms.indexWhere((s) => s.commentCount > 0);
+      if (firstCorrection >= 0) index = firstCorrection;
+    }
+    _openedOnce = true;
     final selectedIndex = index < 0 ? 0 : index;
     context.read<SideDrawerProvider>().updateSideBarItem(items[selectedIndex]);
     setState(() {
@@ -141,6 +149,13 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
       isLoading = false;
     });
   }
+
+  bool _openedOnce = false;
+
+  bool _inCorrection(PatientForm form) =>
+      widget.formStatus == 'needs_correction' ||
+      form.fillStatus == 'SENT_FOR_CORRECTION' ||
+      form.fillStatus == 'CODER_SENT_FOR_CORRECTION';
 
   /// Save in a section opens the next one in the side drawer (the last
   /// section stays where it is).
@@ -439,7 +454,8 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
         final supervisoryTitle = supervisoryFormTitles[form.formID];
         final sectionName = supervisoryTitle ?? subForm.subFormName;
         final formName = supervisoryTitle ?? form.formName;
-        return SideDrawerItem(
+        late final SideDrawerItem item;
+        return item = SideDrawerItem(
           itemTitle: sectionName,
           widget: OasisFormBuilder(
             subFormId: subForm.subFormID,
@@ -453,6 +469,12 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
             lastFormFillByAssist: widget.lastFormFillByAssist,
             visitId: widget.visitId,
             onGoToNextSection: _goToNextSection,
+            // The side drawer's comment count follows the section's comments.
+            onCommentCountChanged: (count) {
+              if (mounted && item.commentCount != count) {
+                setState(() => item.commentCount = count);
+              }
+            },
             onFormChange: (nextFormId){
               _reloadFormMapper(nextFormId);
               widget.lastFormFillByAssist = "Clinician";

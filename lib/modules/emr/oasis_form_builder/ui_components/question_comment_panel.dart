@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/comment_keys.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/services/token/token_manager.dart';
@@ -295,13 +297,28 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: TextField(
+            // Enter sends the comment, which saves the whole form (like
+            // Save); Shift+Enter starts a new line.
+            child: Focus(
+              onKeyEvent: (_, event) {
+                switch (commentKeyAction(event,
+                    shift: HardwareKeyboard.instance.isShiftPressed)) {
+                  case CommentKey.ignore:
+                    return KeyEventResult.ignored;
+                  case CommentKey.send:
+                    if (!_isSending) _addComment();
+                    return KeyEventResult.handled;
+                  case CommentKey.swallow:
+                    return KeyEventResult.handled;
+                }
+              },
+              child: TextField(
               controller: _commentController,
               maxLines: 3,
               minLines: 1,
               style: const TextStyle(fontSize: 12),
               decoration: InputDecoration(
-                hintText: 'Type your comment...',
+                hintText: 'Type your comment... (Enter to send)',
                 hintStyle:
                     TextStyle(fontSize: 12, color: Colors.grey.shade400),
                 contentPadding: const EdgeInsets.symmetric(
@@ -316,6 +333,7 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
                   borderSide: BorderSide(color: ColorManager.blueprime),
                 ),
               ),
+            ),
             ),
           ),
           const SizedBox(width: 8),
