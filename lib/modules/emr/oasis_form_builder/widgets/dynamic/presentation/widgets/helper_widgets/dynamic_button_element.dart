@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 
 typedef DynamicCallBack = Function(String value, int index);
 
@@ -25,22 +26,44 @@ class DynamicButtonElement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final constrain = FormPatientScope.constrainControlsForComments(context);
     return Padding(
       padding: buttonSize == null ? const EdgeInsets.all(4) : EdgeInsets.zero,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _getButtonWidget(),
-          if (hint != null)
-            Flexible(
-              child: _getHintWidget(),
+      child: constrain
+          ? LayoutBuilder(
+              builder: (context, constraints) {
+                if (!constraints.hasBoundedWidth) return _buildRow();
+                final hasHint = hint?.trim().isNotEmpty ?? false;
+                final width = constraints.maxWidth;
+                final hintSpace = hasHint ? (width * .32).clamp(0.0, 120.0) : 0;
+                return _buildRow(
+                  maxButtonWidth: width - hintSpace,
+                  showHint: hasHint,
+                );
+              },
             )
-        ],
-      ),
+          : _buildRow(),
     );
   }
 
-  Widget _getButtonWidget() {
+  Widget _buildRow({double? maxButtonWidth, bool? showHint}) {
+    final button = _getButtonWidget(maxButtonWidth);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (maxButtonWidth == null)
+          button
+        else
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxButtonWidth),
+            child: button,
+          ),
+        if (showHint ?? (hint != null)) Flexible(child: _getHintWidget()),
+      ],
+    );
+  }
+
+  Widget _getButtonWidget(double? maxWidth) {
     final size = buttonSize;
     final labelStyles = FormBuilderTextStyle.htmlTextStyle(selected);
     if (size != null) {
@@ -67,9 +90,14 @@ class DynamicButtonElement extends StatelessWidget {
                     spreadRadius: 0,
                     color: Colors.black.withAlpha(25))
               ]),
-          padding: size == null
-              ? EdgeInsets.symmetric(horizontal: 20.w, vertical: 1.h)
-              : const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: EdgeInsets.symmetric(
+            horizontal: maxWidth == null
+                ? (size == null ? 20.w : 8)
+                : (size == null ? 20.w : 8.0)
+                    .clamp(0.0, maxWidth * .2)
+                    .toDouble(),
+            vertical: size == null ? 1.h : 3,
+          ),
           child: Center(
             child: Html(
               shrinkWrap: true,

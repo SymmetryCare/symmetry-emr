@@ -594,6 +594,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     return FormPatientScope(
       patientFormId: widget.patientFormID,
       formId: widget.formId,
+      commentsOpen: _selectedQuestionId != null,
       child: Scaffold(
       key: _scaffoldKey,
       body: FutureBuilder(

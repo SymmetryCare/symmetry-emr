@@ -12,11 +12,22 @@ import 'frequency_calendar_rules.dart';
 /// The patient form a form screen shows, for options that need its patient
 /// (a Physician Order's "Edit Frequencies" opens the patient's calendar).
 class FormPatientScope extends InheritedWidget {
-  const FormPatientScope(
-      {super.key, required this.patientFormId, this.formId, required super.child});
+  const FormPatientScope({
+    super.key,
+    required this.patientFormId,
+    this.formId,
+    this.commentsOpen = false,
+    required super.child,
+  });
 
   final int patientFormId;
   final int? formId;
+  final bool commentsOpen;
+
+  static bool constrainControlsForComments(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FormPatientScope>()
+              ?.commentsOpen == true &&
+          usesAnchoredMenus(context);
 
   static int? formIdOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<FormPatientScope>()?.formId;
@@ -44,7 +55,9 @@ class FormPatientScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(FormPatientScope oldWidget) =>
-      oldWidget.patientFormId != patientFormId || oldWidget.formId != formId;
+      oldWidget.patientFormId != patientFormId ||
+      oldWidget.formId != formId ||
+      oldWidget.commentsOpen != commentsOpen;
 }
 
 /// "Edit Frequencies": the patient's calendar (all clinicians' visits), with

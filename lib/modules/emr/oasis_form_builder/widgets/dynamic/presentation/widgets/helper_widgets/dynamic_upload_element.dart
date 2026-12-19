@@ -9,6 +9,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_i
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/buttons/primary_button.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/model/option_data_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/signature_upload_popup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/overlays/local_notification_manager.dart';
@@ -24,16 +25,33 @@ class DynamicUploadElement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (FormPatientScope.constrainControlsForComments(context)) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 390) return _buildRow(context);
+          return _buildRow(context, constrained: true);
+        },
+      );
+    }
+    return _buildRow(context);
+  }
+
+  Widget _buildRow(BuildContext context, {bool constrained = false}) {
+    final button = _getUploadButton(context, questionWrapper, option,
+        constrained: constrained);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _getUploadButton(context, questionWrapper, option),
-        customWidth(switch (questionWrapper.question.id) {
+        if (constrained) Flexible(flex: 3, child: button) else button,
+        customWidth(constrained ? 8 : switch (questionWrapper.question.id) {
           701124002 => 30,
           661110011 => 40,
           _ => 16,
         }),
-        Flexible(child: _getFileStatusButton(context, questionWrapper, option)),
+        Flexible(
+          flex: constrained ? 2 : 1,
+          child: _getFileStatusButton(context, questionWrapper, option),
+        ),
       ],
     );
   }
@@ -61,18 +79,21 @@ class DynamicUploadElement extends StatelessWidget {
   }
 
   Widget _getUploadButton(BuildContext context, QuestionWrapper questionWrapper,
-      OptionDataModel option) {
+      OptionDataModel option, {required bool constrained}) {
     final isVisitNotePatientSignature = questionWrapper.question.id == 360602001;
     final isDmeSignature = questionWrapper.question.id == 701124002;
     final isInfectionSignature = questionWrapper.question.id == 661110011;
     return PrimaryButton(
         width: 137.w,
-        padding: isInfectionSignature
+        padding: constrained
+            ? const EdgeInsets.symmetric(horizontal: 8, vertical: 10)
+            : isInfectionSignature
             ? const EdgeInsets.symmetric(horizontal: 24, vertical: 13)
             : isVisitNotePatientSignature || isDmeSignature
             ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
             : null,
-        iconSpacing: isVisitNotePatientSignature ||
+        iconSpacing: constrained ||
+                isVisitNotePatientSignature ||
                 isDmeSignature ||
                 isInfectionSignature
             ? 8
