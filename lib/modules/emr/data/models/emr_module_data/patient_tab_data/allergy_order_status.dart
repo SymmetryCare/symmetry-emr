@@ -10,6 +10,7 @@ class AllergyNeedingOrder {
     this.reaction = '',
     this.kind = 'new',
     this.ended = false,
+    this.hasOrder = false,
   });
 
   final int allergyId;
@@ -22,6 +23,9 @@ class AllergyNeedingOrder {
   /// Removed (ended): it is not in Current Allergies, but is listed so its
   /// removal can be ordered.
   final bool ended;
+
+  /// Already in a Physician Order (changed since).
+  final bool hasOrder;
 }
 
 /// An allergy's latest Physician Order.
@@ -51,6 +55,11 @@ class AllergyOrderStatus {
 
   bool needs(int allergyId) => needsOrder.any((n) => n.allergyId == allergyId);
 
+  /// Whether the allergy is in a Physician Order (shown as ordered, or changed
+  /// since its order). Removing it then ends it; one never ordered is deleted.
+  bool hasOrder(int allergyId) =>
+      ordered.containsKey(allergyId) || needsOrder.any((n) => n.allergyId == allergyId && n.hasOrder);
+
   /// Removed allergies whose removal still needs an order.
   List<AllergyNeedingOrder> get removedNeedingOrder => [for (final n in needsOrder) if (n.ended) n];
 
@@ -69,6 +78,7 @@ class AllergyOrderStatus {
                 reaction: e['reaction'] == null ? '' : '${e['reaction']}',
                 kind: '${e['kind'] ?? 'new'}',
                 ended: e['ended'] == true,
+                hasOrder: e['hasOrder'] == true,
               ),
       ],
       ordered: {

@@ -19,9 +19,12 @@ const String kNoAllergyChanges =
 /// Width of the Edit and Delete icon columns of a Current Allergies row.
 const double _kRowIconSlot = 22;
 
-/// Asked before an allergy is removed (ended; it stays in history).
-String removeAllergyQuestion(String allergen) =>
-    'Remove $allergen? It is ended today and stays in the allergy history.';
+/// Asked before an allergy is removed. One with a physician order is ended
+/// (it stays in history and its removal needs an order); one never ordered
+/// is deleted for good.
+String removeAllergyQuestion(String allergen, {required bool ordered}) => ordered
+    ? 'Remove $allergen? It has a physician order, so it is ended today, stays in the allergy history, and its removal needs an order.'
+    : 'Delete $allergen? It has no physician order, so it is deleted for good.';
 
 /// Tooltip on the locked allergy name while editing one.
 const String kAllergyNameLocked = 'To change the allergy, remove it and add the new one.';
@@ -237,16 +240,17 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
   /// Delete: asks first, then ends the allergy (it stays in history).
   Future<void> _confirmRemove(PocAllergyData a) async {
     if (_busy) return;
+    final ordered = _status.hasOrder(a.allergyId);
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove allergy?'),
-        content: Text(removeAllergyQuestion(a.allergen)),
+        title: Text(ordered ? 'Remove allergy?' : 'Delete allergy?'),
+        content: Text(removeAllergyQuestion(a.allergen, ordered: ordered)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Remove', style: TextStyle(color: ColorManager.red))),
+              child: Text(ordered ? 'Remove' : 'Delete', style: TextStyle(color: ColorManager.red))),
         ],
       ),
     );

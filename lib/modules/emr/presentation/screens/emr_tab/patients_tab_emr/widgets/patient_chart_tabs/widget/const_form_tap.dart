@@ -14,7 +14,8 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/manager
 /// OT, PT, Speech, Skilled Nursing, HHA, …) in the OASIS form screen.
 ///
 /// Shows a loading spinner while the form is fetched and an error popup if
-/// it can't be opened, instead of silently doing nothing.
+/// it can't be opened, instead of silently doing nothing. [onTap] completes
+/// when the form is closed again.
 class PatienFormTapping with ChangeNotifier{
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -76,7 +77,8 @@ class PatienFormTapping with ChangeNotifier{
       myEmployeeId: myEmployeeId,
       ownerName: form.assignedTo.clinician.name,
     );
-    navigator.push(
+    // Waits until the form is closed, so a list can reload what changed.
+    await navigator.push(
       MaterialPageRoute(
         builder: (_) => OasisFormMapper(
           appBarString: 'Patient-Chart',

@@ -19,6 +19,9 @@ void main() {
     expect(status.ordered[3]!.patientFormId, 600);
     expect(status.ordered[3]!.label, startsWith('Order created 12/2'));
     expect(AllergyOrderStatus.fromJson(null).needsOrder, isEmpty);
+    // Ordered (3) is removed by ending it; new, never ordered (1) is deleted.
+    expect(status.hasOrder(3), isTrue);
+    expect(status.hasOrder(1), isFalse);
   });
 
   test('Create Order takes the ticked allergies that need one', () {
