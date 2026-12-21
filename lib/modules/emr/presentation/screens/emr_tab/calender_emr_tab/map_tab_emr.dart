@@ -106,6 +106,10 @@ class _MapViewState extends State<MapView> {
   List<VisitMapData> _routeOrder = const [];
   RoutePlan? _routePlan;
 
+  /// Visit ids of a route just applied, in driving order: drawn again once
+  /// the day reloads with the saved times (the reload clears the route).
+  List<int>? _redrawRouteAfterLoad;
+
   // Visits whose time the clinician locked (or unlocked) here, until the
   // data is reloaded with it. Optimize Routes keeps a locked visit's time.
   final Map<int, bool> _lockOverrides = {};
@@ -372,6 +376,17 @@ class _MapViewState extends State<MapView> {
         _routePlan = null;
         _routeBounds = null;
       });
+
+      final applied = _redrawRouteAfterLoad;
+      _redrawRouteAfterLoad = null;
+      if (applied != null) {
+        final byId = {for (final v in data.visits) v.visitId: v};
+        await _drawRoute(data, [
+          for (final id in applied)
+            if (byId[id] != null) byId[id]!,
+        ]);
+        return;
+      }
 
       _mapController?.animateCamera(
         CameraUpdate.newCameraPosition(
@@ -712,76 +727,84 @@ class _MapViewState extends State<MapView> {
         now: _clinicNow,
       );
       final order = [for (final s in schedule.visits) byId[s.id]!];
-      var km = 0.0;
-      var atLat = start.latitude, atLng = start.longitude;
-      for (final v in order) {
-        km += haversineKm(atLat, atLng, v.latitude, v.longitude);
-        atLat = v.latitude;
-        atLng = v.longitude;
-      }
-      final plan = RoutePlan(
-        order: [for (final v in order) v.visitId],
-        km: km,
-        optimal: true,
-      );
-
-      // Road geometry for the native map's polyline (straight lines if the
-      // router is unreachable).
-      final waypoints = [
-        start,
-        for (final v in order) LatLng(v.latitude, v.longitude),
-      ];
-      var routePoints = await _getRoadRoute(waypoints);
-      // Straight lines between the stops when the road route is missing or
-      // does not start and end where the route does.
-      if (routePoints.isEmpty ||
-          _distanceKm(routePoints.first.latitude, routePoints.first.longitude,
-                  start.latitude, start.longitude) > 5 ||
-          _distanceKm(routePoints.last.latitude, routePoints.last.longitude,
-                  waypoints.last.latitude, waypoints.last.longitude) > 5) {
-        routePoints = waypoints;
-      }
-
-      final routeMarkers = await _buildRouteMarkers(data, order);
-
-      if (!mounted) return;
-      setState(() {
-        _markers = routeMarkers;
-        _routeOrder = order;
-        _routePlan = plan;
-        _routeDestinationVisitId = order.first.visitId;
-        _routeBounds = _boundsOf(waypoints);
-        // Google-style route: a dark casing under a bright blue line.
-        _polylines = {
-          Polyline(
-            polylineId: const PolylineId('optimised_route_casing'),
-            points: routePoints,
-            color: const Color(0xFF0B57D0),
-            width: 9,
-            zIndex: 1,
-            geodesic: false,
-          ),
-          Polyline(
-            polylineId: const PolylineId('optimised_route'),
-            points: routePoints,
-            color: EmrMapMarkers.routeBlue,
-            width: 6,
-            zIndex: 2,
-            geodesic: false,
-          ),
-        };
-        _routeVersion++;
-        // The route is drawn on the native map itself, with every patient
-        // on it (photo, stop number, name and time), not in Google's
-        // embedded Directions view, which cannot show them.
-        _showEmbeddedRoute = false;
-        _embedLoading = false;
-      });
+      await _drawRoute(data, order);
     } finally {
       if (mounted) setState(() => _optimising = false);
     }
     // Every early return is above, so the plan is ready here.
     if (mounted) await _showRoutePreview(schedule, byId, noLocation);
+  }
+
+  /// Draws [order] (the day's visits in the order to drive them) on the map:
+  /// the road route from the clinician's start, numbered pins, the summary.
+  Future<void> _drawRoute(ClinicianVisitsMapData data, List<VisitMapData> order) async {
+    if (order.isEmpty) return;
+    final start = LatLng(data.clinician.latitude, data.clinician.longitude);
+    var km = 0.0;
+    var atLat = start.latitude, atLng = start.longitude;
+    for (final v in order) {
+      km += haversineKm(atLat, atLng, v.latitude, v.longitude);
+      atLat = v.latitude;
+      atLng = v.longitude;
+    }
+    final plan = RoutePlan(
+      order: [for (final v in order) v.visitId],
+      km: km,
+      optimal: true,
+    );
+
+    // Road geometry for the native map's polyline (straight lines if the
+    // router is unreachable).
+    final waypoints = [
+      start,
+      for (final v in order) LatLng(v.latitude, v.longitude),
+    ];
+    var routePoints = await _getRoadRoute(waypoints);
+    // Straight lines between the stops when the road route is missing or
+    // does not start and end where the route does.
+    if (routePoints.isEmpty ||
+        _distanceKm(routePoints.first.latitude, routePoints.first.longitude,
+                start.latitude, start.longitude) > 5 ||
+        _distanceKm(routePoints.last.latitude, routePoints.last.longitude,
+                waypoints.last.latitude, waypoints.last.longitude) > 5) {
+      routePoints = waypoints;
+    }
+
+    final routeMarkers = await _buildRouteMarkers(data, order);
+
+    if (!mounted) return;
+    setState(() {
+      _markers = routeMarkers;
+      _routeOrder = order;
+      _routePlan = plan;
+      _routeDestinationVisitId = order.first.visitId;
+      _routeBounds = _boundsOf(waypoints);
+      // Google-style route: a dark casing under a bright blue line.
+      _polylines = {
+        Polyline(
+          polylineId: const PolylineId('optimised_route_casing'),
+          points: routePoints,
+          color: const Color(0xFF0B57D0),
+          width: 9,
+          zIndex: 1,
+          geodesic: false,
+        ),
+        Polyline(
+          polylineId: const PolylineId('optimised_route'),
+          points: routePoints,
+          color: EmrMapMarkers.routeBlue,
+          width: 6,
+          zIndex: 2,
+          geodesic: false,
+        ),
+      };
+      _routeVersion++;
+      // The route is drawn on the native map itself, with every patient
+      // on it (photo, stop number, name and time), not in Google's
+      // embedded Directions view, which cannot show them.
+      _showEmbeddedRoute = false;
+      _embedLoading = false;
+    });
   }
 
   /// The new times, old → new; Apply saves them.
@@ -840,6 +863,8 @@ class _MapViewState extends State<MapView> {
         : result.message);
     if (result.success) {
       EmrDataCache.remove(_mapCacheKey);
+      // The reload clears the route: draw the applied one again on the new times.
+      _redrawRouteAfterLoad = [for (final v in schedule.visits) v.id];
       _loadMapData();
       widget.onRefresh?.call();
     }

@@ -94,6 +94,25 @@ void main() {
     expect(s.visits.last.start, _t(11, 10)); // 10:45 + 25 min drive
   });
 
+  test('after a visit that keeps its time, the next stop is the one near it, not near home', () {
+    // 8:30 visit far east (nothing fits before it); one patient near home
+    // (west), one next to the 8:30 patient.
+    final s = scheduleRoute(
+      fromLat: 0,
+      fromLng: 0,
+      stops: [
+        _stop(9, 1.0, 8, fixed: true, minutes: 45),
+        _stop(1, -.3, 13),
+        _stop(2, 1.1, 14),
+      ],
+      day: _day,
+      workStart: 8 * 60,
+      workEnd: 17 * 60,
+      now: early,
+    );
+    expect(s.visits.map((v) => v.id), [9, 2, 1]);
+  });
+
   test('marks visits that end after the working day', () {
     final s = scheduleRoute(
       fromLat: 0,

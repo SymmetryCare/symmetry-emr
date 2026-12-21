@@ -135,14 +135,22 @@ RouteSchedule scheduleRoute({
     if (f.end.isAfter(cursor)) cursor = f.end;
   }
 
-  // Preference: the shortest drive through the movable visits.
-  final preference = planRoute(
-    fromLat: atLat,
-    fromLng: atLng,
-    stops: [for (final s in movable) RouteStop(id: s.id, lat: s.lat, lng: s.lng)],
-  ).order;
+  // Preference: the shortest drive through the visits left, from where the
+  // clinician is. Planned again after each visit that keeps its time (a
+  // patient seen at 8:30 moves the clinician there: the next stops are the
+  // ones near that patient, not the ones near home).
   final byId = {for (final s in movable) s.id: s};
-  final left = [for (final id in preference) byId[id]!];
+  List<ScheduleStop> preferenceFrom(
+          double lat, double lng, Iterable<ScheduleStop> stops) =>
+      [
+        for (final id in planRoute(
+          fromLat: lat,
+          fromLng: lng,
+          stops: [for (final s in stops) RouteStop(id: s.id, lat: s.lat, lng: s.lng)],
+        ).order)
+          byId[id]!,
+      ];
+  var left = preferenceFrom(atLat, atLng, movable);
 
   while (left.isNotEmpty) {
     final next = fixed.isEmpty ? null : fixed.first;
@@ -172,6 +180,7 @@ RouteSchedule scheduleRoute({
       atLat = f.lat;
       atLng = f.lng;
       if (f.end.isAfter(cursor)) cursor = f.end;
+      left = preferenceFrom(atLat, atLng, left);
       continue;
     }
     final end = pickStart!.add(pick.length);
