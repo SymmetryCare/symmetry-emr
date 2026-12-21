@@ -133,6 +133,9 @@ class AddMedicationPopup extends StatefulWidget {
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
 }
 
+/// Width of the Edit and Delete icon columns of a Current Medications row.
+const double _kRowIconSlot = 22;
+
 class _AddMedicationPopupState extends State<AddMedicationPopup> {
   MedicationStatusType _selectedStatus = MedicationStatusType.existing;
 
@@ -650,7 +653,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                       ),
                     ),
                     const SizedBox(width: AppSize.s5),
-                    Flexible(
+                    Expanded(
                       child: Text(
                         [m.name, m.dose].where((s) => s.trim().isNotEmpty).join(' '),
                         style: TextStyle(
@@ -659,30 +662,38 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                         ),
                       ),
                     ),
-                    if (m.status != 'discontinued') ...[
-                      const SizedBox(width: AppSize.s4),
-                      Tooltip(
-                        message: 'Edit',
-                        child: InkWell(
-                          key: Key('med-open-${m.id}'),
-                          onTap: () => _openForEdit(m),
-                          child: Icon(Icons.edit_outlined,
-                              size: AppSize.s14, color: ColorManager.blueprime),
-                        ),
-                      ),
-                    ],
-                    if (canDeleteMedication(m, _orders)) ...[
-                      const SizedBox(width: AppSize.s4),
-                      Tooltip(
-                        message: 'Delete (added by mistake)',
-                        child: InkWell(
-                          key: Key('med-delete-${m.id}'),
-                          onTap: () => _deleteMedication(m),
-                          child: Icon(Icons.delete_outline,
-                              size: AppSize.s14, color: ColorManager.red),
-                        ),
-                      ),
-                    ],
+                    // Edit and Delete on the right, each in its own column so
+                    // they line up down the list (a row without one keeps the
+                    // space), clear of the scrollbar.
+                    SizedBox(
+                      width: _kRowIconSlot,
+                      child: m.status == 'discontinued'
+                          ? null
+                          : Tooltip(
+                              message: 'Edit',
+                              child: InkWell(
+                                key: Key('med-open-${m.id}'),
+                                onTap: () => _openForEdit(m),
+                                child: Icon(Icons.edit_outlined,
+                                    size: AppSize.s14, color: ColorManager.blueprime),
+                              ),
+                            ),
+                    ),
+                    SizedBox(
+                      width: _kRowIconSlot,
+                      child: canDeleteMedication(m, _orders)
+                          ? Tooltip(
+                              message: 'Delete (added by mistake)',
+                              child: InkWell(
+                                key: Key('med-delete-${m.id}'),
+                                onTap: () => _deleteMedication(m),
+                                child: Icon(Icons.delete_outline,
+                                    size: AppSize.s14, color: ColorManager.red),
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: AppSize.s12),
                   ],
                 ),
                 if (_covering(m) != null)

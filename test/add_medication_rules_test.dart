@@ -137,10 +137,12 @@ void main() {
       expect(changeNeedsOrder(med(1), f(dose: '40 mg')), isTrue);
       expect(changeNeedsOrder(med(1), f(frequency: 'Twice daily')), isTrue);
     });
-    test('only a new medication with no order can be deleted (5.1.5)', () {
+    test('a new or existing medication with no order can be deleted (5.1.5)', () {
       expect(canDeleteMedication(med(1, pocStatus: 'new'), {}), isTrue);
       expect(canDeleteMedication(med(1, pocStatus: 'new'), orderFor({1})), isFalse);
-      expect(canDeleteMedication(med(1), {}), isFalse);
+      expect(canDeleteMedication(med(1), {}), isTrue);
+      expect(canDeleteMedication(med(1), orderFor({1})), isFalse);
+      expect(canDeleteMedication(med(1, status: 'discontinued'), {}), isFalse);
       expect(canDeleteMedication(med(1, pocStatus: 'changed'), {}), isFalse);
       expect(canDeleteMedication(med(1, pocStatus: 'new', status: 'discontinued'), {}), isFalse);
     });

@@ -193,11 +193,13 @@ bool changeNeedsOrder(PocMedicationData m, MedicationForm f) =>
     f.dose.trim() != m.dose.trim() ||
     f.frequency.trim() != m.frequency.trim();
 
-/// Trash (5.1.5): a new medication with no order (added by mistake). Once it
-/// has an order the way out is Discontinue; if the order is deleted, it can be
-/// deleted again.
+/// Trash (5.1.5): a New or Existing medication with no order (added by
+/// mistake). Once it has an order the way out is Discontinue; if the order is
+/// deleted, it can be deleted again. A Changed one keeps its history.
 bool canDeleteMedication(PocMedicationData m, Map<int, MedicationOrderInfo> orders) =>
-    m.pocStatus == 'new' && m.status != 'discontinued' && orders[m.id] == null;
+    (m.pocStatus == 'new' || m.pocStatus == 'existing') &&
+    m.status != 'discontinued' &&
+    orders[m.id] == null;
 
 /// Create Order with ticked medications that already have an order: which
 /// ones, so the user knows ("Vitamin D3 already has an order (12/18/2026).").
