@@ -4,6 +4,7 @@ import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/emr_repository/emr_patient_repo/poc_repo.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/physician_order_state.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/allergy_order_status.dart';
 
 /// A failed Plan of Care call, with the message to show the clinician
 /// (the backend's 422 text such as "Enter a value for ...", or a generic one).
@@ -233,12 +234,17 @@ Future<String> addMedicationsToPhysicianOrder(BuildContext context,
 /// POST /physician-orders/allergies: ONE Physician Order for the allergy
 /// changes that need one (Edit Allergies → Create Order, 6.1). Returns the
 /// order form's patientFormId. [combineWith]: today's pending order to write
-/// them in instead (5.3.1).
-Future<int> createPocAllergyOrderForm(BuildContext context, {required int ptId, int? combineWith}) =>
+/// them in instead (5.3.1). [allergyIds]: the ticked allergies to order.
+Future<int> createPocAllergyOrderForm(BuildContext context,
+        {required int ptId, int? combineWith, List<int>? allergyIds}) =>
     _guard(() async {
       final r = await Api(context).post(
         path: '${PocRepository.ordersRoot()}/allergies',
-        data: {'patientId': ptId, if (combineWith != null) 'combineWith': combineWith},
+        data: {
+          'patientId': ptId,
+          if (combineWith != null) 'combineWith': combineWith,
+          if (allergyIds != null) 'allergyIds': allergyIds,
+        },
       );
       final data = r.data;
       return data is Map ? ((data['patientFormId'] as num?)?.toInt() ?? 0) : 0;
@@ -402,6 +408,14 @@ Future<List<String>> searchPocAllergens(BuildContext context, String q) => _guar
         for (final e in list)
           if (e is Map && '${e['allergen'] ?? ''}'.trim().isNotEmpty) '${e['allergen']}'.trim(),
       ];
+    });
+
+/// GET /patient-allergies/order-status: which allergies need an order and
+/// each other allergy's latest order (Edit Allergies, like Add Medications).
+Future<AllergyOrderStatus> getAllergyOrderStatus(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: '${PocRepository.allergiesRoot()}/order-status?patientId=$ptId');
+      return AllergyOrderStatus.fromJson(r.data);
     });
 
 /// PATCH /patient-allergies/:id: Edit Allergies → Edit changes an allergy's

@@ -3,6 +3,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/allergy_order_status.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_async.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -49,7 +50,7 @@ class PocAllergiesPopup extends StatefulWidget {
   @visibleForTesting
   final Future<PendingPhysicianOrder?> Function()? findPendingOrder;
   @visibleForTesting
-  final Future<int> Function(int? combineWith)? createOrder;
+  final Future<int> Function(int? combineWith, List<int> allergyIds)? createOrder;
   @visibleForTesting
   final Future<String> Function(int patientFormId)? writeInOrder;
 
@@ -62,6 +63,8 @@ class PocAllergiesPopup extends StatefulWidget {
   final Future<void> Function(int allergyId, String reaction, String startDate)? updateAllergy;
   @visibleForTesting
   final Future<void> Function(int allergyId)? removeAllergy;
+  @visibleForTesting
+  final Future<AllergyOrderStatus> Function()? loadOrderStatus;
 
   const PocAllergiesPopup(
       {super.key,
@@ -73,6 +76,7 @@ class PocAllergiesPopup extends StatefulWidget {
       this.saveAllergy,
       this.updateAllergy,
       this.removeAllergy,
+      this.loadOrderStatus,
       this.findPendingOrder,
       this.createOrder,
       this.writeInOrder});
@@ -97,6 +101,13 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
   /// while adding a new one.
   PocAllergyData? _editing;
 
+  /// Which allergies need an order and each other one's latest order (the
+  /// line under each allergy, like Add Medications).
+  AllergyOrderStatus _status = const AllergyOrderStatus();
+
+  /// Ticked for Create Order.
+  final Set<int> _ticked = {};
+
   @override
   void initState() {
     super.initState();
@@ -112,9 +123,14 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
       final load = widget.loadAllergies ??
           () => getPocAllergies(context, widget.ptId);
       final list = await load();
+      final status = await _loadStatus();
       if (!mounted) return;
       setState(() {
         _allergies = list;
+        _status = status;
+        // A ticked allergy that is gone (removed and ordered) is unticked.
+        final listed = {for (final a in list) a.allergyId, for (final n in status.removedNeedingOrder) n.allergyId};
+        _ticked.removeWhere((id) => !listed.contains(id));
         _loading = false;
       });
     } catch (e) {
@@ -123,6 +139,17 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
         _loadError = e.toString();
         _loading = false;
       });
+    }
+  }
+
+  /// The order status; without it the allergies show no order line.
+  Future<AllergyOrderStatus> _loadStatus() async {
+    try {
+      if (widget.loadOrderStatus != null) return await widget.loadOrderStatus!();
+      if (widget.loadAllergies != null) return const AllergyOrderStatus(); // a test
+      return await getAllergyOrderStatus(context, widget.ptId);
+    } catch (_) {
+      return const AllergyOrderStatus();
     }
   }
 
@@ -278,6 +305,11 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
           error: note.isEmpty);
       return;
     }
+    final pick = allergiesToOrderFrom(_ticked, _status);
+    if (pick.problem != null) {
+      showPocSnack(context, pick.problem!);
+      return;
+    }
     setState(() => _busy = true);
     PendingPhysicianOrder? pending;
     try {
@@ -298,10 +330,15 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
       if (choice == PendingOrderChoice.combine) combineWith = pending.patientFormId;
     }
     try {
-      final formId = await (widget.createOrder?.call(combineWith) ??
-          createPocAllergyOrderForm(context, ptId: widget.ptId, combineWith: combineWith));
+      final formId = await (widget.createOrder?.call(combineWith, pick.ids) ??
+          createPocAllergyOrderForm(context, ptId: widget.ptId, combineWith: combineWith, allergyIds: pick.ids));
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _ticked.removeAll(pick.ids);
+      });
+      await _refresh();
+      if (!mounted) return;
       showPocSnack(
           context,
           combineWith != null
@@ -366,7 +403,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
               );
             }
 
-            const sidebarWidth = 200.0;
+            const sidebarWidth = 220.0;
             const dividerWidth = 40.0;
             return Stack(
               children: [
@@ -441,72 +478,22 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
                 style: TextStyle(
                     fontSize: FontSize.s11, color: ColorManager.darkgrey)),
           ),
-        ..._allergies.map((allergy) {
-          final editing = _editing?.allergyId == allergy.allergyId;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: AppPadding.p10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        allergy.allergen,
-                        style: TextStyle(
-                          fontSize: FontSize.s12,
-                          fontWeight: FontWeight.w600,
-                          color: editing ? ColorManager.blueprime : ColorManager.darkgrey,
-                        ),
-                      ),
-                      if (allergy.reaction.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppPadding.p4),
-                          child: Text(
-                            allergy.reaction,
-                            style: TextStyle(
-                              fontSize: FontSize.s11,
-                              color: ColorManager.darkgrey,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                // Edit and Delete on the right, each in its own column so they
-                // line up down the list (like Add Medications). No Known
-                // Allergies cannot be edited, only removed.
-                SizedBox(
-                  width: _kRowIconSlot,
-                  child: allergy.isNkfa
-                      ? null
-                      : Tooltip(
-                          message: 'Edit',
-                          child: InkWell(
-                            key: Key('allergy-edit-${allergy.allergyId}'),
-                            onTap: _busy ? null : () => _openForEdit(allergy),
-                            child: Icon(Icons.edit_outlined,
-                                size: AppSize.s14, color: ColorManager.blueprime),
-                          ),
-                        ),
-                ),
-                SizedBox(
-                  width: _kRowIconSlot,
-                  child: Tooltip(
-                    message: 'Remove',
-                    child: InkWell(
-                      key: Key('allergy-delete-${allergy.allergyId}'),
-                      onTap: _busy ? null : () => _confirmRemove(allergy),
-                      child: Icon(Icons.delete_outline,
-                          size: AppSize.s14, color: ColorManager.red),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }),
+        ..._allergies.map((allergy) => _allergyRow(
+              id: allergy.allergyId,
+              name: allergy.allergen,
+              reaction: allergy.reaction,
+              editing: _editing?.allergyId == allergy.allergyId,
+              onEdit: allergy.isNkfa ? null : () => _openForEdit(allergy),
+              onDelete: () => _confirmRemove(allergy),
+            )),
+        // Removed allergies whose removal still needs an order: listed so
+        // they can be ticked (like a medication discontinued in Add Medications).
+        ..._status.removedNeedingOrder.map((n) => _allergyRow(
+              id: n.allergyId,
+              name: n.allergen,
+              reaction: n.reaction,
+              removed: true,
+            )),
         const SizedBox(height: AppSize.s8),
         ElevatedButton(
           onPressed: _busy ? null : _createOrder,
@@ -528,6 +515,142 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
           ),
         ),
       ],
+    );
+  }
+
+  /// One Current Allergies row: checkbox (for Create Order), name and
+  /// reaction, Edit and Delete on the right in their own columns, and under
+  /// it the order line: "Order created … View Order" or "*Needs Order".
+  Widget _allergyRow({
+    required int id,
+    required String name,
+    required String reaction,
+    bool editing = false,
+    bool removed = false,
+    VoidCallback? onEdit,
+    VoidCallback? onDelete,
+  }) {
+    final order = _status.ordered[id];
+    final needs = _status.needs(id);
+    final open = widget.openOrderForm;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppPadding.p10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: AppSize.s14,
+                height: AppSize.s14,
+                child: Checkbox(
+                  key: Key('allergy-tick-$id'),
+                  value: _ticked.contains(id),
+                  onChanged: _busy
+                      ? null
+                      : (v) => setState(() => v == true ? _ticked.add(id) : _ticked.remove(id)),
+                  activeColor: ColorManager.blueprime,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  side: BorderSide(color: ColorManager.blueprime, width: 1.2),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSize.s2)),
+                ),
+              ),
+              const SizedBox(width: AppSize.s8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: TextStyle(
+                        fontSize: FontSize.s12,
+                        fontWeight: FontWeight.w600,
+                        color: editing ? ColorManager.blueprime : ColorManager.darkgrey,
+                        decoration: removed ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    if (removed || reaction.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppPadding.p4),
+                        child: Text(
+                          removed ? 'Removed' : reaction,
+                          style: TextStyle(
+                            fontSize: FontSize.s11,
+                            color: ColorManager.darkgrey,
+                            fontStyle: removed ? FontStyle.italic : null,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              // Edit and Delete on the right, each in its own column so they
+              // line up down the list (like Add Medications). No Known
+              // Allergies cannot be edited, only removed; a removed one has neither.
+              SizedBox(
+                width: _kRowIconSlot,
+                child: onEdit == null
+                    ? null
+                    : Tooltip(
+                        message: 'Edit',
+                        child: InkWell(
+                          key: Key('allergy-edit-$id'),
+                          onTap: _busy ? null : onEdit,
+                          child: Icon(Icons.edit_outlined, size: AppSize.s14, color: ColorManager.blueprime),
+                        ),
+                      ),
+              ),
+              SizedBox(
+                width: _kRowIconSlot,
+                child: onDelete == null
+                    ? null
+                    : Tooltip(
+                        message: 'Remove',
+                        child: InkWell(
+                          key: Key('allergy-delete-$id'),
+                          onTap: _busy ? null : onDelete,
+                          child: Icon(Icons.delete_outline, size: AppSize.s14, color: ColorManager.red),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+          if (needs)
+            Padding(
+              padding: const EdgeInsets.only(left: AppSize.s22, top: AppSize.s2),
+              child: Text(
+                '*Needs Order',
+                style: TextStyle(fontSize: FontSize.s9, color: ColorManager.red, fontStyle: FontStyle.italic),
+              ),
+            )
+          else if (order != null)
+            Padding(
+              padding: const EdgeInsets.only(left: AppSize.s22, top: AppSize.s2),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSize.s6,
+                children: [
+                  Icon(Icons.check_circle, size: AppSize.s10, color: ColorManager.greenDark),
+                  Text(order.label,
+                      style: TextStyle(
+                          fontSize: FontSize.s9, color: ColorManager.greenDark, fontStyle: FontStyle.italic)),
+                  if (open != null)
+                    InkWell(
+                      key: Key('allergy-view-order-$id'),
+                      onTap: () => open(context, order.patientFormId),
+                      child: Text('View Order',
+                          style: TextStyle(
+                              fontSize: FontSize.s9,
+                              color: ColorManager.blueprime,
+                              decoration: TextDecoration.underline)),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
