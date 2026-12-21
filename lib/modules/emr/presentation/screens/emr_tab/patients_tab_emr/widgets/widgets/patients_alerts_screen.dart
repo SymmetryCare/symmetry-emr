@@ -355,7 +355,7 @@ class _AlertCard extends StatelessWidget {
               ),
               if (alert.alertResolve) ...[
                 const SizedBox(width: AppSize.s8),
-                _ReviewedBadge(alert: alert),
+                AlertReviewedBadge(alert: alert),
               ],
               // A reviewed alert is history: it can be deleted, not edited.
               _RowActions(
@@ -477,7 +477,7 @@ class _VisitAlertRow extends StatelessWidget {
             ),
             if (alert.alertResolve) ...[
               const SizedBox(width: AppSize.s8),
-              Center(child: _ReviewedBadge(alert: alert)),
+              Center(child: AlertReviewedBadge(alert: alert)),
             ],
             _RowActions(
               onEdit: alert.alertResolve ? null : onEdit,
@@ -682,49 +682,6 @@ class _ClinicianAvatar extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// "Reviewed" on an alert someone reviewed; who and when on hover.
-class _ReviewedBadge extends StatelessWidget {
-  final ClinicianAlertData alert;
-  const _ReviewedBadge({required this.alert});
-
-  @override
-  Widget build(BuildContext context) {
-    final at = DateTime.tryParse(alert.resolvedAt ?? '')?.toLocal();
-    final by = alert.resolvedBy?.fullName.trim() ?? '';
-    final tip = [
-      'Reviewed',
-      if (by.isNotEmpty) 'by $by',
-      if (at != null) 'on ${DateFormat('MM/dd/yyyy h:mm a').format(at)}',
-    ].join(' ');
-    const green = Color(0xFF2E7D32);
-    return Tooltip(
-      message: tip,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: const Color(0xFFE8F5E9),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.check_circle, size: 12, color: green),
-            SizedBox(width: 4),
-            Text(
-              'Reviewed',
-              style: TextStyle(
-                fontSize: FontSize.s10,
-                fontWeight: FontWeight.w600,
-                color: green,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

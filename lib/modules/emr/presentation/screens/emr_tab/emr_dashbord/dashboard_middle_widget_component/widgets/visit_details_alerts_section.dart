@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/alert_manager/alert_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/alert_data/alart_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/todays_visit_alert_flip.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 /// One alert line in Visit Details ("Visit Alert :" + its text).
 class VisitDetailsAlert {
@@ -11,17 +13,63 @@ class VisitDetailsAlert {
   const VisitDetailsAlert(this.kind, this.data);
 }
 
-/// The patient's open alerts that show on [visitId] (see [alertShownOnVisit]),
-/// Patient, Visit and Discipline alerts in that order.
+/// The patient's alerts about [visitId] (see [alertOnVisit]): the ones not
+/// reviewed first (Patient, Visit and Discipline alerts in that order, newest
+/// first), then the reviewed ones as history, latest reviewed first.
 List<VisitDetailsAlert> visitDetailsAlerts(
   Map<VisitAlertKind, List<ClinicianAlertData>> byKind,
   int? visitId,
-) =>
-    [
-      for (final k in VisitAlertKind.values)
-        for (final a in byKind[k] ?? const <ClinicianAlertData>[])
-          if (alertShownOnVisit(k, a, visitId)) VisitDetailsAlert(k, a),
-    ];
+) {
+  final about = [
+    for (final k in VisitAlertKind.values)
+      for (final a in alertHistory(byKind[k] ?? const <ClinicianAlertData>[]))
+        if (alertOnVisit(k, a, visitId)) VisitDetailsAlert(k, a),
+  ];
+  final reviewed = [for (final a in about) if (a.data.alertResolve) a];
+  final order = {
+    for (final (i, a) in alertHistory([for (final r in reviewed) r.data]).indexed)
+      a.alertId: i,
+  };
+  reviewed.sort((a, b) => order[a.data.alertId]!.compareTo(order[b.data.alertId]!));
+  return [for (final a in about) if (!a.data.alertResolve) a, ...reviewed];
+}
+
+/// "Reviewed" on an alert someone reviewed; who and when on hover. Visit
+/// Details and the patient's Alerts screen.
+class AlertReviewedBadge extends StatelessWidget {
+  final ClinicianAlertData alert;
+  const AlertReviewedBadge({super.key, required this.alert});
+
+  @override
+  Widget build(BuildContext context) {
+    final at = DateTime.tryParse(alert.resolvedAt ?? '')?.toLocal();
+    final by = alert.resolvedBy?.fullName.trim() ?? '';
+    final tip = [
+      'Reviewed',
+      if (by.isNotEmpty) 'by $by',
+      if (at != null) 'on ${DateFormat('MM/dd/yyyy h:mm a').format(at)}',
+    ].join(' ');
+    const green = Color(0xFF2E7D32);
+    return Tooltip(
+      message: tip,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE8F5E9),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_circle, size: 12, color: green),
+            const SizedBox(width: 4),
+            Text('Reviewed', style: emrT(10, FontWeight.w600, green)),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// "Alerts" block of the Visit Details screens (dashboard and calendar):
 /// the patient's open alerts for this visit, from the alerts API, with the
@@ -42,6 +90,9 @@ class VisitDetailsAlertsSection extends StatefulWidget {
   /// Overrides the API in tests.
   final Future<List<ClinicianAlertData>?> Function(VisitAlertKind kind)? loadAlerts;
 
+  /// Overrides the delete API in tests: whether the alert was deleted.
+  final Future<bool> Function(ClinicianAlertData alert)? deleteAlertOverride;
+
   const VisitDetailsAlertsSection({
     super.key,
     this.visitId,
@@ -49,6 +100,7 @@ class VisitDetailsAlertsSection extends StatefulWidget {
     this.episodeId,
     this.disciplineIds = const [],
     this.loadAlerts,
+    this.deleteAlertOverride,
   });
 
   @override
@@ -87,7 +139,8 @@ class _VisitDetailsAlertsSectionState extends State<VisitDetailsAlertsSection> {
           context: context,
           patientId: widget.patientId!,
           alertType: k.apiType,
-          includeResolved: false,
+          // Reviewed ones too: they stay below the open ones as history.
+          includeResolved: true,
         )));
     if (!mounted) return;
     final byKind = <VisitAlertKind, List<ClinicianAlertData>>{
@@ -99,6 +152,39 @@ class _VisitDetailsAlertsSectionState extends State<VisitDetailsAlertsSection> {
       _loading = false;
       _failed = byKind.length < kinds.length && _alerts.isEmpty;
     });
+  }
+
+  /// Delete (with a confirm): the alert goes for everyone, reviewed or not.
+  Future<void> _deleteAlert(ClinicianAlertData alert) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => ConfirmPopup(
+        title: 'Delete alert?',
+        message: 'This alert will be removed for this patient.',
+        confirmText: 'Delete',
+        danger: true,
+        onCancel: () => Navigator.pop(dialogContext, false),
+        onConfirm: () => Navigator.pop(dialogContext, true),
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    final override = widget.deleteAlertOverride;
+    if (override != null) {
+      if (await override(alert) && mounted) {
+        setState(() => _alerts = [for (final a in _alerts) if (a.data.alertId != alert.alertId) a]);
+      }
+      return;
+    }
+    final result = await deleteAlert(context: context, alertId: alert.alertId);
+    if (!mounted) return;
+    if (!result.success) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => StatusPopup.error(result.message, title: "Couldn't delete alert"),
+      );
+      return;
+    }
+    _load();
   }
 
   Future<void> _addAlert() async {
@@ -164,17 +250,31 @@ class _VisitDetailsAlertsSectionState extends State<VisitDetailsAlertsSection> {
     final heading = a.data.alertHeading.trim();
     final body = a.data.alertBody.trim();
     final priority = (a.data.priority ?? '').trim();
+    final reviewed = a.data.alertResolve;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.circle, size: 8, color: a.kind.color),
+          Icon(Icons.circle, size: 8, color: reviewed ? EmrC.ink3 : a.kind.color),
           const SizedBox(width: 6),
           Text('${a.kind.label} :', style: emrT(12, FontWeight.w600)),
           if (priority.isNotEmpty) ...[
             const SizedBox(width: 8),
             Text(priority, style: emrT(10.5, FontWeight.w600, _priorityColor(priority))),
           ],
+          if (reviewed) ...[
+            const SizedBox(width: 10),
+            AlertReviewedBadge(alert: a.data),
+          ],
+          const Spacer(),
+          IconButton(
+            tooltip: 'Delete',
+            onPressed: () => _deleteAlert(a.data),
+            icon: const Icon(Icons.delete_outline, size: 18, color: EmrC.ink3),
+            padding: const EdgeInsets.all(4),
+            constraints: const BoxConstraints(),
+            splashRadius: 16,
+          ),
         ]),
         const SizedBox(height: 4),
         Padding(

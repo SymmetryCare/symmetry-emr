@@ -24,9 +24,9 @@ void main() {
     VisitAlertKind.discipline: [_alert(5, 'discipline', 'Use the gait belt')],
   };
 
-  test("shows the patient's open alerts and this visit's visit alerts only", () {
+  test("shows this visit's alerts: open ones first, the reviewed ones below as history", () {
     final shown = visitDetailsAlerts(byKind, 50);
-    expect([for (final a in shown) a.data.alertId], [1, 3, 5]);
+    expect([for (final a in shown) a.data.alertId], [1, 3, 5, 2]);
   });
 
   testWidgets('lists the alerts loaded from the API', (tester) async {
@@ -44,7 +44,36 @@ void main() {
     expect(find.text('Gate code 1234'), findsOneWidget);
     expect(find.text('Use the gait belt'), findsOneWidget);
     expect(find.text('Other visit'), findsNothing);
+    // The reviewed one stays, with its badge.
+    expect(find.text('Old'), findsOneWidget);
+    expect(find.text('Reviewed'), findsOneWidget);
+  });
+
+  testWidgets('Delete asks, then removes the alert', (tester) async {
+    final deleted = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VisitDetailsAlertsSection(
+          visitId: 50,
+          patientId: 10,
+          loadAlerts: (k) async => byKind[k],
+          deleteAlertOverride: (a) async {
+            deleted.add(a.alertId);
+            return true;
+          },
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    // Every alert has Delete, the reviewed one too.
+    expect(find.byTooltip('Delete'), findsNWidgets(4));
+    await tester.tap(find.byTooltip('Delete').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(deleted, [2]);
     expect(find.text('Old'), findsNothing);
+    expect(find.byTooltip('Delete'), findsNWidgets(3));
   });
 
   testWidgets('says so when the visit has no alerts', (tester) async {

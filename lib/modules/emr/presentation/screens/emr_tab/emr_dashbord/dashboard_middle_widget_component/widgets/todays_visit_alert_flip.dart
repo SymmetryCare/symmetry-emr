@@ -41,10 +41,13 @@ extension VisitAlertKindLook on VisitAlertKind {
 /// Whether an alert of the patient shows on this visit: open (not resolved),
 /// and a visit alert only on the visit it is about (one with no visit, on
 /// all). Patient and discipline alerts show on every visit.
-bool alertShownOnVisit(VisitAlertKind kind, ClinicianAlertData a, int? visitId) {
-  if (a.alertResolve) return false;
-  return kind != VisitAlertKind.visit || a.visitId == null || a.visitId == visitId;
-}
+bool alertShownOnVisit(VisitAlertKind kind, ClinicianAlertData a, int? visitId) =>
+    !a.alertResolve && alertOnVisit(kind, a, visitId);
+
+/// Whether an alert of the patient is about this visit, reviewed or not: a
+/// visit alert only on the visit it is about (one with no visit, on all).
+bool alertOnVisit(VisitAlertKind kind, ClinicianAlertData a, int? visitId) =>
+    kind != VisitAlertKind.visit || a.visitId == null || a.visitId == visitId;
 
 /// The alert kinds a visit row is flagged with.
 List<VisitAlertKind> visitAlertKinds(VisitAlerts a) => [
