@@ -163,8 +163,14 @@ class UpcomingDashboardVisits {
 
     // Only the tab's own visits: a recert patient with no reassessment /
     // supervisory visit due is not listed here (it is on the Recerts tab).
+    // A patient is supervised once: two supervisory visits due the same week
+    // list (and count) the closest one only.
+    final supervised = <int>{};
     return [
       for (final visit in rows(kind, summary))
+        if (kind != UpcomingVisitKind.supervisory ||
+            visit.patientId <= 0 ||
+            supervised.add(visit.patientId))
         UpcomingVisitRow(
           patientRecord: recertPatients[visit.patientId] ?? visit,
           visit: visit,

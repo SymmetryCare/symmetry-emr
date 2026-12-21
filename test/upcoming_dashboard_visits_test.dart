@@ -121,6 +121,23 @@ void main() {
     expect(counts.supervisory, 1);
   });
 
+  test('a patient with two supervisory visits due is listed and counted once',
+      () {
+    final data = UpcomingDashboardVisits([
+      calendar(31, '2026-12-07', type: 'Supervisory Visit'),
+      calendar(32, '2026-12-05', type: 'Supervisory Visit'),
+      calendar(33, '2026-12-06', type: 'Supervisory Visit', patientId: 101),
+      // Two reassessments of a patient (PT and OT) both stay.
+      calendar(34, '2026-12-05'),
+      calendar(35, '2026-12-06', type: 'OT Re-evaluation'),
+    ], today);
+
+    final rows = data.patientRows(supervisory, []);
+    expect(rows.map((r) => r.visit!.visitId), [32, 33]);
+    expect(data.patientRows(reassessment, []).length, 2);
+    expect(recertTabCounts([], data).supervisory, 2);
+  });
+
   test('lists only what is due in the next 7 days', () {
     final data = UpcomingDashboardVisits([
       calendar(1, '2026-12-03'),
