@@ -99,6 +99,10 @@ class OrderPlanOfCareDropdown extends StatelessWidget {
                             label: option.label,
                             onRemove: () => subQuestionWrapper
                                 .setOptionSelected(options.indexOf(option), false),
+                            // Clicking Allergies opens the allergy popup (6.4).
+                            onTap: patientFormId != null && isAllergiesOption(option.label)
+                                ? () => _open(context, patientFormId)
+                                : null,
                           ),
                       ],
                     ),
@@ -124,10 +128,13 @@ class OrderPlanOfCareDropdown extends StatelessWidget {
 
 /// One chosen Plan of Care item, with an X to take it off the order.
 class _ChosenItem extends StatelessWidget {
-  const _ChosenItem({required this.label, required this.onRemove});
+  const _ChosenItem({required this.label, required this.onRemove, this.onTap});
 
   final String label;
   final VoidCallback onRemove;
+
+  /// Opens what the item is about (Allergies: the allergy popup).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +148,18 @@ class _ChosenItem extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: FormBuilderTextStyle.normal10style),
+          if (onTap == null)
+            Text(label, style: FormBuilderTextStyle.normal10style)
+          else
+            InkWell(
+              onTap: onTap,
+              child: Tooltip(
+                message: 'Open $label',
+                child: Text(label,
+                    style: FormBuilderTextStyle.normal10style
+                        .copyWith(decoration: TextDecoration.underline)),
+              ),
+            ),
           const SizedBox(width: 2),
           InkWell(
             borderRadius: BorderRadius.circular(10),

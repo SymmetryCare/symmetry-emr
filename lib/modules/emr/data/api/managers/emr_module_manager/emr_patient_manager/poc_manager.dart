@@ -229,6 +229,34 @@ Future<String> addMedicationsToPhysicianOrder(BuildContext context,
       return data is Map ? (data['note'] as String? ?? '') : '';
     });
 
+/// POST /physician-orders/allergies: ONE Physician Order for the allergy
+/// changes that need one (Edit Allergies → Create Order, 6.1). Returns the
+/// order form's patientFormId. [combineWith]: today's pending order to write
+/// them in instead (5.3.1).
+Future<int> createPocAllergyOrderForm(BuildContext context, {required int ptId, int? combineWith}) =>
+    _guard(() async {
+      final r = await Api(context).post(
+        path: '${PocRepository.ordersRoot()}/allergies',
+        data: {'patientId': ptId, if (combineWith != null) 'combineWith': combineWith},
+      );
+      final data = r.data;
+      return data is Map ? ((data['patientFormId'] as num?)?.toInt() ?? 0) : 0;
+    });
+
+/// POST /physician-orders/form/:patientFormId/allergies: writes the allergy
+/// changes in that open Physician Order (Edit Allergies from the order, 6.4),
+/// never a second order. Returns the order's allergy note for its S-BAR
+/// ('' when it has none).
+Future<String> addAllergiesToPhysicianOrder(BuildContext context, {required int patientFormId}) =>
+    _guard(() async {
+      final r = await Api(context).post(
+        path: '${PocRepository.ordersRoot()}/form/$patientFormId/allergies',
+        data: const <String, dynamic>{},
+      );
+      final data = r.data;
+      return data is Map ? (data['note'] as String? ?? '') : '';
+    });
+
 /// PATCH /patient-medications/:id: the backend marks it "changed".
 Future<void> updatePocMedication(
         BuildContext context, int medicationId, Map<String, dynamic> body) =>

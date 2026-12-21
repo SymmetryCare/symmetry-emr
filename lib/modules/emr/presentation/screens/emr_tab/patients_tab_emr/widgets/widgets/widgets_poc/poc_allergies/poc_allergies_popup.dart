@@ -9,16 +9,39 @@ import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/popup_const_emr.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/pending_order_dialog.dart';
+
+/// Create Order with no allergy added, changed or removed since its order.
+const String kNoAllergyChanges =
+    'No allergy changes to order: add, change or remove an allergy first.';
 
 /// Plan of Care → Edit Allergies dialog. Current allergies come from
 /// GET /patient-allergies, a removed one is ended with DELETE, a new one is
-/// saved with POST. Run Interactions calls GET /patient-medications/interactions.
+/// saved with POST. A new allergy changes the Plan of Care, so Create Order
+/// (6.1) makes a Physician Order for the allergy changes, like Add
+/// Medications: its S-BAR has the brief, the allergy and the medications it
+/// conflicts with. Opened from an order, they are written in THAT order.
 class PocAllergiesPopup extends StatefulWidget {
   final int ptId;
 
   /// Opened from a Physician Order (Plan of Care → Allergies): the allergies
-  /// added or removed here are that order's, so deleting it takes them back.
+  /// added or removed here are that order's, so deleting it takes them back,
+  /// and they are written in it (never a second order).
   final int? patientFormId;
+
+  /// Opened from an order: its S-BAR gets this allergy note (6.4).
+  final void Function(String note)? onOrderNote;
+
+  /// Create Order opens the Physician Order it started.
+  final Future<void> Function(BuildContext context, int patientFormId)? openOrderForm;
+
+  /// Replace the order APIs in tests.
+  @visibleForTesting
+  final Future<PendingPhysicianOrder?> Function()? findPendingOrder;
+  @visibleForTesting
+  final Future<int> Function(int? combineWith)? createOrder;
+  @visibleForTesting
+  final Future<String> Function(int patientFormId)? writeInOrder;
 
   /// Replace the allergies list / save APIs in tests.
   @visibleForTesting
@@ -27,7 +50,16 @@ class PocAllergiesPopup extends StatefulWidget {
   final Future<void> Function(String allergen, String reaction, String startDate)? saveAllergy;
 
   const PocAllergiesPopup(
-      {super.key, required this.ptId, this.patientFormId, this.loadAllergies, this.saveAllergy});
+      {super.key,
+      required this.ptId,
+      this.patientFormId,
+      this.onOrderNote,
+      this.openOrderForm,
+      this.loadAllergies,
+      this.saveAllergy,
+      this.findPendingOrder,
+      this.createOrder,
+      this.writeInOrder});
 
   @override
   State<PocAllergiesPopup> createState() => _PocAllergiesPopupState();
@@ -115,6 +147,8 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
   /// or X closes it.
   Future<void> _saveAndAdd() async {
     if (!await _save() || !mounted) return;
+    await _writeInOrder();
+    if (!mounted) return;
     _allergyController.clear();
     _reactionController.clear();
     setState(() {
@@ -130,6 +164,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
       await removePocAllergy(context, a.allergyId, patientFormId: widget.patientFormId);
       _selected.remove(a.allergyId);
       if (mounted) setState(() => _busy = false);
+      await _writeInOrder();
       await _refresh();
     } catch (e) {
       if (mounted) {
@@ -139,26 +174,77 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
     }
   }
 
-  Future<void> _runInteractions() async {
+  int? get _orderFormId {
+    final id = widget.patientFormId;
+    return id != null && id > 0 ? id : null;
+  }
+
+  /// Opened from an order: the allergy changes are written in it and its
+  /// S-BAR gets the new allergy part. Returns the note ('' for none).
+  Future<String> _writeInOrder() async {
+    final formId = _orderFormId;
+    if (formId == null) return '';
     try {
-      final found = await getPocInteractions(context, widget.ptId);
-      if (!mounted) return;
-      await showPocItemDetails(
-        context,
-        rows: found.isEmpty
-            ? [const MapEntry('Interactions', 'No interactions or allergy conflicts found.')]
-            : [
-                for (final i in found)
-                  MapEntry(
-                    i.title.isEmpty ? i.type : i.title,
-                    [i.drugA, i.drugB, i.label, i.detail]
-                        .where((t) => t.isNotEmpty)
-                        .join(' / '),
-                  ),
-              ],
-      );
+      final note = await (widget.writeInOrder?.call(formId) ??
+          addAllergiesToPhysicianOrder(context, patientFormId: formId));
+      if (note.isNotEmpty) widget.onOrderNote?.call(note);
+      return note;
     } catch (e) {
       if (mounted) showPocSnack(context, e.toString());
+      return '';
+    }
+  }
+
+  /// Create Order (6.1): one Physician Order for the allergy changes; with a
+  /// pending order, Combine (today's) or Create new order (5.3.1). Opened
+  /// from an order, they are written in that order.
+  Future<void> _createOrder() async {
+    if (_busy) return;
+    if (_orderFormId != null) {
+      setState(() => _busy = true);
+      final note = await _writeInOrder();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showPocSnack(context, note.isEmpty ? kNoAllergyChanges : 'Written in this Physician Order.',
+          error: note.isEmpty);
+      return;
+    }
+    setState(() => _busy = true);
+    PendingPhysicianOrder? pending;
+    try {
+      pending = await (widget.findPendingOrder?.call() ??
+          getPendingPhysicianOrder(context, widget.ptId));
+    } catch (_) {
+      pending = null; // Cannot check: a new order.
+    }
+    if (!mounted) return;
+    int? combineWith;
+    if (pending != null) {
+      final choice = await askPendingOrder(context, date: pending.date, sameDay: pending.sameDay);
+      if (!mounted) return;
+      if (choice == null) {
+        setState(() => _busy = false);
+        return;
+      }
+      if (choice == PendingOrderChoice.combine) combineWith = pending.patientFormId;
+    }
+    try {
+      final formId = await (widget.createOrder?.call(combineWith) ??
+          createPocAllergyOrderForm(context, ptId: widget.ptId, combineWith: combineWith));
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showPocSnack(
+          context,
+          combineWith != null
+              ? 'Added to the pending Physician Order of ${pendingOrderUsDate(pending!.date)}.'
+              : 'Physician Order created. It is in the chart under Physician Orders.',
+          error: false);
+      final open = widget.openOrderForm;
+      if (open != null && formId > 0) await open(context, formId);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showPocSnack(context, e.toString());
     }
   }
 
@@ -342,7 +428,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
         }),
         const SizedBox(height: AppSize.s8),
         ElevatedButton(
-          onPressed: _runInteractions,
+          onPressed: _busy ? null : _createOrder,
           style: ElevatedButton.styleFrom(
             backgroundColor: ColorManager.blueprime,
             padding: const EdgeInsets.symmetric(
@@ -352,7 +438,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
             elevation: 0,
           ),
           child: const Text(
-            'Run Interactions',
+            'Create Order',
             style: TextStyle(
               color: Colors.white,
               fontSize: FontSize.s11,

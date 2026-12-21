@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/open_visit_form.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
@@ -40,7 +41,11 @@ class PocAllergies extends StatelessWidget {
             onAdd: () async {
               await showDialog(
                 context: context,
-                builder: (_) => PocAllergiesPopup(ptId: ptId),
+                builder: (_) => PocAllergiesPopup(
+                  ptId: ptId,
+                  // Create Order opens the Physician Order it started (6.1).
+                  openOrderForm: (c, id) => openVisitForm(c, patientFormId: id, patientId: ptId),
+                ),
               );
               ctl.reload();
             },

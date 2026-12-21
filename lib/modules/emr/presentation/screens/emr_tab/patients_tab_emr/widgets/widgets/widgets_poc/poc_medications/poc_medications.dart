@@ -212,7 +212,7 @@ class PocMedications extends StatelessWidget {
                   onEditAllergies: () async {
                     await showDialog(
                       context: context,
-                      builder: (_) => PocAllergiesPopup(ptId: ptId),
+                      builder: (_) => PocAllergiesPopup(ptId: ptId, openOrderForm: openOrder),
                     );
                     ctl.reload();
                   },

@@ -66,11 +66,22 @@ Future<bool> openOrderMedications(BuildContext context,
 /// patient can't be found.
 Future<bool> openOrderAllergies(BuildContext context,
     {required int patientFormId}) async {
+  // The order on screen, whose S-BAR the allergy note goes in (6.4).
+  FormBuilderProvider? form;
+  try {
+    form = Provider.of<FormBuilderProvider>(context, listen: false);
+  } catch (_) {}
   final patientId = await _orderPatientId(context, patientFormId);
   if (patientId == null || !context.mounted) return false;
   await showDialog<void>(
     context: context,
-    builder: (_) => PocAllergiesPopup(ptId: patientId, patientFormId: patientFormId),
+    builder: (_) => PocAllergiesPopup(
+      ptId: patientId,
+      patientFormId: patientFormId,
+      onOrderNote: (note) {
+        if (form != null) applyOrderAllergyNote(form, note);
+      },
+    ),
   );
   return true;
 }

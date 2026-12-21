@@ -74,4 +74,23 @@ void main() {
   test('a form without an S-BAR is left alone', () {
     expect(applyOrderMedicationNote(FormBuilderProvider(), newPart), isFalse);
   });
+
+  // Edit Allergies → Create Order (6.2): the allergy part sits next to the
+  // medication part, each replaced on its own.
+  group('allergy part', () {
+    const one = '$kNewAllergyPrefix Penicillin, reaction Rash.\nNo drug interactions noted.';
+    const two = '$kAllergyNoteHeading\nNew: Penicillin, reaction Rash.\nRemoved: Latex.\n'
+        'Drug interactions noted:\n- Penicillin + Amoxicillin: conflicts (Allergy).';
+
+    test('is added after the medication part, then replaced in place', () {
+      final withOne = withNotePart('$brief\n\n$newPart', one, OrderNotePart.allergy);
+      expect(withOne, '$brief\n\n$newPart\n\n$one');
+      expect(withNotePart(withOne, two, OrderNotePart.allergy), '$brief\n\n$newPart\n\n$two');
+    });
+
+    test('the medication part is replaced without touching it', () {
+      final sbar = '$brief\n\n$oldPart\n\n$two';
+      expect(withNotePart(sbar, newPart, OrderNotePart.medication), '$brief\n\n$newPart\n\n$two');
+    });
+  });
 }
