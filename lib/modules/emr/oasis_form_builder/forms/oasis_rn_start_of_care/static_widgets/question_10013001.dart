@@ -90,45 +90,14 @@ class Question10013001 extends StatelessWidget {
                       ],
                     ),
                   ),
-            ListView.separated(
-              itemCount: 10,
-              shrinkWrap: true,
-              separatorBuilder: (context, index) => const Divider(
-                color: AppColors.iconGrey,
+            LayoutBuilder(
+              builder: (context, constraints) => _buildInterviewRows(
+                que.subQuestionWrappers,
+                isMobile,
+                useDischargeLayout: que.question.id == 140425001 &&
+                    !isMobile &&
+                    constraints.maxWidth >= 900,
               ),
-              itemBuilder: (context, index) {
-                if (index == 2) {
-                  return Html(
-                    data: que.subQuestionWrappers[index].subQuestion.title,
-                    style: FormBuilderTextStyle.htmlTextStyle(false),
-                  );
-                }
-                return isMobile
-                    ? Column(
-                        children: [
-                          _getLabelWidget(que.subQuestionWrappers[index]),
-                          _getDataWidget(que.subQuestionWrappers[index + 10],
-                              que.subQuestionWrappers[index + 20], isMobile)
-                        ],
-                      )
-                    : Row(
-                        children: [
-                          Expanded(
-                            flex: 6,
-                            child: _getLabelWidget(
-                              que.subQuestionWrappers[index],
-                            ),
-                          ),
-                          Expanded(
-                            flex: 4,
-                            child: _getDataWidget(
-                                que.subQuestionWrappers[index + 10],
-                                que.subQuestionWrappers[index + 20],
-                                isMobile),
-                          ),
-                        ],
-                      );
-              },
             ),
             StaticInfoWidget(
                 subQuestion: que.subQuestionWrappers[30].subQuestion)
@@ -138,10 +107,93 @@ class Question10013001 extends StatelessWidget {
     );
   }
 
-  Widget _getDataWidget(SubQuestionWrapper subQuestionWrapper1,
-      SubQuestionWrapper subQuestionWrapper2, bool isMobile) {
+  Widget _buildInterviewRows(
+    List<SubQuestionWrapper> questions,
+    bool isMobile, {
+    required bool useDischargeLayout,
+  }) {
+    return ListView.separated(
+      itemCount: 10,
+      shrinkWrap: true,
+      separatorBuilder: (context, index) => Divider(
+        height: useDischargeLayout ? 1 : null,
+        color: AppColors.iconGrey,
+      ),
+      itemBuilder: (context, index) {
+        final question = questions[index];
+        if (index == 2) {
+          final style = FormBuilderTextStyle.htmlTextStyle(false);
+          if (useDischargeLayout) style['body']!.margin = Margins.zero;
+          final instruction = Html(
+            data: question.subQuestion.title,
+            style: style,
+          );
+          return useDischargeLayout
+              ? ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 60),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: instruction,
+                  ),
+                )
+              : instruction;
+        }
+
+        final label = _getLabelWidget(question);
+        final fields = _getDataWidget(
+          questions[index + 10],
+          questions[index + 20],
+          isMobile,
+          spacing: useDischargeLayout ? 34 : 30,
+        );
+        if (isMobile) return Column(children: [label, fields]);
+
+        final row = Row(
+          children: [
+            Expanded(
+              flex: useDischargeLayout ? 66 : 6,
+              child: useDischargeLayout
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 654),
+                          child: label,
+                        ),
+                      ),
+                    )
+                  : label,
+            ),
+            Expanded(
+              flex: useDischargeLayout ? 34 : 4,
+              child: useDischargeLayout
+                  ? Padding(
+                      padding: const EdgeInsets.only(right: 14),
+                      child: fields,
+                    )
+                  : fields,
+            ),
+          ],
+        );
+        return useDischargeLayout
+            ? ConstrainedBox(
+                constraints: BoxConstraints(minHeight: index == 9 ? 68 : 79),
+                child: row,
+              )
+            : row;
+      },
+    );
+  }
+
+  Widget _getDataWidget(
+    SubQuestionWrapper subQuestionWrapper1,
+    SubQuestionWrapper subQuestionWrapper2,
+    bool isMobile, {
+    required double spacing,
+  }) {
     return Row(
-      spacing: 30,
+      spacing: spacing,
       children: [
         Expanded(
           child: Column(

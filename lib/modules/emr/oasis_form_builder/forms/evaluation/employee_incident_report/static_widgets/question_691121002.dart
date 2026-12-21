@@ -52,15 +52,16 @@ class Question691121002 extends StatelessWidget {
           StaticDateTimeFieldElement(
             subQuestionWrapper: incident,
             separateFields: true,
+            separateFieldPadding: 8,
           ),
-          394,
+          324,
         ),
         ListenableBuilder(
           listenable: reported,
           builder: (context, _) => row(
             reportedDate.getTitleWidget(context, reported.subQuestion),
             reportedDate.getOptionsWidgets(context, reported, false).single,
-            164,
+            134,
           ),
         ),
       ],

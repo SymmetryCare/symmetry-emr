@@ -35,6 +35,55 @@ class StaticQuestionRenderer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final subQuestion = subQuestionWrapper.subQuestion;
+    if (questionId == 390648002 && subQuestion.type == AnswerType.dropdown) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 8, top: 8, bottom: 6),
+          child: SizedBox(
+            width: 324,
+            child: StaticDropdownWidget(subQuestionWrapper: subQuestionWrapper),
+          ),
+        ),
+      );
+    }
+    if (questionId == 390648011 && subQuestion.type == AnswerType.radio) {
+      return ListenableBuilder(
+        listenable: subQuestionWrapper,
+        builder: (context, _) {
+          final radio = StaticRadioWidget(
+            subQuestionWrapper: subQuestionWrapper,
+            compact: true,
+          );
+          final options = radio.getWidget(context, subQuestionWrapper);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(6, 8, 0, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Wrap(
+                  spacing: 28,
+                  runSpacing: 4,
+                  children: options.take(4).toList(),
+                ),
+                ...options.skip(4),
+              ],
+            ),
+          );
+        },
+      );
+    }
+    if (questionId == 731136005 &&
+        subQuestion.flags.isEmpty &&
+        (subQuestion.type == AnswerType.radio
+            ? subQuestion.title.isEmpty
+            : subQuestion.options.length == 1)) {
+      return ListenableBuilder(
+        listenable: subQuestionWrapper,
+        builder: (context, _) => _buildPhysicianOrderRow(context),
+      );
+    }
     if ((questionId == 661110003 || questionId == 661110004) &&
         subQuestion.type == AnswerType.checkbox) {
       return ListenableBuilder(
@@ -127,7 +176,9 @@ class StaticQuestionRenderer extends StatelessWidget {
           subQuestionWrapper: subQuestionWrapper,
           optionPadding: compact || alignLivingArrangementDetails
               ? const EdgeInsets.only(left: 5)
-              : null,
+              : questionId == 390648011
+                  ? const EdgeInsets.only(left: 6, top: 4)
+                  : null,
           labelSpacing: compact && subQuestion.id == 1 ? 14 : 4,
           alignDetail: alignLivingArrangementDetails,
         );
@@ -224,6 +275,83 @@ class StaticQuestionRenderer extends StatelessWidget {
                 : (alignLivingArrangementDetails ? 8 : 10.h),
       ),
       child: content,
+    );
+  }
+
+  Widget _buildPhysicianOrderRow(BuildContext context) {
+    const labelWidth = 228.0;
+    const pickerWidth = 172.0;
+    final wrapper = subQuestionWrapper;
+    final question = wrapper.subQuestion;
+
+    if (question.type == AnswerType.radio) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 10),
+        child: Wrap(
+          runSpacing: 4,
+          children: [
+            for (final (position, option) in question.options.indexed)
+              SizedBox(
+                width: position == 0 ? 218 : null,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 1,
+                  child: StaticRadioElement(
+                    subQueWrapper: wrapper,
+                    optionIndex: option.index,
+                    compact: true,
+                    tightLabel: true,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final Widget label;
+    final Widget field;
+    final double fieldWidth;
+    switch (question.type) {
+      case AnswerType.date:
+        final date = StaticDateFieldWidget(subQuestionWrapper: wrapper);
+        label = date.getTitleWidget(context, question);
+        field = date.getOptionsWidgets(context, wrapper, false).single;
+        fieldWidth = pickerWidth;
+      case AnswerType.time:
+        final time = StaticTimePickerWidget(subQuestionWrapper: wrapper);
+        label = time.getTitleWidget(context, question);
+        field = ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 31),
+          child: time.getOptionsWidgets(context, wrapper, false).single,
+        );
+        fieldWidth = pickerWidth;
+      default:
+        final text = StaticTextFieldWidget(subQuestionWrapper: wrapper);
+        label = text.getTitleWidget(context, question);
+        field = text.getOptionsWidgets(context, wrapper).single;
+        fieldWidth = 334;
+    }
+
+    final input = SizedBox(width: fieldWidth, child: field);
+    return Padding(
+      padding: EdgeInsets.only(bottom: question.id == 6 ? 0 : 10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < labelWidth + pickerWidth) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [label, input],
+            );
+          }
+          return Row(
+            children: [
+              SizedBox(width: labelWidth, child: label),
+              Flexible(child: input),
+            ],
+          );
+        },
+      ),
     );
   }
 

@@ -24,11 +24,22 @@ class DynamicTextFieldSection extends StatelessWidget {
           final question = questionWrapper.question;
           final isSummaryText =
               question.id == 360615002 || question.id == 360615004;
+          final isSpeechTherapyPatientPriority = question.id == 390646002;
+          final textAreaLines = switch (question.id) {
+            390647001 || 390651001 => 13,
+            390651003 => 8,
+            _ => isSummaryText ? 14 : 4,
+          };
           final options = question.options;
           return Column(
             children: options!.map((option) {
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 4),
+                padding: switch (question.id) {
+                  390646002 => const EdgeInsets.fromLTRB(8, 12, 8, 0),
+                  390647001 || 390651001 || 390651003 =>
+                    const EdgeInsets.fromLTRB(8, 16, 8, 0),
+                  _ => const EdgeInsets.symmetric(horizontal: 4),
+                },
                 child: SizedBox(
                   width: double.maxFinite,
                   child: Column(
@@ -44,7 +55,7 @@ class DynamicTextFieldSection extends StatelessWidget {
                       TextField(
                         controller: option.textEditingController,
                         maxLines: question.answerType == AnswerType.textArea
-                            ? (isSummaryText ? 14 : 4)
+                            ? textAreaLines
                             : null,
                         onChanged: (value) {
                           updateTextFieldValue(
@@ -55,10 +66,13 @@ class DynamicTextFieldSection extends StatelessWidget {
                         },
                         decoration: InputDecoration(
                           isDense: true,
-                          contentPadding: EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical:
-                                  Responsive.isDesktop(context) ? 10 : 15),
+                          contentPadding: isSpeechTherapyPatientPriority
+                              ? const EdgeInsets.fromLTRB(16, 10, 16, 28)
+                              : EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical:
+                                      Responsive.isDesktop(context) ? 10 : 15,
+                                ),
 
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(5.r),

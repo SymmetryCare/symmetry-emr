@@ -20,6 +20,14 @@ class DynamicCheckBoxSection extends StatelessWidget {
         builder: (BuildContext context, questionWrapper, Widget? child) {
           final question = questionWrapper.question;
           final isRnSelfMonitoring = question.id == 10008002;
+          final isSpeechSelfMonitoring = question.id == 390649002;
+          final painColumnWeights = switch (question.id) {
+            390648004 => const [21, 20, 25, 17, 17],
+            390648008 => const [24, 22, 29, 25],
+            390648009 => const [28, 19, 19, 34],
+            390648010 => const [43, 57],
+            _ => null,
+          };
           final options = question.options;
           final optionsAlignment =
               question.optionsAlignment ?? OptionsAlignment.vertical;
@@ -34,27 +42,41 @@ class DynamicCheckBoxSection extends StatelessWidget {
               : LayoutBuilder(builder: (context, constraints) {
                   // Up to 4 columns, but never narrower than ~150 px so
                   // labels like "Cramping" stay on one line in half-width cards.
-                  final maxColumns = isRnSelfMonitoring
+                  final maxColumns = isSpeechSelfMonitoring
+                      ? 5
+                      : isRnSelfMonitoring
                       ? (constraints.maxWidth >= 450 ? 5 : 3)
                       : (Responsive.isMobile(context) ? 2 : 4);
-                  final minColumnWidth = isRnSelfMonitoring ? 90 : 150;
+                  final minColumnWidth = isSpeechSelfMonitoring
+                      ? 73
+                      : (isRnSelfMonitoring ? 90 : 150);
+                  final columnWeights =
+                      constraints.maxWidth >= (question.id == 390648004 ? 610 : 390)
+                          ? painColumnWeights
+                          : null;
                   final columnCount =
                       (constraints.maxWidth / minColumnWidth)
                           .floor()
                           .clamp(1, maxColumns);
-                  double itemWidth = (constraints.maxWidth / columnCount);
-                  return  Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.start,
-                          children: options!.map(
-                              (option) => SizedBox(
-                                width: itemWidth,
-                                child: _getCheckBox(
-                                    questionWrapper, option, optionsAlignment),
-                              ),
-                            ).toList()
-                          ,
-                        );
-                      
+                  final widths = columnWeights?.map((weight) {
+                    return (constraints.maxWidth * weight / 100).floorToDouble();
+                  }).toList();
+                  final itemWidth = constraints.maxWidth / columnCount;
+                  return Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.start,
+                    children: [
+                      for (final (position, option) in options!.indexed)
+                        SizedBox(
+                          width: widths == null
+                              ? (isSpeechSelfMonitoring
+                                  ? itemWidth.floorToDouble()
+                                  : itemWidth)
+                              : widths[position % widths.length],
+                          child: _getCheckBox(
+                              questionWrapper, option, optionsAlignment),
+                        ),
+                    ],
+                  );
                 });
         },
       ),
@@ -75,9 +97,18 @@ class DynamicCheckBoxSection extends StatelessWidget {
       padding: switch (questionWrapper.question.id) {
         10008002 => const EdgeInsets.only(left: 5),
         50141006 => const EdgeInsets.symmetric(vertical: 4),
+        390646001 || 390647002 || 390648001 || 390648004 =>
+          const EdgeInsets.fromLTRB(6, 2, 0, 2),
+        390648008 || 390648009 || 390648010 =>
+          const EdgeInsets.symmetric(vertical: 2),
         _ => null,
       },
-      labelSpacing: isTransferPayment ? 18 : 4,
+      labelSpacing: switch (questionWrapper.question.id) {
+        390646001 => 29,
+        390648001 => 9,
+        390648004 || 390648008 || 390648009 || 390649002 => 0,
+        _ => isTransferPayment ? 18 : 4,
+      },
       optionsAlignment: optionsAlignment,
       hint: option.hint,
       popupCode: option.popupCode,

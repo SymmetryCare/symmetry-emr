@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/date_formatter.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
@@ -236,6 +237,24 @@ class StaticDateFieldElement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final questionId = context.read<QuestionWrapper?>()?.question.id;
+    if (questionId == 661110001 ||
+        questionId == 661110002 ||
+        questionId == 230513001) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: 134,
+          child: _buildField(context, 8, textAlign: TextAlign.left),
+        ),
+      );
+    }
+    if (questionId == 681118002 ||
+        questionId == 681119002 ||
+        questionId == 180499001 ||
+        questionId == 180499011) {
+      return _buildField(context, 8, textAlign: TextAlign.left);
+    }
     if (FormPatientScope.constrainControlsForComments(context)) {
       return LayoutBuilder(
         builder: (context, constraints) {
@@ -249,7 +268,11 @@ class StaticDateFieldElement extends StatelessWidget {
     return _buildField(context, 5.w);
   }
 
-  Widget _buildField(BuildContext context, double horizontalPadding) {
+  Widget _buildField(
+    BuildContext context,
+    double horizontalPadding, {
+    TextAlign textAlign = TextAlign.start,
+  }) {
     return Container(
       decoration: BoxDecoration(
           border: Border.all(color: AppColors.textFieldBorderColor, width: 1),
@@ -282,6 +305,7 @@ class StaticDateFieldElement extends StatelessWidget {
                       : formatDate(initialDate!),
                   readOnly: true,
                   enabled: enabled,
+                  textAlign: textAlign,
                   decoration: InputDecoration(
                     border: InputBorder.none,
                     isDense: true,

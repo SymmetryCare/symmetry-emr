@@ -532,6 +532,7 @@ class _DashboardTodaysVisitMidleColumnWidgetsState
                   CustomDropdown(
                     items: const ['All', 'Scheduled', 'Missed', 'Rescheduled'],
                     initialValue: _selectedFilter,
+                    alignedMinWidth: 112,
                     // Filter is instant — no network round-trip
                     onChanged: (v) => _onFilterChanged(v ?? 'All'),
                   ),

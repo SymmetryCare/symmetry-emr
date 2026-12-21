@@ -13,6 +13,8 @@ class CustomDropdown extends StatefulWidget {
   /// "Priority:" → "Priority: All", so the user knows what it filters.
   final String? label;
   final TextStyle? textStyle;
+  /// Minimum width shared by the selection field and its rounded menu.
+  final double? alignedMinWidth;
 
   const CustomDropdown({
     super.key,
@@ -21,6 +23,7 @@ class CustomDropdown extends StatefulWidget {
     this.onChanged,
     this.label,
     this.textStyle,
+    this.alignedMinWidth,
   });
 
   @override
@@ -82,49 +85,63 @@ class _CustomDropdownState extends State<CustomDropdown> {
     final renderBox = context.findRenderObject() as RenderBox;
     final size = renderBox.size;
     final offset = renderBox.localToGlobal(Offset.zero);
+    final alignMenu = widget.alignedMinWidth != null;
 
     return OverlayEntry(
       builder: (context) => Positioned(
         left: offset.dx,
-        top: offset.dy + size.height + 4,
+        top: offset.dy + size.height + (alignMenu ? 3 : 4),
         width: size.width,
         child: Material(
           elevation: 4,
           color: Colors.white,
+          borderRadius: alignMenu ? BorderRadius.circular(10) : null,
+          clipBehavior: alignMenu ? Clip.antiAlias : Clip.none,
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: widget.items.map((e) {
-              final isSelected = e == selected;
-              return InkWell(
-                splashColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                focusColor: Colors.transparent,
-                highlightColor: Colors.white,
-                onTap: () {
-                  setState(() => selected = e);
-                  widget.onChanged?.call(e);
-                  _closeDropdown();
-                },
-                child: Container(
-                  width: size.width,
-                  padding: const EdgeInsets.symmetric(horizontal: AppPadding.p10, vertical: AppPadding.p12),
-                  decoration: BoxDecoration(
-                    color: isSelected ? ColorManager.SMFBlue: ColorManager.white,
+            children: [
+              if (alignMenu) const SizedBox(height: 2),
+              ...widget.items.map((e) {
+                final isSelected = e == selected;
+                return InkWell(
+                  splashColor: Colors.transparent,
+                  hoverColor: Colors.transparent,
+                  focusColor: Colors.transparent,
+                  highlightColor: Colors.white,
+                  onTap: () {
+                    setState(() => selected = e);
+                    widget.onChanged?.call(e);
+                    _closeDropdown();
+                  },
+                  child: Container(
+                    width: size.width,
+                    padding: alignMenu
+                        ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8)
+                        : const EdgeInsets.symmetric(
+                            horizontal: AppPadding.p10,
+                            vertical: AppPadding.p12,
+                          ),
+                    decoration: BoxDecoration(
+                      color: isSelected ? ColorManager.SMFBlue : ColorManager.white,
+                    ),
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      e,
+                      style: TextStyle(
+                        fontSize: FontSize.s12,
+                        color: isSelected
+                            ? ColorManager.blueprime
+                            : ColorManager.mediumgrey,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ).merge(widget.textStyle),
+                    ),
                   ),
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    e,
-                    style: TextStyle(
-                      fontSize: FontSize.s12,
-                      color: isSelected ? ColorManager.blueprime : ColorManager.mediumgrey,
-                      fontWeight: isSelected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ).merge(widget.textStyle),
-                  ),
-                ),
-              );
-            }).toList(),
+                );
+              }),
+              if (alignMenu) const SizedBox(height: 10),
+            ],
           ),
         ),
       ),
@@ -133,6 +150,7 @@ class _CustomDropdownState extends State<CustomDropdown> {
 
   @override
   Widget build(BuildContext context) {
+    final alignedMinWidth = widget.alignedMinWidth;
     return CompositedTransformTarget(
       link: _layerLink,
       child: InkWell(
@@ -141,6 +159,9 @@ class _CustomDropdownState extends State<CustomDropdown> {
         hoverColor: Colors.transparent,
         onTap: _toggleDropdown,
         child: Container(
+          constraints: alignedMinWidth == null
+              ? null
+              : BoxConstraints(minWidth: alignedMinWidth),
           padding: const EdgeInsets.symmetric(horizontal: AppPadding.p12, vertical: AppPadding.p4),
           decoration: BoxDecoration(
             border: Border.all(color: Colors.grey.shade300),

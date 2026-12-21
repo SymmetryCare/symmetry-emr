@@ -255,6 +255,9 @@ class StaticDateTimeFieldElement extends StatelessWidget {
     final contentPadding = compact
         ? const EdgeInsets.symmetric(horizontal: 6, vertical: 11)
         : const EdgeInsets.symmetric(horizontal: 10, vertical: 10);
+    final questionId =
+        separateFields ? context.read<QuestionWrapper?>()?.question.id : null;
+    final alignIncidentFields = questionId == 681118002 || questionId == 681119001;
     return !compact && !separateFields && Responsive.isMobile(context)
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -512,6 +515,9 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                             style: fieldStyle,
                                             hintStyle: hintStyle,
                                             contentPadding: contentPadding,
+                                            textAlign: alignIncidentFields
+                                                ? TextAlign.left
+                                                : null,
                                           ),
                                         ),
                                         Icon(
@@ -569,6 +575,9 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                             style: fieldStyle,
                                             hintStyle: hintStyle,
                                             contentPadding: contentPadding,
+                                            textAlign: alignIncidentFields
+                                                ? TextAlign.left
+                                                : null,
                                           ),
                                         ),
                                         Icon(
@@ -599,6 +608,7 @@ class StaticDateTimeFieldElement extends StatelessWidget {
     required TextStyle style,
     required TextStyle hintStyle,
     required EdgeInsets contentPadding,
+    TextAlign? textAlign,
   }) {
     if (separateFields) {
       return Semantics(
@@ -607,6 +617,7 @@ class StaticDateTimeFieldElement extends StatelessWidget {
         child: Text(
           value ?? hint,
           style: value == null ? hintStyle : style,
+          textAlign: textAlign,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),

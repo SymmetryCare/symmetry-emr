@@ -13,6 +13,7 @@ class Question140436002 extends StatelessWidget {
   const Question140436002({super.key, required this.questionWrapper});
 
   static const rnDischargeNonVisitId = 140436002;
+  static const _speechTherapyVisitNoteId = 390653002;
   static const disciplineNonVisitIds = {
     180500002,
     190503002,
@@ -25,6 +26,7 @@ class Question140436002 extends StatelessWidget {
     final id = questionWrapper.question.id;
     if (id == rnDischargeNonVisitId ||
         id == 360618002 ||
+        id == _speechTherapyVisitNoteId ||
         disciplineNonVisitIds.contains(id)) {
       return _buildAlignedLayout();
     }
@@ -93,10 +95,11 @@ class Question140436002 extends StatelessWidget {
   Widget _buildAlignedLayout() {
     final groups = questionWrapper.subQuestionWrappers;
     final isRnDischarge = questionWrapper.question.id == rnDischargeNonVisitId;
+    final isSpeechTherapy = questionWrapper.question.id == _speechTherapyVisitNoteId;
     final name = StaticTextFieldWidget(
       subQuestionWrapper: groups[12],
       titleFlex: 1,
-      valueFlex: 5,
+      valueFlex: isSpeechTherapy ? 6 : 5,
     );
     final followUp = StaticTextFieldWidget(subQuestionWrapper: groups[11]);
 
@@ -126,6 +129,8 @@ class Question140436002 extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: SizedBox(width: 406, child: name),
         );
+        final followUpLabel =
+            followUp.getTitleWidget(context, groups[11].subQuestion);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,7 +143,7 @@ class Question140436002 extends StatelessWidget {
                   ? Row(
                       children: [
                         SizedBox(
-                          width: width * .26,
+                          width: width * (isSpeechTherapy ? .19 : .26),
                           child: _buildRadioOptions(groups.first),
                         ),
                         Expanded(child: nameField),
@@ -147,7 +152,8 @@ class Question140436002 extends StatelessWidget {
                   : _buildRadioOptions(groups.first),
             ),
             if (!inlineName) nameField,
-            if (isRnDischarge && inlineName) const SizedBox(height: 2),
+            if ((isRnDischarge || isSpeechTherapy) && inlineName)
+              const SizedBox(height: 2),
             for (final group in groups.skip(1).take(10))
               questionRow(
                 StaticRadioWidget(subQuestionWrapper: group)
@@ -155,11 +161,16 @@ class Question140436002 extends StatelessWidget {
                 _buildRadioOptions(group),
               ),
             questionRow(
-              followUp.getTitleWidget(context, groups[11].subQuestion),
+              isSpeechTherapy
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(width: 490, child: followUpLabel),
+                    )
+                  : followUpLabel,
               Align(
                 alignment: Alignment.centerLeft,
                 child: SizedBox(
-                  width: isRnDischarge ? 346 : 338,
+                  width: isRnDischarge || isSpeechTherapy ? 346 : 338,
                   child: ChangeNotifierProvider.value(
                     value: groups[11],
                     child: Consumer<SubQuestionWrapper>(
@@ -189,7 +200,8 @@ class Question140436002 extends StatelessWidget {
                 compact: true,
                 tightLabel: true,
               );
-          if (id == rnDischargeNonVisitId && options.length == 3) {
+          if ((id == rnDischargeNonVisitId || id == _speechTherapyVisitNoteId) &&
+              options.length == 3) {
             return LayoutBuilder(
               builder: (context, constraints) {
                 final narrow = constraints.maxWidth < 300;

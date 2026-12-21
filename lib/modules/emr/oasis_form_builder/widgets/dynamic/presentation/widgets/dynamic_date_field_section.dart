@@ -35,7 +35,8 @@ class DynamicDateFieldSection extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (option.label.isNotEmpty ||
-                        (question.id != 50141004 && question.id != 50145004))
+                        !const {140419003, 50141004, 50145004}
+                            .contains(question.id))
                       _getTitle(option),
                     _getOptions(context, questionWrapper, option, initialDate),
                   ],
@@ -94,7 +95,9 @@ class DynamicDateFieldSection extends StatelessWidget {
               color: AppColors.textFieldBorderColor, width: 1),
           borderRadius: BorderRadius.circular(5.r),
           color: Colors.white),
-      padding: EdgeInsets.symmetric(horizontal: 5.w),
+      padding: questionWrapper.question.id == 140419003
+          ? const EdgeInsets.only(left: 10, right: 28)
+          : EdgeInsets.symmetric(horizontal: 5.w),
       child: InkWell(
         onTap: () async {
           final date = await showDatePicker(

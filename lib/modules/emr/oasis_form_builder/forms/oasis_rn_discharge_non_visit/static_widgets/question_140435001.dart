@@ -15,6 +15,22 @@ class Question140435001 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (questionWrapper.question.id == 140435001) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          // The full-width row uses three ScreenUtil-scaled radio controls.
+          final wideLayoutMinWidth =
+              (3 * (3 * (15.w + 2.w) + 100)).clamp(760.0, double.infinity);
+          return constraints.maxWidth >= wideLayoutMinWidth
+              ? _buildWideTable()
+              : _buildCompactTable(constraints.maxWidth);
+        },
+      );
+    }
+    return _buildWideTable();
+  }
+
+  Widget _buildWideTable() {
     return Column(
       children: [
         sbh(20),
@@ -68,6 +84,99 @@ class Question140435001 extends StatelessWidget {
         _getDivider(),
         _getRow(questionWrapper.subQuestionWrappers[4]),
         _getDivider(),
+      ],
+    );
+  }
+
+  Widget _buildCompactTable(double width) {
+    final stacked = width < 540;
+    final choiceWidth = stacked
+        ? (width / 3).floorToDouble().clamp(60.0, double.infinity).toDouble()
+        : (width * .085).clamp(64.0, 78.0).toDouble();
+    final planWidth = width * .32;
+
+    Widget choices(List<Widget> items) => Wrap(
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: choiceWidth,
+                child: Align(alignment: Alignment.centerLeft, child: item),
+              ),
+          ],
+        );
+
+    Widget row(Widget plan, Widget responses, Widget notice) {
+      if (stacked) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [plan, responses, notice],
+        );
+      }
+      return Row(
+        children: [
+          SizedBox(
+            width: planWidth,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: plan,
+            ),
+          ),
+          responses,
+          Expanded(child: notice),
+        ],
+      );
+    }
+
+    Widget heading(String text) =>
+        Text(text, style: FormBuilderTextStyle.bold10Style);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        sbh(20),
+        row(
+          heading('Plan/Intervention'),
+          choices([
+            heading('No'),
+            heading('Yes'),
+            if (stacked) heading('Not Applicable'),
+          ]),
+          stacked ? const SizedBox.shrink() : heading('Not Applicable'),
+        ),
+        _getDivider(),
+        const Text(
+          '↓ Check only one box in each row ↓',
+          textAlign: TextAlign.center,
+        ),
+        _getDivider(),
+        for (final wrapper in questionWrapper.subQuestionWrappers) ...[
+          ListenableBuilder(
+            listenable: wrapper,
+            builder: (context, _) {
+              final question = wrapper.subQuestion;
+              return row(
+                Text(question.title, style: FormBuilderTextStyle.normal10style),
+                choices([
+                  for (final option in question.options)
+                    StaticRadioElement(
+                      subQueWrapper: wrapper,
+                      optionIndex: option.index,
+                      compact: true,
+                      tightLabel: true,
+                    ),
+                ]),
+                Text(
+                  question.notice ?? '',
+                  style: FormBuilderTextStyle.normal10style,
+                ),
+              );
+            },
+          ),
+          _getDivider(),
+        ],
       ],
     );
   }

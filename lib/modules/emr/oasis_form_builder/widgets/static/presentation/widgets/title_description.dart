@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
+import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/popup_handler.dart';
 
@@ -37,18 +39,21 @@ class TitleDescription extends StatelessWidget {
     final isMobile = Responsive.isMobile(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < _minInlineWidth) return _stacked(isMobile);
-        return isMobile ? _mobile(isMobile) : _inline(context, isMobile);
+        if (constraints.maxWidth < _minInlineWidth) {
+          return _stacked(context, isMobile);
+        }
+        return isMobile ? _mobile(context, isMobile) : _inline(context, isMobile);
       },
     );
   }
 
-  Widget _stacked(bool isMobile) {
+  Widget _stacked(BuildContext context, bool isMobile) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (code != null && code!.isNotEmpty) QuestionMarkupCode(code: code!),
-        if (title != null && title!.isNotEmpty) _getTitleWidget(isMobile),
+        if (title != null && title!.isNotEmpty)
+          _getTitleWidget(context, isMobile),
         if (flags != null && flags!.isNotEmpty) _getFlagWidget(),
         if (description != null && description!.isNotEmpty)
           _getDescriptionWidget(isMobile),
@@ -57,7 +62,7 @@ class TitleDescription extends StatelessWidget {
     );
   }
 
-  Widget _mobile(bool isMobile) {
+  Widget _mobile(BuildContext context, bool isMobile) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -68,7 +73,7 @@ class TitleDescription extends StatelessWidget {
             if (code != null && code!.isNotEmpty)
               QuestionMarkupCode(code: code!),
             if (title != null && title!.isNotEmpty)
-              Expanded(child: _getTitleWidget(isMobile)),
+              Expanded(child: _getTitleWidget(context, isMobile)),
           ],
         ),
         if (flags != null && flags!.isNotEmpty) _getFlagWidget(),
@@ -90,14 +95,14 @@ class TitleDescription extends StatelessWidget {
               QuestionMarkupCode(code: code!),
             if (title != null && title!.isNotEmpty && !questionLookupEnabled)
               Expanded(
-                child: _getTitleWidget(isMobile),
+                child: _getTitleWidget(context, isMobile),
               ),
             if (title != null && title!.isNotEmpty && questionLookupEnabled)
               Expanded(
                 child: Row(
                   children: [
                     Flexible(
-                      child: _getTitleWidget(isMobile),
+                      child: _getTitleWidget(context, isMobile),
                     ),
                     InkWell(
                       onTap: () async {
@@ -121,12 +126,36 @@ class TitleDescription extends StatelessWidget {
     );
   }
 
-  Widget _getTitleWidget(bool isMobile) {
+  Widget _getTitleWidget(BuildContext context, bool isMobile) {
+    final showFallsInfo = code == 'J1900' &&
+        context.read<QuestionWrapper?>()?.question.id == 50142005;
+    final titleData = showFallsInfo ? '$title<falls-info></falls-info>' : title;
     return Html(
       data:
-          '${isMobile ? "<div style='text-align:$textAlign'>" : ""}$title${isMobile ? "</div>" : ""}',
+          '${isMobile ? "<div style='text-align:$textAlign'>" : ""}$titleData${isMobile ? "</div>" : ""}',
       style: FormBuilderTextStyle.htmlTextStyle(false),
       shrinkWrap: true,
+      extensions: [
+        if (showFallsInfo)
+          TagExtension.inline(
+            tagsToExtend: const {'falls-info'},
+            child: WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: InkWell(
+                  onTap: () {},
+                  child: const Icon(
+                    Icons.info,
+                    size: 18,
+                    color: Color(0xFF009BFA),
+                    semanticLabel: 'Information',
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

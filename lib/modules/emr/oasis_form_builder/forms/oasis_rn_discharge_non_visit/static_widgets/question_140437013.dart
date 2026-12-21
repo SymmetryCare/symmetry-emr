@@ -13,8 +13,9 @@ class Question140437013 extends StatelessWidget {
   const Question140437013({super.key, required this.questionWrapper});
 
   static const transferSummaryId = 50145011;
+  static const _skilledNursingNonVisitId = 180499011;
   static const disciplineNonVisitIds = {
-    180499011,
+    _skilledNursingNonVisitId,
     190502011,
     200505011,
     210508011,
@@ -74,9 +75,15 @@ class Question140437013 extends StatelessWidget {
   }
 
   Widget _buildDisciplineCoordination(BuildContext context) {
-    final isTransferSummary = questionWrapper.question.id == transferSummaryId;
+    final id = questionWrapper.question.id;
+    final isTransferSummary = id == transferSummaryId;
+    final isSkilledNursingNonVisit = id == _skilledNursingNonVisitId;
+    final useWideCheckboxLabels = isTransferSummary || isSkilledNursingNonVisit;
     final groups = questionWrapper.subQuestionWrappers;
-    final checkbox = StaticCheckBoxWidget(subQuestionWrapper: groups[0]);
+    final checkbox = StaticCheckBoxWidget(
+      subQuestionWrapper: groups[0],
+      labelSpacing: useWideCheckboxLabels ? 0 : 4,
+    );
     final options = checkbox.getWidget(context, subQuestionWrapper: groups[0]);
     final date = StaticDateFieldWidget(subQuestionWrapper: groups[1]);
     final time = StaticTimePickerWidget(subQuestionWrapper: groups[2]);
@@ -84,19 +91,20 @@ class Question140437013 extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: isTransferSummary ? 12 : 10,
+      spacing: useWideCheckboxLabels ? 8 : 10,
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            final minTableWidth = isTransferSummary ? 610 : 590;
+            final minTableWidth = useWideCheckboxLabels ? 610 : 590;
             if (constraints.maxWidth >= minTableWidth && options.length == 14) {
+              if (useWideCheckboxLabels) return _wideLabelOptions(options);
               return Table(
-                columnWidths: {
-                  0: const FlexColumnWidth(21),
-                  1: FlexColumnWidth(isTransferSummary ? 23 : 22),
-                  2: FlexColumnWidth(isTransferSummary ? 31 : 32),
-                  3: const FlexColumnWidth(25),
-                  4: const FixedColumnWidth(58),
+                columnWidths: const {
+                  0: FlexColumnWidth(21),
+                  1: FlexColumnWidth(22),
+                  2: FlexColumnWidth(32),
+                  3: FlexColumnWidth(25),
+                  4: FixedColumnWidth(58),
                 },
                 defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                 children: [
@@ -120,28 +128,82 @@ class Question140437013 extends StatelessWidget {
           },
         ),
         Wrap(
-          spacing: 18,
+          spacing: isSkilledNursingNonVisit ? 32 : (isTransferSummary ? 12 : 18),
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             _labelledDischargeField(
               label: date.getTitleWidget(context, groups[1].subQuestion),
               field: date.getOptionsWidgets(context, groups[1], false).single,
-              width: isTransferSummary ? 170 : 184,
+              labelWidth: isSkilledNursingNonVisit
+                  ? 172
+                  : (isTransferSummary ? 154 : 146),
+              width: useWideCheckboxLabels ? 160 : 184,
             ),
             _labelledDischargeField(
               label: time.getTitleWidget(context, groups[2].subQuestion),
               field: time.getOptionsWidgets(context, groups[2], false).single,
-              labelWidth: 58,
-              width: isTransferSummary ? 176 : 188,
+              labelWidth:
+                  isSkilledNursingNonVisit ? 66 : (isTransferSummary ? 50 : 58),
+              width: useWideCheckboxLabels ? 176 : 188,
             ),
           ],
         ),
         _labelledDischargeField(
           label: details.getTitleWidget(context, groups[3].subQuestion),
-          field: details.getOptionsWidgets(context, groups[3]).single,
-          width: isTransferSummary ? 378 : 316,
+          field: isTransferSummary
+              ? LayoutBuilder(
+                  builder: (context, constraints) {
+                    final field =
+                        details.getOptionsWidgets(context, groups[3]).single;
+                    if (constraints.maxWidth < 418) return field;
+                    return IconButtonTheme(
+                      data: IconButtonThemeData(
+                        style: IconButton.styleFrom(
+                          padding: const EdgeInsets.only(left: 68, right: 8),
+                        ),
+                      ),
+                      child: field,
+                    );
+                  },
+                )
+              : details.getOptionsWidgets(context, groups[3]).single,
+          labelWidth: isSkilledNursingNonVisit
+              ? 168
+              : (isTransferSummary ? 154 : 146),
+          width: isTransferSummary ? 418 : 316,
         ),
+      ],
+    );
+  }
+
+  Widget _wideLabelOptions(List<Widget> options) {
+    return Table(
+      columnWidths: const {
+        0: FlexColumnWidth(22),
+        1: FlexColumnWidth(22),
+        2: FlexColumnWidth(30),
+        3: FlexColumnWidth(26),
+      },
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      children: [
+        TableRow(children: [
+          ...options.take(3),
+          Row(
+            children: [
+              Expanded(child: options[3]),
+              SizedBox(width: 64, child: options[4]),
+            ],
+          ),
+        ]),
+        TableRow(children: options.skip(5).take(4).toList()),
+        TableRow(children: options.skip(9).take(4).toList()),
+        TableRow(children: [
+          options.last,
+          const SizedBox.shrink(),
+          const SizedBox.shrink(),
+          const SizedBox.shrink(),
+        ]),
       ],
     );
   }
@@ -152,7 +214,9 @@ class DisciplineDischargeInstructions extends StatelessWidget {
       {super.key, required this.questionWrapper});
 
   static const transferSummaryId = 50145010;
+  static const _rnDischargeNonVisitId = 140437012;
   static const questionIds = {
+    _rnDischargeNonVisitId,
     180499010,
     190502010,
     200505010,
@@ -165,38 +229,66 @@ class DisciplineDischargeInstructions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isTransferSummary = questionWrapper.question.id == transferSummaryId;
+    final id = questionWrapper.question.id;
+    final isTransferSummary = id == transferSummaryId;
+    final isRnDischargeNonVisit = id == _rnDischargeNonVisitId;
+    const rnLabelWidth = 188.0;
     final groups = questionWrapper.subQuestionWrappers;
     final recipient = StaticCheckBoxWidget(subQuestionWrapper: groups[0]);
     final instructions = StaticTextFieldWidget(subQuestionWrapper: groups[1]);
 
     return ListenableBuilder(
       listenable: questionWrapper,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: isTransferSummary ? 214 : 156,
-                child: recipient.getTitleWidget(context, groups[0].subQuestion),
+      builder: (context, _) {
+        final recipientLabel = SizedBox(
+          width: isRnDischargeNonVisit
+              ? rnLabelWidth
+              : (isTransferSummary ? 214 : 156),
+          child: recipient.getTitleWidget(context, groups[0].subQuestion),
+        );
+        final recipients =
+            recipient.getWidget(context, subQuestionWrapper: groups[0]);
+        final wrappedRecipients = Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [recipientLabel, ...recipients],
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            if (isRnDischargeNonVisit && recipients.length == 2)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 530) return wrappedRecipients;
+                  return Row(
+                    children: [
+                      recipientLabel,
+                      SizedBox(width: 116, child: recipients.first),
+                      Expanded(child: recipients.last),
+                    ],
+                  );
+                },
+              )
+            else
+              wrappedRecipients,
+            Padding(
+              padding: EdgeInsets.only(bottom: isRnDischargeNonVisit ? 8 : 0),
+              child: _labelledDischargeField(
+                label: instructions.getTitleWidget(
+                    context, groups[1].subQuestion),
+                field: instructions.getOptionsWidgets(context, groups[1]).single,
+                labelWidth: isRnDischargeNonVisit ? rnLabelWidth : 166,
+                width: isRnDischargeNonVisit
+                    ? 326
+                    : (isTransferSummary ? 356 : 316),
               ),
-              ...recipient.getWidget(context, subQuestionWrapper: groups[0]),
-            ],
-          ),
-          _labelledDischargeField(
-            label: instructions.getTitleWidget(context, groups[1].subQuestion),
-            field: instructions.getOptionsWidgets(context, groups[1]).single,
-            labelWidth: 166,
-            width: isTransferSummary ? 356 : 316,
-          ),
-          StaticCheckBoxWidget(subQuestionWrapper: groups[2]),
-        ],
-      ),
+            ),
+            StaticCheckBoxWidget(subQuestionWrapper: groups[2]),
+          ],
+        );
+      },
     );
   }
 }

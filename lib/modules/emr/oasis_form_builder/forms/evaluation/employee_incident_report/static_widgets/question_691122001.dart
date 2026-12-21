@@ -121,7 +121,7 @@ class PatientIncidentNotificationRows extends StatelessWidget {
     final name = StaticTextFieldWidget(subQuestionWrapper: nameGroup);
     final date = StaticDateFieldWidget(subQuestionWrapper: dateGroup);
     final checkbox = StaticCheckBoxWidget(subQuestionWrapper: checkboxGroup);
-    final dateWidth = includeTime ? 300.0 : 166.0;
+    final dateWidth = includeTime ? 300.0 : 134.0;
     final dateLabelWidth = includeTime ? 82.0 : 52.0;
 
     final nameRow = Row(

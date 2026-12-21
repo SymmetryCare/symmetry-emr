@@ -23,15 +23,19 @@ class DynamicUploadElement extends StatelessWidget {
   final OptionDataModel option;
   final QuestionWrapper questionWrapper;
 
+  bool get _isSpeechTherapySignature => questionWrapper.question.id == 390645001;
+
   @override
   Widget build(BuildContext context) {
-    if (FormPatientScope.constrainControlsForComments(context)) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth >= 390) return _buildRow(context);
-          return _buildRow(context, constrained: true);
-        },
+    if (_isSpeechTherapySignature ||
+        FormPatientScope.constrainControlsForComments(context)) {
+      final row = LayoutBuilder(
+        builder: (context, constraints) =>
+            _buildRow(context, constrained: constraints.maxWidth < 390),
       );
+      return _isSpeechTherapySignature
+          ? Padding(padding: const EdgeInsets.only(left: 8, top: 12), child: row)
+          : row;
     }
     return _buildRow(context);
   }
@@ -44,6 +48,7 @@ class DynamicUploadElement extends StatelessWidget {
       children: [
         if (constrained) Flexible(flex: 3, child: button) else button,
         customWidth(constrained ? 8 : switch (questionWrapper.question.id) {
+          390645001 => 38,
           701124002 => 30,
           661110011 => 40,
           _ => 16,
@@ -87,12 +92,15 @@ class DynamicUploadElement extends StatelessWidget {
         width: 137.w,
         padding: constrained
             ? const EdgeInsets.symmetric(horizontal: 8, vertical: 10)
+            : _isSpeechTherapySignature
+            ? const EdgeInsets.symmetric(horizontal: 24, vertical: 10)
             : isInfectionSignature
             ? const EdgeInsets.symmetric(horizontal: 24, vertical: 13)
             : isVisitNotePatientSignature || isDmeSignature
             ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
             : null,
         iconSpacing: constrained ||
+                _isSpeechTherapySignature ||
                 isVisitNotePatientSignature ||
                 isDmeSignature ||
                 isInfectionSignature
@@ -100,6 +108,8 @@ class DynamicUploadElement extends StatelessWidget {
             : null,
         icon: SvgPicture.asset(
           AppAsset.uploadSvgIcon,
+          width: _isSpeechTherapySignature ? 22 : null,
+          height: _isSpeechTherapySignature ? 22 : null,
         ),
         onTap: () async {
           showDialog(
