@@ -64,7 +64,6 @@ class _MapViewState extends State<MapView> {
   final ScrollController _horizontalScrollController = ScrollController();
 
   // ── Date nav ──────────────────────────────────────────────────────────────
-  bool _isMonth = false;
   // FIX: strip time-of-day so _currentDate is always a clean midnight-anchored
   // date. DateTime.now() otherwise carries the current hour/min/sec, which
   // isn't wrong by itself, but keeping it normalized avoids any accidental
@@ -181,31 +180,19 @@ class _MapViewState extends State<MapView> {
 
   String get _dayLabel =>
       '${_currentDate.day} ${_mName(_currentDate.month)} ${_currentDate.year}';
-  String get _monthLabel =>
-      '${_mName(_currentDate.month)} ${_currentDate.year}';
 
   // Formats _currentDate as YYYY-MM-DD for the API call — the backend
   // expects a plain date string, not a DateTime object.
   String get _selectedDateStr => ClinicTime.ymd(_currentDate);
 
-  void _prev() {
-    setState(() {
-      // FIX: wrap the result in DateUtils.dateOnly so we never accumulate
-      // stray time-of-day components across repeated prev/next taps.
-      _currentDate = DateUtils.dateOnly(_isMonth
-          ? DateTime(_currentDate.year, _currentDate.month - 1, 1)
-          : _currentDate.subtract(const Duration(days: 1)));
-    });
-    _loadMapData();
-  }
+  DateTime get _clinicToday => DateUtils.dateOnly(_clinicNow);
+  DateTime get _clinicTomorrow => DateUtils.addDaysToDate(_clinicToday, 1);
 
-  void _next() {
-    setState(() {
-      // FIX: same normalization as _prev — keep _currentDate midnight-anchored.
-      _currentDate = DateUtils.dateOnly(_isMonth
-          ? DateTime(_currentDate.year, _currentDate.month + 1, 1)
-          : _currentDate.add(const Duration(days: 1)));
-    });
+  /// Today / Tomorrow chips: show that day's visits.
+  void _goTo(DateTime day) {
+    final d = DateUtils.dateOnly(day);
+    if (d == DateUtils.dateOnly(_currentDate)) return;
+    setState(() => _currentDate = d);
     _loadMapData();
   }
 
@@ -224,6 +211,64 @@ class _MapViewState extends State<MapView> {
     }
   }
 
+  // ── Day picker: [Today] [Tomorrow] [📅] ──────────────────────────────────
+  // Any other day comes from the calendar; its date then shows beside the
+  // icon so the user can see which day the map is on.
+  Widget _dayPicker() {
+    final day = DateUtils.dateOnly(_currentDate);
+    final isToday = day == _clinicToday;
+    final isTomorrow = day == _clinicTomorrow;
+    final isOther = !isToday && !isTomorrow;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+          color: Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(8)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        _dayChip('Today', isToday, () => _goTo(_clinicToday)),
+        const SizedBox(width: 4),
+        _dayChip('Tomorrow', isTomorrow, () => _goTo(_clinicTomorrow)),
+        const SizedBox(width: 4),
+        Tooltip(
+          message: 'Pick a date',
+          child: _dayChip(
+            isOther ? _dayLabel : null,
+            isOther,
+            _pickDate,
+            key: _datePillKey,
+            icon: Icons.calendar_month_sharp,
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _dayChip(String? label, bool selected, VoidCallback onTap,
+      {Key? key, IconData? icon}) {
+    final fg = selected ? Colors.white : ColorManager.blueprime;
+    return Material(
+      key: key,
+      color: selected ? ColorManager.blueprime : Colors.transparent,
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+              horizontal: label == null ? 8 : 14, vertical: 6),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) Icon(icon, size: 16, color: fg),
+            if (icon != null && label != null) const SizedBox(width: 6),
+            if (label != null)
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   // ── Sidebar visits filtered by selected day ───────────────────────────────
   // FIX: was comparing dt.year/month/day against _currentDate manually.
   // That's logically the same idea as DateUtils.isSameDay, but doing it by
@@ -232,7 +277,7 @@ class _MapViewState extends State<MapView> {
   // `.toLocal()`) to silently break the match — which is what produced
   // "still showing previous date's data" when picking a new date. Using
   // DateUtils.isSameDay (and keeping _currentDate normalized to midnight
-  // everywhere it's set — see _prev/_next/_pickDate/initState) removes that
+  // everywhere it's set — see _goTo/_pickDate/initState) removes that
   // whole class of mismatch.
   List<ClinicianCalendarVisitData> get _visitsForSelectedDay {
     return widget.visits.where((v) {
@@ -305,7 +350,7 @@ class _MapViewState extends State<MapView> {
 
       // FIX: previously this always called getClinicianTodayMapData with no
       // date, so the MAP (markers + route) stayed pinned to "today" no matter
-      // what date was selected via _prev/_next/_pickDate — even though the
+      // what date was selected via _goTo/_pickDate — even though the
       // sidebar visit list (_visitsForSelectedDay) was already filtering by
       // _currentDate correctly. Passing _currentDate here makes the map data
       // follow the selected date too, while still defaulting to today because
@@ -1250,70 +1295,7 @@ class _MapViewState extends State<MapView> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                    color: Colors.grey.shade100,
-                                    borderRadius: BorderRadius.circular(6)),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  GestureDetector(
-                                    onTap: _prev,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 6),
-                                      child: Icon(Icons.chevron_left,
-                                          size: 20, color: ColorManager.blueprime),
-                                    ),
-                                  ),
-                                  Container(
-                                      width: 1, height: 20, color: Colors.grey.shade300),
-                                  InkWell(
-                                    splashColor: Colors.transparent,
-                                    hoverColor: Colors.transparent,
-                                    highlightColor: Colors.transparent,
-                                    key: _datePillKey,
-                                    onTap: _pickDate,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 6),
-                                      child: SizedBox(
-                                        width: 160,
-                                        child: Center(
-                                          child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(
-                                                  Icons.calendar_month_sharp,
-                                                  size: 15,
-                                                  color: ColorManager.blueprime,
-                                                ),
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                    _isMonth ? _monthLabel : _dayLabel,
-                                                    style: TextStyle(
-                                                        fontSize: 13,
-                                                        fontWeight: FontWeight.w500,
-                                                        color: ColorManager.blueprime)),
-                                              ]),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                      width: 1, height: 20, color: Colors.grey.shade300),
-                                  InkWell(
-                                    splashColor: Colors.transparent,
-                                    hoverColor: Colors.transparent,
-                                    highlightColor: Colors.transparent,
-                                    onTap: _next,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 6),
-                                      child: Icon(Icons.chevron_right,
-                                          size: 20, color:ColorManager.blueprime),
-                                    ),
-                                  ),
-                                ]),
-                              ),
+                              _dayPicker(),
 
                               // FIX: hide the "Optimise Routes" button entirely
                               // when there's no map data yet or the API returned
