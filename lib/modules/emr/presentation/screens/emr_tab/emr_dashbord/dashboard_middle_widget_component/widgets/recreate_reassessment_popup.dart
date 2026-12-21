@@ -470,7 +470,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                   scale: scale,
                   // Each title on one line ("Upcoming Supervisory Visits"
                   // wrapped in a third of a fixed 474 px bar): every tab as
-                  // wide as its title, the row centred.
+                  // wide as its title, the row centred. The app is Material 2,
+                  // where TabAlignment.center does nothing for a scrollable
+                  // bar, so Center sizes the bar to its tabs and centres it.
+                  child: Center(
                   child: TabBar(
                   isScrollable: true,
                   tabAlignment: TabAlignment.center,
@@ -493,6 +496,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                         ),
                       ),
                   ],
+                ),
                 ),
                 ),
               ),
