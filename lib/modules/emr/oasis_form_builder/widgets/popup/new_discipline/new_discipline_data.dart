@@ -4,6 +4,7 @@
 // new_discipline_api.dart.
 
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 
 /// Whether a checkbox option is the Physician Order's "Add a New Discipline":
 /// ticking it opens the Add Discipline popup instead of a text box.
@@ -246,6 +247,120 @@ abstract class NewDisciplineSource {
 
   /// The reschedule reasons offered when a visit is moved (may be empty).
   Future<List<MoveReason>> loadReasons(BuildContext context);
+
+  /// PATCH /patient-visits/{id}/cancel for a server visit.
+  Future<ServerCallResult> cancelVisit(BuildContext context, OrderVisit visit,
+      {int? reasonId});
+
+  /// POST /discipline/patient/{ptId}/add-with-visits: the new disciplines
+  /// and their planned visits, in one call.
+  Future<AddWithVisitsResult> addDisciplinesWithVisits(BuildContext context,
+      NewDisciplineSetup setup, List<String> added, List<OrderVisit> planned);
+}
+
+/// How a write went. [notAvailable]: the server has no such route yet (404
+/// "Cannot POST ..."), so the change stays in the order.
+class ServerCallResult {
+  final bool ok;
+  final bool notAvailable;
+  final String message;
+  const ServerCallResult.ok()
+      : ok = true,
+        notAvailable = false,
+        message = '';
+  const ServerCallResult.notAvailable(this.message)
+      : ok = false,
+        notAvailable = true;
+  const ServerCallResult.failed(this.message)
+      : ok = false,
+        notAvailable = false;
+}
+
+/// [ServerCallResult] of add-with-visits, with the server's per-visit
+/// messages by local visit id ([visitErrors]) and the rest ([otherErrors]).
+class AddWithVisitsResult extends ServerCallResult {
+  final Map<int, String> visitErrors;
+  final List<String> otherErrors;
+  const AddWithVisitsResult.ok()
+      : visitErrors = const {},
+        otherErrors = const [],
+        super.ok();
+  const AddWithVisitsResult.notAvailable(super.message)
+      : visitErrors = const {},
+        otherErrors = const [],
+        super.notAvailable();
+  const AddWithVisitsResult.failed(super.message,
+      {this.visitErrors = const {}, this.otherErrors = const []})
+      : super.failed();
+}
+
+/// Whether a 404 means the route itself is missing (NestJS: "Cannot POST
+/// /discipline/..."), not a missing patient or visit.
+bool isMissingRoute(int? statusCode, Object? body) {
+  if (statusCode != 404) return false;
+  final message = body is Map ? '${body['message'] ?? ''}' : '${body ?? ''}';
+  return RegExp(r'^Cannot (GET|POST|PATCH|PUT|DELETE) ').hasMatch(message.trim());
+}
+
+/// The add-with-visits request (see backend-issue-physician-order-new-
+/// discipline.md) and, for each (discipline, visit) index pair, the local
+/// visit id it came from: key "d:v".
+({Map<String, dynamic> body, Map<String, int> localIds}) addWithVisitsRequest({
+  required int patientFormId,
+  required NewDisciplineSetup setup,
+  required List<String> added,
+  required List<OrderVisit> planned,
+}) {
+  final localIds = <String, int>{};
+  final disciplines = <Map<String, dynamic>>[];
+  for (final code in added) {
+    final option = setup.options.where((o) => o.code == code);
+    if (option.isEmpty) continue;
+    final visits = planned.where((v) => v.discipline == code).toList()
+      ..sort((a, b) => a.startAt.compareTo(b.startAt));
+    final d = disciplines.length;
+    disciplines.add({
+      'employeeTypeId': option.first.id,
+      'notesToClinician': '',
+      'visits': [
+        for (var i = 0; i < visits.length; i++)
+          {
+            'visiteDateTimeFrom': ClinicTime.toWire(visits[i].startAt),
+            'visitDateTimeTo': ClinicTime.toWire(visits[i].endAt),
+          },
+      ],
+    });
+    for (var i = 0; i < visits.length; i++) {
+      localIds['$d:$i'] = visits[i].id;
+    }
+  }
+  return (
+    body: {'patientFormId': patientFormId, 'disciplines': disciplines},
+    localIds: localIds,
+  );
+}
+
+/// The 400 body's `errors` ([{disciplineIndex, visitIndex, message}]) split
+/// into messages per local visit and the others.
+({Map<int, String> byVisit, List<String> other}) addWithVisitsErrors(
+    Object? body, Map<String, int> localIds) {
+  final byVisit = <int, String>{};
+  final other = <String>[];
+  final errors = body is Map ? body['errors'] : null;
+  if (errors is List) {
+    for (final e in errors) {
+      if (e is! Map) continue;
+      final message = '${e['message'] ?? ''}'.trim();
+      if (message.isEmpty) continue;
+      final id = localIds['${e['disciplineIndex']}:${e['visitIndex']}'];
+      if (id != null) {
+        byVisit[id] = message;
+      } else {
+        other.add(message);
+      }
+    }
+  }
+  return (byVisit: byVisit, other: other);
 }
 
 /// What the order holds once the calendar was saved: the new disciplines
@@ -254,15 +369,22 @@ class NewDisciplineOrder {
   final List<String> added;
   final OrderEpisode episode;
   final List<OrderVisit> visits;
+
+  /// The server created the disciplines and visits (add-with-visits); false
+  /// while they only live in the order.
+  final bool scheduled;
   const NewDisciplineOrder(
-      {required this.added, required this.episode, required this.visits});
+      {required this.added,
+      required this.episode,
+      required this.visits,
+      this.scheduled = false});
 
   List<OrderVisit> get newVisits =>
       visits.where((v) => v.isNew).toList()..sort((a, b) => a.startAt.compareTo(b.startAt));
 
   /// The detail kept next to the ticked option, which is saved with the
-  /// Physician Order: the new disciplines and each planned visit, so the
-  /// order says what was asked for until visits can be created directly.
+  /// Physician Order: the new disciplines and each of their visits, either
+  /// scheduled on the server or only planned in the order.
   String get summary {
     String two(int n) => n.toString().padLeft(2, '0');
     String time(TimeOfDay t) {
@@ -276,6 +398,7 @@ class NewDisciplineOrder {
             '${time(v.start)}-${time(v.end)}',
     ];
     final head = '${added.join(', ')} added';
-    return planned.isEmpty ? head : '$head · visits: ${planned.join('; ')}';
+    if (planned.isEmpty) return head;
+    return '$head · visits ${scheduled ? 'scheduled' : 'planned'}: ${planned.join('; ')}';
   }
 }

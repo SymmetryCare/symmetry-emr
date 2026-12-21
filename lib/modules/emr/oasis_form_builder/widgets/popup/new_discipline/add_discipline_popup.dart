@@ -54,10 +54,12 @@ Future<NewDisciplineOrder?> openAddNewDiscipline(BuildContext context,
         source: source,
         setup: picked.setup,
         added: picked.added,
-        // Visits planned last time for disciplines still on the list.
+        // Visits planned last time for disciplines still on the list (once
+        // the server scheduled them they load from the server instead).
         planned: [
-          for (final v in saved?.newVisits ?? const <OrderVisit>[])
-            if (picked.added.contains(v.discipline)) v,
+          if (saved != null && !saved.scheduled)
+            for (final v in saved.newVisits)
+              if (picked.added.contains(v.discipline)) v,
         ],
       ),
     ),

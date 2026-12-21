@@ -10,15 +10,18 @@
 //   reschedule reasons GET (getRescheduleReasonList)
 // Write:
 //   moved visit        PATCH /patient-visits/{id}/move
+//   cancelled visit    PATCH /patient-visits/{id}/cancel                (new)
+//   new disciplines    POST  /discipline/patient/{ptId}/add-with-visits (new)
 //
-// TODO(backend): there is no endpoint yet to add a discipline to an admitted
-// patient, to create a visit or to cancel one. Until there is, the new
-// disciplines and their planned visits are saved in the Physician Order
-// itself (the option's detail, see NewDisciplineOrder.summary). Spec:
-// ../backend-issue-physician-order-new-discipline.md (repo root).
+// The two (new) routes are specified in
+// backend-issue-physician-order-new-discipline.md (folder above the repo).
+// While the server answers 404 "Cannot POST ..." for them, the new
+// disciplines and planned visits stay in the Physician Order's text
+// (NewDisciplineOrder.summary) and cancelling is reported as unavailable.
 
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
+import 'package:symmetry_emr/app/services/api/api_error_message.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/calender_map_tab_manager/calender_map_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/emr_miss_visit_manager.dart';
@@ -142,6 +145,68 @@ class ApiNewDisciplineSource implements NewDisciplineSource {
       moveVisitOnServer(context, visit, reasonId: reasonId);
 
   @override
+  Future<ServerCallResult> cancelVisit(BuildContext context, OrderVisit visit,
+      {int? reasonId}) async {
+    final id = visit.serverId;
+    if (id == null) return const ServerCallResult.ok(); // only planned here
+    try {
+      final r = await Api(context).patch(
+        path: NewDisciplineRepo.cancelVisit(visitId: id),
+        data: {
+          'patientFormId': patientFormId,
+          if (reasonId != null) 'reasonId': reasonId,
+        },
+      );
+      final code = r.statusCode ?? 0;
+      if (code >= 200 && code < 300) return const ServerCallResult.ok();
+      if (isMissingRoute(code, r.data)) {
+        return const ServerCallResult.notAvailable(
+            "Cancelling visits isn't available on the server yet.");
+      }
+      final message = friendlyStatusError(code, r.data);
+      // Cancelled already (by someone else): what the user wanted.
+      if (code == 409 && message.toLowerCase().contains('already cancel')) {
+        return const ServerCallResult.ok();
+      }
+      return ServerCallResult.failed(message);
+    } catch (e) {
+      return ServerCallResult.failed(friendlyApiError(e));
+    }
+  }
+
+  @override
+  Future<AddWithVisitsResult> addDisciplinesWithVisits(BuildContext context,
+      NewDisciplineSetup setup, List<String> added, List<OrderVisit> planned) async {
+    final request = addWithVisitsRequest(
+      patientFormId: patientFormId,
+      setup: setup,
+      added: added,
+      planned: planned,
+    );
+    try {
+      final r = await Api(context).post(
+        path: NewDisciplineRepo.addWithVisits(ptId: setup.patientId),
+        data: request.body,
+      );
+      final code = r.statusCode ?? 0;
+      debugPrint('[NEW-DISCIPLINE] add-with-visits $code');
+      if (code >= 200 && code < 300) return const AddWithVisitsResult.ok();
+      if (isMissingRoute(code, r.data)) {
+        return const AddWithVisitsResult.notAvailable(
+            "The server can't schedule these visits yet.");
+      }
+      final errors = addWithVisitsErrors(r.data, request.localIds);
+      return AddWithVisitsResult.failed(
+        friendlyStatusError(code, r.data),
+        visitErrors: errors.byVisit,
+        otherErrors: errors.other,
+      );
+    } catch (e) {
+      return AddWithVisitsResult.failed(friendlyApiError(e));
+    }
+  }
+
+  @override
   Future<List<MoveReason>> loadReasons(BuildContext context) async {
     if (_reasons != null) return _reasons!;
     try {
@@ -170,6 +235,14 @@ Future<String?> moveVisitOnServer(BuildContext context, OrderVisit visit,
     reasonId: reasonId,
   );
   return r.success ? null : r.message;
+}
+
+/// The routes of the two new endpoints.
+class NewDisciplineRepo {
+  static String addWithVisits({required int ptId}) =>
+      '/discipline/patient/$ptId/add-with-visits';
+  static String cancelVisit({required int visitId}) =>
+      '/patient-visits/$visitId/cancel';
 }
 
 class _TeamRow {

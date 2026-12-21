@@ -14,11 +14,16 @@ const _eight = TimeOfDay(hour: 8, minute: 0);
 const _nine = TimeOfDay(hour: 9, minute: 0);
 
 /// Stands in for the API: a care team (PT, OT), the discipline list, an
-/// episode from 12/07/2026 and two visits (a movable PT, a completed OT).
+/// episode from 12/07/2026 and three visits (two movable PT, a completed
+/// OT). [addResults] answer add-with-visits in turn (then ok).
 class _FakeSource implements NewDisciplineSource {
-  _FakeSource({this.failSetup = false});
+  _FakeSource({this.failSetup = false, List<AddWithVisitsResult>? addResults})
+      : addResults = addResults ?? [];
   final bool failSetup;
+  final List<AddWithVisitsResult> addResults;
   final moves = <({int id, DateTime date, int? reason})>[];
+  final cancels = <({int id, int? reason})>[];
+  final addCalls = <({List<String> added, List<DateTime> dates})>[];
   int setupCalls = 0;
 
   @override
@@ -51,6 +56,8 @@ class _FakeSource implements NewDisciplineSource {
         OrderVisit(id: 102, serverId: 102, date: DateTime(2026, 12, 8),
             start: _eight, end: _nine, discipline: 'OT', clinician: 'John Smith',
             locked: true, status: 'Completed'),
+        OrderVisit(id: 103, serverId: 103, date: DateTime(2026, 12, 17),
+            start: _eight, end: _nine, discipline: 'PT', clinician: 'Marrie Thomas'),
       ];
 
   @override
@@ -63,6 +70,38 @@ class _FakeSource implements NewDisciplineSource {
   @override
   Future<List<MoveReason>> loadReasons(BuildContext context) async =>
       const [(id: 5, label: 'Patient request')];
+
+  @override
+  Future<ServerCallResult> cancelVisit(BuildContext context, OrderVisit visit,
+      {int? reasonId}) async {
+    cancels.add((id: visit.serverId!, reason: reasonId));
+    return const ServerCallResult.ok();
+  }
+
+  @override
+  Future<AddWithVisitsResult> addDisciplinesWithVisits(BuildContext context,
+      NewDisciplineSetup setup, List<String> added, List<OrderVisit> planned) async {
+    addCalls.add((added: List.of(added), dates: [for (final v in planned) v.date]));
+    return addResults.isEmpty ? const AddWithVisitsResult.ok() : addResults.removeAt(0);
+  }
+}
+
+/// Ticks the option, adds SN, submits and plans an SN visit on 12/09.
+Future<void> _addSnAndPlan(WidgetTester tester) async {
+  await tester.tap(find.text('Add a New Discipline'));
+  await _settle(tester);
+  await tester.tap(find.byKey(const ValueKey('ndDisciplineDropdown')));
+  await _settle(tester);
+  await tester.tap(find.text('SN - Skilled Nursing').last);
+  await _settle(tester);
+  await tester.tap(find.byKey(const ValueKey('ndAddDiscipline')));
+  await _settle(tester);
+  await tester.tap(find.byKey(const ValueKey('ndSubmit')));
+  await _settle(tester);
+  await tester.tap(find.byKey(const ValueKey('ndDay-2026-12-09')));
+  await _settle(tester);
+  await tester.tap(find.byKey(const ValueKey('ndVisitSubmit')));
+  await _settle(tester);
 }
 
 Future<void> _settle(WidgetTester tester) async {
@@ -117,6 +156,9 @@ Future<void> _pumpCheckbox(
 }
 
 void main() {
+  // The flow remembers each order (by form) for "View Disciplines".
+  setUp(() => clearNewDisciplineOrder(0));
+
   group('rules', () {
     test('only "Add a New Discipline" opens the popup', () {
       expect(isAddNewDiscipline('Add a New Discipline'), isTrue);
@@ -170,6 +212,65 @@ void main() {
       expect(days.last.weekday, DateTime.saturday);
     });
 
+    test('a 404 for the route itself, not a missing record', () {
+      expect(isMissingRoute(404, {'message': 'Cannot POST /discipline/patient/9/add-with-visits'}), isTrue);
+      expect(isMissingRoute(404, {'message': 'Patient referral not found'}), isFalse);
+      expect(isMissingRoute(400, {'message': 'Cannot POST /x'}), isFalse);
+    });
+
+    final setup = NewDisciplineSetup(
+      patientId: 9,
+      careTeam: const [],
+      options: const [
+        DisciplineOption(id: 11, code: 'SN', name: 'Skilled Nursing'),
+        DisciplineOption(id: 14, code: 'HHA', name: 'Home Health Aide'),
+      ],
+      episode: OrderEpisode(DateTime(2026, 12, 7)),
+    );
+    final planned = [
+      OrderVisit(id: -2, date: DateTime(2026, 12, 16), start: _eight, end: _nine, discipline: 'SN'),
+      OrderVisit(id: -1, date: DateTime(2026, 12, 9), start: _eight, end: _nine, discipline: 'SN'),
+      OrderVisit(id: -3, date: DateTime(2026, 12, 10), start: const TimeOfDay(hour: 13, minute: 30), end: const TimeOfDay(hour: 14, minute: 0), discipline: 'HHA'),
+    ];
+
+    test('add-with-visits body: ids, wire times, visits by date', () {
+      final r = addWithVisitsRequest(
+          patientFormId: 77, setup: setup, added: const ['SN', 'HHA'], planned: planned);
+      expect(r.body, {
+        'patientFormId': 77,
+        'disciplines': [
+          {
+            'employeeTypeId': 11,
+            'notesToClinician': '',
+            'visits': [
+              {'visiteDateTimeFrom': '2026-12-09T08:00:00.000Z', 'visitDateTimeTo': '2026-12-09T09:00:00.000Z'},
+              {'visiteDateTimeFrom': '2026-12-16T08:00:00.000Z', 'visitDateTimeTo': '2026-12-16T09:00:00.000Z'},
+            ],
+          },
+          {
+            'employeeTypeId': 14,
+            'notesToClinician': '',
+            'visits': [
+              {'visiteDateTimeFrom': '2026-12-10T13:30:00.000Z', 'visitDateTimeTo': '2026-12-10T14:00:00.000Z'},
+            ],
+          },
+        ],
+      });
+      expect(r.localIds, {'0:0': -1, '0:1': -2, '1:0': -3});
+    });
+
+    test('400 errors map back to the visits', () {
+      final errors = addWithVisitsErrors({
+        'statusCode': 400,
+        'errors': [
+          {'disciplineIndex': 0, 'visitIndex': 1, 'message': 'Date is in the past.'},
+          {'disciplineIndex': 1, 'visitIndex': null, 'message': 'Unknown discipline.'},
+        ],
+      }, {'0:0': -1, '0:1': -2, '1:0': -3});
+      expect(errors.byVisit, {-2: 'Date is in the past.'});
+      expect(errors.other, ['Unknown discipline.']);
+    });
+
     test('order text lists each planned visit', () {
       final o = NewDisciplineOrder(
         added: const ['SN'],
@@ -179,7 +280,10 @@ void main() {
           OrderVisit(id: 7, serverId: 7, date: DateTime(2026, 12, 9), start: _eight, end: _nine, discipline: 'PT'),
         ],
       );
-      expect(o.summary, 'SN added · visits: SN 12/09/2026 8:00 AM-9:00 AM');
+      expect(o.summary, 'SN added · visits planned: SN 12/09/2026 8:00 AM-9:00 AM');
+      final scheduled = NewDisciplineOrder(
+          added: o.added, episode: o.episode, visits: o.visits, scheduled: true);
+      expect(scheduled.summary, 'SN added · visits scheduled: SN 12/09/2026 8:00 AM-9:00 AM');
     });
   });
 
@@ -235,14 +339,22 @@ void main() {
     expect(find.text('Visit #2 | SN'), findsOneWidget);
     expect(find.text('Planned · Unassigned'), findsOneWidget);
 
-    // Server PT visit 12/10 → 12/15 with a reason; Cancel Visit is off.
+    // Server PT visit 12/17 → Cancel Visit (sent on Save).
+    await tester.tap(find.text('Visit #4 | PT'));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('ndCancelVisit')));
+    await _settle(tester);
+    expect(find.text('The visit on 12/17/2026 will be cancelled when you press Save.'),
+        findsOneWidget);
+    await tester.tap(find.text('Cancel Visit').last);
+    await _settle(tester);
+    expect(find.text('Visit #4 | PT'), findsNothing);
+    expect(fake.cancels, isEmpty);
+
+    // Server PT visit 12/10 → 12/15 with a reason.
     await tester.tap(find.text('Visit #3 | PT'));
     await _settle(tester);
     expect(find.text('Edit'), findsOneWidget);
-    final cancel = tester.widget<OutlinedButton>(find.descendant(
-        of: find.byKey(const ValueKey('ndCancelVisit')),
-        matching: find.byType(OutlinedButton)));
-    expect(cancel.onPressed, isNull);
     await tester.tap(find.byKey(const ValueKey('ndMoveReason')));
     await _settle(tester);
     await tester.tap(find.text('Patient request').last);
@@ -262,9 +374,67 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ndCalendarSave')));
     await _settle(tester);
 
+    expect(fake.cancels, [(id: 103, reason: null)]);
     expect(fake.moves, [(id: 101, date: DateTime(2026, 12, 15), reason: 5)]);
+    expect(fake.addCalls.single.added, ['SN']);
+    expect(fake.addCalls.single.dates, [DateTime(2026, 12, 9)]);
     expect(ticked, isTrue);
-    expect(detail, 'SN added · visits: SN 12/09/2026 8:00 AM-9:00 AM');
+    expect(detail, 'SN added · visits scheduled: SN 12/09/2026 8:00 AM-9:00 AM');
+  });
+
+  testWidgets('server refuses a visit: shown on it, fixed, saved again', (tester) async {
+    final fake = _FakeSource(addResults: [
+      const AddWithVisitsResult.failed('Some visits could not be scheduled.',
+          visitErrors: {-1: 'Date is in the past.'}),
+    ]);
+    newDisciplineSourceFor = (_) => fake;
+    String? detail;
+    await _pumpCheckbox(tester, (_, d) {
+      if (d != null) detail = d;
+    });
+    await _addSnAndPlan(tester);
+
+    await tester.tap(find.byKey(const ValueKey('ndCalendarSave')));
+    await _settle(tester);
+    expect(find.text('Not everything was saved'), findsOneWidget);
+    expect(find.textContaining('Date is in the past.'), findsOneWidget);
+    await tester.tap(find.text('OK').last);
+    await _settle(tester);
+
+    // Still on the calendar; the visit carries the message.
+    await tester.tap(find.text('Visit #2 | SN'));
+    await _settle(tester);
+    expect(find.text('Date is in the past.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('ndVisitSubmit')));
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('ndCalendarSave')));
+    await _settle(tester);
+    expect(fake.addCalls.length, 2);
+    expect(detail, 'SN added · visits scheduled: SN 12/09/2026 8:00 AM-9:00 AM');
+  });
+
+  testWidgets('endpoint not deployed: kept in the order', (tester) async {
+    final fake = _FakeSource(addResults: [
+      const AddWithVisitsResult.notAvailable("The server can't schedule these visits yet."),
+    ]);
+    newDisciplineSourceFor = (_) => fake;
+    bool? ticked;
+    String? detail;
+    await _pumpCheckbox(tester, (v, d) {
+      ticked = v;
+      if (d != null) detail = d;
+    });
+    await _addSnAndPlan(tester);
+
+    await tester.tap(find.byKey(const ValueKey('ndCalendarSave')));
+    await _settle(tester);
+    expect(find.text('Kept in the order'), findsOneWidget);
+    await tester.tap(find.text('OK').last);
+    await _settle(tester);
+
+    expect(ticked, isTrue);
+    expect(detail, 'SN added · visits planned: SN 12/09/2026 8:00 AM-9:00 AM');
   });
 
   testWidgets('load error shows Try again, which reloads', (tester) async {

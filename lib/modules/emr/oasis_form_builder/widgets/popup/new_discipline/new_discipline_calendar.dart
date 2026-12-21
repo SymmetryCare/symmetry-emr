@@ -4,10 +4,13 @@
 //
 // - An empty day opens Add: a visit for one of the new disciplines, planned
 //   in the order (no endpoint creates visits yet).
-// - A visit opens Edit. A planned visit can be changed or cancelled; a
-//   server visit's date and time can be changed (saved with PATCH .../move on
-//   Save); a completed / missed one only shows its details.
-// Save sends the moves and returns the order; Cancel drops the changes.
+// - A visit opens Edit. A planned visit can be changed or removed; a server
+//   visit's date and time can be changed or the visit cancelled; a completed
+//   / missed one only shows its details.
+// Save sends, in order: cancels (PATCH .../cancel), moves (PATCH .../move),
+// then the new disciplines with their visits (POST .../add-with-visits). What
+// fails is listed and stays to retry; what worked is not sent again. Cancel
+// drops the changes.
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -70,6 +73,15 @@ class _NewDisciplineCalendarScreenState
 
   final List<OrderVisit> _visits = [];
   final Map<int, int?> _moveReasons = {};
+
+  /// Server visits cancelled here (sent on Save), with the reason picked.
+  final List<({OrderVisit visit, int? reasonId})> _toCancel = [];
+
+  /// The server's message for a planned visit it refused, by local id.
+  final Map<int, String> _visitErrors = {};
+
+  /// add-with-visits succeeded (a retried Save does not send it again).
+  bool _addedOnServer = false;
   int _nextLocalId = -1;
   bool _loading = true;
   bool _saving = false;
@@ -157,8 +169,9 @@ class _NewDisciplineCalendarScreenState
         discipline: visit.discipline,
         editing: true,
         disciplineLocked: !visit.isNew,
+        serverVisit: !visit.isNew,
         readOnly: visit.locked,
-        canCancel: visit.isNew,
+        error: _visitErrors[visit.id],
         status: visit.status,
         clinician: visit.clinician,
         reasons: reasons,
@@ -169,8 +182,10 @@ class _NewDisciplineCalendarScreenState
     setState(() {
       final i = _visits.indexWhere((v) => v.id == visit.id);
       if (i < 0) return;
+      _visitErrors.remove(visit.id);
       if (r.cancelled) {
         _visits.removeAt(i);
+        if (!visit.isNew) _toCancel.add((visit: visit, reasonId: r.reasonId));
       } else {
         final changed = !sameDay(r.date, visit.date) ||
             r.start != visit.start ||
@@ -207,9 +222,25 @@ class _NewDisciplineCalendarScreenState
       return;
     }
 
-    // Moved server visits: PATCH .../move, one by one.
     setState(() => _saving = true);
     final failed = <String>[];
+    String visitLabel(OrderVisit v) =>
+        '${v.discipline} visit on ${usDate(v.date)} ${fmtTime(v.start)}';
+
+    // 1. Cancelled server visits: PATCH .../cancel. A failed one comes back
+    //    on the calendar.
+    for (final c in List.of(_toCancel)) {
+      final r = await widget.source
+          .cancelVisit(context, c.visit, reasonId: c.reasonId);
+      if (!mounted) return;
+      _toCancel.remove(c);
+      if (!r.ok) {
+        _visits.add(c.visit);
+        failed.add('${visitLabel(c.visit)} was not cancelled: ${r.message}');
+      }
+    }
+
+    // 2. Moved server visits: PATCH .../move.
     for (final v in _visits.where((v) => v.moved).toList()) {
       final error = await widget.source
           .moveVisit(context, v, reasonId: _moveReasons[v.id]);
@@ -218,30 +249,70 @@ class _NewDisciplineCalendarScreenState
         final i = _visits.indexWhere((x) => x.id == v.id);
         if (i >= 0) _visits[i] = v.copyWith(moved: false);
       } else {
-        failed.add('${v.discipline} visit on ${usDate(v.date)}: $error');
+        failed.add('${visitLabel(v)} was not moved: $error');
+      }
+    }
+
+    // 3. New disciplines + their planned visits: POST .../add-with-visits.
+    var scheduled = _addedOnServer;
+    var notAvailable = false;
+    if (!_addedOnServer) {
+      final planned = _visits.where((v) => v.isNew).toList();
+      final r = await widget.source.addDisciplinesWithVisits(
+          context, widget.setup, widget.added, planned);
+      if (!mounted) return;
+      if (r.ok) {
+        _addedOnServer = scheduled = true;
+      } else if (r.notAvailable) {
+        notAvailable = true;
+      } else {
+        _visitErrors
+          ..clear()
+          ..addAll(r.visitErrors);
+        final byId = {for (final v in planned) v.id: v};
+        failed
+          ..addAll([
+            for (final e in r.visitErrors.entries)
+              if (byId[e.key] != null) '${visitLabel(byId[e.key]!)}: ${e.value}',
+          ])
+          ..addAll(r.otherErrors);
+        if (r.visitErrors.isEmpty && r.otherErrors.isEmpty) {
+          failed.add('${widget.added.join(', ')} not added: ${r.message}');
+        }
       }
     }
     setState(() => _saving = false);
+
     if (failed.isNotEmpty) {
       await showDialog<void>(
         context: context,
         builder: (_) => StatusPopup(
           kind: StatusKind.error,
-          title: 'Some visits were not moved',
+          title: 'Not everything was saved',
           message: 'Fix these and press Save again:',
           items: failed,
         ),
       );
       return;
     }
+    if (notAvailable) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => const StatusPopup(
+          kind: StatusKind.info,
+          title: 'Kept in the order',
+          message: "The server can't schedule these visits yet, so they are "
+              'kept in this Physician Order until it can.',
+        ),
+      );
+      if (!mounted) return;
+    }
 
-    // TODO(backend): add the disciplines and create the planned visits once
-    // endpoints exist; for now the order carries them (its saved text).
-    if (!mounted) return;
     Navigator.of(context).pop(NewDisciplineOrder(
       added: widget.added,
       episode: _episode,
       visits: List.of(_visits),
+      scheduled: scheduled,
     ));
   }
 
@@ -525,6 +596,7 @@ class _NewDisciplineCalendarScreenState
                       _VisitLabel(
                         visit: v,
                         number: numbers[v.id] ?? 0,
+                        error: _visitErrors[v.id],
                         onTap: busy ? null : () => _edit(v),
                       ),
                 ],
@@ -590,11 +662,15 @@ class _VisitLabel extends StatelessWidget {
     required this.visit,
     required this.number,
     required this.onTap,
+    this.error,
   });
 
   final OrderVisit visit;
   final int number;
   final VoidCallback? onTap;
+
+  /// The server's message when it refused this planned visit.
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
@@ -605,8 +681,9 @@ class _VisitLabel extends StatelessWidget {
             ? 'Moved'
             : visit.status;
     return Tooltip(
-      message: '${visit.discipline} · ${fmtTime(visit.start)} - '
-          '${fmtTime(visit.end)} · $who${tag.isEmpty ? '' : ' · $tag'}',
+      message: error ??
+          '${visit.discipline} · ${fmtTime(visit.start)} - '
+              '${fmtTime(visit.end)} · $who${tag.isEmpty ? '' : ' · $tag'}',
       waitDuration: const Duration(milliseconds: 400),
       child: InkWell(
         key: ValueKey('ndVisit-${visit.id}'),
@@ -627,6 +704,10 @@ class _VisitLabel extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                             color: disciplineColor(visit.discipline))),
                   ),
+                  if (error != null) ...[
+                    const SizedBox(width: 4),
+                    Icon(Icons.error, size: 11, color: ColorManager.red),
+                  ],
                   if (visit.status == 'Completed') ...[
                     const SizedBox(width: 4),
                     const Icon(Icons.check, size: 10, color: _kCheck),
@@ -689,12 +770,13 @@ class VisitSlotPopup extends StatefulWidget {
     this.discipline,
     this.editing = false,
     this.disciplineLocked = false,
+    this.serverVisit = false,
     this.readOnly = false,
-    this.canCancel = true,
     this.status = '',
     this.clinician = '',
     this.reasons,
     this.reasonId,
+    this.error,
   }) : end = end ?? const TimeOfDay(hour: 9, minute: 0);
 
   final OrderEpisode episode;
@@ -711,14 +793,17 @@ class VisitSlotPopup extends StatefulWidget {
   /// Completed / missed / not this user's to move: details only.
   final bool readOnly;
 
-  /// Whether "Cancel Visit" works (planned visits only, for now).
-  final bool canCancel;
+  /// A visit on the server: "Cancel Visit" cancels it on Save.
+  final bool serverVisit;
   final String status;
   final String clinician;
 
   /// Reschedule reasons for a server visit (optional pick); null = none.
   final Future<List<MoveReason>>? reasons;
   final int? reasonId;
+
+  /// Why the server refused this visit last Save.
+  final String? error;
 
   @override
   State<VisitSlotPopup> createState() => _VisitSlotPopupState();
@@ -784,7 +869,9 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
       context: context,
       builder: (dialogContext) => ConfirmPopup(
         title: 'Cancel this visit?',
-        message: 'The visit on ${usDate(_date)} will be taken off the calendar.',
+        message: widget.serverVisit
+            ? 'The visit on ${usDate(_date)} will be cancelled when you press Save.'
+            : 'The visit on ${usDate(_date)} will be taken off the calendar.',
         confirmText: 'Cancel Visit',
         cancelText: 'Keep',
         danger: true,
@@ -797,6 +884,7 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
       start: _start,
       end: _end,
       discipline: _discipline ?? '',
+      reasonId: _reasonId,
       cancelled: true,
     ));
   }
@@ -816,6 +904,19 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (widget.error != null)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: ColorManager.red.withAlpha(20),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(widget.error!,
+                      style: TextStyle(
+                          fontSize: FontSize.s11, color: ColorManager.red)),
+                ),
               if (widget.editing &&
                   (widget.status.isNotEmpty || widget.clinician.isNotEmpty))
                 Padding(
@@ -871,16 +972,11 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 widget.editing
-                    ? Tooltip(
-                        message: widget.canCancel
-                            ? ''
-                            : 'Scheduled visits are cancelled from the visit itself.',
-                        child: NdOutlinePill(
-                            key: const ValueKey('ndCancelVisit'),
-                            text: 'Cancel Visit',
-                            width: 110,
-                            onPressed: widget.canCancel ? _cancelVisit : null),
-                      )
+                    ? NdOutlinePill(
+                        key: const ValueKey('ndCancelVisit'),
+                        text: 'Cancel Visit',
+                        width: 110,
+                        onPressed: _cancelVisit)
                     : NdOutlinePill(
                         key: const ValueKey('ndCancel'),
                         text: 'Cancel',
