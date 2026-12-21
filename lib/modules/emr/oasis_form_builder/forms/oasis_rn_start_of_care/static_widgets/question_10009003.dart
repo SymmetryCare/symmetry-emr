@@ -22,9 +22,10 @@ class Question10009003 extends StatelessWidget {
     return ChangeNotifierProvider<QuestionWrapper>.value(
       value: queWrapper,
       child: Consumer<QuestionWrapper>(builder: (context, que, ch) {
+        final isSpeechTherapyPain = que.question.id == 390648003;
         return Column(
           children: [
-            customHeight(14.h),
+            customHeight(isSpeechTherapyPain ? 10 : 14.h),
             Responsive.isMobile(context)
                 ? GridView.count(
                     shrinkWrap: true,
@@ -100,6 +101,13 @@ class Question10009003 extends StatelessWidget {
                             var groupValue = subQuestion.options
                                 .firstWhereOrNull((option) => option.selected)
                                 ?.value;
+                            final label = Text(
+                              subQuestion.options[index].label,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: _labelStyle,
+                            );
                             return Expanded(
                               child: Padding(
                                 // Was `14.w` (~66 px a side on desktop with
@@ -120,21 +128,16 @@ class Question10009003 extends StatelessWidget {
                                       ].elementAt(index),
                                       height: 48.h,
                                     ),
-                                    customHeight(10.h),
+                                    customHeight(isSpeechTherapyPain ? 10 : 10.h),
                                     // Two-line slot so the radios line up
                                     // whether or not a label wraps.
                                     SizedBox(
                                       height: _labelStyle.fontSize! * 2.8,
-                                      child: Text(
-                                        que.subQuestionWrappers[0].subQuestion
-                                            .options[index].label,
-                                        textAlign: TextAlign.center,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: _labelStyle,
-                                      ),
+                                      child: isSpeechTherapyPain
+                                          ? Center(child: label)
+                                          : label,
                                     ),
-                                    customHeight(10.h),
+                                    customHeight(isSpeechTherapyPain ? 4 : 10.h),
                                     AppRadioButton(
                                       value: subQuestion.options[index].value,
                                       groupValue: groupValue,
@@ -155,7 +158,7 @@ class Question10009003 extends StatelessWidget {
                                         // }
                                       },
                                     ),
-                                    customHeight(14.h)
+                                    customHeight(isSpeechTherapyPain ? 6 : 14.h)
                                   ],
                                 ),
                               ),

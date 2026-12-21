@@ -34,8 +34,10 @@ class DynamicQuestion extends StatelessWidget {
     bool isDesktop = Responsive.isDesktop(context);
 
     final question = questionWrapper.question;
+    if (question.id == 390650002) return const SizedBox.shrink();
     final type = question.answerType!;
     final isRnAssessmentDate = question.id == 10003006;
+    final isRnDischargeAssessmentDate = question.id == 140419003;
     final isTransferAssessmentDate = question.id == 50141004;
     final isTransferSummaryDate = question.id == 50145004;
     final isTransferAdministrative =
@@ -47,6 +49,17 @@ class DynamicQuestion extends StatelessWidget {
     final isInfusionComments = question.id == 360613005;
     final isIncidentFollowUp = question.id == 681120001;
     final isGenerateSummary = question.id == 360615001;
+    final isSpeechPain = question.id >= 390648001 && question.id <= 390648011;
+    final speechPainLabelWidth = switch (question.id) {
+      390648006 || 390648008 => 128.0,
+      390648007 => 120.0,
+      390648009 => 146.0,
+      390648010 => 190.0,
+      _ => null,
+    };
+    final isSpeechPainText =
+        question.id == 390648006 || question.id == 390648007;
+    final isSpeechSelfMonitoring = question.id == 390649002;
     final isDmeEquipment = question.id == 701124004 || question.id == 701124005;
     final cardPadding = switch (question.id) {
       50141003 || 50141004 =>
@@ -54,6 +67,8 @@ class DynamicQuestion extends StatelessWidget {
       50141005 || 50141006 =>
         const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
       50145004 => const EdgeInsets.fromLTRB(24, 18, 24, 24),
+      140419003 => EdgeInsets.symmetric(
+          horizontal: 10.w, vertical: isDesktop ? 23 : 20.h),
       681120001 => EdgeInsets.fromLTRB(24, 16, isDesktop ? 76 : 24, 24),
       661110008 => const EdgeInsets.fromLTRB(16, 14, 38, 20),
       661110011 => const EdgeInsets.fromLTRB(26, 14, 38, 20),
@@ -62,6 +77,15 @@ class DynamicQuestion extends StatelessWidget {
       360613005 => const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
       360618001 || 140436001 =>
         const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      390645001 => const EdgeInsets.fromLTRB(8, 12, 16, 14),
+      390646001 => const EdgeInsets.fromLTRB(20, 12, 24, 16),
+      390646002 => const EdgeInsets.fromLTRB(20, 12, 26, 24),
+      390647001 || 390651001 => const EdgeInsets.fromLTRB(20, 16, 56, 28),
+      390647002 => const EdgeInsets.fromLTRB(12, 10, 24, 22),
+      390648006 || 390648007 => const EdgeInsets.fromLTRB(14, 16, 24, 16),
+      390649002 => const EdgeInsets.fromLTRB(15, 10, 20, 10),
+      390651003 => const EdgeInsets.fromLTRB(20, 16, 52, 24),
+      _ when isSpeechPain => const EdgeInsets.fromLTRB(14, 10, 28, 16),
       701124002 || 701124004 || 701124005 =>
         const EdgeInsets.fromLTRB(20, 14, 24, 16),
       _ => EdgeInsets.symmetric(
@@ -94,6 +118,8 @@ class DynamicQuestion extends StatelessWidget {
                     isTransferLeftCard ? 10 : 10.w,
                     18,
                   )
+                : isDesktop && isSpeechPain
+                ? EdgeInsets.symmetric(horizontal: 10.w, vertical: 18)
                 : EdgeInsets.symmetric(
                     horizontal: 10.w, vertical: isDesktop ? 10.h : 0),
             child: Column(
@@ -149,11 +175,25 @@ class DynamicQuestion extends StatelessWidget {
                                 child: getWidgetByAnswerType(type),
                               ),
                             )
+                          else if (isRnDischargeAssessmentDate)
+                            _buildAssessmentDate(labelWidth: 258, dateWidth: 152)
                           else if (isRnAssessmentDate || isTransferAssessmentDate)
                             _buildAssessmentDate(
-                                compact: isTransferAssessmentDate)
+                                labelWidth: isTransferAssessmentDate ? 300 : null)
                           else if (isRnMaritalStatus)
                             _buildMaritalStatus()
+                          else if (isSpeechSelfMonitoring)
+                            _buildLabelledControlRow(
+                              type,
+                              246,
+                              centerControls: true,
+                            )
+                          else if (speechPainLabelWidth != null)
+                            _buildLabelledControlRow(
+                              type,
+                              speechPainLabelWidth,
+                              fieldWidth: isSpeechPainText ? 332 : null,
+                            )
                           else if (isRnVitalsBmi)
                             Row(
                               children: [
@@ -251,7 +291,46 @@ class DynamicQuestion extends StatelessWidget {
         : card;
   }
 
-  Widget _buildAssessmentDate({bool compact = false}) {
+  Widget _buildLabelledControlRow(
+    AnswerType type,
+    double labelWidth, {
+    double? fieldWidth,
+    bool centerControls = false,
+  }) {
+    final question = questionWrapper.question;
+    final label = TitleDescription(
+      code: question.code,
+      title: question.title,
+      description: question.description,
+      flags: question.flags,
+      questionLookupEnabled: question.questionLookupEnabled ?? false,
+    );
+    final field = getWidgetByAnswerType(type);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < labelWidth + (fieldWidth ?? 375)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [label, SizedBox(width: fieldWidth, child: field)],
+          );
+        }
+        return Row(
+          crossAxisAlignment: fieldWidth != null || centerControls
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: labelWidth, child: label),
+            if (fieldWidth == null)
+              Expanded(child: field)
+            else
+              SizedBox(width: fieldWidth, child: field),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildAssessmentDate({double? labelWidth, double dateWidth = 164}) {
     final question = questionWrapper.question;
     final label = TitleDescription(
       code: question.code,
@@ -261,13 +340,13 @@ class DynamicQuestion extends StatelessWidget {
       questionLookupEnabled: question.questionLookupEnabled ?? false,
     );
     final dateField = DynamicDateFieldSection(questionWrapper: questionWrapper);
-    if (compact) {
+    if (labelWidth != null) {
       return Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         runSpacing: 6,
         children: [
-          SizedBox(width: 300, child: label),
-          SizedBox(width: 164, child: dateField),
+          SizedBox(width: labelWidth, child: label),
+          SizedBox(width: dateWidth, child: dateField),
         ],
       );
     }

@@ -100,8 +100,14 @@ class StaticQuestionBox extends StatelessWidget {
       Question140436002.rnDischargeNonVisitId =>
         EdgeInsets.fromLTRB(16, 16, 28, isDesktop ? 124 : 36),
       761146002 => const EdgeInsets.fromLTRB(8, 18, 24, 28),
-      701124001 => const EdgeInsets.fromLTRB(24, 22, 24, 26),
+      701124001 => const EdgeInsets.fromLTRB(24, 27, 24, 29),
       701124003 => const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+      731136005 => const EdgeInsets.fromLTRB(22, 8, 22, 18),
+      390648002 => const EdgeInsets.fromLTRB(14, 10, 28, 16),
+      390648003 => const EdgeInsets.fromLTRB(14, 10, 20, 16),
+      390648011 => const EdgeInsets.fromLTRB(14, 10, 24, 22),
+      390649001 => const EdgeInsets.fromLTRB(15, 12, 24, 24),
+      390653002 => EdgeInsets.fromLTRB(10, 10, 24, isDesktop ? 156 : 28),
       50141001 || 50141002 =>
         const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
       681118001 || 681118002 || 681119001 || 681119002 =>
@@ -123,6 +129,8 @@ class StaticQuestionBox extends StatelessWidget {
     };
     return Padding(
       padding: switch (question.id) {
+        390648002 || 390648003 || 390648011 when isDesktop =>
+          EdgeInsets.symmetric(horizontal: 10.w, vertical: 18),
         50141001 || 50141002 when isDesktop =>
           EdgeInsetsDirectional.fromSTEB(10.w, 18, 10, 18),
         230514001 when isDesktop =>

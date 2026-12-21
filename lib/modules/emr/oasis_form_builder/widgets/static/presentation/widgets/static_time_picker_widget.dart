@@ -3,6 +3,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
@@ -200,6 +201,8 @@ class StaticTimePickerElement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isSkilledNursingDischarge =
+        context.read<QuestionWrapper?>()?.question.id == 180499011;
     return InkWell(
       onTap: () async {
         final time = await showTimePicker(
@@ -232,6 +235,7 @@ class StaticTimePickerElement extends StatelessWidget {
                 initialDate == null
                     ? "HH:MM:SS AM/PM"
                     : DateFormat('hh:mm:ss a').format(initialDate!),
+                textAlign: isSkilledNursingDischarge ? TextAlign.left : null,
                 style: FormBuilderTextStyle.normal10style.copyWith(color:initialDate == null?AppColors.hintGreyColor:null ),
               ),
             ),
@@ -240,7 +244,7 @@ class StaticTimePickerElement extends StatelessWidget {
               color: AppColors.textGreyColor,
             ),
             SizedBox(
-              width: 5.w,
+              width: isSkilledNursingDischarge ? 8 : 5.w,
             )
           ],
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_dropdown_widget.dart';
@@ -36,7 +37,7 @@ class Question10008001 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(builder: (context, que, ch) {
         final subQuestionWrappers = que.subQuestionWrappers;
-        if (que.question.id == 360604001) {
+        if (que.question.id == 360604001 || que.question.id == 390649001) {
           return _buildVisitNoteVitals(subQuestionWrappers);
         }
         final isRnStartOfCare = que.question.id == 10008001;
@@ -291,6 +292,10 @@ class Question10008001 extends StatelessWidget {
   }
 
   Widget _buildVisitNoteVitals(List<SubQuestionWrapper> groups) {
+    final isSpeechTherapy = queWrapper.question.id == 390649001;
+    final readingWidth = isSpeechTherapy ? 148.0 : _shortField;
+    final temperatureTitleStyle = FormBuilderTextStyle.htmlTextStyle(false);
+    temperatureTitleStyle['body']!.margin = Margins.zero;
     Widget caption(String text, {bool bold = false}) => Text(
           text,
           style: bold
@@ -302,7 +307,7 @@ class Question10008001 extends StatelessWidget {
     Widget reading(int index, String unit) => Row(
           spacing: 8,
           children: [
-            _capped(_shortField, _getTextField(groups[index])),
+            _capped(readingWidth, _getTextField(groups[index])),
             caption(unit),
           ],
         );
@@ -319,8 +324,16 @@ class Question10008001 extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 4,
       children: [
-        _visitNoteRadioGroup(groups[8], labelAbove: true),
-        _visitNoteRadioGroup(groups[7], labelAbove: true),
+        _visitNoteRadioGroup(
+          groups[8],
+          labelAbove: !isSpeechTherapy,
+          labelWidth: isSpeechTherapy ? 128 : null,
+        ),
+        _visitNoteRadioGroup(
+          groups[7],
+          labelAbove: !isSpeechTherapy,
+          labelWidth: isSpeechTherapy ? 128 : null,
+        ),
       ],
     );
 
@@ -330,13 +343,19 @@ class Question10008001 extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
         children: [
-          TitleDescription(title: groups[0].subQuestion.title),
+          if (isSpeechTherapy)
+            Html(
+              data: groups[0].subQuestion.title,
+              style: temperatureTitleStyle,
+            )
+          else
+            TitleDescription(title: groups[0].subQuestion.title),
           reading(0, 'F - Degrees Fahrenheit'),
           _dropdownRow(
             groups[1],
             label: 'Temperature Method:',
-            labelWidth: 148,
-            fieldWidth: 306,
+            labelWidth: isSpeechTherapy ? 146 : 148,
+            fieldWidth: isSpeechTherapy ? 324 : 306,
             inset: 0,
           ),
           const SizedBox(height: 2),
@@ -344,18 +363,28 @@ class Question10008001 extends StatelessWidget {
           Row(
             spacing: 8,
             children: [
-              _capped(_shortField, _getTextField(groups[2])),
+              _capped(readingWidth, _getTextField(groups[2])),
               caption('/'),
-              _capped(_shortField, _getTextField(groups[3])),
+              _capped(readingWidth, _getTextField(groups[3])),
               caption('mmHg'),
             ],
           ),
-          _dropdownRow(groups[4], labelWidth: 64, fieldWidth: 306, inset: 0),
-          _visitNoteRadioGroup(groups[5], label: 'BP Location:'),
+          _dropdownRow(
+            groups[4],
+            label: isSpeechTherapy ? groups[4].subQuestion.title : null,
+            labelWidth: isSpeechTherapy ? 68 : 64,
+            fieldWidth: isSpeechTherapy ? 324 : 306,
+            inset: 0,
+          ),
+          _visitNoteRadioGroup(
+            groups[5],
+            label: 'BP Location:',
+            labelWidth: isSpeechTherapy ? 212 : null,
+          ),
           const SizedBox(height: 2),
           LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth < 500) {
+              if (constraints.maxWidth < (isSpeechTherapy ? 590 : 500)) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 6,
@@ -365,8 +394,8 @@ class Question10008001 extends StatelessWidget {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Expanded(flex: 5, child: heartRate),
-                  Expanded(flex: 4, child: heartOptions),
+                  Expanded(flex: isSpeechTherapy ? 3 : 5, child: heartRate),
+                  Expanded(flex: isSpeechTherapy ? 5 : 4, child: heartOptions),
                 ],
               );
             },
@@ -374,16 +403,27 @@ class Question10008001 extends StatelessWidget {
           const SizedBox(height: 2),
           caption('Respiratory Rate:', bold: true),
           reading(9, 'Breaths/Minute'),
-          _visitNoteRadioGroup(groups[10]),
+          _visitNoteRadioGroup(
+            groups[10],
+            labelWidth: isSpeechTherapy ? 208 : null,
+          ),
           const SizedBox(height: 2),
           caption('Pulse Oximetry:', bold: true),
           reading(11, '%'),
-          _visitNoteRadioGroup(groups[12]),
+          _visitNoteRadioGroup(
+            groups[12],
+            labelWidth: isSpeechTherapy ? 142 : null,
+          ),
           _controlRow(
             caption('Additional Readings / Details:'),
             Align(
               alignment: Alignment.centerLeft,
-              child: SizedBox(width: 306, child: _getTextField(groups[13])),
+              child: SizedBox(
+                width: isSpeechTherapy ? 410 : 306,
+                child: isSpeechTherapy
+                    ? StaticTextFieldWidget(subQuestionWrapper: groups[13])
+                    : _getTextField(groups[13]),
+              ),
             ),
             labelWidth: 208,
           ),
@@ -396,6 +436,7 @@ class Question10008001 extends StatelessWidget {
     SubQuestionWrapper wrapper, {
     String? label,
     bool labelAbove = false,
+    double? labelWidth,
   }) {
     final radio = StaticRadioWidget(subQuestionWrapper: wrapper);
     return ChangeNotifierProvider.value(
@@ -410,7 +451,7 @@ class Question10008001 extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (!labelAbove) title,
+              if (!labelAbove && labelWidth == null) title,
               for (final option in group.subQuestion.options)
                 StaticRadioElement(
                   subQueWrapper: group,
@@ -420,6 +461,9 @@ class Question10008001 extends StatelessWidget {
                 ),
             ],
           );
+          if (labelWidth != null) {
+            return _controlRow(title, choices, labelWidth: labelWidth);
+          }
           return labelAbove
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

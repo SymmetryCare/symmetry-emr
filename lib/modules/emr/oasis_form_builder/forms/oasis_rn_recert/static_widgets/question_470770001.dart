@@ -18,21 +18,41 @@ class Question470770001 extends StatelessWidget {
 
   bool get _isSkilledNursingVisitNote =>
       questionWrapper.question.id == 360614001;
+  bool get _isSpeechTherapyVisitNote => questionWrapper.question.id == 390650001;
 
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
-    if (_isSkilledNursingVisitNote) {
+    if (_isSkilledNursingVisitNote || _isSpeechTherapyVisitNote) {
       final rows = questionWrapper.subQuestionWrappers;
       return LayoutBuilder(
         builder: (context, constraints) => Padding(
-          padding: EdgeInsets.only(right: constraints.maxWidth >= 720 ? 54 : 0),
+          padding: _isSpeechTherapyVisitNote
+              ? const EdgeInsets.symmetric(horizontal: 24, vertical: 12)
+              : EdgeInsets.only(right: constraints.maxWidth >= 720 ? 54 : 0),
           child: Column(
             children: [
               for (var index = 0; index < rows.length; index++) ...[
-                _getRow(rows[index], isMobile),
+                _getRow(
+                  rows[index],
+                  isMobile,
+                  minHeight: _isSpeechTherapyVisitNote &&
+                          constraints.maxWidth >= 720
+                      ? switch (index) {
+                          3 => 90.0,
+                          4 => 84.0,
+                          _ => 75.0,
+                        }
+                      : 0,
+                ),
                 if (index != 1) const Divider(height: 1, thickness: 1),
-                if (index == 0) const SizedBox(height: 20),
+                if (index == 0)
+                  SizedBox(
+                    height: _isSpeechTherapyVisitNote &&
+                            constraints.maxWidth >= 720
+                        ? 96
+                        : 20,
+                  ),
               ],
             ],
           ),
@@ -58,7 +78,11 @@ class Question470770001 extends StatelessWidget {
     return const Divider();
   }
 
-  Widget _getRow(SubQuestionWrapper subQuestionWrapper, bool isMobile) {
+  Widget _getRow(
+    SubQuestionWrapper subQuestionWrapper,
+    bool isMobile, {
+    double minHeight = 0,
+  }) {
     return ChangeNotifierProvider<SubQuestionWrapper>.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
@@ -66,9 +90,12 @@ class Question470770001 extends StatelessWidget {
             (BuildContext context, SubQuestionWrapper value, Widget? child) {
           final option1 = subQuestionWrapper.subQuestion.options[0];
           final option2 = subQuestionWrapper.subQuestion.options[1];
-          final title = TitleDescription(
-            title: subQuestionWrapper.subQuestion.title,
-          );
+          final titleText = subQuestionWrapper.subQuestion.title;
+          final titleStyle = FormBuilderTextStyle.htmlTextStyle(false);
+          titleStyle['body']!.margin = Margins.zero;
+          final title = _isSpeechTherapyVisitNote
+              ? Html(data: titleText, shrinkWrap: true, style: titleStyle)
+              : TitleDescription(title: titleText);
           final shadow = _isSkilledNursingVisitNote
               ? BoxShadow(
                   color: Colors.black.withAlpha(55),
@@ -113,8 +140,13 @@ class Question470770001 extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_isSkilledNursingVisitNote)
-                _buildVisitNoteRow(title, firstButton, secondButton)
+              if (_isSkilledNursingVisitNote || _isSpeechTherapyVisitNote)
+                _buildVisitNoteRow(
+                  title,
+                  firstButton,
+                  secondButton,
+                  minHeight: minHeight,
+                )
               else
                 Row(
                   children: [
@@ -141,10 +173,17 @@ class Question470770001 extends StatelessWidget {
                   ],
                 ),
               if (option1.popupCode != null && option1.selected)
-                Html(
-                  data: "<b>Additional Details:</b> <i>${option1.value}</i>",
-                  style: FormBuilderTextStyle.htmlTextStyle(false),
-                )
+                Padding(
+                  padding: _isSpeechTherapyVisitNote
+                      ? const EdgeInsets.symmetric(vertical: 8)
+                      : EdgeInsets.zero,
+                  child: Html(
+                    data: "<b>Additional Details:</b> <i>${option1.value}</i>",
+                    style: _isSpeechTherapyVisitNote
+                        ? titleStyle
+                        : FormBuilderTextStyle.htmlTextStyle(false),
+                  ),
+                ),
             ],
           );
         },
@@ -152,36 +191,52 @@ class Question470770001 extends StatelessWidget {
     );
   }
 
-  Widget _buildVisitNoteRow(Widget title, Widget first, Widget second) {
+  Widget _buildVisitNoteRow(
+    Widget title,
+    Widget first,
+    Widget second, {
+    required double minHeight,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final buttons = SizedBox(
-            width: 316,
-            child: Row(
-              spacing: 12,
-              children: [
-                Expanded(child: first),
-                Expanded(child: second),
-              ],
-            ),
-          );
+          final buttons = _isSpeechTherapyVisitNote && constraints.maxWidth < 240
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [first, second],
+                )
+              : SizedBox(
+                  width: _isSpeechTherapyVisitNote ? 259 : 316,
+                  child: Row(
+                    spacing: _isSpeechTherapyVisitNote ? 7 : 12,
+                    children: [
+                      Expanded(child: first),
+                      Expanded(child: second),
+                    ],
+                  ),
+                );
           if (constraints.maxWidth < 520) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 title,
+                if (_isSpeechTherapyVisitNote) const SizedBox(height: 4),
                 Align(alignment: Alignment.centerRight, child: buttons),
               ],
             );
           }
-          return Row(
-            children: [
-              Expanded(child: title),
-              const SizedBox(width: 16),
-              buttons,
-            ],
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: minHeight == 0 ? 0 : minHeight - 16,
+            ),
+            child: Row(
+              children: [
+                Expanded(child: title),
+                const SizedBox(width: 16),
+                buttons,
+              ],
+            ),
           );
         },
       ),
