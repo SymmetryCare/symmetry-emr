@@ -581,7 +581,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
                         child: Text(
                           removed ? 'Removed' : reaction,
                           style: TextStyle(
-                            fontSize: FontSize.s11,
+                            fontSize: FontSize.s12,
                             color: ColorManager.darkgrey,
                             fontStyle: removed ? FontStyle.italic : null,
                           ),
@@ -626,7 +626,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
               padding: const EdgeInsets.only(left: AppSize.s22, top: AppSize.s2),
               child: Text(
                 '*Needs Order',
-                style: TextStyle(fontSize: FontSize.s9, color: ColorManager.red, fontStyle: FontStyle.italic),
+                style: TextStyle(fontSize: FontSize.s12, color: ColorManager.red, fontStyle: FontStyle.italic),
               ),
             )
           else if (order != null)
@@ -636,17 +636,17 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: AppSize.s6,
                 children: [
-                  Icon(Icons.check_circle, size: AppSize.s10, color: ColorManager.greenDark),
+                  Icon(Icons.check_circle, size: AppSize.s12, color: ColorManager.greenDark),
                   Text(order.label,
                       style: TextStyle(
-                          fontSize: FontSize.s9, color: ColorManager.greenDark, fontStyle: FontStyle.italic)),
+                          fontSize: FontSize.s12, color: ColorManager.greenDark, fontStyle: FontStyle.italic)),
                   if (open != null)
                     InkWell(
                       key: Key('allergy-view-order-$id'),
                       onTap: () => open(context, order.patientFormId),
                       child: Text('View Order',
                           style: TextStyle(
-                              fontSize: FontSize.s9,
+                              fontSize: FontSize.s12,
                               color: ColorManager.blueprime,
                               decoration: TextDecoration.underline)),
                     ),
@@ -670,14 +670,14 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
               children: [
                 Expanded(
                   child: Text('Editing ${editing.allergen}: change its reaction or start date.',
-                      style: TextStyle(fontSize: FontSize.s11, color: ColorManager.blueprime)),
+                      style: TextStyle(fontSize: FontSize.s12, color: ColorManager.blueprime)),
                 ),
                 InkWell(
                   key: const Key('allergy-edit-done'),
                   onTap: _busy ? null : _clearForm,
                   child: Text('Add new instead',
                       style: TextStyle(
-                          fontSize: FontSize.s11,
+                          fontSize: FontSize.s12,
                           color: ColorManager.blueprime,
                           decoration: TextDecoration.underline)),
                 ),
