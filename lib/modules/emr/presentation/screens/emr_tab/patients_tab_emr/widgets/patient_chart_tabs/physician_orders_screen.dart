@@ -48,6 +48,19 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
   void initState() {
     super.initState();
     _fetchData();
+    // An order made, changed or deleted elsewhere (Plan of Care, Add
+    // Medications, Edit Allergies) shows here without a page reload.
+    physicianOrdersChanged.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    physicianOrdersChanged.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _reload() {
+    if (mounted) _fetchData();
   }
 
   Future<void> _fetchData() async {
@@ -85,8 +98,8 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final undone = await deletePhysicianOrderForm(context, patientFormId);
+      // The list reloads from physicianOrdersChanged.
       messenger.showSnackBar(SnackBar(content: Text(orderDeletedMessage(undone))));
-      await _fetchData();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('$e')));
     }
@@ -151,11 +164,13 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
                           onDelete: _access.deletable.contains(_emrData!.data[index].patientFormId)
                               ? () => _deleteOrder(_emrData!.data[index].patientFormId)
                               : null,
-                          onTapForm: () {
-                          prividerData.onTap(context: context,
+                          onTapForm: () async {
+                          await prividerData.onTap(context: context,
                               patientFormId: _emrData!.data[index].patientFormId,
                               ptId: _emrData!.data[index].patientId,
                               chartNo: _emrData!.data[index].chartId);
+                          // Saved or submitted in the form: show its new status.
+                          _reload();
                         },),
                   ),
                   ]),

@@ -4,6 +4,7 @@ import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/emr_repository/emr_patient_repo/poc_repo.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/physician_order_state.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/allergy_order_status.dart';
 
 /// A failed Plan of Care call, with the message to show the clinician
 /// (the backend's 422 text such as "Enter a value for ...", or a generic one).
@@ -53,6 +54,19 @@ Future<T> _guard<T>(Future<T> Function() run) async {
     print('POC api error: $e');
     throw _toError(e);
   }
+}
+
+/// Bumped after a Physician Order is created, written in or deleted here, so
+/// an open Physician Orders list reloads (it can sit under the Plan of Care
+/// page while orders are made there).
+final ValueNotifier<int> physicianOrdersChanged = ValueNotifier<int>(0);
+
+/// [_guard] for a call that changes Physician Orders: bumps
+/// [physicianOrdersChanged] once it has succeeded.
+Future<T> _orderWrite<T>(Future<T> Function() run) async {
+  final out = await _guard(run);
+  physicianOrdersChanged.value++;
+  return out;
 }
 
 // ── Checklist sections ──────────────────────────────────────────────────────
@@ -202,7 +216,7 @@ Future<void> resumePocMedication(BuildContext context, int medicationId) => _gua
 /// [combineWith]: today's pending order to write them in instead (5.3.1).
 Future<int> createPocMedicationsOrderForm(BuildContext context,
         {required int ptId, required List<int> medicationIds, int? combineWith}) =>
-    _guard(() async {
+    _orderWrite(() async {
       final r = await Api(context).post(
         path: '${PocRepository.ordersRoot()}/medications',
         data: {
@@ -221,7 +235,7 @@ Future<int> createPocMedicationsOrderForm(BuildContext context,
 /// for its S-BAR (medication lines + drug interactions).
 Future<String> addMedicationsToPhysicianOrder(BuildContext context,
         {required int patientFormId, required List<int> medicationIds}) =>
-    _guard(() async {
+    _orderWrite(() async {
       final r = await Api(context).post(
         path: '${PocRepository.ordersRoot()}/form/$patientFormId/medications',
         data: {'medicationIds': medicationIds},
@@ -233,12 +247,17 @@ Future<String> addMedicationsToPhysicianOrder(BuildContext context,
 /// POST /physician-orders/allergies: ONE Physician Order for the allergy
 /// changes that need one (Edit Allergies → Create Order, 6.1). Returns the
 /// order form's patientFormId. [combineWith]: today's pending order to write
-/// them in instead (5.3.1).
-Future<int> createPocAllergyOrderForm(BuildContext context, {required int ptId, int? combineWith}) =>
-    _guard(() async {
+/// them in instead (5.3.1). [allergyIds]: the ticked allergies to order.
+Future<int> createPocAllergyOrderForm(BuildContext context,
+        {required int ptId, int? combineWith, List<int>? allergyIds}) =>
+    _orderWrite(() async {
       final r = await Api(context).post(
         path: '${PocRepository.ordersRoot()}/allergies',
-        data: {'patientId': ptId, if (combineWith != null) 'combineWith': combineWith},
+        data: {
+          'patientId': ptId,
+          if (combineWith != null) 'combineWith': combineWith,
+          if (allergyIds != null) 'allergyIds': allergyIds,
+        },
       );
       final data = r.data;
       return data is Map ? ((data['patientFormId'] as num?)?.toInt() ?? 0) : 0;
@@ -249,7 +268,7 @@ Future<int> createPocAllergyOrderForm(BuildContext context, {required int ptId, 
 /// never a second order. Returns the order's allergy note for its S-BAR
 /// ('' when it has none).
 Future<String> addAllergiesToPhysicianOrder(BuildContext context, {required int patientFormId}) =>
-    _guard(() async {
+    _orderWrite(() async {
       final r = await Api(context).post(
         path: '${PocRepository.ordersRoot()}/form/$patientFormId/allergies',
         data: const <String, dynamic>{},
@@ -318,7 +337,7 @@ Future<PhysicianOrdersAccess> getDeletablePhysicianOrders(BuildContext context, 
 /// sent for signature and everything it added (5.3.2). Returns how many
 /// medications, allergies, diagnoses and interventions it took back.
 Future<Map<String, int>> deletePhysicianOrderForm(BuildContext context, int patientFormId) =>
-    _guard(() async {
+    _orderWrite(() async {
       final r = await Api(context).delete(path: '${PocRepository.ordersRoot()}/form/$patientFormId');
       final undone = r.data is Map ? (r.data as Map)['undone'] : null;
       return {
@@ -354,7 +373,7 @@ Future<void> createPocMedicationOrder(
   required String summary,
   required int medicationId,
 }) =>
-    _guard(() async {
+    _orderWrite(() async {
       await Api(context).post(path: PocRepository.ordersRoot(), data: {
         'patientId': ptId,
         'type': type,
@@ -402,6 +421,32 @@ Future<List<String>> searchPocAllergens(BuildContext context, String q) => _guar
         for (final e in list)
           if (e is Map && '${e['allergen'] ?? ''}'.trim().isNotEmpty) '${e['allergen']}'.trim(),
       ];
+    });
+
+/// GET /patient-allergies/order-status: which allergies need an order and
+/// each other allergy's latest order (Edit Allergies, like Add Medications).
+Future<AllergyOrderStatus> getAllergyOrderStatus(BuildContext context, int ptId) =>
+    _guard(() async {
+      final r = await Api(context).get(path: '${PocRepository.allergiesRoot()}/order-status?patientId=$ptId');
+      return AllergyOrderStatus.fromJson(r.data);
+    });
+
+/// PATCH /patient-allergies/:id: Edit Allergies → Edit changes an allergy's
+/// reaction and start date (its name stays: a different allergy is removed and
+/// added). [patientFormId]: the form it was changed in (a Physician Order).
+Future<void> updatePocAllergy(
+  BuildContext context,
+  int allergyId, {
+  required String reaction,
+  required String startDate,
+  int? patientFormId,
+}) =>
+    _guard(() async {
+      await Api(context).patch(path: PocRepository.allergy(allergyId: allergyId), data: {
+        'reaction': reaction,
+        if (startDate.isNotEmpty) 'startDate': startDate,
+        if (patientFormId != null && patientFormId > 0) 'patientFormId': patientFormId,
+      });
     });
 
 /// Ends the allergy (it stays in history). [patientFormId]: the form it was
