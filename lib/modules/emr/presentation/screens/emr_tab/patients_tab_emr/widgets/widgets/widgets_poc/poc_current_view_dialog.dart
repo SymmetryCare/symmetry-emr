@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
@@ -122,8 +123,8 @@ class _PocDocSectionView extends StatelessWidget {
           children: [
             for (final f in fields)
               Text.rich(TextSpan(children: [
-                TextSpan(text: '${f.text}: ', style: emrT(11, FontWeight.w700)),
-                TextSpan(text: f.value, style: emrT(11)),
+                TextSpan(text: '${f.text}: ', style: emrT(FontSize.s12, FontWeight.w700)),
+                TextSpan(text: f.value, style: emrT(FontSize.s12)),
               ])),
           ],
         ),
@@ -141,14 +142,14 @@ class _PocDocSectionView extends StatelessWidget {
         case _K.sub:
           children.add(Padding(
             padding: EdgeInsets.only(top: children.isEmpty ? 0 : 8, bottom: 3),
-            child: Text(b.text, style: emrT(11, FontWeight.w700)),
+            child: Text(b.text, style: emrT(FontSize.s12, FontWeight.w700)),
           ));
         case _K.line:
           // An empty line only ends a run of fields (starts a new row).
           if (b.text.isEmpty) break;
           children.add(Padding(
             padding: const EdgeInsets.only(bottom: 3),
-            child: Text(b.text, style: emrT(11).copyWith(height: 1.45)),
+            child: Text(b.text, style: emrT(FontSize.s12).copyWith(height: 1.45)),
           ));
         case _K.bullet:
           children.add(Padding(
@@ -156,15 +157,15 @@ class _PocDocSectionView extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('•  ', style: emrT(11)),
-                Expanded(child: Text(b.text, style: emrT(11).copyWith(height: 1.45))),
+                Text('•  ', style: emrT(FontSize.s12)),
+                Expanded(child: Text(b.text, style: emrT(FontSize.s12).copyWith(height: 1.45))),
               ],
             ),
           ));
         case _K.note:
           children.add(Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text(b.text, style: emrT(11).copyWith(fontStyle: FontStyle.italic)),
+            child: Text(b.text, style: emrT(FontSize.s12).copyWith(fontStyle: FontStyle.italic)),
           ));
         case _K.field:
           break;
@@ -181,7 +182,7 @@ class _PocDocSectionView extends StatelessWidget {
             if (section.title.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text(section.title, style: emrT(12, FontWeight.w700, EmrC.brand)),
+                child: Text(section.title, style: emrT(FontSize.s13, FontWeight.w700, EmrC.brand)),
               ),
             ...children,
           ],

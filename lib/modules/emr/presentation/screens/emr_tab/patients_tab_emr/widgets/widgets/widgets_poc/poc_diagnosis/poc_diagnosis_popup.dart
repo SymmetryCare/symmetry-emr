@@ -342,13 +342,13 @@ class _SearchPanel extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
-                  style: const TextStyle(fontSize: FontSize.s11, color: _kText),
+                  style: const TextStyle(fontSize: FontSize.s12, color: _kText),
                   decoration: const InputDecoration(
                     isDense: true,
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.zero,
                     hintText: 'Search',
-                    hintStyle: TextStyle(fontSize: FontSize.s11, color: _kSoft),
+                    hintStyle: TextStyle(fontSize: FontSize.s12, color: _kSoft),
                   ),
                 ),
               ),
@@ -372,7 +372,7 @@ class _SearchPanel extends StatelessWidget {
                                   ? 'Type at least 2 characters to search'
                                   : 'No matching codes'),
                       style: TextStyle(
-                          fontSize: FontSize.s10,
+                          fontSize: FontSize.s12,
                           color: error != null ? ColorManager.red : _kSoft)),
                 )
               : ListView.builder(
@@ -389,7 +389,7 @@ class _SearchPanel extends StatelessWidget {
                         child: Text.rich(
                           TextSpan(
                             style: const TextStyle(
-                                fontSize: FontSize.s9, color: _kSoft, height: 1.4),
+                                fontSize: FontSize.s12, color: _kSoft, height: 1.4),
                             children: [
                               TextSpan(text: '${r.$1} ('),
                               TextSpan(
@@ -437,10 +437,10 @@ class _DiagnosisForm extends StatelessWidget {
   Widget build(BuildContext context) {
     const colTitle = TextStyle(
         fontSize: FontSize.s12, fontWeight: FontWeight.w600, color: _kText);
-    const colNote = TextStyle(fontSize: FontSize.s10, color: _kText, height: 1.3);
-    const colSub = TextStyle(fontSize: FontSize.s10, color: _kText);
+    const colNote = TextStyle(fontSize: FontSize.s12, color: _kText, height: 1.3);
+    const colSub = TextStyle(fontSize: FontSize.s12, color: _kText);
     const section = TextStyle(
-        fontSize: FontSize.s11, fontWeight: FontWeight.w600, color: _kText);
+        fontSize: FontSize.s12, fontWeight: FontWeight.w600, color: _kText);
 
     Widget headerCol(String title, String note, String sub) => Column(
           children: [
@@ -502,7 +502,7 @@ class _DiagnosisForm extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: AppPadding.p8),
             child: Text('Pick a diagnosis from the search results.',
-                style: TextStyle(fontSize: FontSize.s10, color: _kSoft)),
+                style: TextStyle(fontSize: FontSize.s12, color: _kSoft)),
           )
         else
           _DiagnosisRow(
@@ -592,7 +592,7 @@ class _DiagnosisRow extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: FontSize.s10,
+                  fontSize: FontSize.s12,
                   fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
                   color: _kText,
                 ),
@@ -608,7 +608,7 @@ class _DiagnosisRow extends StatelessWidget {
             decoration: _field,
             alignment: Alignment.centerLeft,
             child: Text(item.icdCode,
-                style: const TextStyle(fontSize: FontSize.s11, color: _kText)),
+                style: const TextStyle(fontSize: FontSize.s12, color: _kText)),
           ),
           const SizedBox(width: _kColumnGap),
           // Symptom control rating (OASIS 0–4)
@@ -624,7 +624,7 @@ class _DiagnosisRow extends StatelessWidget {
                 isDense: true,
                 icon: const Icon(Icons.arrow_drop_down,
                     size: IconSize.I24, color: Colors.black87),
-                style: const TextStyle(fontSize: FontSize.s11, color: _kText),
+                style: const TextStyle(fontSize: FontSize.s12, color: _kText),
                 items: [
                   for (int v = 0; v <= 4; v++)
                     DropdownMenuItem(value: v, child: Text('$v')),
@@ -651,12 +651,12 @@ class _DiagnosisRow extends StatelessWidget {
                       BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 2)),
                     ],
                   ),
-                  textStyle: const TextStyle(fontSize: FontSize.s11, color: _kText),
+                  textStyle: const TextStyle(fontSize: FontSize.s12, color: _kText),
                   padding: const EdgeInsets.symmetric(
                       horizontal: AppPadding.p12, vertical: AppPadding.p8),
                   child: Container(
-                    width: 20,
-                    height: 18,
+                    width: 24,
+                    height: 20,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: item.source.color,
@@ -664,7 +664,7 @@ class _DiagnosisRow extends StatelessWidget {
                     ),
                     child: Text(item.source.tag,
                         style: const TextStyle(
-                            fontSize: FontSize.s9,
+                            fontSize: FontSize.s11,
                             fontWeight: FontWeight.w700,
                             color: Colors.white)),
                   ),

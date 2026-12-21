@@ -123,7 +123,7 @@ class _FrequencyDetailScreenState extends State<FrequencyDetailScreen> {
           children: [
             const Text('Select Discipline',
                 style: TextStyle(
-                    fontSize: FontSize.s11,
+                    fontSize: FontSize.s12,
                     fontWeight: FontWeight.w600,
                     color: _kText)),
             const SizedBox(height: AppSize.s6),
@@ -135,7 +135,7 @@ class _FrequencyDetailScreenState extends State<FrequencyDetailScreen> {
             const SizedBox(height: AppSize.s8),
             Text(freq?.order ?? 'All disciplines',
                 style: const TextStyle(
-                    fontSize: FontSize.s10,
+                    fontSize: FontSize.s12,
                     fontStyle: FontStyle.italic,
                     color: _kSoft)),
           ],
@@ -254,7 +254,7 @@ class _DisciplineDropdown extends StatelessWidget {
           isExpanded: true,
           isDense: true,
           icon: const Icon(Icons.arrow_drop_down, size: 20, color: Colors.black87),
-          style: const TextStyle(fontSize: FontSize.s10, color: _kText),
+          style: const TextStyle(fontSize: FontSize.s12, color: _kText),
           items: [
             for (final d in items) DropdownMenuItem(value: d, child: Text(d)),
           ],
@@ -316,7 +316,7 @@ class _EpisodeCalendar extends StatelessWidget {
                 child: Center(
                   child: Text(h,
                       style: const TextStyle(
-                          fontSize: FontSize.s11, color: _kSoft)),
+                          fontSize: FontSize.s12, color: _kSoft)),
                 ),
               ),
           ],
@@ -354,7 +354,7 @@ class _EpisodeCalendar extends StatelessWidget {
     final besideNumber = markers.isNotEmpty ? markers.first : null;
 
     return Container(
-      height: 68,
+      height: 76,
       color: bg ?? Colors.white,
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
       child: Stack(
@@ -366,14 +366,14 @@ class _EpisodeCalendar extends StatelessWidget {
                 children: [
                   isToday
                       ? Container(
-                          width: 16,
-                          height: 16,
+                          width: 20,
+                          height: 20,
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(
                               color: _kBlue, shape: BoxShape.circle),
                           child: Text('${day.day}',
                               style: const TextStyle(
-                                  fontSize: FontSize.s9,
+                                  fontSize: FontSize.s11,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white)),
                         )
@@ -388,7 +388,7 @@ class _EpisodeCalendar extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 8,
+                              fontSize: FontSize.s10,
                               fontWeight: FontWeight.w700,
                               color: _kBlue)),
                     ),
@@ -404,7 +404,7 @@ class _EpisodeCalendar extends StatelessWidget {
               right: 0,
               bottom: 0,
               child: Text('More',
-                  style: TextStyle(fontSize: 7, color: _kBlue)),
+                  style: TextStyle(fontSize: FontSize.s10, color: _kBlue)),
             ),
         ],
       ),
@@ -429,7 +429,7 @@ class _VisitLabel extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 8,
+                    fontSize: FontSize.s10,
                     fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
                     color: color)),
           ),

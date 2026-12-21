@@ -362,7 +362,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
               onTap: _refresh,
               child: Text('$_loadError Tap to retry.',
                   style: TextStyle(
-                      fontSize: FontSize.s11, color: ColorManager.red)),
+                      fontSize: FontSize.s12, color: ColorManager.red)),
             ),
           )
         else if (_allergies.isEmpty)
@@ -370,7 +370,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
             padding: const EdgeInsets.only(bottom: AppPadding.p10),
             child: Text('No allergies recorded',
                 style: TextStyle(
-                    fontSize: FontSize.s11, color: ColorManager.darkgrey)),
+                    fontSize: FontSize.s12, color: ColorManager.darkgrey)),
           ),
         ..._allergies.map((allergy) {
           final selected = _selected.contains(allergy.allergyId);
@@ -400,7 +400,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
                           child: Text(
                             allergy.reaction,
                             style: TextStyle(
-                              fontSize: FontSize.s11,
+                              fontSize: FontSize.s12,
                               color: ColorManager.darkgrey,
                             ),
                           ),
@@ -441,7 +441,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
             'Create Order',
             style: TextStyle(
               color: Colors.white,
-              fontSize: FontSize.s11,
+              fontSize: FontSize.s12,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -569,7 +569,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
                           horizontal: AppPadding.p10, vertical: AppPadding.p8),
                       child: Text(o,
                           style: TextStyle(
-                              fontSize: FontSize.s11, color: ColorManager.darkgrey)),
+                              fontSize: FontSize.s12, color: ColorManager.darkgrey)),
                     ),
                   ),
               ],
@@ -585,7 +585,7 @@ class _PocAllergiesPopupState extends State<PocAllergiesPopup> {
       isDense: true,
       hintText: hint,
       hintStyle:
-      TextStyle(fontSize: FontSize.s11, color: ColorManager.mediumgrey),
+      TextStyle(fontSize: FontSize.s12, color: ColorManager.mediumgrey),
       contentPadding: const EdgeInsets.symmetric(
           horizontal: AppPadding.p10, vertical: AppPadding.p10),
       border: OutlineInputBorder(
@@ -621,7 +621,7 @@ class _FormField extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: FontSize.s11,
+              fontSize: FontSize.s12,
               fontWeight: FontWeight.w600,
               color: ColorManager.darkgrey,
             ),

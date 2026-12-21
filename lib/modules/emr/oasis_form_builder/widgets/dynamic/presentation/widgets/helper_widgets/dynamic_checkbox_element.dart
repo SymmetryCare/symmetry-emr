@@ -7,6 +7,8 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/popup_
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_rules.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/order_medications_popup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/add_discipline_popup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/new_discipline_data.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 
@@ -188,7 +190,28 @@ class DynamicCheckboxElement extends StatelessWidget {
             icon: const Icon(Icons.medication_outlined, size: 16),
             label: const Text('View Medications'),
           ),
+        // Add a New Discipline: the Add popup and calendar, opened again.
+        if (selected && isAddNewDiscipline(label))
+          TextButton.icon(
+            onPressed: () => _openNewDiscipline(context, tickOnSave: false),
+            icon: const Icon(Icons.group_add_outlined, size: 16),
+            label: const Text('View Disciplines'),
+          ),
       ];
+
+  /// The patient form the "Add a New Discipline" order belongs to (0 when
+  /// the form is not saved yet).
+  int _orderKey(BuildContext context) => FormPatientScope.of(context) ?? 0;
+
+  /// "Add a New Discipline": the Add popup, then the episode calendar.
+  /// Static UI for now; TODO(backend) save the order.
+  void _openNewDiscipline(BuildContext context, {required bool tickOnSave}) {
+    openAddNewDiscipline(context, orderKey: _orderKey(context)).then((order) {
+      if (order == null) return;
+      onPopupValueChange?.call(order.summary);
+      if (tickOnSave) onTap(true, index);
+    });
+  }
 
   Widget _getHintWidget(String hint) {
     return Html(
@@ -228,6 +251,9 @@ class DynamicCheckboxElement extends StatelessWidget {
           onPopupValueChange?.call(editFrequenciesDetail(this.value));
           onTap(true, index);
         });
+      } else if (value == true && isAddNewDiscipline(label)) {
+        // Add a New Discipline: Add popup → calendar, not a text box.
+        _openNewDiscipline(context, tickOnSave: true);
       } else if (value == true && (popupCode ?? '').isNotEmpty) {
         PopupHandler.showPopup(context, popupCode!, (popupValue) {
           if (popupValue.isNotEmpty) {
@@ -238,6 +264,9 @@ class DynamicCheckboxElement extends StatelessWidget {
           }
         }, title: textPopupTitle(questionTitle, label));
       } else {
+        if (value == false && isAddNewDiscipline(label)) {
+          clearNewDisciplineOrder(_orderKey(context));
+        }
         onTap(value, index);
       }
     }

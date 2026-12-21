@@ -252,7 +252,7 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
                   const Text(
                     'The patient is considered homebound/confirmed to home because (select all apply)',
                     style: TextStyle(
-                        fontSize: FontSize.s11,
+                        fontSize: FontSize.s12,
                         fontWeight: FontWeight.w600,
                         color: _kText),
                   ),
@@ -287,12 +287,12 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
                         child: TextField(
                           controller: _otherController,
                           style: const TextStyle(
-                              fontSize: FontSize.s11, color: _kText),
+                              fontSize: FontSize.s12, color: _kText),
                           decoration: InputDecoration(
                             isDense: true,
                             hintText: 'Specify',
                             hintStyle: const TextStyle(
-                                fontSize: FontSize.s11, color: _kSoftText),
+                                fontSize: FontSize.s12, color: _kSoftText),
                             contentPadding: const EdgeInsets.all(AppPadding.p8),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(AppSize.s6),
@@ -325,7 +325,7 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
                 children: [
                   const Text(
                     'Does a normal inability to leave the home exist and leaving the home requires a considerable and taxing effort?',
-                    style: TextStyle(fontSize: FontSize.s11, color: _kText),
+                    style: TextStyle(fontSize: FontSize.s12, color: _kText),
                   ),
                   const SizedBox(height: AppSize.s8),
                   Row(
@@ -348,7 +348,7 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
                   const SizedBox(height: AppSize.s20),
                   const Text(
                     "Document patient's condition and limitations as it relates to their homebound status.",
-                    style: TextStyle(fontSize: FontSize.s11, color: _kText),
+                    style: TextStyle(fontSize: FontSize.s12, color: _kText),
                   ),
                   const SizedBox(height: AppSize.s8),
                   TextField(
@@ -391,7 +391,7 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
   }
 
   Widget _faceToFace() {
-    const body = TextStyle(fontSize: FontSize.s11, color: _kText, height: 1.5);
+    const body = TextStyle(fontSize: FontSize.s12, color: _kText, height: 1.5);
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -442,7 +442,7 @@ class _PocEligibilityPopupState extends State<PocEligibilityPopup> {
                                     ? 'mm/dd/yyyy'
                                     : DateFormat('MM/dd/yyyy').format(_f2fDate!),
                                 style: const TextStyle(
-                                    fontSize: FontSize.s10, color: _kText)),
+                                    fontSize: FontSize.s12, color: _kText)),
                             const SizedBox(width: AppSize.s6),
                             Icon(Icons.calendar_month,
                                 size: 11, color: ColorManager.blueprime),
@@ -574,15 +574,15 @@ class _CategoryRow extends StatelessWidget {
               child: Text(
                 label,
                 style: TextStyle(
-                  fontSize: FontSize.s11,
+                  fontSize: FontSize.s12,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: selected ? _kText : _kMuted,
                 ),
               ),
             ),
             Container(
-              width: 18,
-              height: 18,
+              width: 20,
+              height: 20,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: selected ? _kBadge : _kBadge.withValues(alpha: .5),
@@ -591,7 +591,7 @@ class _CategoryRow extends StatelessWidget {
               child: Text(
                 count,
                 style: TextStyle(
-                  fontSize: FontSize.s9,
+                  fontSize: FontSize.s11,
                   fontWeight: FontWeight.w600,
                   color: selected ? _kText : _kMuted,
                 ),
@@ -689,7 +689,7 @@ class _Check extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                  fontSize: muted ? FontSize.s10 : FontSize.s11,
+                  fontSize: muted ? FontSize.s11 : FontSize.s12,
                   color: muted ? _kMuted : _kSoftText),
             ),
           ),
@@ -734,7 +734,7 @@ class _RadioOption extends StatelessWidget {
           ),
           const SizedBox(width: AppSize.s8),
           Text(label,
-              style: const TextStyle(fontSize: FontSize.s11, color: _kText)),
+              style: const TextStyle(fontSize: FontSize.s12, color: _kText)),
         ],
       ),
     );

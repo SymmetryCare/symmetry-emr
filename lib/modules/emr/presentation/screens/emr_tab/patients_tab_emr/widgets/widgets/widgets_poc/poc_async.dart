@@ -174,9 +174,9 @@ class _PocDetailsDialogState extends State<_PocDetailsDialog> {
   }
 
   TextStyle get _k => TextStyle(
-      fontSize: FontSize.s11, fontWeight: FontWeight.w700, color: ColorManager.grey);
+      fontSize: FontSize.s12, fontWeight: FontWeight.w700, color: ColorManager.grey);
   TextStyle get _v =>
-      TextStyle(fontSize: FontSize.s11, color: ColorManager.darkgrey, height: 1.5);
+      TextStyle(fontSize: FontSize.s12, color: ColorManager.darkgrey, height: 1.5);
 
   String _line(PocHistoryEntry h) {
     final what = h.action.isEmpty

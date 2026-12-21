@@ -32,7 +32,7 @@ class Question10021001_1 extends StatelessWidget {
         builder: (BuildContext context, subQuestionWrapper, Widget? child) {
           final options = subQuestionWrapper.subQuestion.options;
           final scaler = MediaQuery.textScalerOf(context);
-          double widthOf(int i) => _itemWidth(options[i].label, scaler);
+          double widthOf(int i) => itemWidth(options[i].label, scaler);
 
           return LayoutBuilder(
             builder: (context, constraints) {
@@ -47,7 +47,7 @@ class Question10021001_1 extends StatelessWidget {
                   _grid(
                     subQuestionWrapper,
                     [for (var i = 14; i <= 24; i++) options[i]],
-                    (o) => _itemWidth(o.label, scaler),
+                    (o) => itemWidth(o.label, scaler),
                     maxWidth,
                   ),
                 ],
@@ -167,7 +167,8 @@ class Question10021001_1 extends StatelessWidget {
     return Column(children: rows);
   }
 
-  static double _itemWidth(String label, TextScaler scaler) {
+  /// Width a [SubQuestionCheckbox] needs to show [label] on one line.
+  static double itemWidth(String label, TextScaler scaler) {
     final text = label
         .replaceAll(RegExp(r'<[^>]*>'), '')
         .replaceAll('&nbsp;', ' ')

@@ -29,7 +29,7 @@ Future<void> showPocDetailsDialog(
               Text(
                 row.key,
                 style: TextStyle(
-                  fontSize: FontSize.s11,
+                  fontSize: FontSize.s12,
                   fontWeight: FontWeight.w700,
                   color: ColorManager.grey,
                 ),
@@ -38,7 +38,7 @@ Future<void> showPocDetailsDialog(
               Text(
                 orEmpty(row.value),
                 style: TextStyle(
-                  fontSize: FontSize.s11,
+                  fontSize: FontSize.s12,
                   color: ColorManager.darkgrey,
                   height: 1.5,
                 ),
@@ -214,7 +214,7 @@ class SectionChildPocData extends StatelessWidget {
                     abbreviation,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 9,
+                      fontSize: FontSize.s11,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -300,7 +300,7 @@ class SectionChildPocData extends StatelessWidget {
                             child: Text(
                               item.text,
                               style: TextStyle(
-                                fontSize: FontSize.s11,
+                                fontSize: FontSize.s12,
                                 color: ColorManager.darkgrey,
                                 height: 1.5,
                               ),
@@ -316,7 +316,7 @@ class SectionChildPocData extends StatelessWidget {
                                   child: Text(
                                     'Effective: ${item.date}',
                                     style: TextStyle(
-                                      fontSize: FontSize.s11,
+                                      fontSize: FontSize.s12,
                                       color: ColorManager.grey,
                                     ),
                                   ),
@@ -492,10 +492,10 @@ class PocDateTable extends StatelessWidget {
                       Text.rich(TextSpan(children: [
                         TextSpan(
                             text: 'Start Effective Date: ',
-                            style: emrT(FontSize.s11, FontWeight.w600, EmrC.ink)),
+                            style: emrT(FontSize.s12, FontWeight.w600, EmrC.ink)),
                         TextSpan(
                             text: r.date,
-                            style: emrT(FontSize.s11, FontWeight.w400, EmrC.ink2)),
+                            style: emrT(FontSize.s12, FontWeight.w400, EmrC.ink2)),
                       ])),
                     ],
                   ),

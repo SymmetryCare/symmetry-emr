@@ -172,7 +172,7 @@ class _PocManageDialogState extends State<PocManageDialog> {
                     isDense: true,
                     hintText: 'Enter value',
                     hintStyle:
-                        const TextStyle(fontSize: FontSize.s11, color: _kHint),
+                        const TextStyle(fontSize: FontSize.s12, color: _kHint),
                     enabledBorder: const UnderlineInputBorder(
                         borderSide: BorderSide(color: _kHint)),
                     focusedBorder: UnderlineInputBorder(
@@ -321,7 +321,7 @@ class _PocManageDialogState extends State<PocManageDialog> {
       children: [
         Text('Categories',
             style: TextStyle(
-                fontSize: FontSize.s11,
+                fontSize: FontSize.s12,
                 fontWeight: FontWeight.w700,
                 color: ColorManager.blueprime)),
         const SizedBox(height: AppSize.s20),
@@ -412,13 +412,13 @@ class _PocManageDialogState extends State<PocManageDialog> {
                 Expanded(
                   child: Text(c.name,
                       style: TextStyle(
-                          fontSize: FontSize.s10,
+                          fontSize: FontSize.s12,
                           fontWeight: FontWeight.w600,
                           color: sel ? _kText : _kMuted)),
                 ),
                 Container(
-                  width: 18,
-                  height: 18,
+                  width: 20,
+                  height: 20,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: sel ? _kBadge : _kBadge.withValues(alpha: .45),
@@ -426,7 +426,7 @@ class _PocManageDialogState extends State<PocManageDialog> {
                   ),
                   child: Text(c.selected.length.toString().padLeft(2, '0'),
                       style: TextStyle(
-                          fontSize: FontSize.s9,
+                          fontSize: FontSize.s11,
                           fontWeight: FontWeight.w600,
                           color: sel ? _kText : _kMuted)),
                 ),
@@ -568,19 +568,19 @@ class _PocManageDialogState extends State<PocManageDialog> {
                     const SizedBox(height: AppSize.s4),
                     Text(widget.customLabel!,
                         style: const TextStyle(
-                            fontSize: FontSize.s9,
+                            fontSize: FontSize.s11,
                             fontWeight: FontWeight.w600,
                             color: _kText)),
                   ],
                   TextField(
                     controller: _custom,
                     onSubmitted: (_) => _addCustom(),
-                    style: const TextStyle(fontSize: FontSize.s10, color: _kText),
+                    style: const TextStyle(fontSize: FontSize.s12, color: _kText),
                     decoration: InputDecoration(
                       isDense: true,
                       hintText: widget.customHint,
                       hintStyle:
-                          const TextStyle(fontSize: FontSize.s10, color: _kHint),
+                          const TextStyle(fontSize: FontSize.s12, color: _kHint),
                       contentPadding: const EdgeInsets.fromLTRB(
                           AppPadding.p10, AppPadding.p10, 0, AppPadding.p8),
                       enabledBorder: const UnderlineInputBorder(
@@ -653,7 +653,7 @@ class PocCheck extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 210),
             child: Text(label,
                 style: TextStyle(
-                    fontSize: small ? FontSize.s10 : FontSize.s11,
+                    fontSize: small ? FontSize.s11 : FontSize.s12,
                     fontWeight: FontWeight.w600,
                     color: _kText)),
           ),

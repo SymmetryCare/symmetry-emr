@@ -199,7 +199,8 @@ class PocMedications extends StatelessWidget {
                 const SizedBox(height: AppSize.s4),
                 if (b.meds.updatedAt.isNotEmpty)
                   Text('Updated at ${pocDateTime(b.meds.updatedAt)}',
-                      style: PatientsFormsSubData.customTextStyle(context)),
+                      style: PatientsFormsSubData.customTextStyle(context)
+                          .copyWith(fontSize: FontSize.s12)),
                 const SizedBox(height: AppSize.s20),
                 _AllergiesAndActions(
                   stacked: stacked,
@@ -276,12 +277,12 @@ class _AllergiesAndActions extends StatelessWidget {
         const SizedBox(height: AppSize.s6),
         if (allergies.isEmpty)
           Text('No allergies recorded',
-              style: emrT(FontSize.s11, FontWeight.w400, EmrC.ink2)),
+              style: emrT(FontSize.s12, FontWeight.w400, EmrC.ink2)),
         for (final a in allergies)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSize.s2),
             child: Text('•  ${a.text}',
-                style: emrT(FontSize.s11, FontWeight.w400, EmrC.ink2)),
+                style: emrT(FontSize.s12, FontWeight.w400, EmrC.ink2)),
           ),
       ],
     );
@@ -686,7 +687,7 @@ class MedicationTagBar extends StatelessWidget {
         quarterTurns: 3,
         child: Text(l.label,
             maxLines: 1,
-            style: emrT(FontSize.s9, FontWeight.w700, l.fg)),
+            style: emrT(FontSize.s11, FontWeight.w700, l.fg)),
       ),
     );
   }
