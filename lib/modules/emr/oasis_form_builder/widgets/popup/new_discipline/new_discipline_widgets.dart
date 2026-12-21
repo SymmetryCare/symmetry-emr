@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 
 import 'new_discipline_data.dart';
@@ -120,7 +121,8 @@ class NdDropdown extends StatelessWidget {
       height: 36,
       padding: const EdgeInsets.only(left: 12, right: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        // Grey like the other read-only fields when it can't be changed.
+        color: onChanged == null ? const Color(0xFFF6F6F6) : Colors.white,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: error ? ColorManager.red : kNdFieldBorder),
       ),
@@ -149,13 +151,16 @@ class NdDropdown extends StatelessWidget {
   }
 }
 
-/// Round avatar with the discipline's badge in the corner. Initials of
-/// [name]; a person-add icon when there is no clinician yet.
+/// Round avatar with the discipline's badge in the corner: the clinician's
+/// photo, else the initials of [name], else a person-add icon (no clinician
+/// yet).
 class NdDisciplineAvatar extends StatelessWidget {
-  const NdDisciplineAvatar({super.key, required this.code, this.name = ''});
+  const NdDisciplineAvatar(
+      {super.key, required this.code, this.name = '', this.imgUrl = ''});
 
   final String code;
   final String name;
+  final String imgUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -177,13 +182,13 @@ class NdDisciplineAvatar extends StatelessWidget {
               color: color.withAlpha(36),
               border: Border.all(color: color.withAlpha(90)),
             ),
-            child: initials.isEmpty
+            child: _photoOr(initials.isEmpty
                 ? Icon(Icons.person_add_alt_1, size: 18, color: color)
                 : Text(initials,
                     style: TextStyle(
                         fontSize: FontSize.s12,
                         fontWeight: FontWeight.w600,
-                        color: color)),
+                        color: color))),
           ),
           Positioned(
             right: 0,
@@ -206,4 +211,40 @@ class NdDisciplineAvatar extends StatelessWidget {
       ),
     );
   }
+
+  /// The photo when there is one (falls back to [fallback] if it fails).
+  Widget _photoOr(Widget fallback) {
+    final url = imgUrl.trim();
+    if (!url.startsWith('http')) return fallback;
+    return ClipOval(
+      child: Image.network(
+        url,
+        width: 36,
+        height: 36,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      ),
+    );
+  }
+}
+
+/// A care-team row while it loads.
+class NdRowSkeleton extends StatelessWidget {
+  const NdRowSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+        child: EmrShimmer(
+          child: Row(
+            children: [
+              EmrShimmerBox(width: 36, height: 36, circle: true),
+              SizedBox(width: 12),
+              EmrShimmerBox(width: 130),
+              Spacer(),
+              EmrShimmerBox(width: 60),
+            ],
+          ),
+        ),
+      );
 }

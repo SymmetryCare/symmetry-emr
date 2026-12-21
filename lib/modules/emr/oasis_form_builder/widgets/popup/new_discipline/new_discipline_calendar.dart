@@ -1,10 +1,13 @@
-// Physician Order → "Add a New Discipline" → Submit: the episode calendar
-// (ProHealth "Physician Order" calendar). Days 1-30 pink, 31-60 peach, days
-// with a visit blue. An empty day opens the Add visit popup, a visit opens
-// Edit. Save returns the order; Cancel drops the changes.
+// Physician Order → "Add a New Discipline" → Submit: the patient's current
+// episode on a calendar (ProHealth "Physician Order" calendar), with the
+// visits on the server. Days 1-30 pink, 31-60 peach, days with a visit blue.
 //
-// Static UI: TODO(backend) load the episode and its visits, save the new
-// disciplines' visits.
+// - An empty day opens Add: a visit for one of the new disciplines, planned
+//   in the order (no endpoint creates visits yet).
+// - A visit opens Edit. A planned visit can be changed or cancelled; a
+//   server visit's date and time can be changed (saved with PATCH .../move on
+//   Save); a completed / missed one only shows its details.
+// Save sends the moves and returns the order; Cancel drops the changes.
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -13,6 +16,7 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/app/services/time/visit_duration.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/dialogue_template.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/app_bar/app_bar.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
@@ -27,28 +31,33 @@ const _kText = Color(0xFF3F3F3F);
 const _kSoft = Color(0xFF6F6C6C);
 const _kMuted = Color(0xFFBDBDBD);
 const _kBlue = Color(0xFF0080B2);
+const _kCheck = Color(0xFF33974A);
 
 final _time = DateFormat('h:mm a');
 String fmtTime(TimeOfDay t) => _time.format(DateTime(2000, 1, 1, t.hour, t.minute));
 
 const _months = [
-  '', 'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
 class NewDisciplineCalendarScreen extends StatefulWidget {
   const NewDisciplineCalendarScreen({
     super.key,
-    required this.episode,
-    required this.visits,
+    required this.source,
+    required this.setup,
     required this.added,
-    required this.existing,
+    this.planned = const [],
   });
 
-  final OrderEpisode episode;
-  final List<OrderVisit> visits;
+  final NewDisciplineSource source;
+  final NewDisciplineSetup setup;
+
+  /// The disciplines the order adds (codes).
   final List<String> added;
-  final List<ExistingDiscipline> existing;
+
+  /// Visits planned for them last time this order was saved.
+  final List<OrderVisit> planned;
 
   @override
   State<NewDisciplineCalendarScreen> createState() =>
@@ -57,62 +66,105 @@ class NewDisciplineCalendarScreen extends StatefulWidget {
 
 class _NewDisciplineCalendarScreenState
     extends State<NewDisciplineCalendarScreen> {
-  late final List<OrderVisit> _visits = [...widget.visits];
-  late int _nextId =
-      _visits.fold<int>(0, (m, v) => v.id > m ? v.id : m) + 1;
+  OrderEpisode get _episode => widget.setup.episode;
+
+  final List<OrderVisit> _visits = [];
+  final Map<int, int?> _moveReasons = {};
+  int _nextLocalId = -1;
+  bool _loading = true;
+  bool _saving = false;
+  String? _loadError;
   bool _changed = false;
 
-  List<String> get _disciplines => [
-        ...widget.existing.map((d) => d.code),
-        ...widget.added,
-      ];
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
-  String _clinicianFor(String code) => widget.existing
-      .firstWhere((d) => d.code == code,
-          orElse: () => const ExistingDiscipline('', '', ''))
-      .clinician;
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final server = await widget.source.loadVisits(context, widget.setup);
+      if (!mounted) return;
+      setState(() {
+        _visits
+          ..clear()
+          ..addAll(server)
+          ..addAll([
+            for (final v in widget.planned)
+              if (_episode.contains(v.date))
+                OrderVisit(
+                    id: _nextLocalId--,
+                    date: v.date,
+                    start: v.start,
+                    end: v.end,
+                    discipline: v.discipline),
+          ]);
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = e is String ? e : "The patient's visits could not be loaded.";
+        _loading = false;
+      });
+    }
+  }
 
   // ── Add / Edit ─────────────────────────────────────────────────────────────
 
   Future<void> _addOn(DateTime day) async {
-    final result = await showDialog<VisitSlotResult>(
+    if (_loading || _saving) return;
+    final r = await showDialog<VisitSlotResult>(
       context: context,
       builder: (_) => VisitSlotPopup(
-        episode: widget.episode,
-        disciplines: _disciplines,
+        episode: _episode,
+        disciplines: widget.added,
         date: day,
         discipline: widget.added.first,
       ),
     );
-    final r = result;
     if (r == null || r.cancelled || !mounted) return;
     setState(() {
       _visits.add(OrderVisit(
-        id: _nextId++,
+        id: _nextLocalId--,
         date: r.date,
         start: r.start,
         end: r.end,
         discipline: r.discipline,
-        clinician: _clinicianFor(r.discipline),
       ));
       _changed = true;
     });
   }
 
   Future<void> _edit(OrderVisit visit) async {
-    final result = await showDialog<VisitSlotResult>(
+    if (_loading || _saving) return;
+    final reasons = !visit.isNew && !visit.locked
+        ? widget.source.loadReasons(context)
+        : null;
+    final r = await showDialog<VisitSlotResult>(
       context: context,
       builder: (_) => VisitSlotPopup(
-        episode: widget.episode,
-        disciplines: _disciplines,
+        episode: _episode,
+        disciplines: visit.isNew ? widget.added : [visit.discipline],
         date: visit.date,
         start: visit.start,
         end: visit.end,
         discipline: visit.discipline,
         editing: true,
+        disciplineLocked: !visit.isNew,
+        readOnly: visit.locked,
+        canCancel: visit.isNew,
+        status: visit.status,
+        clinician: visit.clinician,
+        reasons: reasons,
+        reasonId: _moveReasons[visit.id],
       ),
     );
-    final r = result;
     if (r == null || !mounted) return;
     setState(() {
       final i = _visits.indexWhere((v) => v.id == visit.id);
@@ -120,15 +172,17 @@ class _NewDisciplineCalendarScreenState
       if (r.cancelled) {
         _visits.removeAt(i);
       } else {
+        final changed = !sameDay(r.date, visit.date) ||
+            r.start != visit.start ||
+            r.end != visit.end;
         _visits[i] = visit.copyWith(
           date: r.date,
           start: r.start,
           end: r.end,
           discipline: r.discipline,
-          clinician: r.discipline == visit.discipline
-              ? visit.clinician
-              : _clinicianFor(r.discipline),
+          moved: !visit.isNew && (visit.moved || changed),
         );
+        if (!visit.isNew) _moveReasons[visit.id] = r.reasonId;
       }
       _changed = true;
     });
@@ -136,13 +190,13 @@ class _NewDisciplineCalendarScreenState
 
   // ── Save / Cancel ──────────────────────────────────────────────────────────
 
-  void _save() {
+  Future<void> _save() async {
     final missing = [
       for (final code in widget.added)
-        if (!_visits.any((v) => v.discipline == code)) code,
+        if (!_visits.any((v) => v.isNew && v.discipline == code)) code,
     ];
     if (missing.isNotEmpty) {
-      showDialog<void>(
+      await showDialog<void>(
         context: context,
         builder: (_) => StatusPopup.warning(
           'Add at least one visit for ${missing.join(', ')}: click an empty '
@@ -152,15 +206,47 @@ class _NewDisciplineCalendarScreenState
       );
       return;
     }
-    // TODO(backend): save the new disciplines and their visits.
+
+    // Moved server visits: PATCH .../move, one by one.
+    setState(() => _saving = true);
+    final failed = <String>[];
+    for (final v in _visits.where((v) => v.moved).toList()) {
+      final error = await widget.source
+          .moveVisit(context, v, reasonId: _moveReasons[v.id]);
+      if (!mounted) return;
+      if (error == null) {
+        final i = _visits.indexWhere((x) => x.id == v.id);
+        if (i >= 0) _visits[i] = v.copyWith(moved: false);
+      } else {
+        failed.add('${v.discipline} visit on ${usDate(v.date)}: $error');
+      }
+    }
+    setState(() => _saving = false);
+    if (failed.isNotEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => StatusPopup(
+          kind: StatusKind.error,
+          title: 'Some visits were not moved',
+          message: 'Fix these and press Save again:',
+          items: failed,
+        ),
+      );
+      return;
+    }
+
+    // TODO(backend): add the disciplines and create the planned visits once
+    // endpoints exist; for now the order carries them (its saved text).
+    if (!mounted) return;
     Navigator.of(context).pop(NewDisciplineOrder(
       added: widget.added,
-      episode: widget.episode,
+      episode: _episode,
       visits: List.of(_visits),
     ));
   }
 
   Future<void> _cancel() async {
+    if (_saving) return;
     if (!_changed) {
       Navigator.of(context).pop();
       return;
@@ -185,7 +271,7 @@ class _NewDisciplineCalendarScreenState
   Widget build(BuildContext context) {
     final numbers = visitNumbers(_visits);
     return PopScope(
-      canPop: !_changed,
+      canPop: !_changed && !_saving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _cancel();
       },
@@ -205,10 +291,16 @@ class _NewDisciplineCalendarScreenState
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              EmrLoadingBar(loading: _loading || _saving),
               Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, side, 4),
                 child: _topBar(side),
               ),
+              if (_loadError != null)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(side, 8, side, 0),
+                  child: _errorBanner(),
+                ),
               Expanded(
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(side, 12, side, 24),
@@ -231,69 +323,99 @@ class _NewDisciplineCalendarScreenState
     );
   }
 
-  Widget _topBar(double side) => Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        runSpacing: 8,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Back',
-                onPressed: _cancel,
-                icon: const Icon(Icons.arrow_back, size: 20, color: _kText),
-              ),
-              SizedBox(width: side > 70 ? side - 70 : 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _topBar(double side) {
+    final codes = <String>{
+      ...widget.setup.careTeam.map((d) => d.code),
+      ..._visits.map((v) => v.discipline),
+      ...widget.added,
+    };
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 8,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Back',
+              onPressed: _cancel,
+              icon: const Icon(Icons.arrow_back, size: 20, color: _kText),
+            ),
+            SizedBox(width: side > 70 ? side - 70 : 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    'Add a New Discipline · ${usDate(_episode.start)} - ${usDate(_episode.end)}',
+                    style: TextStyle(
+                        fontSize: FontSize.s14,
+                        fontWeight: FontWeight.w600,
+                        color: ColorManager.mediumgrey)),
+                Text(
+                    'Click an empty day to plan a visit, or a visit to change it.',
+                    style: TextStyle(
+                        fontSize: FontSize.s11,
+                        color: ColorManager.mediumgrey)),
+              ],
+            ),
+          ],
+        ),
+        Wrap(
+          spacing: 14,
+          runSpacing: 6,
+          children: [
+            for (final code in codes)
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Add a New Discipline',
-                      style: TextStyle(
-                          fontSize: FontSize.s14,
-                          fontWeight: FontWeight.w600,
-                          color: ColorManager.mediumgrey)),
-                  Text(
-                      'Click an empty day to add a visit, or a visit to edit it.',
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                        color: disciplineColor(code), shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(widget.added.contains(code) ? '$code (new)' : code,
                       style: TextStyle(
                           fontSize: FontSize.s11,
-                          color: ColorManager.mediumgrey)),
+                          fontWeight: widget.added.contains(code)
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _kSoft)),
                 ],
               ),
-            ],
-          ),
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            children: [
-              for (final code in _disciplines)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                          color: disciplineColor(code), shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                        widget.added.contains(code) ? '$code (new)' : code,
-                        style: TextStyle(
-                            fontSize: FontSize.s11,
-                            fontWeight: widget.added.contains(code)
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: _kSoft)),
-                  ],
-                ),
-            ],
-          ),
-        ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _errorBanner() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: ColorManager.red.withAlpha(20),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline, size: 18, color: ColorManager.red),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(_loadError!,
+                  style: TextStyle(fontSize: FontSize.s12, color: ColorManager.red)),
+            ),
+            TextButton(
+              key: const ValueKey('ndCalendarRetry'),
+              onPressed: _load,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
       );
 
   Widget _calendar(Map<int, int> numbers) {
-    final days = widget.episode.calendarDays();
+    final days = _episode.calendarDays();
     const headers = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     return Column(
       children: [
@@ -326,8 +448,7 @@ class _NewDisciplineCalendarScreenState
   }
 
   Widget _cell(DateTime day, Map<int, int> numbers) {
-    final ep = widget.episode;
-    final n = ep.dayNumber(day);
+    final n = _episode.dayNumber(day);
     final visits = _visits.where((v) => sameDay(v.date, day)).toList()
       ..sort((a, b) => (numbers[a.id] ?? 0) - (numbers[b.id] ?? 0));
     final inEpisode = n > 0;
@@ -339,18 +460,19 @@ class _NewDisciplineCalendarScreenState
     final shown = visits.take(2).toList();
     final more = visits.length - shown.length;
     final isToday = sameDay(day, ClinicTime.today());
-    final dayText = day.day == 1 ? '${_months[day.month].substring(0, 3)} 1' : '${day.day}';
+    final dayText = day.day == 1 ? '${_months[day.month]} 1' : '${day.day}';
     final marker = n == 1
         ? 'Episode Starts'
         : n == 31
             ? 'Start of 2nd 30 days'
             : null;
+    final busy = _loading || _saving;
 
     return Material(
       color: bg,
       child: InkWell(
         key: ValueKey('ndDay-${ClinicTime.ymd(day)}'),
-        onTap: !inEpisode
+        onTap: !inEpisode || busy
             ? null
             : () => visits.isEmpty ? _addOn(day) : _edit(visits.first),
         hoverColor: Colors.black.withAlpha(8),
@@ -396,20 +518,23 @@ class _NewDisciplineCalendarScreenState
                     ],
                   ),
                   const SizedBox(height: 6),
-                  for (final v in shown)
-                    _VisitLabel(
-                      visit: v,
-                      number: numbers[v.id] ?? 0,
-                      onTap: () => _edit(v),
-                    ),
+                  if (_loading && inEpisode)
+                    const EmrShimmer(child: EmrShimmerBox(width: 70, height: 10))
+                  else
+                    for (final v in shown)
+                      _VisitLabel(
+                        visit: v,
+                        number: numbers[v.id] ?? 0,
+                        onTap: busy ? null : () => _edit(v),
+                      ),
                 ],
               ),
-              if (inEpisode && visits.isNotEmpty)
+              if (inEpisode && visits.isNotEmpty && !busy)
                 Positioned(
                   top: -6,
                   right: -4,
                   child: IconButton(
-                    tooltip: 'Add another visit',
+                    tooltip: 'Plan another visit',
                     visualDensity: VisualDensity.compact,
                     iconSize: 16,
                     onPressed: () => _addOn(day),
@@ -448,11 +573,12 @@ class _NewDisciplineCalendarScreenState
             NdOutlinePill(
                 key: const ValueKey('ndCalendarCancel'),
                 text: 'Cancel',
-                onPressed: _cancel),
+                onPressed: _saving ? null : _cancel),
             const SizedBox(width: 14),
             NdSolidPill(
                 key: const ValueKey('ndCalendarSave'),
-                text: 'Save',
+                text: _saving ? 'Saving…' : 'Save',
+                enabled: !_loading && !_saving && _loadError == null,
                 onPressed: _save),
           ],
         ),
@@ -468,14 +594,19 @@ class _VisitLabel extends StatelessWidget {
 
   final OrderVisit visit;
   final int number;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final who = visit.clinician.isEmpty ? 'Unassigned' : visit.clinician;
+    final tag = visit.isNew
+        ? 'Planned'
+        : visit.moved
+            ? 'Moved'
+            : visit.status;
     return Tooltip(
-      message:
-          '${visit.discipline} · ${fmtTime(visit.start)} - ${fmtTime(visit.end)} · $who',
+      message: '${visit.discipline} · ${fmtTime(visit.start)} - '
+          '${fmtTime(visit.end)} · $who${tag.isEmpty ? '' : ' · $tag'}',
       waitDuration: const Duration(milliseconds: 400),
       child: InkWell(
         key: ValueKey('ndVisit-${visit.id}'),
@@ -485,22 +616,37 @@ class _VisitLabel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Visit #$number | ${visit.discipline}',
+              Row(
+                children: [
+                  Flexible(
+                    child: Text('Visit #$number | ${visit.discipline}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: FontSize.s10,
+                            fontWeight: FontWeight.w700,
+                            color: disciplineColor(visit.discipline))),
+                  ),
+                  if (visit.status == 'Completed') ...[
+                    const SizedBox(width: 4),
+                    const Icon(Icons.check, size: 10, color: _kCheck),
+                  ],
+                ],
+              ),
+              Text(
+                  visit.isNew || visit.moved || visit.status == 'Missed'
+                      ? '$tag · $who'
+                      : who,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       fontSize: FontSize.s10,
-                      fontWeight: FontWeight.w700,
-                      color: disciplineColor(visit.discipline))),
-              Text(who,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: FontSize.s10,
-                      fontStyle: visit.clinician.isEmpty
+                      fontStyle: visit.isNew || visit.moved
                           ? FontStyle.italic
                           : FontStyle.normal,
-                      color: _kSoft)),
+                      color: visit.status == 'Missed'
+                          ? ColorManager.red
+                          : _kSoft)),
             ],
           ),
         ),
@@ -513,19 +659,21 @@ class _VisitLabel extends StatelessWidget {
 // ADD / EDIT VISIT POPUP
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// What the Add / Edit popup gave back. [cancelled] = "Cancel Visit" on Edit
-/// (the visit is removed).
+/// What the Add / Edit popup gave back. [cancelled] = "Cancel Visit" on a
+/// planned visit (it is removed).
 class VisitSlotResult {
   final DateTime date;
   final TimeOfDay start;
   final TimeOfDay end;
   final String discipline;
+  final int? reasonId;
   final bool cancelled;
   const VisitSlotResult({
     required this.date,
     required this.start,
     required this.end,
     required this.discipline,
+    this.reasonId,
     this.cancelled = false,
   });
 }
@@ -540,6 +688,13 @@ class VisitSlotPopup extends StatefulWidget {
     TimeOfDay? end,
     this.discipline,
     this.editing = false,
+    this.disciplineLocked = false,
+    this.readOnly = false,
+    this.canCancel = true,
+    this.status = '',
+    this.clinician = '',
+    this.reasons,
+    this.reasonId,
   }) : end = end ?? const TimeOfDay(hour: 9, minute: 0);
 
   final OrderEpisode episode;
@@ -550,6 +705,21 @@ class VisitSlotPopup extends StatefulWidget {
   final String? discipline;
   final bool editing;
 
+  /// A server visit: its discipline can't change.
+  final bool disciplineLocked;
+
+  /// Completed / missed / not this user's to move: details only.
+  final bool readOnly;
+
+  /// Whether "Cancel Visit" works (planned visits only, for now).
+  final bool canCancel;
+  final String status;
+  final String clinician;
+
+  /// Reschedule reasons for a server visit (optional pick); null = none.
+  final Future<List<MoveReason>>? reasons;
+  final int? reasonId;
+
   @override
   State<VisitSlotPopup> createState() => _VisitSlotPopupState();
 }
@@ -559,6 +729,7 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
   late TimeOfDay _start = widget.start;
   late TimeOfDay _end = widget.end;
   late String? _discipline = widget.discipline;
+  late int? _reasonId = widget.reasonId;
   String? _error;
 
   Future<void> _pickDate() async {
@@ -604,6 +775,7 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
       start: _start,
       end: _end,
       discipline: _discipline!,
+      reasonId: _reasonId,
     ));
   }
 
@@ -631,10 +803,11 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
 
   @override
   Widget build(BuildContext context) {
+    final ro = widget.readOnly;
     final timeError = _error != null && _error!.startsWith('End');
     return DialogueTemplate(
       width: 420,
-      title: widget.editing ? 'Edit' : 'Add',
+      title: ro ? 'Visit' : (widget.editing ? 'Edit' : 'Add'),
       isScrollable: true,
       footerPadding: const EdgeInsets.only(bottom: 22, top: 2),
       body: [
@@ -643,12 +816,25 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (widget.editing &&
+                  (widget.status.isNotEmpty || widget.clinician.isNotEmpty))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    [
+                      if (widget.clinician.isNotEmpty) widget.clinician,
+                      if (widget.status.isNotEmpty) widget.status,
+                    ].join(' · '),
+                    style: ndValue(ColorManager.mediumgrey)
+                        .copyWith(fontStyle: FontStyle.italic),
+                  ),
+                ),
               _field('Select Date', usDate(_date), Icons.calendar_month_outlined,
-                  _pickDate, key: 'ndDate'),
+                  ro ? null : _pickDate, key: 'ndDate'),
               _field('Start Time', fmtTime(_start), Icons.timer_outlined,
-                  _pickStart, key: 'ndStart'),
-              _field('End Time', fmtTime(_end), Icons.timer_outlined, _pickEnd,
-                  key: 'ndEnd', error: timeError),
+                  ro ? null : _pickStart, key: 'ndStart'),
+              _field('End Time', fmtTime(_end), Icons.timer_outlined,
+                  ro ? null : _pickEnd, key: 'ndEnd', error: timeError),
               Text('Discipline', style: ndLabel()),
               const SizedBox(height: 6),
               NdDropdown(
@@ -657,11 +843,14 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
                 items: widget.disciplines,
                 hint: 'Select discipline',
                 error: _error != null && !timeError,
-                onChanged: (v) => setState(() {
-                  _discipline = v;
-                  _error = null;
-                }),
+                onChanged: ro || widget.disciplineLocked
+                    ? null
+                    : (v) => setState(() {
+                          _discipline = v;
+                          _error = null;
+                        }),
               ),
+              if (widget.reasons != null && !ro) _reasonField(),
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Text(_error!,
@@ -672,32 +861,76 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
           ),
         ),
       ],
-      bottomButtons: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          widget.editing
-              ? NdOutlinePill(
-                  key: const ValueKey('ndCancelVisit'),
-                  text: 'Cancel Visit',
-                  width: 110,
-                  onPressed: _cancelVisit)
-              : NdOutlinePill(
-                  key: const ValueKey('ndCancel'),
-                  text: 'Cancel',
-                  width: 110,
-                  onPressed: () => Navigator.of(context).pop()),
-          const SizedBox(width: 14),
-          NdSolidPill(
-              key: const ValueKey('ndVisitSubmit'),
-              text: 'Submit',
+      bottomButtons: ro
+          ? NdSolidPill(
+              key: const ValueKey('ndVisitClose'),
+              text: 'Close',
               width: 110,
-              onPressed: _submit),
-        ],
-      ),
+              onPressed: () => Navigator.of(context).pop())
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                widget.editing
+                    ? Tooltip(
+                        message: widget.canCancel
+                            ? ''
+                            : 'Scheduled visits are cancelled from the visit itself.',
+                        child: NdOutlinePill(
+                            key: const ValueKey('ndCancelVisit'),
+                            text: 'Cancel Visit',
+                            width: 110,
+                            onPressed: widget.canCancel ? _cancelVisit : null),
+                      )
+                    : NdOutlinePill(
+                        key: const ValueKey('ndCancel'),
+                        text: 'Cancel',
+                        width: 110,
+                        onPressed: () => Navigator.of(context).pop()),
+                const SizedBox(width: 14),
+                NdSolidPill(
+                    key: const ValueKey('ndVisitSubmit'),
+                    text: 'Submit',
+                    width: 110,
+                    onPressed: _submit),
+              ],
+            ),
     );
   }
 
-  Widget _field(String label, String value, IconData icon, VoidCallback onTap,
+  /// Optional reschedule reason for a server visit.
+  Widget _reasonField() => FutureBuilder<List<MoveReason>>(
+        future: widget.reasons,
+        builder: (context, snap) {
+          final reasons = snap.data ?? const <MoveReason>[];
+          if (snap.connectionState == ConnectionState.done && reasons.isEmpty) {
+            return const SizedBox.shrink();
+          }
+          final labels = {for (final r in reasons) '${r.id}': r.label};
+          return Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Reason for change (optional)', style: ndLabel()),
+                const SizedBox(height: 6),
+                NdDropdown(
+                  key: const ValueKey('ndMoveReason'),
+                  value: _reasonId?.toString(),
+                  items: labels.keys.toList(),
+                  hint: snap.connectionState == ConnectionState.done
+                      ? 'Select reason'
+                      : 'Loading…',
+                  labelOf: (id) => labels[id] ?? id,
+                  onChanged: (v) =>
+                      setState(() => _reasonId = int.tryParse(v ?? '')),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+  Widget _field(String label, String value, IconData icon, VoidCallback? onTap,
           {required String key, bool error = false}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -714,6 +947,7 @@ class _VisitSlotPopupState extends State<VisitSlotPopup> {
                 height: 36,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
+                  color: onTap == null ? const Color(0xFFF6F6F6) : Colors.white,
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
                       color: error ? ColorManager.red : kNdFieldBorder),
