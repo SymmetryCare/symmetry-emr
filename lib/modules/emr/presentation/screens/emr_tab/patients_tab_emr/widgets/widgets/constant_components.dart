@@ -5,6 +5,7 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/form_status.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/physician_order_state.dart';
 
 // ── Shared enum ───────────────────────────────────────────────────────────────
 enum NoteStatus { completed, pending }
@@ -29,6 +30,40 @@ class StatusBadgeEMR extends StatelessWidget {
           fontSize: FontSize.s11,
           fontWeight: FontWeight.w600,
           color: isCompleted ? ColorManager.greenDark : ColorManager.redDark,
+        ),
+      ),
+    );
+  }
+}
+
+// ── Physician Order Badge ─────────────────────────────────────────────────────
+/// Where a Physician Order is with the physician: Sent for signature (amber),
+/// Signed (green) or Rejected (red), with a tooltip saying what it means.
+class PhysicianOrderBadgeEMR extends StatelessWidget {
+  final String label;
+  final String tooltip;
+  final OrderBadgeTone tone;
+  const PhysicianOrderBadgeEMR({super.key, required this.label, required this.tooltip, required this.tone});
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color bg, Color fg, IconData icon) = switch (tone) {
+      OrderBadgeTone.waiting => (const Color(0xFFFFEDD5), const Color(0xFFB45309), Icons.hourglass_top),
+      OrderBadgeTone.done => (ColorManager.greenbg, ColorManager.greenDark, Icons.check),
+      OrderBadgeTone.rejected => (ColorManager.redbgd, ColorManager.redDark, Icons.close),
+    };
+    return Tooltip(
+      message: tooltip,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppPadding.p8, vertical: 4),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppSize.s4)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: TextStyle(fontSize: FontSize.s11, fontWeight: FontWeight.w600, color: fg)),
+            const SizedBox(width: AppSize.s4),
+            Icon(icon, size: AppSize.s14, color: fg),
+          ],
         ),
       ),
     );
@@ -157,6 +192,9 @@ class NoteRowContentEMR extends StatelessWidget {
   final Widget child;
   final DeleteButtonEMR? deleteButton;
 
+  /// Shown instead of the Pending / Completed badge of [status] when set.
+  final Widget? statusBadge;
+
   const NoteRowContentEMR({
     super.key,
     required this.status,
@@ -165,6 +203,7 @@ class NoteRowContentEMR extends StatelessWidget {
     this.leadingBadges = const [],
     this.badgeBodyGap = AppSize.s4,
     this.deleteButton,
+    this.statusBadge,
   });
 
   @override
@@ -175,7 +214,7 @@ class NoteRowContentEMR extends StatelessWidget {
         if (status case final noteStatus?)
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
-            children: [...leadingBadges, StatusBadgeEMR(status: noteStatus)],
+            children: [...leadingBadges, statusBadge ?? StatusBadgeEMR(status: noteStatus)],
           ),
         Stack(
           children: [

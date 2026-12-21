@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/emr_repository/emr_patient_repo/poc_repo.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/physician_order_state.dart';
 
 /// A failed Plan of Care call, with the message to show the clinician
 /// (the backend's 422 text such as "Enter a value for ...", or a generic one).
@@ -304,18 +305,13 @@ Future<PendingPhysicianOrder?> getPendingPhysicianOrder(BuildContext context, in
 
 /// GET /physician-orders/deletable: the patient's Physician Order forms the
 /// signed-in user can delete (not sent for signature; a manager or the
-/// clinician who made it).
-Future<Set<int>> getDeletablePhysicianOrders(BuildContext context, int ptId, {int? episodeId}) =>
+/// clinician who made it), and where each order is (Sent for signature, …).
+Future<PhysicianOrdersAccess> getDeletablePhysicianOrders(BuildContext context, int ptId, {int? episodeId}) =>
     _guard(() async {
       final r = await Api(context).get(
           path: '${PocRepository.ordersRoot()}/deletable?patientId=$ptId'
               '${episodeId != null && episodeId > 0 ? '&episodeId=$episodeId' : ''}');
-      final ids = r.data is Map ? (r.data as Map)['patientFormIds'] : null;
-      return {
-        if (ids is List)
-          for (final e in ids)
-            if (e is num) e.toInt(),
-      };
+      return PhysicianOrdersAccess.fromJson(r.data);
     });
 
 /// DELETE /physician-orders/form/:patientFormId: deletes a Physician Order not

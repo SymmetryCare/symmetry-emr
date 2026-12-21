@@ -17,6 +17,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_form_emr_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
 import 'package:symmetry_emr/app/services/text/empty_value.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/physician_order_state.dart';
 
 class PhysicianOrdersScreen extends StatefulWidget {
   final int patientId;
@@ -38,9 +39,10 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
   PatientFormEmrData? _emrData;
   bool _isLoading = true;
 
-  /// The orders the signed-in user can delete: not sent for signature yet,
-  /// and they are a manager or the clinician who made it.
-  Set<int> _deletable = const {};
+  /// The orders the signed-in user can delete (not sent for signature yet,
+  /// and they are a manager or the clinician who made it), and where each
+  /// order is with the physician.
+  PhysicianOrdersAccess _access = const PhysicianOrdersAccess();
 
   @override
   void initState() {
@@ -58,10 +60,10 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
       page:         1,
       limit:        9999,
     );
-    Set<int> deletable = const {};
+    PhysicianOrdersAccess access = const PhysicianOrdersAccess();
     if (mounted) {
       try {
-        deletable = await getDeletablePhysicianOrders(context, widget.patientId,
+        access = await getDeletablePhysicianOrders(context, widget.patientId,
             episodeId: widget.episodeId);
       } catch (_) {
         // No delete buttons when it cannot be checked.
@@ -70,7 +72,7 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
     if (mounted) {
       setState(() {
         _emrData   = result;
-        _deletable = deletable;
+        _access    = access;
         _isLoading = false;
       });
     }
@@ -145,7 +147,8 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
                         height: 1, thickness: 1, color: Color(0xFFEEEEEE)),
                     itemBuilder: (context, index) =>
                         _OasisNoteRow(note: _emrData!.data[index],
-                          onDelete: _deletable.contains(_emrData!.data[index].patientFormId)
+                          state: _access.states[_emrData!.data[index].patientFormId],
+                          onDelete: _access.deletable.contains(_emrData!.data[index].patientFormId)
                               ? () => _deleteOrder(_emrData!.data[index].patientFormId)
                               : null,
                           onTapForm: () {
@@ -172,7 +175,22 @@ class _OasisNoteRow extends StatelessWidget {
   final VoidCallback onTapForm;
   /// Set only on an order the user may delete (not sent for signature).
   final VoidCallback? onDelete;
-  const _OasisNoteRow({required this.note, required this.onTapForm, this.onDelete});
+
+  /// Where the order is with the physician (null: not known).
+  final PhysicianOrderState? state;
+  const _OasisNoteRow({required this.note, required this.onTapForm, this.onDelete, this.state});
+
+  /// Sent for signature / Signed / Rejected in place of Pending, or before
+  /// Completed; a Pending order says whether it was sent.
+  Widget? get _statusBadge {
+    final badge = physicianOrderBadge(state);
+    if (badge != null && !_isCompleted) {
+      return PhysicianOrderBadgeEMR(label: badge.label, tooltip: badge.tooltip, tone: badge.tone);
+    }
+    final pending = _isCompleted ? null : pendingOrderTooltip(state);
+    if (pending == null) return null;
+    return Tooltip(message: pending, child: const StatusBadgeEMR(status: NoteStatus.pending));
+  }
 
   bool get _isCompleted => isFormStatusCompleted(note.status);
 
@@ -201,12 +219,18 @@ class _OasisNoteRow extends StatelessWidget {
                 const StatusBadgeEMR(status: NoteStatus.completed),
                 const SizedBox(width: AppSize.s6),
               ],
+              if (_isCompleted)
+                if (physicianOrderBadge(state) case final b?) ...[
+                PhysicianOrderBadgeEMR(label: b.label, tooltip: b.tooltip, tone: b.tone),
+                const SizedBox(width: AppSize.s6),
+              ],
               if (_qaState != QaState.none) ...[
                 QaStateBadgeEMR(state: _qaState),
                 const SizedBox(width: AppSize.s6),
               ],
             ],
             badgeBodyGap: AppSize.s6,
+            statusBadge: _statusBadge,
             deleteButton: onDelete != null && !_isCompleted
                 ? DeleteButtonEMR(
                     onTap: onDelete,

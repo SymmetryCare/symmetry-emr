@@ -1,0 +1,75 @@
+// Where each Physician Order is (GET /physician-orders/deletable), so the
+// Physician Orders list tells an order still to send from one that is with
+// the physician. Pure (no widgets, no API) so it can be tested on the VM.
+
+/// The backend's OrderFormState.
+enum PhysicianOrderState { notSent, sentForSignature, signed, rejected, submitted }
+
+PhysicianOrderState? physicianOrderStateFrom(Object? raw) => switch ('$raw') {
+      'not_sent' => PhysicianOrderState.notSent,
+      'sent_for_signature' => PhysicianOrderState.sentForSignature,
+      'signed' => PhysicianOrderState.signed,
+      'rejected' => PhysicianOrderState.rejected,
+      'submitted' => PhysicianOrderState.submitted,
+      _ => null,
+    };
+
+/// The orders the signed-in user can delete, and where each order is.
+class PhysicianOrdersAccess {
+  const PhysicianOrdersAccess({this.deletable = const {}, this.states = const {}});
+
+  final Set<int> deletable;
+
+  /// By patientFormId. Empty from a backend that does not send states yet.
+  final Map<int, PhysicianOrderState> states;
+
+  factory PhysicianOrdersAccess.fromJson(Object? data) {
+    if (data is! Map) return const PhysicianOrdersAccess();
+    final ids = data['patientFormIds'];
+    final raw = data['states'];
+    return PhysicianOrdersAccess(
+      deletable: {
+        if (ids is List)
+          for (final e in ids)
+            if (e is num) e.toInt(),
+      },
+      states: {
+        if (raw is Map)
+          for (final e in raw.entries)
+            if (int.tryParse('${e.key}') case final id?)
+              if (physicianOrderStateFrom(e.value) case final s?) id: s,
+      },
+    );
+  }
+}
+
+enum OrderBadgeTone { waiting, done, rejected }
+
+/// The badge an order gets for where it is with the physician; null when it
+/// has none (not sent, or only submitted): the row keeps Pending / Completed.
+({String label, String tooltip, OrderBadgeTone tone})? physicianOrderBadge(PhysicianOrderState? state) =>
+    switch (state) {
+      PhysicianOrderState.sentForSignature => (
+          label: 'Sent for signature',
+          tooltip: 'Waiting on the physician\'s signature. It can no longer be deleted.',
+          tone: OrderBadgeTone.waiting,
+        ),
+      PhysicianOrderState.signed => (
+          label: 'Signed',
+          tooltip: 'Signed by the physician.',
+          tone: OrderBadgeTone.done,
+        ),
+      PhysicianOrderState.rejected => (
+          label: 'Rejected',
+          tooltip: 'Rejected by the physician.',
+          tone: OrderBadgeTone.rejected,
+        ),
+      _ => null,
+    };
+
+/// The tooltip on an order's Pending badge, saying whether it was sent.
+String? pendingOrderTooltip(PhysicianOrderState? state) => switch (state) {
+      PhysicianOrderState.notSent => 'Not sent for signature yet.',
+      PhysicianOrderState.submitted => 'Submitted. It can no longer be deleted.',
+      _ => null,
+    };
