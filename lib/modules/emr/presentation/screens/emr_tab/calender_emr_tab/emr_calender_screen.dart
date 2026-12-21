@@ -139,6 +139,22 @@ class _EMRCalendarScreenState extends State<EMRCalendarScreen> with EmrTabShown 
     });
   }
 
+  /// Edit Details saved [updated]: swap it into its month at once (and into
+  /// the session cache, so a cache read can't put the old row back) before
+  /// the quiet refetch confirms it.
+  void _applyVisitUpdate(ClinicianCalendarVisitData updated) {
+    if (updated.visitId == null) return;
+    for (final key in _months.keys.toList()) {
+      final list = _months[key]!;
+      final i = list.indexWhere((v) => v.visitId == updated.visitId);
+      if (i < 0) continue;
+      final next = [...list]..[i] = updated;
+      _months[key] = next;
+      EmrDataCache.put(key, next);
+    }
+    _rebuildVisits();
+  }
+
   /// The calendar's refresh button: the months on screen are fetched again.
   void _refreshVisible() {
     for (final key in _visibleKeys) {
@@ -217,6 +233,7 @@ class _EMRCalendarScreenState extends State<EMRCalendarScreen> with EmrTabShown 
                               nav: _mapNav,
                               onRangeChanged: _ensureRange,
                               onRefresh: _refreshVisible,
+                              onVisitUpdated: _applyVisitUpdate,
                             ),
                     ),
                     Positioned(

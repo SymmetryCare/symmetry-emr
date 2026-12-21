@@ -31,7 +31,12 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
   void initState() {
     super.initState();
     _selectedVisitType = widget.visit.visitTypeName;
-    _visitListFuture = getVisitList(context);
+    // The calendar visit only carries the visit type NAME, so the ID that
+    // Save needs is found by matching that name in the visit type list.
+    _visitListFuture = getVisitList(context).then((list) {
+      _prefillVisitTypeId(list);
+      return list;
+    });
 
     if (widget.visit.visiteDateTimeFrom != null &&
         widget.visit.visiteDateTimeFrom!.isNotEmpty) {
@@ -60,8 +65,39 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
     return ClinicTime.toWire(DateTime(date.year, date.month, date.day, time.hour, time.minute));
   }
 
+  void _prefillVisitTypeId(List<VisitListData> list) {
+    if (_selectedVisitId != null) return;
+    final name = (widget.visit.visitTypeName ?? '').trim().toLowerCase();
+    if (name.isEmpty) return;
+    for (final item in list) {
+      if (item.typeOfVisit.trim().toLowerCase() == name) {
+        _selectedVisitId = item.visitId;
+        return;
+      }
+    }
+  }
+
   Future<void> _onSave() async {
-    if (_selectedVisitId == null) return;
+    if (_isSaving) return;
+    if (_selectedVisitId == null) {
+      // The list may still be loading: wait for it so the prefill can run.
+      setState(() => _isSaving = true);
+      try {
+        await _visitListFuture;
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+    }
+    if (_selectedVisitId == null) {
+      showDialog(
+        context: context,
+        builder: (_) => const EMRFailedPopup(
+          title: 'Visit Type Required',
+          message: 'Please select a visit type before saving.',
+        ),
+      );
+      return;
+    }
     setState(() => _isSaving = true);
     try {
       // ── build from/to datetimes ───────────────────────────────────
@@ -95,7 +131,18 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
       print("toStr: $toStr");
 
       if (!mounted) return;
-      Navigator.pop(context);
+      // On success hand the edited visit back, so the opener can show it in
+      // its list at once and reload quietly; null means nothing changed.
+      Navigator.pop(
+        context,
+        result.success
+            ? widget.visit.copyWith(
+                visitTypeName: _selectedVisitType,
+                visiteDateTimeFrom: fromStr.isNotEmpty ? fromStr : null,
+                visitDateTimeTo: toStr.isNotEmpty ? toStr : null,
+              )
+            : null,
+      );
       if (result.success) {
         showDialog(
           context: context,
@@ -316,6 +363,7 @@ class _EditDetailsDialogState extends State<EditDetailsDialog> {
                   widget.visit.visitTypeName ??
                   'Select',
               items: list,
+              selectedVisitId: _selectedVisitId,
               height: 35,
               onChanged: (visitId, typeOfVisit) {
                 setState(() {

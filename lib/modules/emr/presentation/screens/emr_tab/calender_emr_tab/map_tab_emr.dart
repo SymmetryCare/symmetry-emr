@@ -54,7 +54,10 @@ class MapView extends StatefulWidget {
   /// Reloads the visits after Optimize Routes saved new times.
   final VoidCallback? onRefresh;
 
-  const MapView({super.key, required this.visits, this.loadingVisits = false, this.nav, this.onRangeChanged, this.onRefresh});
+  /// Edit Details saved this visit: show it in the list at once.
+  final void Function(ClinicianCalendarVisitData updated)? onVisitUpdated;
+
+  const MapView({super.key, required this.visits, this.loadingVisits = false, this.nav, this.onRangeChanged, this.onRefresh, this.onVisitUpdated});
 
   @override
   State<MapView> createState() => _MapViewState();
@@ -279,17 +282,24 @@ class _MapViewState extends State<MapView> {
   // DateUtils.isSameDay (and keeping _currentDate normalized to midnight
   // everywhere it's set — see _goTo/_pickDate/initState) removes that
   // whole class of mismatch.
+  // Sorted by start time here (not left to the server's order), so a visit
+  // whose time was just edited moves to its new place at once.
   List<ClinicianCalendarVisitData> get _visitsForSelectedDay {
-    return widget.visits.where((v) {
-      if (v.visiteDateTimeFrom == null || v.visiteDateTimeFrom!.isEmpty)
-        return false;
+    final day = <(DateTime, int, ClinicianCalendarVisitData)>[];
+    for (var i = 0; i < widget.visits.length; i++) {
+      final v = widget.visits[i];
+      if (v.visiteDateTimeFrom == null || v.visiteDateTimeFrom!.isEmpty) continue;
       try {
         final dt = ClinicTime.parse(v.visiteDateTimeFrom!)!;
-        return DateUtils.isSameDay(dt, _currentDate);
-      } catch (_) {
-        return false;
-      }
-    }).toList();
+        if (DateUtils.isSameDay(dt, _currentDate)) day.add((dt, i, v));
+      } catch (_) {}
+    }
+    // Same start time: keep the server's order (index as tie-break).
+    day.sort((a, b) {
+      final c = a.$1.compareTo(b.$1);
+      return c != 0 ? c : a.$2.compareTo(b.$2);
+    });
+    return [for (final e in day) e.$3];
   }
 
   // ── API ───────────────────────────────────────────────────────────────────
@@ -320,11 +330,15 @@ class _MapViewState extends State<MapView> {
     _loadMapData();
   }
 
-  Future<void> _loadMapData() async {
+  /// [quiet]: keep what is on screen (no loader, route and camera left alone)
+  /// and only swap in the new markers when the reload is in.
+  Future<void> _loadMapData({bool quiet = false}) async {
     if (!mounted) return;
     final cacheKey = _mapCacheKey;
-    final cached = EmrDataCache.peek<_MapSnapshot>(cacheKey);
-    if (cached != null) {
+    final cached = quiet ? null : EmrDataCache.peek<_MapSnapshot>(cacheKey);
+    if (quiet) {
+      // Nothing changes until the new data is in.
+    } else if (cached != null) {
       setState(() {
         _mapData = cached.data;
         _markers = cached.markers;
@@ -409,6 +423,14 @@ class _MapViewState extends State<MapView> {
       EmrDataCache.put(cacheKey, _MapSnapshot(data, markers));
       // The day may have been changed while this was loading.
       if (!mounted || cacheKey != _mapCacheKey) return;
+
+      if (quiet) {
+        setState(() {
+          _mapData = data;
+          _markers = markers;
+        });
+        return;
+      }
 
       setState(() {
         _mapData = data;
@@ -1230,13 +1252,26 @@ class _MapViewState extends State<MapView> {
     setState(() => _mapInteractionLocked = true);
     _activeRouteIframe?.style.pointerEvents = 'none';
 
-    showDialog(
+    showDialog<ClinicianCalendarVisitData>(
       context: context,
       barrierColor: Colors.black26,
       builder: (_) => EditDetailsDialog(visit: v),
-    ).then((_) {
+    ).then((updated) {
       if (mounted) setState(() => _mapInteractionLocked = false);
       _activeRouteIframe?.style.pointerEvents = 'auto';
+      if (updated == null || !mounted) return;
+      // The edited row changes in the list right away; the map and the
+      // calendar months then reload quietly, with no loader or shimmer.
+      widget.onVisitUpdated?.call(updated);
+      final newDay = updated.visiteDateTimeFrom == null
+          ? null
+          : ClinicTime.parse(updated.visiteDateTimeFrom!);
+      if (newDay != null) {
+        // The visit may have moved to another day: that day's map is stale.
+        EmrDataCache.remove('cal:map:${ClinicTime.ymd(newDay)}');
+      }
+      _loadMapData(quiet: true);
+      widget.onRefresh?.call();
     });
   }
 

@@ -58,6 +58,41 @@ class ClinicianCalendarVisitData {
     this.clinicianName,
     this.timeLocked = false,
   });
+
+  /// A copy with the fields Edit Details can change, used to show the edit
+  /// in the list at once while the calendar reloads in the background.
+  ClinicianCalendarVisitData copyWith({
+    String? visitTypeName,
+    String? visiteDateTimeFrom,
+    String? visitDateTimeTo,
+  }) {
+    return ClinicianCalendarVisitData(
+      visitId: visitId,
+      patientId: patientId,
+      patientName: patientName,
+      patientImgUrl: patientImgUrl,
+      primaryDiagnosis: primaryDiagnosis,
+      visitTypeName: visitTypeName ?? this.visitTypeName,
+      isAuthorized: isAuthorized,
+      location: location,
+      distance: distance,
+      inZone: inZone,
+      visiteDateTimeFrom: visiteDateTimeFrom ?? this.visiteDateTimeFrom,
+      visitDateTimeTo: visitDateTimeTo ?? this.visitDateTimeTo,
+      isVisitCompleted: isVisitCompleted,
+      isVisitMissed: isVisitMissed,
+      isRescheduled: isRescheduled,
+      onWay: onWay,
+      holidayList: holidayList,
+      discipline: discipline,
+      disciplineColor: disciplineColor,
+      canMove: canMove,
+      canAssignToMe: canAssignToMe,
+      teamVisit: teamVisit,
+      clinicianName: clinicianName,
+      timeLocked: timeLocked,
+    );
+  }
 }
 
 class HolidayData {
