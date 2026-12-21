@@ -404,6 +404,24 @@ Future<List<String>> searchPocAllergens(BuildContext context, String q) => _guar
       ];
     });
 
+/// PATCH /patient-allergies/:id: Edit Allergies → Edit changes an allergy's
+/// reaction and start date (its name stays: a different allergy is removed and
+/// added). [patientFormId]: the form it was changed in (a Physician Order).
+Future<void> updatePocAllergy(
+  BuildContext context,
+  int allergyId, {
+  required String reaction,
+  required String startDate,
+  int? patientFormId,
+}) =>
+    _guard(() async {
+      await Api(context).patch(path: PocRepository.allergy(allergyId: allergyId), data: {
+        'reaction': reaction,
+        if (startDate.isNotEmpty) 'startDate': startDate,
+        if (patientFormId != null && patientFormId > 0) 'patientFormId': patientFormId,
+      });
+    });
+
 /// Ends the allergy (it stays in history). [patientFormId]: the form it was
 /// removed in (a Physician Order: deleting it puts the allergy back).
 Future<void> removePocAllergy(BuildContext context, int allergyId, {int? patientFormId}) =>
