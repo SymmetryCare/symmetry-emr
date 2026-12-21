@@ -203,6 +203,21 @@ class AlertCategory {
   const AlertCategory(this.key, this.label);
 }
 
-/// The alerts the Alerts screen lists: reviewed (resolved) ones drop off.
-List<ClinicianAlertData> openAlerts(Iterable<ClinicianAlertData> alerts) =>
-    [for (final a in alerts) if (!a.alertResolve) a];
+/// The Alerts screen's history: alerts not reviewed yet first, newest first;
+/// reviewed (resolved) ones below them, the latest reviewed first. Only the
+/// ones not reviewed show on the dashboard (the server leaves the rest out).
+List<ClinicianAlertData> alertHistory(Iterable<ClinicianAlertData> alerts) {
+  final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+  DateTime at(String? value) => DateTime.tryParse(value ?? '') ?? epoch;
+  int newestFirst(DateTime a, DateTime b, int idA, int idB) {
+    final byTime = b.compareTo(a);
+    return byTime != 0 ? byTime : idB.compareTo(idA);
+  }
+
+  final open = [for (final a in alerts) if (!a.alertResolve) a]..sort(
+      (a, b) => newestFirst(at(a.createdAt), at(b.createdAt), a.alertId, b.alertId));
+  final reviewed = [for (final a in alerts) if (a.alertResolve) a]..sort(
+      (a, b) => newestFirst(at(a.resolvedAt ?? a.createdAt),
+          at(b.resolvedAt ?? b.createdAt), a.alertId, b.alertId));
+  return [...open, ...reviewed];
+}

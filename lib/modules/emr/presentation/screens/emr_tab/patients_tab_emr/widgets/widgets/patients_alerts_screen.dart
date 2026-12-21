@@ -67,7 +67,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
   Future<void> _fetch(PatientAlertTab tab, {bool force = false}) async {
     final override = _override;
     if (override != null) {
-      setState(() => _alerts[tab] = openAlerts(override[tab] ?? const []));
+      setState(() => _alerts[tab] = alertHistory(override[tab] ?? const []));
       return;
     }
     if (!force && (_alerts.containsKey(tab) || _loading.containsKey(tab))) return;
@@ -89,7 +89,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
         _failed.add(tab);
         _alerts.remove(tab);
       } else {
-        _alerts[tab] = openAlerts(result);
+        _alerts[tab] = alertHistory(result);
       }
     });
   }
@@ -353,7 +353,15 @@ class _AlertCard extends StatelessWidget {
                 flex: 5,
                 child: _AlertText(alert: alert),
               ),
-              _RowActions(onEdit: onEdit, onDelete: onDelete),
+              if (alert.alertResolve) ...[
+                const SizedBox(width: AppSize.s8),
+                _ReviewedBadge(alert: alert),
+              ],
+              // A reviewed alert is history: it can be deleted, not edited.
+              _RowActions(
+                onEdit: alert.alertResolve ? null : onEdit,
+                onDelete: onDelete,
+              ),
             ],
           ),
         ),
@@ -467,7 +475,15 @@ class _VisitAlertRow extends StatelessWidget {
                 child: _AlertText(alert: alert),
               ),
             ),
-            _RowActions(onEdit: onEdit, onDelete: onDelete, size: AppSize.s20),
+            if (alert.alertResolve) ...[
+              const SizedBox(width: AppSize.s8),
+              Center(child: _ReviewedBadge(alert: alert)),
+            ],
+            _RowActions(
+              onEdit: alert.alertResolve ? null : onEdit,
+              onDelete: onDelete,
+              size: AppSize.s20,
+            ),
           ],
         ),
       ),
@@ -671,8 +687,52 @@ class _ClinicianAvatar extends StatelessWidget {
   }
 }
 
+/// "Reviewed" on an alert someone reviewed; who and when on hover.
+class _ReviewedBadge extends StatelessWidget {
+  final ClinicianAlertData alert;
+  const _ReviewedBadge({required this.alert});
+
+  @override
+  Widget build(BuildContext context) {
+    final at = DateTime.tryParse(alert.resolvedAt ?? '')?.toLocal();
+    final by = alert.resolvedBy?.fullName.trim() ?? '';
+    final tip = [
+      'Reviewed',
+      if (by.isNotEmpty) 'by $by',
+      if (at != null) 'on ${DateFormat('MM/dd/yyyy h:mm a').format(at)}',
+    ].join(' ');
+    const green = Color(0xFF2E7D32);
+    return Tooltip(
+      message: tip,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE8F5E9),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle, size: 12, color: green),
+            SizedBox(width: 4),
+            Text(
+              'Reviewed',
+              style: TextStyle(
+                fontSize: FontSize.s10,
+                fontWeight: FontWeight.w600,
+                color: green,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _RowActions extends StatelessWidget {
-  final VoidCallback onEdit;
+  /// Null for a reviewed alert: no Edit, only Delete.
+  final VoidCallback? onEdit;
   final VoidCallback onDelete;
   final double size;
 
@@ -692,11 +752,14 @@ class _RowActions extends StatelessWidget {
           constraints: const BoxConstraints(),
           splashRadius: 16,
         );
+    final edit = onEdit;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        btn(Icons.edit_outlined, 'Edit', onEdit),
-        const SizedBox(width: AppSize.s8),
+        if (edit != null) ...[
+          btn(Icons.edit_outlined, 'Edit', edit),
+          const SizedBox(width: AppSize.s8),
+        ],
         btn(Icons.delete_outline, 'Delete', onDelete),
       ],
     );
