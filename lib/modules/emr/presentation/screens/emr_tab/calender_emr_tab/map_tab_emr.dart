@@ -595,7 +595,10 @@ class _MapViewState extends State<MapView> {
     final done = v.isVisitCompleted == true ||
         v.isVisitMissed == true ||
         v.onWay == true;
-    final canToggle = !done && v.canMove == true;
+    // The calendar API leaves canMove out for the clinician's own visits
+    // (only a team visit says false): unknown means movable, as on the
+    // Calendar's drag and drop (canMoveVisit).
+    final canToggle = !done && v.canMove != false;
     if (!locked && !canToggle) return const SizedBox.shrink();
     final busy = _lockBusy.contains(id);
     return Tooltip(
@@ -621,15 +624,20 @@ class _MapViewState extends State<MapView> {
     );
   }
 
+  /// The clinic's "now" (server's clinicNow run on), not the browser's: a
+  /// user in India planning a Sacramento clinician's day.
+  DateTime get _clinicNow =>
+      _mapData?.clinician.clinicNowAt() ?? ClinicTime.now();
+
   // ── Optimize Routes works for today and tomorrow only ────────────────────
   bool get _isRouteDay {
-    final today = DateUtils.dateOnly(ClinicTime.now());
+    final today = DateUtils.dateOnly(_clinicNow);
     final day = DateUtils.dateOnly(_currentDate);
     return day == today || day == DateUtils.addDaysToDate(today, 1);
   }
 
   bool get _isToday =>
-      DateUtils.isSameDay(_currentDate, ClinicTime.now());
+      DateUtils.isSameDay(_currentDate, _clinicNow);
 
   /// "08:00" / "8:00 AM" → minutes after midnight.
   static int? _clockMinutes(String? value) {
@@ -701,7 +709,7 @@ class _MapViewState extends State<MapView> {
         day: _currentDate,
         workStart: workStart,
         workEnd: workEnd,
-        now: ClinicTime.now(),
+        now: _clinicNow,
       );
       final order = [for (final s in schedule.visits) byId[s.id]!];
       var km = 0.0;

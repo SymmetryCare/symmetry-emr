@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/emr_announcement_data.dart';
@@ -82,6 +83,7 @@ Future<ClinicianVisitsMapData?> getClinicianTodayMapData(
         workStart:  '${c['workStart'] ?? '08:00'}',
         workEnd:    '${c['workEnd'] ?? '17:00'}',
         workHoursSource: '${c['workHoursSource'] ?? 'default'}',
+        clinicNow: ClinicTime.parse(c['clinicNow']?.toString()),
       );
 
       // ── Visits ─────────────────────────────────────────────────

@@ -78,6 +78,19 @@ class ClinicianLocationData {
   /// "profile" | "office" | "default": where [workStart] / [workEnd] come from.
   final String workHoursSource;
 
+  /// The clinic's wall clock when the server answered (its `clinicNow`),
+  /// and the device's clock then: [clinicNowAt] runs it on from there.
+  final DateTime? clinicNow;
+  final DateTime receivedAt;
+
+  /// The clinic's "now" (its wall clock, like visit times), whatever the
+  /// device's time zone; null when the server did not send it.
+  DateTime? clinicNowAt([DateTime? deviceNow]) {
+    final at = clinicNow;
+    if (at == null) return null;
+    return at.add((deviceNow ?? DateTime.now()).difference(receivedAt));
+  }
+
   ClinicianLocationData({
     required this.employeeId,
     required this.name,
@@ -87,7 +100,9 @@ class ClinicianLocationData {
     this.workStart = '08:00',
     this.workEnd = '17:00',
     this.workHoursSource = 'default',
-  });
+    this.clinicNow,
+    DateTime? receivedAt,
+  }) : receivedAt = receivedAt ?? DateTime.now();
 }
 
 class VisitMapData {
