@@ -26,6 +26,7 @@ class DynamicOptionElement extends StatelessWidget {
       this.questionTitle,
       this.borderRadius = 12,
       this.shadow,
+      this.contentPadding = const EdgeInsets.all(4),
       this.onPopupValueChange});
 
   final String label;
@@ -43,6 +44,7 @@ class DynamicOptionElement extends StatelessWidget {
   final bool disableValueShow;
   final double borderRadius;
   final BoxShadow? shadow;
+  final EdgeInsets contentPadding;
 
   final PopupValueChangeCallBack? onPopupValueChange;
 
@@ -124,7 +126,7 @@ class DynamicOptionElement extends StatelessWidget {
                     blurRadius: 4,
                     spreadRadius: 0),
               ]),
-          padding: const EdgeInsets.all(4),
+          padding: contentPadding,
           child: isTitleCenter ?? false
               ? Center(
                   child: Html(

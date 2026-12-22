@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_radio_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
 
@@ -13,6 +14,9 @@ class Question140436002 extends StatelessWidget {
   const Question140436002({super.key, required this.questionWrapper});
 
   static const rnDischargeNonVisitId = 140436002;
+  static const _physicalTherapyVisitNoteId = 370628002;
+  static const _occupationalTherapyVisitNoteId = 380644002;
+  static const _legacySupervisionId = 571065002;
   static const _speechTherapyVisitNoteId = 390653002;
   static const disciplineNonVisitIds = {
     180500002,
@@ -21,14 +25,23 @@ class Question140436002 extends StatelessWidget {
     210509002,
   };
 
+  static bool usesCompactVisitNoteLayout(BuildContext context, int id) {
+    return id == _physicalTherapyVisitNoteId ||
+        id == _occupationalTherapyVisitNoteId ||
+        (id == _legacySupervisionId &&
+            const {37, 38}.contains(FormPatientScope.formIdOf(context)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final id = questionWrapper.question.id;
+    final useCompactLayout = usesCompactVisitNoteLayout(context, id);
     if (id == rnDischargeNonVisitId ||
         id == 360618002 ||
+        useCompactLayout ||
         id == _speechTherapyVisitNoteId ||
         disciplineNonVisitIds.contains(id)) {
-      return _buildAlignedLayout();
+      return _buildAlignedLayout(useCompactLayout: useCompactLayout);
     }
     final isMobile = Responsive.isMobile(context);
     return Row(
@@ -92,22 +105,17 @@ class Question140436002 extends StatelessWidget {
     );
   }
 
-  Widget _buildAlignedLayout() {
+  Widget _buildAlignedLayout({required bool useCompactLayout}) {
     final groups = questionWrapper.subQuestionWrappers;
     final isRnDischarge = questionWrapper.question.id == rnDischargeNonVisitId;
     final isSpeechTherapy = questionWrapper.question.id == _speechTherapyVisitNoteId;
-    final name = StaticTextFieldWidget(
-      subQuestionWrapper: groups[12],
-      titleFlex: 1,
-      valueFlex: isSpeechTherapy ? 6 : 5,
-    );
     final followUp = StaticTextFieldWidget(subQuestionWrapper: groups[11]);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final inlineQuestions = width >= 650;
-        final inlineName = width >= 920;
+        final inlineName = width >= (useCompactLayout ? 1100 : 920);
         final labelWidth = width * .4;
 
         Widget questionRow(Widget label, Widget control) {
@@ -127,14 +135,22 @@ class Question140436002 extends StatelessWidget {
 
         final nameField = Align(
           alignment: Alignment.centerLeft,
-          child: SizedBox(width: 406, child: name),
+          child: SizedBox(
+            width: useCompactLayout ? 382 : 406,
+            child: StaticTextFieldWidget(
+              subQuestionWrapper: groups[12],
+              titleFlex: 1,
+              titleWidth: useCompactLayout ? 68 : null,
+              valueFlex: isSpeechTherapy || useCompactLayout ? 6 : 5,
+            ),
+          ),
         );
         final followUpLabel =
             followUp.getTitleWidget(context, groups[11].subQuestion);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
+          spacing: useCompactLayout ? 4 : 12,
           children: [
             questionRow(
               StaticRadioWidget(subQuestionWrapper: groups.first)
@@ -144,33 +160,47 @@ class Question140436002 extends StatelessWidget {
                       children: [
                         SizedBox(
                           width: width * (isSpeechTherapy ? .19 : .26),
-                          child: _buildRadioOptions(groups.first),
+                          child: _buildRadioOptions(
+                            groups.first,
+                            useCompactLayout: useCompactLayout,
+                          ),
                         ),
                         Expanded(child: nameField),
                       ],
                     )
-                  : _buildRadioOptions(groups.first),
+                  : _buildRadioOptions(
+                      groups.first,
+                      useCompactLayout: useCompactLayout,
+                    ),
             ),
             if (!inlineName) nameField,
+            if (useCompactLayout && inlineName) const SizedBox(height: 5),
             if ((isRnDischarge || isSpeechTherapy) && inlineName)
               const SizedBox(height: 2),
             for (final group in groups.skip(1).take(10))
               questionRow(
                 StaticRadioWidget(subQuestionWrapper: group)
                     .getTitleWidget(context, group.subQuestion),
-                _buildRadioOptions(group),
+                _buildRadioOptions(group, useCompactLayout: useCompactLayout),
               ),
             questionRow(
-              isSpeechTherapy
+              isSpeechTherapy || useCompactLayout
                   ? Align(
                       alignment: Alignment.centerLeft,
-                      child: SizedBox(width: 490, child: followUpLabel),
+                      child: SizedBox(
+                        width: useCompactLayout ? 450 : 490,
+                        child: followUpLabel,
+                      ),
                     )
                   : followUpLabel,
               Align(
                 alignment: Alignment.centerLeft,
                 child: SizedBox(
-                  width: isRnDischarge || isSpeechTherapy ? 346 : 338,
+                  width: useCompactLayout
+                      ? 300
+                      : isRnDischarge || isSpeechTherapy
+                      ? 346
+                      : 338,
                   child: ChangeNotifierProvider.value(
                     value: groups[11],
                     child: Consumer<SubQuestionWrapper>(
@@ -187,33 +217,62 @@ class Question140436002 extends StatelessWidget {
     );
   }
 
-  Widget _buildRadioOptions(SubQuestionWrapper group) {
+  Widget _buildRadioOptions(
+    SubQuestionWrapper group, {
+    required bool useCompactLayout,
+  }) {
     final id = questionWrapper.question.id;
     return ChangeNotifierProvider.value(
       value: group,
       child: Consumer<SubQuestionWrapper>(
         builder: (context, group, _) {
           final options = group.subQuestion.options;
+          final firstOptionWidth = useCompactLayout ? 80.0 : 96.0;
           Widget radio(int index) => StaticRadioElement(
                 subQueWrapper: group,
                 optionIndex: index,
                 compact: true,
                 tightLabel: true,
               );
-          if ((id == rnDischargeNonVisitId || id == _speechTherapyVisitNoteId) &&
+          Widget wrappedOptions() => Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final option in options)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: option == options.first ? firstOptionWidth : 0,
+                  ),
+                  child: radio(option.index),
+                ),
+            ],
+          );
+
+          if ((useCompactLayout ||
+                  id == rnDischargeNonVisitId ||
+                  id == _speechTherapyVisitNoteId) &&
               options.length == 3) {
             return LayoutBuilder(
               builder: (context, constraints) {
+                if (useCompactLayout && constraints.maxWidth < 230) {
+                  return wrappedOptions();
+                }
                 final narrow = constraints.maxWidth < 300;
                 return Row(
                   spacing: 8,
                   children: [
                     SizedBox(
-                      width: narrow ? constraints.maxWidth * .22 : 96,
+                      width: narrow
+                          ? constraints.maxWidth * .22
+                          : firstOptionWidth,
                       child: radio(options[0].index),
                     ),
                     SizedBox(
-                      width: narrow ? constraints.maxWidth * .20 : 64,
+                      width: narrow
+                          ? constraints.maxWidth * .20
+                          : useCompactLayout
+                          ? 52
+                          : 64,
                       child: radio(options[1].index),
                     ),
                     Flexible(child: radio(options[2].index)),
@@ -232,19 +291,7 @@ class Question140436002 extends StatelessWidget {
               ],
             );
           }
-          return Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final option in options)
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: option == options.first ? 96 : 0,
-                  ),
-                  child: radio(option.index),
-                ),
-            ],
-          );
+          return wrappedOptions();
         },
       ),
     );

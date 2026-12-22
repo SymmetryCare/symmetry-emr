@@ -5,6 +5,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/physician_dme_request_order/static_widgets/question_701124003.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_discharge_non_visit/static_widgets/question_140436002.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_discharge_non_visit/static_widgets/question_140437013.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_ot_other_follow_up/static_widgets/question_530953006.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/full_static_question_repo.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/static_question_renderer.dart';
@@ -30,6 +31,8 @@ class StaticQuestionBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final question = questionWrapper.question;
+    final isCompactFlowsheet =
+        Question530953006.usesCompactLayout(context, question.id);
     final isCarePlanTask = question.id >= 231145002 && question.id <= 231145008;
     final isDisciplineInstructions =
         DisciplineDischargeInstructions.questionIds.contains(question.id);
@@ -96,6 +99,11 @@ class StaticQuestionBox extends StatelessWidget {
         const EdgeInsets.fromLTRB(28, 18, 28, 24),
       360615003 => const EdgeInsets.symmetric(horizontal: 24),
       360617002 => const EdgeInsets.fromLTRB(30, 18, 30, 24),
+      370625001 || 380641001 => const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      370626002 || 380642002 => EdgeInsets.symmetric(horizontal: 10.w, vertical: 1),
+      _ when Question140436002.usesCompactVisitNoteLayout(
+          context, question.id) =>
+        EdgeInsets.fromLTRB(10, 10, 24, isDesktop ? 132 : 28),
       360618002 => EdgeInsets.fromLTRB(18, 16, 28, isDesktop ? 140 : 36),
       Question140436002.rnDischargeNonVisitId =>
         EdgeInsets.fromLTRB(16, 16, 28, isDesktop ? 124 : 36),
@@ -127,8 +135,10 @@ class StaticQuestionBox extends StatelessWidget {
       _ => EdgeInsets.symmetric(
           horizontal: 10.w, vertical: isDesktop ? 10.h : 20.h),
     };
-    return Padding(
+    final questionBox = Padding(
       padding: switch (question.id) {
+        _ when isCompactFlowsheet => EdgeInsets.fromLTRB(
+            10.w + 18, isDesktop ? 10.h : 12, 10.w + 18, 10),
         390648002 || 390648003 || 390648011 when isDesktop =>
           EdgeInsets.symmetric(horizontal: 10.w, vertical: 18),
         50141001 || 50141002 when isDesktop =>
@@ -143,6 +153,9 @@ class StaticQuestionBox extends StatelessWidget {
           ),
       },
       child: Column(
+        crossAxisAlignment: isCompactFlowsheet
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           Material(
             borderRadius:
@@ -159,9 +172,12 @@ class StaticQuestionBox extends StatelessWidget {
                 builder:
                     (BuildContext context, bool isAnswered, Widget? child) {
                   return Container(
-                    constraints: question.id == 360615003
-                        ? const BoxConstraints(minHeight: 64)
-                        : null,
+                    constraints: switch (question.id) {
+                      360615003 => const BoxConstraints(minHeight: 64),
+                      _ when isCompactFlowsheet =>
+                        const BoxConstraints.tightFor(width: 156),
+                      _ => null,
+                    },
                     alignment: question.id == 360615003
                         ? Alignment.centerLeft
                         : null,
@@ -286,6 +302,9 @@ class StaticQuestionBox extends StatelessWidget {
         ],
       ),
     );
+    return isCompactFlowsheet
+        ? Align(alignment: Alignment.centerLeft, child: questionBox)
+        : questionBox;
   }
 
   Widget _buildAppetite(Widget title) {

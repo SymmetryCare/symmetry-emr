@@ -125,6 +125,7 @@ class UploadedImageStatusBox extends StatelessWidget {
     required this.onTap,
     required this.onRemove,
     this.maxWidth = 280,
+    this.emptyPadding,
   });
 
   final XFile? image;
@@ -132,6 +133,7 @@ class UploadedImageStatusBox extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onRemove;
   final double maxWidth;
+  final EdgeInsets? emptyPadding;
 
   static const double _thumbMax = 160;
   static const double _thumbMin = 64;
@@ -158,7 +160,8 @@ class UploadedImageStatusBox extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          padding: emptyPadding ??
+              const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
           constraints: BoxConstraints(maxWidth: maxWidth),
           decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),

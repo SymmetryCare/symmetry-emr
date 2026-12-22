@@ -21,6 +21,7 @@ class StaticTextFieldWidget extends StatelessWidget {
   final bool enabled;
 
   final int? titleFlex;
+  final double? titleWidth;
   final int? valueFlex;
   final bool inlineHint;
 
@@ -32,6 +33,7 @@ class StaticTextFieldWidget extends StatelessWidget {
     required this.subQuestionWrapper,
     this.enabled = true,
     this.titleFlex,
+    this.titleWidth,
     this.valueFlex,
     this.inlineHint = false,
     this.showTitle = true,
@@ -50,10 +52,16 @@ class StaticTextFieldWidget extends StatelessWidget {
               ? Row(
                   children: [
                     if (showTitle && subQuestion.title.isNotEmpty)
-                      Expanded(
-                        flex: titleFlex ?? 4,
-                        child: getTitleWidget(context, subQuestion),
-                      ),
+                      if (titleWidth case final width?)
+                        SizedBox(
+                          width: width,
+                          child: getTitleWidget(context, subQuestion),
+                        )
+                      else
+                        Expanded(
+                          flex: titleFlex ?? 4,
+                          child: getTitleWidget(context, subQuestion),
+                        ),
                     Expanded(
                       flex: valueFlex ?? 5,
                       child: Column(

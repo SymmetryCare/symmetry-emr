@@ -3,6 +3,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/dyamic_upload_section.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/helper_widgets/dynamic_upload_element.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/dynamic_action_button.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/dynamic_button_section.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/dynamic_checkbox_section.dart';
@@ -49,6 +50,8 @@ class DynamicQuestion extends StatelessWidget {
     final isInfusionComments = question.id == 360613005;
     final isIncidentFollowUp = question.id == 681120001;
     final isGenerateSummary = question.id == 360615001;
+    final isPhysicalTherapySubjective =
+        question.id == 370621001 || question.id == 370621002;
     final isSpeechPain = question.id >= 390648001 && question.id <= 390648011;
     final speechPainLabelWidth = switch (question.id) {
       390648006 || 390648008 => 128.0,
@@ -77,6 +80,16 @@ class DynamicQuestion extends StatelessWidget {
       360613005 => const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
       360618001 || 140436001 =>
         const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      370619001 => const EdgeInsets.fromLTRB(6, 14, 14, 34),
+      _ when DynamicUploadElement.usesCompactPatientSignatureLayout(
+          context, question.id) =>
+        const EdgeInsets.fromLTRB(6, 4, 14, 13),
+      370621001 || 380637001 =>
+        EdgeInsets.fromLTRB(17, 19, isDesktop ? 56 : 25, 25),
+      370621002 || 380637002 => const EdgeInsets.fromLTRB(10, 10, 18, 14),
+      370626001 || 380642001 => EdgeInsets.fromLTRB(10.w, 13, 10.w, 24),
+      370626003 => EdgeInsets.fromLTRB(10.w, 11, 10.w, 38),
+      380642003 => EdgeInsets.fromLTRB(10.w, 11, 10.w, 20),
       390645001 => const EdgeInsets.fromLTRB(8, 12, 16, 14),
       390646001 => const EdgeInsets.fromLTRB(20, 12, 24, 16),
       390646002 => const EdgeInsets.fromLTRB(20, 12, 26, 24),
@@ -121,7 +134,10 @@ class DynamicQuestion extends StatelessWidget {
                 : isDesktop && isSpeechPain
                 ? EdgeInsets.symmetric(horizontal: 10.w, vertical: 18)
                 : EdgeInsets.symmetric(
-                    horizontal: 10.w, vertical: isDesktop ? 10.h : 0),
+                    horizontal: isDesktop && isPhysicalTherapySubjective
+                        ? 8
+                        : 10.w,
+                    vertical: isDesktop ? 10.h : 0),
             child: Column(
               children: [
                 Material(

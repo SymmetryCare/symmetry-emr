@@ -95,7 +95,7 @@ class DynamicCheckBoxSection extends StatelessWidget {
       },
       index: option.index,
       padding: switch (questionWrapper.question.id) {
-        10008002 => const EdgeInsets.only(left: 5),
+        10008002 || 370621002 || 380637002 => const EdgeInsets.only(left: 5),
         50141006 => const EdgeInsets.symmetric(vertical: 4),
         390646001 || 390647002 || 390648001 || 390648004 =>
           const EdgeInsets.fromLTRB(6, 2, 0, 2),
@@ -106,7 +106,7 @@ class DynamicCheckBoxSection extends StatelessWidget {
       labelSpacing: switch (questionWrapper.question.id) {
         390646001 => 29,
         390648001 => 9,
-        390648004 || 390648008 || 390648009 || 390649002 => 0,
+        370621002 || 380637002 || 390648004 || 390648008 || 390648009 || 390649002 => 0,
         _ => isTransferPayment ? 18 : 4,
       },
       optionsAlignment: optionsAlignment,
