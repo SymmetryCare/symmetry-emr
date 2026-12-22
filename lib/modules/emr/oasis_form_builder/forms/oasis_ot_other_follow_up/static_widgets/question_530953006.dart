@@ -12,6 +12,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_s
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/wrapper_checkbox.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/generate_options.dart';
 
 class Question530953006 extends StatelessWidget {
@@ -19,17 +20,49 @@ class Question530953006 extends StatelessWidget {
 
   const Question530953006({super.key, required this.questionWrapper});
 
+  static const questionIds = {
+    530953006,
+    490841002,
+    20066003,
+    561035003,
+    520927002,
+    480806002,
+    370624002,
+    380640002,
+    440716002,
+    450727002,
+    320579002,
+    310562002,
+    410673002,
+  };
+
+  static bool usesCompactLayout(BuildContext context, int id) {
+    return id == 370624002 ||
+        id == 380640002 ||
+        (questionIds.contains(id) && FormPatientScope.formIdOf(context) == 38);
+  }
+
+
   @override
   Widget build(BuildContext context) {
+    final isCompactFlowsheet =
+        usesCompactLayout(context, questionWrapper.question.id);
     return Column(
      
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding:  EdgeInsets.symmetric(vertical:Responsive.isDesktop(context)? 0: 20),
+          padding: EdgeInsets.symmetric(
+            vertical: isCompactFlowsheet || Responsive.isDesktop(context)
+                ? 0
+                : 20,
+          ),
           child: PrimaryButton(
             width: 150.w,
             label: 'Exercise Flowsheet',
+            padding: isCompactFlowsheet
+                ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
+                : null,
             onTap: () {
               showDialog(
                 context: context,

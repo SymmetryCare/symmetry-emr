@@ -26,6 +26,9 @@ class DynamicTextFieldSection extends StatelessWidget {
               question.id == 360615002 || question.id == 360615004;
           final isSpeechTherapyPatientPriority = question.id == 390646002;
           final textAreaLines = switch (question.id) {
+            370621001 || 370626001 || 380637001 || 380642001 => 11,
+            370626003 => 5,
+            380642003 => 6,
             390647001 || 390651001 => 13,
             390651003 => 8,
             _ => isSummaryText ? 14 : 4,
@@ -35,6 +38,10 @@ class DynamicTextFieldSection extends StatelessWidget {
             children: options!.map((option) {
               return Padding(
                 padding: switch (question.id) {
+                  370621001 || 380637001 =>
+                    const EdgeInsets.only(left: 8, top: 10),
+                  370626001 || 370626003 || 380642001 || 380642003 =>
+                    const EdgeInsets.fromLTRB(4, 8, 4, 0),
                   390646002 => const EdgeInsets.fromLTRB(8, 12, 8, 0),
                   390647001 || 390651001 || 390651003 =>
                     const EdgeInsets.fromLTRB(8, 16, 8, 0),
@@ -66,13 +73,19 @@ class DynamicTextFieldSection extends StatelessWidget {
                         },
                         decoration: InputDecoration(
                           isDense: true,
-                          contentPadding: isSpeechTherapyPatientPriority
-                              ? const EdgeInsets.fromLTRB(16, 10, 16, 28)
-                              : EdgeInsets.symmetric(
+                          contentPadding: switch (question.id) {
+                            370626001 || 380642001 =>
+                              const EdgeInsets.fromLTRB(10, 15, 10, 5),
+                            370626003 || 380642003 =>
+                              const EdgeInsets.fromLTRB(10, 15, 10, 12),
+                            _ when isSpeechTherapyPatientPriority =>
+                              const EdgeInsets.fromLTRB(16, 10, 16, 28),
+                            _ => EdgeInsets.symmetric(
                                   horizontal: 10,
                                   vertical:
                                       Responsive.isDesktop(context) ? 10 : 15,
                                 ),
+                          },
 
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(5.r),

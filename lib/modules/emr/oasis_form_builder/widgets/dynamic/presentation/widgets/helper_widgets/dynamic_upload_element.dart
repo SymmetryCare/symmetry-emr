@@ -23,10 +23,49 @@ class DynamicUploadElement extends StatelessWidget {
   final OptionDataModel option;
   final QuestionWrapper questionWrapper;
 
+  bool get _isPhysicalTherapySignature =>
+      questionWrapper.question.id == 370619001;
   bool get _isSpeechTherapySignature => questionWrapper.question.id == 390645001;
+
+  static bool usesCompactPatientSignatureLayout(
+    BuildContext context,
+    int id,
+  ) =>
+      id == 380635001 ||
+      (id == 651105001 && FormPatientScope.formIdOf(context) == 38);
+
+  static bool _isMedicalSocialServicesSignature(BuildContext context, int id) =>
+      id == 711125001 ||
+      (id == 651105001 && FormPatientScope.formIdOf(context) == 71);
 
   @override
   Widget build(BuildContext context) {
+    final restorePositions =
+        _isMedicalSocialServicesSignature(context, questionWrapper.question.id);
+    final useCompactLayout = restorePositions ||
+        usesCompactPatientSignatureLayout(
+          context,
+          questionWrapper.question.id,
+        );
+    if (_isPhysicalTherapySignature || useCompactLayout) {
+      return Padding(
+        padding: EdgeInsets.only(
+          left: restorePositions ? 0 : 8,
+          top: restorePositions ? 0 : (useCompactLayout ? 10 : 8),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => _buildRow(
+            context,
+            constrained:
+                !useCompactLayout && constraints.maxWidth < 350,
+            useCompactLayout: useCompactLayout,
+            restorePositions: restorePositions,
+            stacked: useCompactLayout &&
+                constraints.maxWidth < (restorePositions ? 326 + 10.w : 350),
+          ),
+        ),
+      );
+    }
     if (_isSpeechTherapySignature ||
         FormPatientScope.constrainControlsForComments(context)) {
       final row = LayoutBuilder(
@@ -40,14 +79,50 @@ class DynamicUploadElement extends StatelessWidget {
     return _buildRow(context);
   }
 
-  Widget _buildRow(BuildContext context, {bool constrained = false}) {
+  Widget _buildRow(
+    BuildContext context, {
+    bool constrained = false,
+    bool useCompactLayout = false,
+    bool restorePositions = false,
+    bool stacked = false,
+  }) {
     final button = _getUploadButton(context, questionWrapper, option,
-        constrained: constrained);
+        constrained: constrained,
+        useCompactLayout: useCompactLayout,
+        restorePositions: restorePositions);
+    final status = _getFileStatusButton(
+      context,
+      questionWrapper,
+      option,
+      useCompactLayout: useCompactLayout,
+      restorePositions: restorePositions,
+    );
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: button,
+          ),
+          status,
+        ],
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: restorePositions
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         if (constrained) Flexible(flex: 3, child: button) else button,
-        customWidth(constrained ? 8 : switch (questionWrapper.question.id) {
+        customWidth(switch (questionWrapper.question.id) {
+          // Original 16 px gap plus the width removed from the upload button.
+          _ when restorePositions => 10 + 10.w,
+          _ when constrained => 8,
+          _ when useCompactLayout => 34,
+          370619001 => 34,
           390645001 => 38,
           701124002 => 30,
           661110011 => 40,
@@ -55,17 +130,25 @@ class DynamicUploadElement extends StatelessWidget {
         }),
         Flexible(
           flex: constrained ? 2 : 1,
-          child: _getFileStatusButton(context, questionWrapper, option),
+          child: restorePositions
+              ? Padding(padding: const EdgeInsets.only(top: 2), child: status)
+              : status,
         ),
       ],
     );
   }
 
   Widget _getFileStatusButton(BuildContext context,
-      QuestionWrapper questionWrapper, OptionDataModel option) {
+      QuestionWrapper questionWrapper, OptionDataModel option,
+      {required bool useCompactLayout, required bool restorePositions}) {
     return UploadedImageStatusBox(
       image: option.image,
       value: option.value,
+      emptyPadding: restorePositions
+          ? const EdgeInsets.fromLTRB(15, 12, 19, 16)
+          : useCompactLayout
+          ? const EdgeInsets.symmetric(horizontal: 17, vertical: 14)
+          : null,
       onTap: () {
         if (option.image == null && option.value.isEmpty) return;
         showDialog(
@@ -83,15 +166,31 @@ class DynamicUploadElement extends StatelessWidget {
     );
   }
 
-  Widget _getUploadButton(BuildContext context, QuestionWrapper questionWrapper,
-      OptionDataModel option, {required bool constrained}) {
+  Widget _getUploadButton(
+    BuildContext context,
+    QuestionWrapper questionWrapper,
+    OptionDataModel option, {
+    required bool constrained,
+    required bool useCompactLayout,
+    required bool restorePositions,
+  }) {
     final isVisitNotePatientSignature = questionWrapper.question.id == 360602001;
     final isDmeSignature = questionWrapper.question.id == 701124002;
     final isInfectionSignature = questionWrapper.question.id == 661110011;
+    final usesLargerIcon =
+        _isPhysicalTherapySignature ||
+        _isSpeechTherapySignature ||
+        useCompactLayout;
     return PrimaryButton(
         width: 137.w,
         padding: constrained
             ? const EdgeInsets.symmetric(horizontal: 8, vertical: 10)
+            : restorePositions
+            ? const EdgeInsets.fromLTRB(20, 12, 14, 6)
+            : useCompactLayout
+            ? const EdgeInsets.symmetric(horizontal: 17, vertical: 9)
+            : _isPhysicalTherapySignature
+            ? const EdgeInsets.symmetric(horizontal: 18, vertical: 11)
             : _isSpeechTherapySignature
             ? const EdgeInsets.symmetric(horizontal: 24, vertical: 10)
             : isInfectionSignature
@@ -100,7 +199,7 @@ class DynamicUploadElement extends StatelessWidget {
             ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
             : null,
         iconSpacing: constrained ||
-                _isSpeechTherapySignature ||
+                usesLargerIcon ||
                 isVisitNotePatientSignature ||
                 isDmeSignature ||
                 isInfectionSignature
@@ -108,8 +207,8 @@ class DynamicUploadElement extends StatelessWidget {
             : null,
         icon: SvgPicture.asset(
           AppAsset.uploadSvgIcon,
-          width: _isSpeechTherapySignature ? 22 : null,
-          height: _isSpeechTherapySignature ? 22 : null,
+          width: usesLargerIcon ? 22 : null,
+          height: usesLargerIcon ? 22 : null,
         ),
         onTap: () async {
           showDialog(

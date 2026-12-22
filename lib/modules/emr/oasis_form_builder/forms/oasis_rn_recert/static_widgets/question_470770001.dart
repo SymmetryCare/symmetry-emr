@@ -5,6 +5,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/helper_widgets/dynamic_option_element.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/popup_handler.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/title_description.dart';
 import 'package:provider/provider.dart';
 
@@ -18,16 +19,26 @@ class Question470770001 extends StatelessWidget {
 
   bool get _isSkilledNursingVisitNote =>
       questionWrapper.question.id == 360614001;
+  bool _usesCompactObjectiveLayout(BuildContext context) {
+    final id = questionWrapper.question.id;
+    return id == 370624001 ||
+        id == 380640001 ||
+        FormPatientScope.formIdOf(context) == 38;
+  }
   bool get _isSpeechTherapyVisitNote => questionWrapper.question.id == 390650001;
 
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
-    if (_isSkilledNursingVisitNote || _isSpeechTherapyVisitNote) {
+    final compact = _usesCompactObjectiveLayout(context);
+    final usesTherapyLayout = compact || _isSpeechTherapyVisitNote;
+    if (_isSkilledNursingVisitNote || usesTherapyLayout) {
       final rows = questionWrapper.subQuestionWrappers;
       return LayoutBuilder(
         builder: (context, constraints) => Padding(
-          padding: _isSpeechTherapyVisitNote
+          padding: compact
+              ? const EdgeInsets.fromLTRB(18, 0, 18, 8)
+              : _isSpeechTherapyVisitNote
               ? const EdgeInsets.symmetric(horizontal: 24, vertical: 12)
               : EdgeInsets.only(right: constraints.maxWidth >= 720 ? 54 : 0),
           child: Column(
@@ -36,9 +47,10 @@ class Question470770001 extends StatelessWidget {
                 _getRow(
                   rows[index],
                   isMobile,
-                  minHeight: _isSpeechTherapyVisitNote &&
-                          constraints.maxWidth >= 720
+                  compact: compact,
+                  minHeight: usesTherapyLayout && constraints.maxWidth >= 720
                       ? switch (index) {
+                          0 when compact => 68.0,
                           3 => 90.0,
                           4 => 84.0,
                           _ => 75.0,
@@ -48,8 +60,7 @@ class Question470770001 extends StatelessWidget {
                 if (index != 1) const Divider(height: 1, thickness: 1),
                 if (index == 0)
                   SizedBox(
-                    height: _isSpeechTherapyVisitNote &&
-                            constraints.maxWidth >= 720
+                    height: usesTherapyLayout && constraints.maxWidth >= 720
                         ? 96
                         : 20,
                   ),
@@ -81,8 +92,10 @@ class Question470770001 extends StatelessWidget {
   Widget _getRow(
     SubQuestionWrapper subQuestionWrapper,
     bool isMobile, {
+    bool compact = false,
     double minHeight = 0,
   }) {
+    final usesTherapyLayout = compact || _isSpeechTherapyVisitNote;
     return ChangeNotifierProvider<SubQuestionWrapper>.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
@@ -93,9 +106,12 @@ class Question470770001 extends StatelessWidget {
           final titleText = subQuestionWrapper.subQuestion.title;
           final titleStyle = FormBuilderTextStyle.htmlTextStyle(false);
           titleStyle['body']!.margin = Margins.zero;
-          final title = _isSpeechTherapyVisitNote
+          final title = usesTherapyLayout
               ? Html(data: titleText, shrinkWrap: true, style: titleStyle)
               : TitleDescription(title: titleText);
+          final buttonContentPadding = compact
+              ? const EdgeInsets.symmetric(horizontal: 4, vertical: 2)
+              : const EdgeInsets.all(4);
           final shadow = _isSkilledNursingVisitNote
               ? BoxShadow(
                   color: Colors.black.withAlpha(55),
@@ -121,6 +137,7 @@ class Question470770001 extends StatelessWidget {
             },
             index: option1.index,
             optionsAlignment: OptionsAlignment.vertical,
+            contentPadding: buttonContentPadding,
             borderRadius: _isSkilledNursingVisitNote ? 16 : 12,
             shadow: shadow,
           );
@@ -134,18 +151,20 @@ class Question470770001 extends StatelessWidget {
             },
             index: option2.index,
             optionsAlignment: OptionsAlignment.vertical,
+            contentPadding: buttonContentPadding,
             borderRadius: _isSkilledNursingVisitNote ? 16 : 12,
             shadow: shadow,
           );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_isSkilledNursingVisitNote || _isSpeechTherapyVisitNote)
+              if (_isSkilledNursingVisitNote || usesTherapyLayout)
                 _buildVisitNoteRow(
                   title,
                   firstButton,
                   secondButton,
                   minHeight: minHeight,
+                  compact: compact,
                 )
               else
                 Row(
@@ -174,12 +193,12 @@ class Question470770001 extends StatelessWidget {
                 ),
               if (option1.popupCode != null && option1.selected)
                 Padding(
-                  padding: _isSpeechTherapyVisitNote
+                  padding: usesTherapyLayout
                       ? const EdgeInsets.symmetric(vertical: 8)
                       : EdgeInsets.zero,
                   child: Html(
                     data: "<b>Additional Details:</b> <i>${option1.value}</i>",
-                    style: _isSpeechTherapyVisitNote
+                    style: usesTherapyLayout
                         ? titleStyle
                         : FormBuilderTextStyle.htmlTextStyle(false),
                   ),
@@ -196,20 +215,22 @@ class Question470770001 extends StatelessWidget {
     Widget first,
     Widget second, {
     required double minHeight,
+    required bool compact,
   }) {
+    final usesTherapyLayout = compact || _isSpeechTherapyVisitNote;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final buttons = _isSpeechTherapyVisitNote && constraints.maxWidth < 240
+          final buttons = usesTherapyLayout && constraints.maxWidth < 240
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [first, second],
                 )
               : SizedBox(
-                  width: _isSpeechTherapyVisitNote ? 259 : 316,
+                  width: usesTherapyLayout ? 259 : 316,
                   child: Row(
-                    spacing: _isSpeechTherapyVisitNote ? 7 : 12,
+                    spacing: usesTherapyLayout ? 7 : 12,
                     children: [
                       Expanded(child: first),
                       Expanded(child: second),
@@ -221,7 +242,7 @@ class Question470770001 extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 title,
-                if (_isSpeechTherapyVisitNote) const SizedBox(height: 4),
+                if (usesTherapyLayout) const SizedBox(height: 4),
                 Align(alignment: Alignment.centerRight, child: buttons),
               ],
             );
@@ -235,6 +256,8 @@ class Question470770001 extends StatelessWidget {
                 Expanded(child: title),
                 const SizedBox(width: 16),
                 buttons,
+                if (compact && constraints.maxWidth >= 720)
+                  const SizedBox(width: 48),
               ],
             ),
           );

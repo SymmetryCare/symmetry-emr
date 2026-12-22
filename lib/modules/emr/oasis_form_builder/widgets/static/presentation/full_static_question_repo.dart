@@ -1966,19 +1966,7 @@ class FullyStaticQuestionRepo {
       case 420687001:
         return Question470770001(questionWrapper: questionWrapper);
 
-      case 530953006: //Exercise Flowsheet Button
-      case 490841002:
-      case 20066003:
-      case 561035003:
-      case 520927002:
-      case 480806002:
-      case 370624002:
-      case 380640002:
-      case 440716002:
-      case 450727002:
-      case 320579002:
-      case 310562002:
-      case 410673002:
+      case final id when Question530953006.questionIds.contains(id):
         return Question530953006(questionWrapper: questionWrapper);
 
       //30. Assessment Summary
