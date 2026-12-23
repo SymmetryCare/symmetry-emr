@@ -6,6 +6,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_e
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_visit_calendar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 
+import '../recert_window.dart';
 import 'patient_visit_move.dart';
 
 /// The patient's own calendar, opened from Upcoming Reassessments' "Open
@@ -25,6 +26,11 @@ import 'patient_visit_move.dart';
 /// visit still to be done is dragged to another day (Month) or day and time
 /// (Day / Week), or clicked to pick a new date and time; either way
 /// [PatientVisitMoveDialog] confirms it before it is saved.
+///
+/// With [recert] (Review Schedule in the recert prompt) the recert window's
+/// days are highlighted and a note says to move a visit into it; moving one
+/// there asks "Mark As Recert?" and on Yes the calendar closes (popping true)
+/// so the opener saves Recert.
 class PatientCalendarPopup extends StatefulWidget {
   const PatientCalendarPopup({
     super.key,
@@ -40,6 +46,7 @@ class PatientCalendarPopup extends StatefulWidget {
     this.onVisitMoved,
     this.loadReasons,
     this.assignToMe,
+    this.recert,
   });
 
   final int patientId;
@@ -85,12 +92,17 @@ class PatientCalendarPopup extends StatefulWidget {
   final Future<List<ClinicianCalendarVisitData>?> Function(
       BuildContext context, DateTime from, DateTime to) loadVisits;
 
+  /// The recert window to move a visit into, see the class comment.
+  final RecertMoveTarget? recert;
+
   @override
   State<PatientCalendarPopup> createState() => _PatientCalendarPopupState();
 }
 
 const _teal = Color(0xFF0089B3);
 const _visitDayBg = Color(0xFFEEF7EE); // Calendar tab: a day with visits
+const _windowBg = Color(0xFFFFF3DC); // a recert window day
+const _windowLine = Color(0xFFE59A1A);
 final _date = DateFormat('MM/dd/yyyy');
 
 class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
@@ -107,8 +119,9 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
   final _visitsById = <int, ClinicianCalendarVisitData>{};
   List<ClinicianCalendarVisitData> get _visits => _visitsById.values.toList();
 
-  /// Months already loaded ("2026-12"), and whether a load is running / failed.
-  final _loadedMonths = <String>{};
+  /// Day ranges already loaded (both ends included), and whether a load is
+  /// running / failed.
+  final _loaded = <({DateTime from, DateTime to})>[];
   int _loading = 0;
   bool _failed = false;
 
@@ -118,8 +131,15 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
   bool get _canMove => widget.moveVisit != null;
 
   static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-  static String _monthKey(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+  /// The month grid's first and last day for the month [day] is in: the
+  /// days before and after it in the first and last week are shown too.
+  static ({DateTime from, DateTime to}) _gridOf(DateTime day) {
+    final first = DateTime(day.year, day.month);
+    final from = DateTime(first.year, first.month, 1 - first.weekday % 7);
+    final last = DateTime(day.year, day.month + 1, 0);
+    return (from: from, to: DateTime(last.year, last.month, last.day + 6 - last.weekday % 7));
+  }
 
   @override
   void initState() {
@@ -129,27 +149,21 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
       // The weeks either side of today and the due date in one request.
       final first = _today.isBefore(_due) ? _today : _due;
       final last = _today.isBefore(_due) ? _due : _today;
-      _load(DateTime(first.year, first.month - 1, 1),
-          DateTime(last.year, last.month + 2, 0));
+      _load(_gridOf(DateTime(first.year, first.month - 1)).from,
+          _gridOf(DateTime(last.year, last.month + 1)).to);
     });
   }
 
-  /// Loads the month [day] is in (its grid's leading / trailing days too)
-  /// unless it is already on screen.
+  /// Loads the month [day] is in, with its grid's days of the months before
+  /// and after, unless they are all loaded already.
   void _ensureMonth(DateTime day) {
-    if (_loadedMonths.contains(_monthKey(day))) return;
-    _load(DateTime(day.year, day.month, -6),
-        DateTime(day.year, day.month + 1, 7));
+    final grid = _gridOf(day);
+    final covered = _loaded.any(
+        (r) => !r.from.isAfter(grid.from) && !r.to.isBefore(grid.to));
+    if (!covered) _load(grid.from, grid.to);
   }
 
   Future<void> _load(DateTime from, DateTime to) async {
-    final months = <String>[
-      for (var m = DateTime(from.year, from.month);
-          !m.isAfter(to);
-          m = DateTime(m.year, m.month + 1))
-        if (!DateTime(m.year, m.month + 1, 0).isAfter(to) && !m.isBefore(from))
-          _monthKey(m),
-    ];
     setState(() {
       _loading++;
       _failed = false;
@@ -165,7 +179,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
       for (final v in visits) {
         if (v.visitId case final id? when id > 0) _visitsById[id] = v;
       }
-      _loadedMonths.addAll(months);
+      _loaded.add((from: _dayOnly(from), to: _dayOnly(to)));
     });
   }
 
@@ -185,6 +199,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
               : 'A visit in progress can\'t be rescheduled.');
       return;
     }
+    DateTime? savedStart;
     final saved = await showDialog<bool>(
       context: context,
       barrierColor: Colors.black26,
@@ -197,10 +212,18 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
         save: (s, e, reasonId) => move(context, v, s, e, reasonId),
         loadReasons: widget.loadReasons ?? noVisitMoveReasons,
         dragged: dragged,
+        recert: widget.recert,
+        onSaved: (s) => savedStart = s,
       ),
     );
     if (saved != true || !mounted) return;
     widget.onVisitMoved?.call();
+    // Moved into the recert window: the opener saves Recert.
+    if (widget.recert case final recert?
+        when savedStart != null && recert.converts(v, savedStart!)) {
+      Navigator.of(context).pop(true);
+      return;
+    }
     final id = v.visitId!;
     setState(() {
       _notice = null;
@@ -267,19 +290,22 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
     await _reloadLoaded();
   }
 
-  /// Reloads every month already loaded (the moved visit's old and new days).
+  /// Reloads every day already loaded (the moved visit's old and new days).
   Future<void> _reloadLoaded() async {
-    final months = [
-      for (final k in _loadedMonths)
-        DateTime(int.parse(k.substring(0, 4)), int.parse(k.substring(5)))
-    ]..sort();
-    if (months.isEmpty) return _retry();
-    await _load(DateTime(months.first.year, months.first.month, -6),
-        DateTime(months.last.year, months.last.month + 1, 7));
+    if (_loaded.isEmpty) return _retry();
+    var from = _loaded.first.from, to = _loaded.first.to;
+    for (final r in _loaded) {
+      if (r.from.isBefore(from)) from = r.from;
+      if (r.to.isAfter(to)) to = r.to;
+    }
+    _loaded.clear();
+    await _load(from, to);
   }
 
-  void _retry() => _load(DateTime(_day.year, _day.month, -6),
-      DateTime(_day.year, _day.month + 1, 7));
+  void _retry() {
+    final grid = _gridOf(_day);
+    _load(grid.from, grid.to);
+  }
 
   /// "Jackie PTA": the clinician's first name and discipline.
   static String _short(ClinicianCalendarVisitData v) => [
@@ -343,6 +369,11 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                 child: _patientBar(),
               ),
             ),
+            if (widget.recert case final recert?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: _recertGuide(recert),
+              ),
             const Divider(height: 1, color: EmrC.line),
             SizedBox(
               height: 6,
@@ -435,12 +466,21 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
           ],
         ),
         if (widget.showDueInfo) ...[
-          _infoTile(
-            icon: Icons.flag_outlined,
-            color: EmrC.missed,
-            label: widget.dueLabel,
-            value: _date.format(_due),
-          ),
+          if (widget.recert case final recert?)
+            _infoTile(
+              icon: Icons.date_range_outlined,
+              color: _windowLine,
+              label: 'Recert Window',
+              value: '${_date.format(recert.window.from)} - '
+                  '${_date.format(recert.window.to)}',
+            )
+          else
+            _infoTile(
+              icon: Icons.flag_outlined,
+              color: EmrC.missed,
+              label: widget.dueLabel,
+              value: _date.format(_due),
+            ),
           _infoTile(
             icon: Icons.event_available_outlined,
             color: EmrC.brand,
@@ -450,7 +490,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                 : '${_date.format(closestStart)} (${_short(closest)})',
           ),
         ],
-        if (_canMove)
+        if (_canMove && widget.recert == null)
           Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.pan_tool_alt_outlined, size: 15, color: EmrC.ink3),
             const SizedBox(width: 5),
@@ -483,6 +523,59 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
             label: const Text('Could not load visits. Retry'),
           ),
       ],
+    );
+  }
+
+  /// What to do in the recert window mode: move one of the clinician's
+  /// visits into the highlighted window; it becomes the recert visit.
+  Widget _recertGuide(RecertMoveTarget recert) {
+    final window = '${_date.format(recert.window.from)} - '
+        '${_date.format(recert.window.to)}';
+    final visit = recert.discipline.isEmpty
+        ? 'a visit'
+        : 'one of your ${recert.discipline} visits';
+    final suggested = recert.suggested;
+    final suggestedStart = suggested == null ? null : _startOf(suggested);
+    final steps = <String>[
+      'Drag $visit onto a highlighted day in the recert window ($window), '
+          'or click the visit and pick a date in the window.',
+      if (suggestedStart != null)
+        'Closest one to move: your ${suggested!.discipline ?? ''} visit on '
+            '${_date.format(suggestedStart)} at '
+            '${DateFormat('h:mm a').format(suggestedStart)}.',
+      'Confirm the move: that visit becomes the recert visit, Recert is '
+          'saved with the skilled need you typed, and this calendar closes.',
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: _windowBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _windowLine.withValues(alpha: .45)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.event_repeat_rounded, size: 18, color: _windowLine),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Move a visit into the recert window to mark Recert',
+                    style: emrT(13, FontWeight.w700)),
+                const SizedBox(height: 4),
+                for (var i = 0; i < steps.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('${i + 1}. ${steps[i]}',
+                        style: emrT(12, FontWeight.w500, EmrC.ink2)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -590,12 +683,16 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
             width: 11,
             height: 11,
             decoration: BoxDecoration(
-              border: Border.all(color: EmrC.missed, width: 1.6),
+              color: widget.recert == null ? null : _windowBg,
+              border: Border.all(
+                  color: widget.recert == null ? EmrC.missed : _windowLine,
+                  width: 1.6),
               borderRadius: BorderRadius.circular(3),
             ),
           ),
           const SizedBox(width: 4),
-          Text(_dueWords, style: emrT(12, FontWeight.w500, EmrC.ink2)),
+          Text(widget.recert == null ? _dueWords : 'Recert window',
+              style: emrT(12, FontWeight.w500, EmrC.ink2)),
         ],
       );
 
@@ -606,11 +703,10 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
   }
 
   Widget _monthGrid() {
-    final first = DateTime(_day.year, _day.month);
-    final lead = first.weekday % 7; // Sunday first, as on the Calendar tab
-    final gridStart = DateTime(first.year, first.month, 1 - lead);
-    final daysInMonth = DateTime(_day.year, _day.month + 1, 0).day;
-    final weeks = ((lead + daysInMonth) / 7).ceil();
+    // Sunday first, as on the Calendar tab.
+    final grid = _gridOf(_day);
+    final gridStart = grid.from;
+    final weeks = (grid.to.difference(grid.from).inDays + 1) ~/ 7;
     const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     return Column(
       children: [
@@ -651,24 +747,9 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
   }
 
   Widget _dayCell(DateTime day) {
-    if (day.month != _day.month) {
-      // Another month's day: greyed number only, as on the Calendar tab.
-      return Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFEEEEEE)),
-        ),
-        padding: const EdgeInsets.fromLTRB(11, 10, 6, 6),
-        alignment: Alignment.topLeft,
-        child: Text('${day.day}',
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Colors.black26)),
-      );
-    }
     final isToday = DateUtils.isSameDay(day, _today);
-    final isDue = DateUtils.isSameDay(day, _due);
+    // The recert window replaces the single due day.
+    final isDue = widget.recert == null && DateUtils.isSameDay(day, _due);
     final isSelected = DateUtils.isSameDay(day, _day);
     final visits = _on(day);
     if (!_canMove) return _dayCellBody(day, visits, isToday, isDue, isSelected, false);
@@ -684,16 +765,24 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
 
   Widget _dayCellBody(DateTime day, List<ClinicianCalendarVisitData> visits,
       bool isToday, bool isDue, bool isSelected, bool dropHere) {
+    // The days of the months before and after, shown with their visits; the
+    // number is lighter and a click goes to that month.
+    final otherMonth = day.month != _day.month;
+    final inWindow = widget.recert?.contains(day) ?? false;
     return Material(
       color: dropHere
           ? EmrC.brand.withValues(alpha: .12)
           : isSelected
           ? EmrC.cardHeader
-          : visits.isNotEmpty
-              ? _visitDayBg
-              : Colors.white,
+          : inWindow
+              ? _windowBg
+              : visits.isNotEmpty
+                  ? _visitDayBg
+                  : otherMonth
+                      ? const Color(0xFFFAFAFA)
+                      : Colors.white,
       child: InkWell(
-        onTap: () => setState(() => _day = day),
+        onTap: () => otherMonth ? _goTo(day) : setState(() => _day = day),
         hoverColor: EmrC.soft,
         child: Container(
           decoration: BoxDecoration(
@@ -701,7 +790,9 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                 ? Border.all(color: EmrC.brand, width: 2)
                 : isDue
                     ? Border.all(color: EmrC.missed, width: 1.6)
-                    : Border.all(color: const Color(0xFFE0E0E0), width: 0.5),
+                    : inWindow
+                        ? Border.all(color: _windowLine, width: 1.2)
+                        : Border.all(color: const Color(0xFFE0E0E0), width: 0.5),
           ),
           padding: const EdgeInsets.all(6),
           child: LayoutBuilder(builder: (context, c) {
@@ -736,7 +827,11 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
-                        color: isToday ? Colors.white : Colors.grey.shade700,
+                        color: isToday
+                            ? Colors.white
+                            : otherMonth
+                                ? Colors.black38
+                                : Colors.grey.shade700,
                       ),
                     ),
                   ),
@@ -872,7 +967,24 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
           style: emrT(13, FontWeight.w700),
         ),
       ),
-      if (isDue)
+      if (widget.recert?.contains(_day) ?? false)
+        Container(
+          margin: const EdgeInsets.only(left: 10, bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: _windowBg,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(children: [
+            const Icon(Icons.event_repeat_rounded, size: 16, color: _windowLine),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('In the recert window',
+                  style: emrT(12, FontWeight.w600, _windowLine)),
+            ),
+          ]),
+        )
+      else if (isDue && widget.recert == null)
         Container(
           margin: const EdgeInsets.only(left: 10, bottom: 8),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

@@ -378,3 +378,37 @@ int? physicianOrderFormIdIn(NewFormsMenu menu) {
   }
   return null;
 }
+
+/// Review Schedule in the "No Visit in the Recert Window" prompt opens the
+/// patient calendar with this: the window's days are highlighted, a note
+/// says what to do, and moving one of the clinician's visits into the window
+/// asks to mark Recert with it; on Yes the calendar closes and Recert is
+/// saved (client call 22 Dec 2026, 1.1.5).
+class RecertMoveTarget {
+  const RecertMoveTarget({
+    required this.window,
+    this.discipline = '',
+    this.suggested,
+  });
+
+  final RecertWindow window;
+
+  /// The clinician's discipline (RN, PT ...): only its visits count; empty
+  /// when not known (any visit counts).
+  final String discipline;
+
+  /// The clinician's visit just before the window that can be moved in.
+  final ClinicianCalendarVisitData? suggested;
+
+  /// Whether [day] is one of the window's days.
+  bool contains(DateTime day) {
+    final d = DateUtils.dateOnly(day);
+    return !d.isBefore(DateUtils.dateOnly(window.from)) &&
+        !d.isAfter(DateUtils.dateOnly(window.to));
+  }
+
+  /// Whether [visit] moved to [start] becomes the recert visit: in the
+  /// window and of the clinician's discipline.
+  bool converts(ClinicianCalendarVisitData visit, DateTime start) =>
+      contains(start) && _ofDiscipline(visit, discipline);
+}
