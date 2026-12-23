@@ -31,34 +31,317 @@ RecertWindow? recertWindowFor({
   return (from: from, to: to);
 }
 
-/// The patient's visit that already covers the recert (task 1.1.4/1.1.5): not
-/// missed, on a day inside [window], and of [discipline] when it is known (a
-/// visit whose discipline is unknown counts too). Null when there is none:
-/// the clinician is then asked to move a visit into the window or to order
-/// more visits.
+/// How many days before the recert window a visit counts as "near" it: one
+/// that can be moved into the window instead of ordering more visits (a visit
+/// on Monday when the window opens on Tuesday). Client call 22 Dec 2026.
+const int kRecertNearDays = 7;
+
+/// Who does the Recert OASIS when more than one discipline on the case
+/// chooses Recert: RN, then PT, then OT, then ST (client call 22 Dec 2026,
+/// section 1.1.2). Only one Recert OASIS is done per patient per episode.
 ///
-/// TODO(visit type rules): Jackie's visit type rules will say which
-/// discipline does the recert visit; until then it is the recert visit's own.
+/// TODO(visit type rules): Jackie's visit type rules confirm the order (she
+/// also said "OT, ST" vs "ST, OT" once) and who may do a Recert OASIS.
+const List<String> kRecertDisciplineOrder = ['RN', 'PT', 'OT', 'ST'];
+
+/// The discipline group that can do the Recert OASIS for [discipline]: an
+/// LVN visit is nursing (RN), a PTA's is PT, a COTA's OT. Null for
+/// disciplines that never do one (HHA, MSW, RD) or when unknown.
+String? recertDisciplineGroup(String? discipline) {
+  final d = (discipline ?? '').toUpperCase().replaceAll(RegExp('[^A-Z]'), '');
+  switch (d) {
+    case 'RN' || 'LVN' || 'LPN' || 'SN':
+      return 'RN';
+    case 'PT' || 'PTA':
+      return 'PT';
+    case 'OT' || 'COTA' || 'OTA':
+      return 'OT';
+    case 'ST' || 'SLP':
+      return 'ST';
+  }
+  return null;
+}
+
+/// [discipline]'s place in [kRecertDisciplineOrder] (0 = RN, first); last
+/// for disciplines outside it.
+int recertRank(String? discipline) {
+  final group = recertDisciplineGroup(discipline);
+  return group == null
+      ? kRecertDisciplineOrder.length
+      : kRecertDisciplineOrder.indexOf(group);
+}
+
+/// Of the disciplines that chose Recert, the one that does the Recert OASIS
+/// (RN, PT, OT, ST order). Null when none of them can do one.
+String? recertLeadDiscipline(Iterable<String?> recerting) {
+  String? lead;
+  for (final d in recerting) {
+    final group = recertDisciplineGroup(d);
+    if (group == null) continue;
+    if (lead == null || recertRank(group) < recertRank(lead)) lead = group;
+  }
+  return lead;
+}
+
+String _norm(String? s) => (s ?? '').trim().toUpperCase();
+
+DateTime? _day(ClinicianCalendarVisitData visit) {
+  final start = ClinicTime.parse(visit.visiteDateTimeFrom);
+  return start == null ? null : DateUtils.dateOnly(start);
+}
+
+/// Of [discipline] when it is known (a visit whose discipline is unknown
+/// counts too).
+bool _ofDiscipline(ClinicianCalendarVisitData visit, String? discipline) {
+  final wanted = _norm(discipline);
+  final own = _norm(visit.discipline);
+  return wanted.isEmpty || own.isEmpty || own == wanted;
+}
+
+/// The latest of [visits] (by start) for which [test] holds.
+ClinicianCalendarVisitData? _lastWhere(
+  Iterable<ClinicianCalendarVisitData> visits,
+  bool Function(ClinicianCalendarVisitData visit, DateTime day) test,
+) {
+  ClinicianCalendarVisitData? found;
+  DateTime? foundDay;
+  for (final visit in visits) {
+    final day = _day(visit);
+    if (day == null || !test(visit, day)) continue;
+    if (foundDay == null || !day.isBefore(foundDay)) {
+      found = visit;
+      foundDay = day;
+    }
+  }
+  return found;
+}
+
+/// The visit that becomes the Recert OASIS (task 1.1.4): the LAST visit of
+/// [discipline] inside [window], not missed and not done yet. With one visit
+/// in the window, that one. Null when there is none: the clinician is then
+/// asked to move a visit into the window or to order more visits.
 ClinicianCalendarVisitData? visitInRecertWindow(
   Iterable<ClinicianCalendarVisitData> visits,
   RecertWindow window, {
   String? discipline,
 }) {
-  String norm(String? s) => (s ?? '').trim().toUpperCase();
-  final wanted = norm(discipline);
   final first = DateUtils.dateOnly(window.from);
   final last = DateUtils.dateOnly(window.to);
+  return _lastWhere(
+    visits,
+    (visit, day) =>
+        visit.isVisitMissed != true &&
+        visit.isVisitCompleted != true &&
+        !day.isBefore(first) &&
+        !day.isAfter(last) &&
+        _ofDiscipline(visit, discipline),
+  );
+}
+
+/// A visit of [discipline] in the [kRecertNearDays] before [window] that can
+/// be moved into it (not missed, not done, not before [today]): the latest
+/// one. Null when there is none: then there is nothing to move and a
+/// Physician Order is needed first (task 1.1.6).
+ClinicianCalendarVisitData? visitNearRecertWindow(
+  Iterable<ClinicianCalendarVisitData> visits,
+  RecertWindow window, {
+  String? discipline,
+  DateTime? today,
+}) {
+  final first = DateUtils.dateOnly(window.from);
+  final nearFrom = first.subtract(const Duration(days: kRecertNearDays));
+  final notBefore = today == null ? null : DateUtils.dateOnly(today);
+  return _lastWhere(
+    visits,
+    (visit, day) =>
+        visit.isVisitMissed != true &&
+        visit.isVisitCompleted != true &&
+        !day.isBefore(nearFrom) &&
+        day.isBefore(first) &&
+        (notBefore == null || !day.isBefore(notBefore)) &&
+        _ofDiscipline(visit, discipline),
+  );
+}
+
+/// A Recert OASIS another discipline already has in [window] that comes
+/// before [discipline] in the RN, PT, OT, ST order (task 1.1.5): then this
+/// clinician gets no prompt and none of their visits change. [ownVisitId]
+/// (the Recert/DC Decisions row's own visit) is never it. Null when there is
+/// none, or only a lower discipline has one (this discipline takes it over).
+ClinicianCalendarVisitData? recertOasisPlotted(
+  Iterable<ClinicianCalendarVisitData> visits,
+  RecertWindow window, {
+  String? discipline,
+  int? ownVisitId,
+}) {
+  final first = DateUtils.dateOnly(window.from);
+  final last = DateUtils.dateOnly(window.to);
+  final ownGroup = recertDisciplineGroup(discipline);
+  final ownRank = recertRank(discipline);
+  ClinicianCalendarVisitData? found;
   for (final visit in visits) {
-    if (visit.isVisitMissed == true) continue;
-    final start = ClinicTime.parse(visit.visiteDateTimeFrom);
-    if (start == null) continue;
-    final day = DateUtils.dateOnly(start);
-    if (day.isBefore(first) || day.isAfter(last)) continue;
-    final own = norm(visit.discipline);
-    if (wanted.isNotEmpty && own.isNotEmpty && own != wanted) continue;
-    return visit;
+    if (visit.isVisitMissed == true || visit.visitId == ownVisitId) continue;
+    if (!_isRecertType(visit.visitTypeName)) continue;
+    final day = _day(visit);
+    if (day == null || day.isBefore(first) || day.isAfter(last)) continue;
+    final group = recertDisciplineGroup(visit.discipline);
+    if (group == null || group == ownGroup) continue;
+    if (recertRank(group) >= ownRank) continue;
+    if (found == null || recertRank(group) < recertRank(found.discipline)) {
+      found = visit;
+    }
   }
-  return null;
+  return found;
+}
+
+/// A recert visit type ("Recertification", "RN Recert OASIS"), not a
+/// reassessment or supervisory one. Same rule as isRecertLabel.
+bool _isRecertType(String? visitType) {
+  final type = (visitType ?? '').toLowerCase().replaceAll(RegExp('[^a-z]'), '');
+  return type.contains('recert') &&
+      !type.contains('supervisor') &&
+      !type.contains('reassess') &&
+      !type.contains('reeval');
+}
+
+/// What happens after a clinician saves Recert on a Recert/DC Decisions row.
+enum RecertPlanKind {
+  /// Another discipline higher in the RN, PT, OT, ST order already has the
+  /// Recert OASIS: no prompt, no visit changes (task 1.1.5).
+  alreadyPlotted,
+
+  /// This discipline's last visit in the window is the Recert OASIS (1.1.4).
+  inWindow,
+
+  /// No visit in the window, but one just before it can be moved in (1.1.5).
+  nearWindow,
+
+  /// No visit in or near the window: a Physician Order is needed (1.1.6).
+  noVisit,
+}
+
+class RecertPlan {
+  const RecertPlan(
+    this.kind, {
+    this.visit,
+    this.discipline = '',
+    this.date,
+    this.confirmedByServer = false,
+  });
+
+  final RecertPlanKind kind;
+
+  /// The visit the plan is about: the other discipline's Recert OASIS, the
+  /// visit in the window, or the one near it. Null for [RecertPlanKind.noVisit]
+  /// and when only the backend knows it.
+  final ClinicianCalendarVisitData? visit;
+
+  /// Whose visit: the other discipline for [RecertPlanKind.alreadyPlotted],
+  /// else the clinician's own ('' when not known).
+  final String discipline;
+
+  /// The visit's day, when known.
+  final DateTime? date;
+
+  /// The backend changed the visit type itself (see [RecertOasisInfo]).
+  final bool confirmedByServer;
+}
+
+/// The plan after Recert is saved, from the patient's [visits] around the
+/// window. [discipline] is the clinician's (the row's recert visit's), [today]
+/// the clinic's date. With [server] (the backend's answer to the save), the
+/// backend's decision wins: it sees every discipline's Recert or Discharge
+/// decision, which the frontend cannot.
+RecertPlan planRecert(
+  Iterable<ClinicianCalendarVisitData> visits,
+  RecertWindow window, {
+  String? discipline,
+  int? ownVisitId,
+  DateTime? today,
+  RecertOasisInfo? server,
+}) {
+  final own = (discipline ?? '').trim();
+  if (server != null && server.discipline.isNotEmpty) {
+    final group = recertDisciplineGroup(server.discipline);
+    final mine = recertDisciplineGroup(own);
+    final byOther = group != null && mine != null && group != mine;
+    return RecertPlan(
+      byOther ? RecertPlanKind.alreadyPlotted : RecertPlanKind.inWindow,
+      discipline: byOther ? group : (own.isEmpty ? server.discipline : own),
+      date: server.date,
+      confirmedByServer: server.converted,
+    );
+  }
+  final plotted = recertOasisPlotted(visits, window,
+      discipline: own, ownVisitId: ownVisitId);
+  if (plotted != null) {
+    return RecertPlan(
+      RecertPlanKind.alreadyPlotted,
+      visit: plotted,
+      discipline: recertDisciplineGroup(plotted.discipline) ?? '',
+      date: _day(plotted),
+    );
+  }
+  final inside = visitInRecertWindow(visits, window, discipline: own);
+  if (inside != null) {
+    return RecertPlan(RecertPlanKind.inWindow,
+        visit: inside, discipline: own, date: _day(inside));
+  }
+  final near =
+      visitNearRecertWindow(visits, window, discipline: own, today: today);
+  if (near != null) {
+    return RecertPlan(RecertPlanKind.nearWindow,
+        visit: near, discipline: own, date: _day(near));
+  }
+  return RecertPlan(RecertPlanKind.noVisit, discipline: own);
+}
+
+/// The backend's answer to POST /patient-visits/{id}/recert about the Recert
+/// OASIS (backend handover docs/recert-backend-handover.md, task B4). Null
+/// until the backend sends `recertOasis`: then the frontend works it out from
+/// the schedule, see [planRecert].
+class RecertOasisInfo {
+  const RecertOasisInfo({
+    this.visitId,
+    this.discipline = '',
+    this.date,
+    this.converted = false,
+  });
+
+  final int? visitId;
+
+  /// RN, PT, OT or ST: who does the Recert OASIS.
+  final String discipline;
+  final DateTime? date;
+
+  /// True when this save changed the visit type to Recert OASIS; false when
+  /// it was already one.
+  final bool converted;
+
+  /// From the save response body (`data` may wrap it). Null when the body has
+  /// no `recertOasis` / `recert_oasis`, or it is null (no visit in the window).
+  static RecertOasisInfo? fromResponse(Object? body) {
+    Object? pick(Object? map, List<String> keys) {
+      if (map is! Map) return null;
+      for (final k in keys) {
+        if (map[k] != null) return map[k];
+      }
+      return null;
+    }
+
+    const keys = ['recertOasis', 'recert_oasis'];
+    final raw = pick(body, keys) ?? pick(pick(body, ['data']), keys);
+    if (raw is! Map) return null;
+    final id = pick(raw, ['visitId', 'visit_id']);
+    final discipline = pick(raw, ['discipline']);
+    final date = pick(raw, ['date', 'visitDate', 'visit_date']);
+    return RecertOasisInfo(
+      visitId: id is int ? id : int.tryParse('${id ?? ''}'),
+      discipline: discipline is String ? discipline.trim() : '',
+      date: date is String ? ClinicTime.parse(date) : null,
+      converted: pick(raw, ['converted']) == true,
+    );
+  }
 }
 
 /// The S-BAR part of a Physician Order started from the recert prompt: asks

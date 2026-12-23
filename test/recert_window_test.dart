@@ -152,6 +152,173 @@ void main() {
     });
   });
 
+  group('1.1.4 the last visit in the window is the Recert OASIS', () {
+    final window = (from: DateTime(2027, 2, 1), to: DateTime(2027, 2, 5));
+
+    test('picks the last of two visits in the window', () {
+      final found = visitInRecertWindow(
+        [visit(2, '2027-02-04'), visit(1, '2027-02-02')],
+        window,
+        discipline: 'RN',
+      );
+      expect(found?.visitId, 2);
+    });
+
+    test('a visit already done does not count', () {
+      expect(
+        visitInRecertWindow([visit(1, '2027-02-02', completed: true)], window,
+            discipline: 'RN'),
+        isNull,
+      );
+    });
+  });
+
+  group('1.1.2 RN, PT, OT, ST order', () {
+    test('assistants count as their discipline, aides never do one', () {
+      expect(recertDisciplineGroup('LVN'), 'RN');
+      expect(recertDisciplineGroup('pta'), 'PT');
+      expect(recertDisciplineGroup('COTA'), 'OT');
+      expect(recertDisciplineGroup('SLP'), 'ST');
+      expect(recertDisciplineGroup('HHA'), isNull);
+      expect(recertDisciplineGroup(null), isNull);
+    });
+
+    test('the highest discipline that recerts does the Recert OASIS', () {
+      expect(recertLeadDiscipline(['OT', 'PT', 'ST']), 'PT');
+      expect(recertLeadDiscipline(['ST', 'LVN']), 'RN');
+      expect(recertLeadDiscipline(['OT', 'ST']), 'OT');
+      expect(recertLeadDiscipline(['HHA', 'MSW']), isNull);
+    });
+  });
+
+  group('1.1.5 Recert OASIS already plotted', () {
+    final window = (from: DateTime(2027, 2, 1), to: DateTime(2027, 2, 5));
+
+    test("the RN's Recert OASIS means no prompt for the PT", () {
+      final rnOasis = visit(5, '2027-02-03', type: 'RN Recert OASIS');
+      expect(
+        recertOasisPlotted([rnOasis], window, discipline: 'PT')?.visitId,
+        5,
+      );
+      final plan = planRecert([rnOasis], window, discipline: 'PT');
+      expect(plan.kind, RecertPlanKind.alreadyPlotted);
+      expect(plan.discipline, 'RN');
+      expect(plan.date, DateTime(2027, 2, 3));
+    });
+
+    test("a PT's Recert OASIS does not stop the RN (RN comes first)", () {
+      final ptOasis =
+          visit(5, '2027-02-03', type: 'Recertification', discipline: 'PT');
+      expect(
+          recertOasisPlotted([ptOasis], window, discipline: 'RN'), isNull);
+    });
+
+    test('ignores the row\'s own visit, routine visits and missed ones', () {
+      expect(
+        recertOasisPlotted([
+          visit(1, '2027-02-02', type: 'Recertification'), // own row
+          visit(2, '2027-02-03', type: 'Routine Visit'),
+          visit(3, '2027-02-04', type: 'Recertification', missed: true),
+          visit(4, '2027-01-25', type: 'Recertification'), // before window
+        ], window, discipline: 'PT', ownVisitId: 1),
+        isNull,
+      );
+    });
+  });
+
+  group('1.1.5 / 1.1.6 prompt', () {
+    final window = (from: DateTime(2027, 2, 2), to: DateTime(2027, 2, 6));
+    final today = DateTime(2027, 1, 20);
+
+    test('a visit the day before the window can be moved in', () {
+      final plan = planRecert(
+        [visit(1, '2027-02-01', type: 'Routine')],
+        window,
+        discipline: 'RN',
+        today: today,
+      );
+      expect(plan.kind, RecertPlanKind.nearWindow);
+      expect(plan.visit?.visitId, 1);
+    });
+
+    test('nothing in or near the window: a Physician Order is needed', () {
+      final plan = planRecert([
+        visit(1, '2027-01-25'), // 8 days before: not near
+        visit(2, '2027-02-04', discipline: 'PT'), // other discipline
+        visit(3, '2027-01-30', missed: true),
+      ], window, discipline: 'RN', today: today);
+      expect(plan.kind, RecertPlanKind.noVisit);
+      expect(plan.discipline, 'RN');
+    });
+
+    test('a visit before today is not one to move', () {
+      expect(
+        visitNearRecertWindow([visit(1, '2027-01-30')], window,
+            discipline: 'RN', today: DateTime(2027, 1, 31)),
+        isNull,
+      );
+    });
+
+    test('a visit in the window wins over one near it', () {
+      final plan = planRecert(
+        [visit(1, '2027-02-01'), visit(2, '2027-02-05')],
+        window,
+        discipline: 'RN',
+        today: today,
+      );
+      expect(plan.kind, RecertPlanKind.inWindow);
+      expect(plan.visit?.visitId, 2);
+      expect(plan.confirmedByServer, isFalse);
+    });
+  });
+
+  group("backend's answer (handover task B4)", () {
+    final window = (from: DateTime(2027, 2, 2), to: DateTime(2027, 2, 6));
+
+    test('reads recertOasis, wrapped in data or snake_case', () {
+      final info = RecertOasisInfo.fromResponse({
+        'message': 'ok',
+        'recertOasis': {
+          'visitId': 77,
+          'discipline': 'RN',
+          'date': '2027-02-05T09:00:00',
+          'converted': true,
+        },
+      })!;
+      expect(info.visitId, 77);
+      expect(info.discipline, 'RN');
+      expect(info.date, DateTime(2027, 2, 5, 9));
+      expect(info.converted, isTrue);
+      final snake = RecertOasisInfo.fromResponse({
+        'data': {
+          'recert_oasis': {'visit_id': '78', 'discipline': 'PT'},
+        },
+      })!;
+      expect(snake.visitId, 78);
+      expect(snake.converted, isFalse);
+    });
+
+    test('no recertOasis (today\'s backend, or no visit) is null', () {
+      expect(RecertOasisInfo.fromResponse({'message': 'Saved'}), isNull);
+      expect(RecertOasisInfo.fromResponse({'recertOasis': null}), isNull);
+      expect(RecertOasisInfo.fromResponse(null), isNull);
+    });
+
+    test('the backend wins over the schedule', () {
+      // The schedule shows nothing, but the backend converted a PT visit.
+      final byPt = planRecert(const [], window,
+          discipline: 'OT',
+          server: RecertOasisInfo(discipline: 'PT', date: DateTime(2027, 2, 4)));
+      expect(byPt.kind, RecertPlanKind.alreadyPlotted);
+      expect(byPt.discipline, 'PT');
+      final mine = planRecert(const [], window,
+          discipline: 'RN',
+          server: const RecertOasisInfo(discipline: 'RN', converted: true));
+      expect(mine.kind, RecertPlanKind.inWindow);
+      expect(mine.confirmedByServer, isTrue);
+    });
+  });
+
   test('the order asks for a visit in the recert window', () {
     expect(
       recertVisitNote(
