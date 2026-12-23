@@ -314,6 +314,25 @@ class FormBuilderManager {
     }
   }
 
+  /// What to warn about before Submit (GET /patient-form/:id/submit-warnings).
+  /// Empty when there is nothing, or when the server can't be asked: the
+  /// warnings never stop a Submit.
+  Future<List<String>> getSubmitWarnings(
+    BuildContext context, {
+    required int patientFormID,
+  }) async {
+    try {
+      final response = await Api(context).get(
+        path:
+            '${FormBuilderRepository.getPatientFormByPatientFormID(patientFormID: patientFormID)}/submit-warnings',
+      );
+      final warnings = response.statusCode == 200 ? response.data['warnings'] : null;
+      return warnings is List ? warnings.map((w) => '$w').toList() : const [];
+    } catch (e) {
+      return const [];
+    }
+  }
+
   /// Patch
   Future<ApiData> patchPatientForm(
       BuildContext context, {

@@ -125,11 +125,13 @@ class FrequencyGroup {
   String get frequency =>
       frequencyWithDiscipline(discipline, frequencySummary(visits));
 
-  /// "RN" on the visits of a frequency an assistant shares that are the
-  /// supervisor's: the first, the last and, past 30 days, the 30-day one
+  /// "RN" on the visits of a frequency an assistant shares that stay the
+  /// supervisor's: the last and, past day 30 of the episode, the 30-day one
   /// ([supervisorVisitDays]). '' for the others.
-  String supervisorOn(DateTime day) {
-    if (!supervisorVisitDays(visits).contains(day)) return '';
+  String supervisorOn(DateTime day, {DateTime? episodeStart}) {
+    if (!supervisorVisitDays(visits, episodeStart: episodeStart).contains(day)) {
+      return '';
+    }
     return frequencySupervisor(discipline) ?? '';
   }
 }

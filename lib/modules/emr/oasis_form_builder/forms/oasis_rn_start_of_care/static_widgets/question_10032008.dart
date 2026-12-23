@@ -367,10 +367,9 @@ class _CalenderPopupState extends State<CalenderPopup> {
   String _visitLabel(FrequencyGroup group, DateTime day, List<DateTime> picked) {
     if (_rule(group) == PlotRule.oneEvaluation) return 'Evaluation';
     final n = plannedVisitNumber(day, picked, _setup.visits, group.discipline);
-    return [
-      'Visit#$n',
-      if (group.supervisorOn(day).isNotEmpty) group.supervisorOn(day),
-    ].join(' · ');
+    final supervisor =
+        group.supervisorOn(day, episodeStart: _setup.episodeStart);
+    return ['Visit#$n', if (supervisor.isNotEmpty) supervisor].join(' · ');
   }
 
   /// The server's discipline colours, once (a form already answered does not

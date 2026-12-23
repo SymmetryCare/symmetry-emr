@@ -37,23 +37,28 @@ String frequencyDiscipline(String code) {
 String? frequencySupervisor(String discipline) =>
     const {'SN': 'RN', 'PT': 'PT', 'OT': 'OT'}[discipline];
 
-/// The visits of a frequency that are the supervisor's: the first and the
-/// last, and, when the frequency runs past 30 days, the 30-day visit (the
-/// one nearest day 30 counted from the first; the earlier on a tie). Most
-/// frequencies are 30 days, so their last visit is the 30-day one.
-Set<DateTime> supervisorVisitDays(Iterable<DateTime> visits) {
+/// The visits of a frequency that stay the supervisor's when an assistant
+/// follows up (client call Dec 21, 2026, 3.2.3): the last visit and, when the
+/// frequency runs past day 30, the 30-day visit (the one nearest day 30; the
+/// earlier on a tie). Days count from [episodeStart] (day 1), else from the
+/// first visit. The first visit after the evaluation may be the assistant's:
+/// the evaluation was the supervisor's. Same rule as the server's
+/// supervisorVisitIndexes.
+Set<DateTime> supervisorVisitDays(Iterable<DateTime> visits,
+    {DateTime? episodeStart}) {
   final days = {for (final v in visits) DateTime(v.year, v.month, v.day)}
       .toList()
     ..sort();
   if (days.isEmpty) return {};
-  final first = days.first, last = days.last;
-  final marked = {first, last};
+  final from = episodeStart ?? days.first;
+  final last = days.last;
+  final marked = {last};
   int dayNo(DateTime d) => DateTime.utc(d.year, d.month, d.day)
-      .difference(DateTime.utc(first.year, first.month, first.day))
+      .difference(DateTime.utc(from.year, from.month, from.day))
       .inDays;
-  if (days.length > 2 && dayNo(last) >= 30) {
+  if (dayNo(last) > 29) {
     DateTime? best;
-    for (final d in days.skip(1).take(days.length - 2)) {
+    for (final d in days.take(days.length - 1)) {
       if (best == null || (dayNo(d) - 29).abs() < (dayNo(best) - 29).abs()) {
         best = d;
       }

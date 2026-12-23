@@ -1,4 +1,5 @@
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/submit_warnings_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/saved_comments.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
@@ -373,6 +374,23 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                               if (!outerContext.mounted) return;
 
                                               final bool isAssistantReview = widget.lastFormFillByAssist == "assistant";
+
+                                              // HHA visits and the Home Health Aide
+                                              // Care Plan (7.4.4): warn, the
+                                              // clinician may go back or submit.
+                                              if (!isAssistantReview) {
+                                                final warnings = await FormBuilderManager().getSubmitWarnings(
+                                                  outerContext,
+                                                  patientFormID: widget.patientFormID,
+                                                );
+                                                if (!outerContext.mounted) return;
+                                                final goOn = await confirmSubmitWarnings(outerContext, warnings);
+                                                if (!goOn) {
+                                                  if (context.mounted) Navigator.pop(context); // the Submit confirm dialog
+                                                  return;
+                                                }
+                                                if (!context.mounted) return;
+                                              }
 
                                               final response = isAssistantReview
                                                   ? await FormBuilderManager().patchIsAssistantFormReview(

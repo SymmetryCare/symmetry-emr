@@ -118,18 +118,18 @@ void main() {
     expect(q.isAnswered, isFalse);
   });
 
-  testWidgets('first and last visit are the supervisor\'s', (tester) async {
+  testWidgets('the last visit is the supervisor\'s (Dec 21 call, 3.2.3)', (tester) async {
     final q = question({'PTA': [16], 'PT': [8, 10], 'MSW': [9, 17]});
     await open(tester, q, 'PT');
     expect(find.textContaining('First and last visit'), findsNothing);
-    expect(find.text('Visit#1 · PT'), findsOneWidget);
+    expect(find.text('Visit#1'), findsOneWidget);
     expect(find.text('Visit#2'), findsOneWidget);
     expect(find.text('Visit#3 · PT'), findsOneWidget);
 
-    // A later visit becomes the last one; an earlier one the first.
+    // A later visit becomes the last one.
     await tapDay(tester, 20);
     await tapDay(tester, 7);
-    expect(find.text('Visit#1 · PT'), findsOneWidget);
+    expect(find.text('Visit#1'), findsOneWidget);
     expect(find.text('Visit#4'), findsOneWidget);
     expect(find.text('Visit#5 · PT'), findsOneWidget);
 
@@ -174,7 +174,7 @@ void main() {
     });
     await open(tester, q, 'PT');
     Color? textColor(Finder f) => tester.widget<Text>(f).style!.color;
-    expect(textColor(find.text('Visit#1 · PT')), scheduleDisciplineColors['PT']);
+    expect(textColor(find.text('Visit#2 · PT')), scheduleDisciplineColors['PT']);
 
     // Days with other disciplines' visits picked here: a tag each, explained
     // on hover.
@@ -184,7 +184,7 @@ void main() {
     expect(tags('HHA'), findsOneWidget); // day 9
     await tester.tap(inList('SN').first);
     await tester.pumpAndSettle();
-    expect(textColor(find.text('Visit#1 · RN')), const Color(0xFF112233));
+    expect(textColor(find.text('Visit#2 · RN')), const Color(0xFF112233));
     expect(tags('PT'), findsNWidgets(2));
     expect(tags('SN'), findsNothing);
   });

@@ -138,26 +138,35 @@ void main() {
     expect(followRequestFor('ST', 'ST'), isNull);
   });
 
-  group("supervisor's visits (7.1.2)", () {
-    test('a 30-day frequency: first and last', () {
+  group("supervisor's visits (Dec 21 call, 3.2.3)", () {
+    test('a 30-day frequency: the last only', () {
       final days = [for (var i = 1; i <= 30; i += 3) d(12, i)]; // Dec 1 - Dec 28
-      expect(supervisorVisitDays(days), {d(12, 1), d(12, 28)});
+      expect(supervisorVisitDays(days), {d(12, 28)});
     });
 
-    test('past 30 days: also the one nearest day 30', () {
-      // Dec 1 ... Jan 26: day 30 is Dec 30.
+    test('past day 30: also the one nearest day 30', () {
+      // From Dec 1, day 30 is Dec 30.
       final days = [d(12, 1), d(12, 15), d(12, 29), d(1, 2, 2027), d(1, 26, 2027)];
-      expect(supervisorVisitDays(days), {d(12, 1), d(12, 29), d(1, 26, 2027)});
+      expect(supervisorVisitDays(days), {d(12, 29), d(1, 26, 2027)});
+    });
+
+    test('days count from the episode start', () {
+      // Episode from Nov 28: day 30 is Dec 27, nearer Dec 26 than Dec 29.
+      final days = [d(12, 1), d(12, 26), d(12, 29), d(1, 20, 2027)];
+      expect(supervisorVisitDays(days, episodeStart: d(11, 28)), {d(12, 26), d(1, 20, 2027)});
+      // Without it, from the first visit: Dec 29 is day 29.
+      expect(supervisorVisitDays(days), {d(12, 29), d(1, 20, 2027)});
     });
 
     test('a tie: the earlier', () {
-      final days = [d(12, 1), d(12, 29), d(12, 31), d(1, 20, 2027)]; // days 29, 31
-      expect(supervisorVisitDays(days), {d(12, 1), d(12, 29), d(1, 20, 2027)});
+      final days = [d(12, 1), d(12, 29), d(12, 31), d(1, 20, 2027)]; // days 28, 30
+      expect(supervisorVisitDays(days), {d(12, 29), d(1, 20, 2027)});
     });
 
     test('one or two visits', () {
       expect(supervisorVisitDays([]), isEmpty);
       expect(supervisorVisitDays([d(12, 1)]), {d(12, 1)});
+      // Past day 30, the first is the one nearest day 30.
       expect(supervisorVisitDays([d(12, 1), d(1, 20, 2027)]), {d(12, 1), d(1, 20, 2027)});
     });
   });
