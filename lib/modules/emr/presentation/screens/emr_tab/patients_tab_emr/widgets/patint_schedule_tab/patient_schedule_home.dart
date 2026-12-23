@@ -248,9 +248,11 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     setState(() {
       _episodeList = data;
       _loadingEpisodes = false;
-      // auto-select first episode
+      // Open on the episode in effect (the server marks it), else the latest:
+      // the first one is usually long over.
       if (data.isNotEmpty) {
-        _selectedEpisode = data.first;
+        _selectedEpisode =
+            data.firstWhere((e) => e.isCurrent, orElse: () => data.last);
       }
     });
     if (data.isNotEmpty) {
