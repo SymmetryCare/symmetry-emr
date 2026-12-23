@@ -13,16 +13,21 @@ const String kAllergyNoteHeading =
     'Allergy changes for physician review and signature:';
 const String kNewAllergyPrefix = 'New allergy:';
 
+/// The recert part: an order started from the Recert/DC Decisions prompt
+/// asks for a visit in the recert window (client call 22 Dec 2026, 1.1.5).
+const String kRecertVisitNoteHeading = 'Recertification visit needed:';
+
 const String _noInteractions = 'No drug interactions noted.';
 const String _interactionsHeading = 'Drug interactions noted:';
 
 /// The parts of the S-BAR an order writes.
-enum OrderNotePart { medication, allergy }
+enum OrderNotePart { medication, allergy, recert }
 
 bool _startsPart(OrderNotePart part, String line) => switch (part) {
       OrderNotePart.medication => line == kMedicationNoteHeading,
       OrderNotePart.allergy =>
         line == kAllergyNoteHeading || line.startsWith(kNewAllergyPrefix),
+      OrderNotePart.recert => line == kRecertVisitNoteHeading,
     };
 
 /// [sbar] with its [part] replaced by [note]. The brief and anything typed
@@ -52,9 +57,7 @@ String withNotePart(String sbar, String note, OrderNotePart part) {
     }
     // The next part begins: this one had no interactions line.
     if (i > start &&
-        (l.isEmpty ||
-            _startsPart(OrderNotePart.medication, l) ||
-            _startsPart(OrderNotePart.allergy, l))) {
+        (l.isEmpty || OrderNotePart.values.any((p) => _startsPart(p, l)))) {
       break;
     }
   }
@@ -94,3 +97,30 @@ bool applyOrderMedicationNote(FormBuilderProvider provider, String note) =>
 /// Writes [note] in the open Physician Order's S-BAR (Edit Allergies, 6.4).
 bool applyOrderAllergyNote(FormBuilderProvider provider, String note) =>
     applyOrderNote(provider, note, OrderNotePart.allergy);
+
+/// Notes waiting for a Physician Order that was just started and is about to
+/// open, by its patientFormId (the recert prompt's "Physician Order").
+final Map<int, ({String note, OrderNotePart part})> _queuedNotes = {};
+
+/// Writes [note] as [part] of the S-BAR of order [patientFormId] when that
+/// order opens (see [applyQueuedOrderNote]).
+void queueOrderNote(int patientFormId, String note, OrderNotePart part) {
+  if (patientFormId > 0 && note.trim().isNotEmpty) {
+    _queuedNotes[patientFormId] = (note: note, part: part);
+  }
+}
+
+/// Called when a section of order [patientFormId] has loaded: writes the
+/// note queued for it into the S-BAR, once, if this section has the S-BAR.
+/// It is an unsaved change, so the clinician reviews it and saves it like
+/// anything typed. True when the note was written.
+bool applyQueuedOrderNote(FormBuilderProvider provider, int patientFormId) {
+  final queued = _queuedNotes[patientFormId];
+  if (queued == null) return false;
+  if (provider.getQuestionById(physicianOrderSbarQuestionId) == null) return false;
+  // The answers as loaded, so the note counts as not saved yet.
+  provider.markClean();
+  if (!applyOrderNote(provider, queued.note, queued.part)) return false;
+  _queuedNotes.remove(patientFormId);
+  return true;
+}

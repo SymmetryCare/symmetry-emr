@@ -79,7 +79,7 @@ double _fieldHeight(BuildContext context) =>
         .ceilToDouble();
 
 /// Mark As Recert: the skilled need for recertification, saved on the
-/// recert visit. Closes with true once saved.
+/// recert visit. Closes with the skilled need once saved.
 class RecertPopup extends StatefulWidget {
   const RecertPopup({super.key, required this.visitId});
 
@@ -118,7 +118,7 @@ class _RecertPopupState extends State<RecertPopup> {
     final error = await markVisitAsRecert(context, visitId: widget.visitId, skilledNeed: need);
     if (!mounted) return;
     if (error == null) {
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(need);
       return;
     }
     setState(() {

@@ -16,6 +16,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/form_builder_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/order_sbar_note.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/side_drawer/side_drawer_item.dart';
@@ -1590,6 +1591,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     wideWidgets.clear();
     formProvider.wrapperQuestions =
         response.map((q) => QuestionWrapper(question: q)).toList();
+    // A Physician Order started from the recert prompt: its S-BAR request.
+    applyQueuedOrderNote(formProvider, widget.patientFormID);
 
     _preloadedCommentsByQuestion = {
       for (final w in formProvider.wrapperQuestions)
@@ -1720,6 +1723,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     wideWidgets.clear();
     formProvider.wrapperQuestions =
         response.map((q) => QuestionWrapper(question: q)).toList();
+    // A Physician Order started from the recert prompt: its S-BAR request.
+    applyQueuedOrderNote(formProvider, widget.patientFormID);
 
     _preloadedCommentsByQuestion = {
       for (final w in formProvider.wrapperQuestions)

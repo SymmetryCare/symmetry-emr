@@ -93,4 +93,59 @@ void main() {
       expect(withNotePart(sbar, newPart, OrderNotePart.medication), '$brief\n\n$newPart\n\n$two');
     });
   });
+
+  // Recert/DC Decisions → "Physician Order" (client call 22 Dec 2026): the
+  // new order opens with a request for a visit in the recert window.
+  group('recert visit request', () {
+    const recert = '$kRecertVisitNoteHeading\n'
+        'Charles Bennett is due for recertification.\n'
+        'Requesting 1 additional RN visit in the recert window.';
+
+    FormBuilderProvider orderOnScreen(String sbar) {
+      final provider = FormBuilderProvider();
+      provider.setQuestions([
+        QuestionDataModel.fromJson({
+          'question_type_id': physicianOrderSbarQuestionId,
+          'type': 'TEXTFIELD',
+          'question_type': 'QUESTIONTYPEBOTH',
+          'title': '<b>Situation, Background, Assessment, Recommendation:</b>',
+          'question_options': [
+            {'index': 0, 'label': '', 'value': sbar, 'selected': sbar.isNotEmpty},
+          ],
+        }),
+      ]);
+      return provider;
+    }
+
+    String sbarOf(FormBuilderProvider p) =>
+        p.getQuestionById(physicianOrderSbarQuestionId)!.question.options![0].value;
+
+    test('is added after the brief, and replaced in place, not twice', () {
+      final once = withNotePart(brief, recert, OrderNotePart.recert);
+      expect(once, '$brief\n\n$recert');
+      expect(withNotePart(once, recert, OrderNotePart.recert), once);
+    });
+
+    test('a queued note is written when that order opens, once, as unsaved', () {
+      queueOrderNote(501, recert, OrderNotePart.recert);
+      final other = orderOnScreen(brief);
+      expect(applyQueuedOrderNote(other, 502), isFalse, reason: 'another order');
+      expect(sbarOf(other), brief);
+
+      final order = orderOnScreen(brief);
+      expect(applyQueuedOrderNote(order, 501), isTrue);
+      expect(sbarOf(order), '$brief\n\n$recert');
+      expect(order.hasUnsavedChanges, isTrue);
+      expect(applyQueuedOrderNote(orderOnScreen(brief), 501), isFalse,
+          reason: 'used up');
+    });
+
+    test('waits for the section that has the S-BAR', () {
+      queueOrderNote(503, recert, OrderNotePart.recert);
+      expect(applyQueuedOrderNote(FormBuilderProvider(), 503), isFalse);
+      final order = orderOnScreen('');
+      expect(applyQueuedOrderNote(order, 503), isTrue);
+      expect(sbarOf(order), recert);
+    });
+  });
 }

@@ -2,6 +2,7 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
 
 import 'dashboard_summary_model.dart';
+import 'recert_window.dart';
 
 enum UpcomingVisitKind {
   reassessment,
@@ -22,12 +23,13 @@ enum UpcomingVisitKind {
 /// RECERT_WINDOW_DAYS for the dashboard summary.
 const int kUpcomingWindowDays = 7;
 
-bool isRecertDecision(SummaryVisit visit) =>
-    UpcomingVisitKind.fromLabel(visit.visitType) == null &&
-    visit.visitType
-        .toLowerCase()
-        .replaceAll(RegExp('[^a-z]'), '')
-        .contains('recert');
+/// A recert visit type ("Recertification", "RN Recert", ...), not a
+/// reassessment or supervisory visit.
+bool isRecertLabel(String visitType) =>
+    UpcomingVisitKind.fromLabel(visitType) == null &&
+    visitType.toLowerCase().replaceAll(RegExp('[^a-z]'), '').contains('recert');
+
+bool isRecertDecision(SummaryVisit visit) => isRecertLabel(visit.visitType);
 
 /// How many each tab of the "Recerts, Reassessments, Supervisory Visits"
 /// popup lists in the next [kUpcomingWindowDays] days (Supervisory before it
@@ -37,7 +39,7 @@ bool isRecertDecision(SummaryVisit visit) =>
   UpcomingDashboardVisits calendar,
 ) =>
     (
-      recerts: summary.where(isRecertDecision).length,
+      recerts: calendar.recertRows(summary).length,
       reassessments:
           calendar.patientRows(UpcomingVisitKind.reassessment, summary).length,
       supervisory:
@@ -71,11 +73,41 @@ class UpcomingDashboardVisits {
   UpcomingDashboardVisits(List<ClinicianCalendarVisitData> visits, this.today) {
     final tomorrow = DateTime(today.year, today.month, today.day + 1);
     final windowEnd = DateTime(today.year, today.month, today.day + kUpcomingWindowDays);
+    final recertEnd = DateTime(today.year, today.month, today.day + kRecertListDays);
     for (final visit in visits) {
       final id = visit.visitId;
       final patientId = visit.patientId;
       final kind = UpcomingVisitKind.fromLabel(visit.visitTypeName ?? '');
       final date = ClinicTime.parse(visit.visiteDateTimeFrom);
+      // Recert visits booked in days 8 to 14: Recert/DC Decisions lists them
+      // too. The first 7 days are the dashboard summary's alone: it leaves out
+      // recerts already decided, which the calendar still shows.
+      if (kind == null &&
+          isRecertLabel(visit.visitTypeName ?? '') &&
+          id != null &&
+          id > 0 &&
+          patientId != null &&
+          patientId > 0 &&
+          date != null) {
+        _byId[id] = visit;
+        if (visit.isVisitMissed != true &&
+            visit.isVisitCompleted != true &&
+            !date.isBefore(windowEnd) &&
+            date.isBefore(recertEnd)) {
+          _recertUpcoming.add(SummaryVisit(
+            visitId: id,
+            patientId: patientId,
+            patientName: visit.patientName ?? '',
+            mrn: '',
+            imgUrl: visit.patientImgUrl ?? '',
+            visitType: visit.visitTypeName ?? '',
+            from: date,
+            to: ClinicTime.parse(visit.visitDateTimeTo),
+            dueAt: null,
+          ));
+        }
+        continue;
+      }
       if (id == null ||
           id <= 0 ||
           patientId == null ||
@@ -124,6 +156,29 @@ class UpcomingDashboardVisits {
   final _lastCompleted = <(UpcomingVisitKind, int), DateTime>{};
   final _nextScheduled = <(UpcomingVisitKind, int), DateTime>{};
   final _upcoming = <UpcomingVisitKind, List<SummaryVisit>>{};
+  final _recertUpcoming = <SummaryVisit>[];
+
+  /// Recert/DC Decisions: the dashboard summary's recerts (next 7 days), then
+  /// the recert visits on the calendar in days 8 to [kRecertListDays] for
+  /// patients not listed yet, soonest first (task 1.1.1).
+  ///
+  /// TODO(backend): a recert decided in days 8 to 14 still shows (the
+  /// calendar has no decision flag) until the summary covers 14 days.
+  List<SummaryVisit> recertRows(List<SummaryVisit> summary) {
+    final ids = <int>{};
+    final patients = <int>{};
+    final rows = <SummaryVisit>[];
+    for (final visit in summary.where(isRecertDecision)) {
+      if (visit.visitId > 0 && !ids.add(visit.visitId)) continue;
+      patients.add(visit.patientId);
+      rows.add(visit);
+    }
+    final later = [
+      for (final visit in _recertUpcoming)
+        if (ids.add(visit.visitId) && patients.add(visit.patientId)) visit,
+    ]..sort((a, b) => a.from!.compareTo(b.from!));
+    return [...rows, ...later];
+  }
 
   List<SummaryVisit> rows(UpcomingVisitKind kind, List<SummaryVisit> summary) {
     final knownIds = <int>{};

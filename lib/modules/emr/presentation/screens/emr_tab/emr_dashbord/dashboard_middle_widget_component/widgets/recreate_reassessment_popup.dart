@@ -27,6 +27,8 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'open_emr_patient.dart';
 import 'supervision_rules.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/order_sbar_note.dart';
+import 'recert_window.dart';
 import 'upcoming_dashboard_visits.dart';
 import 'widgets/patient_calendar_popup.dart';
 import 'widgets/patient_visit_move.dart';
@@ -251,6 +253,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     DateTime? lastAssessment, {
     int dueInDays = 30,
     String dueLabel = 'Reassessment Due',
+    DateTime? dueDate,
   }) async {
     String first(Iterable<String?> values, bool Function(String) ok) =>
         values.whereType<String>().firstWhere(ok, orElse: () => '');
@@ -276,8 +279,9 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           patient?.imgUrl,
         ], (v) => v.startsWith('http')),
         // Same as the Due By column: last + 30 days (Supervisory: 14 with a
-        // home health aide), else the visit booked.
-        dueDate: followUpDueDate(lastAssessment, dueInDays, row.visit?.from),
+        // home health aide), else the visit booked. Recert: the window's end.
+        dueDate: dueDate ??
+            followUpDueDate(lastAssessment, dueInDays, row.visit?.from),
         dueLabel: dueLabel,
         loadVisits: (context, from, to) => getPatientCalendarVisits(
           context: context,
@@ -361,24 +365,173 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     if (mounted) _loadSummary();
   }
 
+  /// The recert window of a Recert/DC Decisions row: the server's dates, else
+  /// the last 5 days of the patient's current episode.
+  RecertWindow? _recertWindowOf(
+    SummaryVisit record,
+    AssignedPatientData? patient,
+  ) =>
+      recertWindowFor(
+        windowFrom: record.recertWindowFrom,
+        windowTo: record.recertWindowTo,
+        episodeEnd: ClinicTime.parse(patient?.currentEpisode?.episodeTo) ??
+            record.episodeTo,
+      );
+
+  /// Recert on a Recert/DC Decisions row: saves the skilled need, then checks
+  /// the patient's schedule for a visit in the recert window. Only Recert
+  /// does this check, never Discharge (task 1.1.6). With no visit there, the
+  /// clinician is asked to move one into the window or to order more visits
+  /// (task 1.1.5) instead of the usual "Marked As Recert".
   Future<void> _showRecert(SummaryVisit visit) async {
-    final saved = await showEmrCardDialog<bool>(
+    // Closes with the skilled need once saved.
+    final skilledNeed = await showEmrCardDialog<String>(
       context: context,
       barrierColor: Colors.black26,
       builder: (_) => RecertPopup(visitId: visit.visitId),
     );
-    if (saved != true || !mounted) return;
+    if (skilledNeed == null || !mounted) return;
     // Recertified: the patient leaves Recert/DC Decisions.
     _loadSummary();
     _loadCalendar();
     final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
-    await showEmrCardDialog<void>(
+    final patient = _patients[visit.patientId];
+    final window = _recertWindowOf(visit, patient);
+    final missing =
+        window == null ? null : await _missingRecertVisit(visit, window);
+    if (!mounted) return;
+    if (window == null || missing == null) {
+      await showEmrCardDialog<void>(
+        context: context,
+        builder: (_) => StatusPopup.success(
+          '$name is marked for recertification.',
+          title: 'Marked As Recert',
+        ),
+      );
+      return;
+    }
+    final who = missing.isEmpty ? '' : '$missing ';
+    final windowLabel = _recertWindowLabel(window.from, window.to)!;
+    final next = await showEmrCardDialog<_RecertNext>(
       context: context,
-      builder: (_) => StatusPopup.success(
-        '$name is marked for recertification.',
-        title: 'Marked As Recert',
+      builder: (dialogContext) => ConfirmPopup(
+        title: 'No Visit in the Recert Window',
+        message: '$name is marked for recertification, but no ${who}visit is '
+            'scheduled in the recert window '
+            '($windowLabel). Move a visit '
+            'into the window, or submit a physician order for more visits.',
+        icon: Icons.event_busy_rounded,
+        showCancel: false,
+        secondaryText: 'Physician Order',
+        onSecondary: () => Navigator.of(dialogContext).pop(_RecertNext.order),
+        confirmText: 'Review Schedule',
+        onConfirm: () => Navigator.of(dialogContext).pop(_RecertNext.schedule),
       ),
     );
+    if (!mounted) return;
+    switch (next) {
+      case _RecertNext.schedule:
+        await _openPatientCalendar(
+          UpcomingVisitRow(patientRecord: visit, visit: visit),
+          patient,
+          null,
+          dueDate: window.to,
+          dueLabel: 'Recert Window Ends',
+        );
+      case _RecertNext.order:
+        await _startPhysicianOrder(
+          visit,
+          patient,
+          sbarNote: recertVisitNote(
+            patientName: name,
+            discipline: missing,
+            window: windowLabel,
+            skilledNeed: skilledNeed,
+          ),
+        );
+      case null:
+        break;
+    }
+  }
+
+  /// The discipline that still needs a visit in [window] ('' when not
+  /// known), or null when the patient has one there. Also null when the
+  /// schedule could not be read: no prompt then, as before.
+  Future<String?> _missingRecertVisit(
+    SummaryVisit visit,
+    RecertWindow window,
+  ) async {
+    final from = visit.from;
+    final start =
+        from != null && from.isBefore(window.from) ? from : window.from;
+    final end = DateTime(window.to.year, window.to.month, window.to.day + 1);
+    final visits = await getPatientCalendarVisits(
+      context: context,
+      patientId: visit.patientId,
+      dateFrom: ClinicTime.ymd(start),
+      dateTo: ClinicTime.ymd(end),
+    );
+    if (visits == null) return null;
+    // The recert visit's own discipline, else the clinician's.
+    final own = visits.where((v) => v.visitId == visit.visitId).firstOrNull;
+    final discipline =
+        own?.discipline ?? _calendar?.discipline(visit) ?? _supervisor;
+    return visitInRecertWindow(visits, window, discipline: discipline) == null
+        ? (discipline ?? '').trim()
+        : null;
+  }
+
+  /// "Physician Order" in the recert prompt: starts a new Physician Order on
+  /// the patient's current episode (the form in the clinician's Patient Forms
+  /// menu) and opens it, to ask for more visits in the recert window. Its
+  /// S-BAR opens with [sbarNote] written in (not saved yet), for the
+  /// clinician to review, add frequency and save.
+  Future<void> _startPhysicianOrder(
+    SummaryVisit visit,
+    AssignedPatientData? patient, {
+    String sbarNote = '',
+  }) async {
+    Future<void> fail(String message) => showDialog<void>(
+          context: context,
+          builder: (_) => EMRFailedPopup(
+            title: 'Could not open Physician Order',
+            message: message,
+          ),
+        );
+    final menu = _formsMenu ?? await FormBuilderManager().getNewFormsMenu(context);
+    if (!mounted) return;
+    final formId = menu == null ? null : physicianOrderFormIdIn(menu);
+    if (formId == null) {
+      await fail('There is no Physician Order form in your Patient Forms menu.');
+      return;
+    }
+    final chartId = patient?.currentEpisode?.chartId ?? 0;
+    final episodeId = patient?.currentEpisode?.episodeId ?? 0;
+    if (chartId <= 0 || episodeId <= 0) {
+      await fail('This patient has no current episode to add the order to.');
+      return;
+    }
+    final patientFormId = await FormBuilderManager().startNewPatientForm(
+          context,
+          patientID: visit.patientId,
+          chartID: chartId,
+          episodeID: episodeId,
+          formID: formId,
+        ) ??
+        0;
+    if (!mounted) return;
+    if (patientFormId <= 0) {
+      await fail('The Physician Order could not be started. Please try again.');
+      return;
+    }
+    queueOrderNote(patientFormId, sbarNote, OrderNotePart.recert);
+    await openVisitForm(
+      context,
+      patientFormId: patientFormId,
+      patientId: visit.patientId,
+      visitType: 'Physician Order',
+    );
+    if (mounted) _loadSummary();
   }
 
   Future<void> _showDischarge(SummaryVisit visit) async {
@@ -525,7 +678,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     final kind = tab.upcomingKind;
     final patientRows = kind == null
         ? [
-            for (final visit in summary.where(isRecertDecision))
+            // Recerts due in the next 2 weeks (summary + calendar, 1.1.1).
+            for (final visit
+                in (_calendar ?? UpcomingDashboardVisits(const [], _today))
+                    .recertRows(summary))
               UpcomingVisitRow(patientRecord: visit, visit: visit),
           ]
         : (_calendar ?? UpcomingDashboardVisits(const [], _today))
@@ -602,9 +758,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           ClinicTime.parse(patient?.currentEpisode?.episodeTo) ??
               row.patientRecord.episodeTo;
       if (heading == 'End of Episode') return episodeEnd;
-      final windowTo = row.patientRecord.recertWindowTo ?? episodeEnd;
-      return row.patientRecord.recertWindowFrom ??
-          windowTo?.subtract(const Duration(days: _recertWindowLeadDays));
+      return _recertWindowOf(row.patientRecord, patient)?.from;
     }
     final last = _lastDone(kind, row, patient);
     final scheduled = _scheduled(kind, row);
@@ -864,11 +1018,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         final episodeEnd =
             ClinicTime.parse(patient?.currentEpisode?.episodeTo) ??
                 row.patientRecord.episodeTo;
-        final windowTo = row.patientRecord.recertWindowTo ?? episodeEnd;
-        final windowFrom = row.patientRecord.recertWindowFrom ??
-            windowTo?.subtract(const Duration(days: _recertWindowLeadDays));
         // The recert window is a range: the last days of the episode.
-        final window = _recertWindowLabel(windowFrom, windowTo);
+        final range = _recertWindowOf(row.patientRecord, patient);
+        final window =
+            range == null ? null : _recertWindowLabel(range.from, range.to);
         return [
           patientCell,
           _value(_formatDate(episodeEnd), scale),
@@ -1413,8 +1566,8 @@ Future<List<ClinicianCalendarVisitData>?> loadRecertCalendar(
   return visits;
 }
 
-/// Days before the episode end its recert window opens (backend RECERT_WINDOW_LEAD_DAYS).
-const _recertWindowLeadDays = 4;
+/// What the clinician picked in the "No Visit in the Recert Window" prompt.
+enum _RecertNext { schedule, order }
 
 
 /// The Recert Window cell: "01/09/2027 - 01/13/2027", or null when the
