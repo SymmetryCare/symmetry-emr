@@ -657,6 +657,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       builder: (_) => DischargePopup(
         patientId: visit.patientId,
         visitDate: visit.from,
+        visitId: visit.visitId,
       ),
     );
     if (dischargedOn == null || !mounted) return;
