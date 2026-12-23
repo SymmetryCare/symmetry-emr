@@ -84,6 +84,7 @@ Future<bool> openFrequencyCalendar(BuildContext context,
       imgUrl: p.patientImageUrl,
       dueDate: scheduledDateIn(detail) ?? ClinicTime.today(),
       dueLabel: 'Visit Scheduled',
+      showDueInfo: false,
       loadVisits: (context, from, to) => getPatientCalendarVisits(
         context: context,
         patientId: patientId,

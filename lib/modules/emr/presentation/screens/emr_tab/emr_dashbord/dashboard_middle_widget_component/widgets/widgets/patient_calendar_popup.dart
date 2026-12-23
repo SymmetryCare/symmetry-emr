@@ -34,6 +34,7 @@ class PatientCalendarPopup extends StatefulWidget {
     this.imgUrl = '',
     this.dueDate,
     this.dueLabel = 'Reassessment Due',
+    this.showDueInfo = true,
     required this.loadVisits,
     this.moveVisit,
     this.onVisitMoved,
@@ -52,6 +53,11 @@ class PatientCalendarPopup extends StatefulWidget {
 
   /// What the due date is for: "Reassessment Due" / "Supervisory Due".
   final String dueLabel;
+
+  /// Shows the [dueLabel] and "Closest Scheduled Visit" boxes next to the
+  /// patient's name. Off for Edit Frequencies, where the visit just scheduled
+  /// is highlighted on the calendar instead.
+  final bool showDueInfo;
 
   /// Saves a visit's new start / end (and optional reason id); returns an
   /// error to show, or null once saved. Null: the calendar is view only.
@@ -428,20 +434,22 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
             ),
           ],
         ),
-        _infoTile(
-          icon: Icons.flag_outlined,
-          color: EmrC.missed,
-          label: widget.dueLabel,
-          value: _date.format(_due),
-        ),
-        _infoTile(
-          icon: Icons.event_available_outlined,
-          color: EmrC.brand,
-          label: 'Closest Scheduled Visit',
-          value: closest == null || closestStart == null
-              ? 'Not Available'
-              : '${_date.format(closestStart)} (${_short(closest)})',
-        ),
+        if (widget.showDueInfo) ...[
+          _infoTile(
+            icon: Icons.flag_outlined,
+            color: EmrC.missed,
+            label: widget.dueLabel,
+            value: _date.format(_due),
+          ),
+          _infoTile(
+            icon: Icons.event_available_outlined,
+            color: EmrC.brand,
+            label: 'Closest Scheduled Visit',
+            value: closest == null || closestStart == null
+                ? 'Not Available'
+                : '${_date.format(closestStart)} (${_short(closest)})',
+          ),
+        ],
         if (_canMove)
           Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.pan_tool_alt_outlined, size: 15, color: EmrC.ink3),
