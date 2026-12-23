@@ -6,8 +6,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 
 /// Recert/DC Decisions lists a patient once their recert visit is due within
 /// this many days (client call 22 Dec 2026, task 1.1.1). The dashboard
-/// summary only returns the next 7 days (backend RECERT_WINDOW_DAYS); days
-/// 8 to 14 come from the clinician's calendar, which is loaded 14 days ahead.
+/// summary returns them (backend RECERT_LIST_DAYS), decided ones left out.
 const int kRecertListDays = 14;
 
 /// Days before the episode end its recert window opens, so the window is the

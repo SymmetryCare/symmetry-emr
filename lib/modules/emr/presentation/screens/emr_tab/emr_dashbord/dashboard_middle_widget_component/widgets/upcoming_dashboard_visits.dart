@@ -2,7 +2,6 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
 
 import 'dashboard_summary_model.dart';
-import 'recert_window.dart';
 
 enum UpcomingVisitKind {
   reassessment,
@@ -73,15 +72,13 @@ class UpcomingDashboardVisits {
   UpcomingDashboardVisits(List<ClinicianCalendarVisitData> visits, this.today) {
     final tomorrow = DateTime(today.year, today.month, today.day + 1);
     final windowEnd = DateTime(today.year, today.month, today.day + kUpcomingWindowDays);
-    final recertEnd = DateTime(today.year, today.month, today.day + kRecertListDays);
     for (final visit in visits) {
       final id = visit.visitId;
       final patientId = visit.patientId;
       final kind = UpcomingVisitKind.fromLabel(visit.visitTypeName ?? '');
       final date = ClinicTime.parse(visit.visiteDateTimeFrom);
-      // Recert visits booked in days 8 to 14: Recert/DC Decisions lists them
-      // too. The first 7 days are the dashboard summary's alone: it leaves out
-      // recerts already decided, which the calendar still shows.
+      // Recert visits: Recert/DC Decisions lists the dashboard summary's
+      // alone (14 days, decided ones left out). Kept only to look visits up.
       if (kind == null &&
           isRecertLabel(visit.visitTypeName ?? '') &&
           id != null &&
@@ -90,22 +87,6 @@ class UpcomingDashboardVisits {
           patientId > 0 &&
           date != null) {
         _byId[id] = visit;
-        if (visit.isVisitMissed != true &&
-            visit.isVisitCompleted != true &&
-            !date.isBefore(windowEnd) &&
-            date.isBefore(recertEnd)) {
-          _recertUpcoming.add(SummaryVisit(
-            visitId: id,
-            patientId: patientId,
-            patientName: visit.patientName ?? '',
-            mrn: '',
-            imgUrl: visit.patientImgUrl ?? '',
-            visitType: visit.visitTypeName ?? '',
-            from: date,
-            to: ClinicTime.parse(visit.visitDateTimeTo),
-            dueAt: null,
-          ));
-        }
         continue;
       }
       if (id == null ||
@@ -156,28 +137,20 @@ class UpcomingDashboardVisits {
   final _lastCompleted = <(UpcomingVisitKind, int), DateTime>{};
   final _nextScheduled = <(UpcomingVisitKind, int), DateTime>{};
   final _upcoming = <UpcomingVisitKind, List<SummaryVisit>>{};
-  final _recertUpcoming = <SummaryVisit>[];
 
-  /// Recert/DC Decisions: the dashboard summary's recerts (next 7 days), then
-  /// the recert visits on the calendar in days 8 to [kRecertListDays] for
-  /// patients not listed yet, soonest first (task 1.1.1).
-  ///
-  /// TODO(backend): a recert decided in days 8 to 14 still shows (the
-  /// calendar has no decision flag) until the summary covers 14 days.
+  /// Recert/DC Decisions: the dashboard summary's recerts, a patient once.
+  /// The summary covers 14 days and leaves out recerts a discipline already
+  /// decided (backend B1/B2), so calendar visits are not added: a visit the
+  /// Recert decision turned into the Recert OASIS would list the patient again.
   List<SummaryVisit> recertRows(List<SummaryVisit> summary) {
     final ids = <int>{};
     final patients = <int>{};
-    final rows = <SummaryVisit>[];
-    for (final visit in summary.where(isRecertDecision)) {
-      if (visit.visitId > 0 && !ids.add(visit.visitId)) continue;
-      patients.add(visit.patientId);
-      rows.add(visit);
-    }
-    final later = [
-      for (final visit in _recertUpcoming)
-        if (ids.add(visit.visitId) && patients.add(visit.patientId)) visit,
-    ]..sort((a, b) => a.from!.compareTo(b.from!));
-    return [...rows, ...later];
+    return [
+      for (final visit in summary.where(isRecertDecision))
+        if ((visit.visitId <= 0 || ids.add(visit.visitId)) &&
+            (visit.patientId <= 0 || patients.add(visit.patientId)))
+          visit,
+    ];
   }
 
   List<SummaryVisit> rows(UpcomingVisitKind kind, List<SummaryVisit> summary) {
