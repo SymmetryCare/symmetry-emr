@@ -170,4 +170,31 @@ void main() {
       expect(supervisorVisitDays([d(12, 1), d(1, 20, 2027)]), {d(12, 1), d(1, 20, 2027)});
     });
   });
+
+  group('Disciplines list frequency', () {
+    // The screenshot's patient: SN on Dec 23, 26, 28; RD on Dec 10, 24, Jan 7.
+    final scheduled = [
+      PatientDayVisit(d(12, 23), 'SN'),
+      PatientDayVisit(d(12, 26), 'SN'),
+      PatientDayVisit(d(12, 28), 'SN'),
+      PatientDayVisit(d(12, 10), 'RD'),
+      PatientDayVisit(d(12, 24), 'RD'),
+      PatientDayVisit(d(1, 7, 2027), 'RD'),
+      PatientDayVisit(d(12, 10), 'HHA'),
+    ];
+
+    test('scheduled visits count with nothing picked', () {
+      expect(disciplineFrequency('SN', scheduled, const []), '2W1, 1W1');
+      expect(disciplineFrequency('RD', scheduled, const []), '1W1, 1W1, 1W1');
+      expect(disciplineFrequency('PT', scheduled, const []), '');
+    });
+
+    test('picked days add to the scheduled ones; a day in both counts once',
+        () {
+      expect(
+          disciplineFrequency('SN', scheduled, [d(12, 23), d(12, 29), d(12, 30)]),
+          '2W1, 3W1');
+      expect(disciplineFrequency('PT', scheduled, [d(12, 23), d(12, 24)]), '2W1');
+    });
+  });
 }

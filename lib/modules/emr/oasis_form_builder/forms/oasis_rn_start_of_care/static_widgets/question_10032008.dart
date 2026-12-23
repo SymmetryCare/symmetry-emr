@@ -16,7 +16,6 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/button
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_plan.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_setup.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_text.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/new_discipline_data.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/plan_of_care_disciplines.dart';
@@ -419,6 +418,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
           Expanded(
             child: _DisciplineFrequencyList(
               groups: _groups,
+              scheduled: _setup.visits,
               selected: _selected,
               onSelect: _select,
             ),
@@ -967,16 +967,22 @@ class _ColorLegend extends StatelessWidget {
       );
 }
 
-/// Every discipline's tag with its picked frequency ("2W4, 1W4"), updated as days
-/// are clicked. A tap shows that discipline on the calendar.
+/// Every discipline's tag with its frequency ("2W4, 1W4"): the patient's
+/// visits already scheduled plus the days picked here, updated as days are
+/// clicked, whichever discipline is selected. A tap shows that discipline on
+/// the calendar.
 class _DisciplineFrequencyList extends StatefulWidget {
   const _DisciplineFrequencyList({
     required this.groups,
+    required this.scheduled,
     required this.selected,
     required this.onSelect,
   });
 
   final List<FrequencyGroup> groups;
+
+  /// The patient's visits in the episode; empty until loaded.
+  final List<PatientDayVisit> scheduled;
   final FrequencyGroup selected;
   final ValueChanged<FrequencyGroup> onSelect;
 
@@ -986,16 +992,29 @@ class _DisciplineFrequencyList extends StatefulWidget {
 }
 
 class _DisciplineFrequencyListState extends State<_DisciplineFrequencyList> {
-  /// Those with visits (and the one opened) first. Set once, so rows do not
-  /// move while days are clicked.
-  late final List<FrequencyGroup> _rows;
+  /// Those with visits (and the one opened) first. Set when opened and when
+  /// the scheduled visits arrive, not as days are clicked, so rows do not
+  /// move under the mouse.
+  late List<FrequencyGroup> _rows;
 
   @override
   void initState() {
     super.initState();
+    _rows = _ordered();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DisciplineFrequencyList old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.scheduled, widget.scheduled)) _rows = _ordered();
+  }
+
+  List<FrequencyGroup> _ordered() {
     bool first(FrequencyGroup r) =>
-        r == widget.selected || r.frequency.isNotEmpty;
-    _rows = [
+        r == widget.selected ||
+        r.frequency.isNotEmpty ||
+        widget.scheduled.any((v) => v.discipline == r.discipline);
+    return [
       ...widget.groups.where(first),
       ...widget.groups.where((r) => !first(r)),
     ];
@@ -1014,7 +1033,8 @@ class _DisciplineFrequencyListState extends State<_DisciplineFrequencyList> {
 
   Widget _row(FrequencyGroup row) {
     // The tag names the discipline, so the text beside it does not.
-    final frequency = frequencySummary(row.visits);
+    final frequency =
+        disciplineFrequency(row.discipline, widget.scheduled, row.visits);
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(

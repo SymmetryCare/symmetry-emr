@@ -87,6 +87,17 @@ int episodePeriod(DateTime day, DateTime? episodeStart, [DateTime? episodeEnd]) 
   return n < 30 ? 1 : (n < 60 ? 2 : 0);
 }
 
+/// [discipline]'s frequency on the Disciplines list: the patient's visits
+/// already scheduled and the days picked on this form, together (a day in
+/// both counts once). SN visits on Dec 23 and 26 → "2W1"; '' when none.
+String disciplineFrequency(String discipline,
+        Iterable<PatientDayVisit> scheduled, Iterable<DateTime> picked) =>
+    frequencySummary([
+      for (final v in scheduled)
+        if (v.discipline == discipline) v.day,
+      ...picked,
+    ]);
+
 /// The disciplines with a visit on each day, in the Plan of Care's order
 /// (SN, PT, OT...), each once.
 Map<DateTime, List<String>> disciplinesByDay(Iterable<PatientDayVisit> visits) {
