@@ -254,6 +254,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     int dueInDays = 30,
     String dueLabel = 'Reassessment Due',
     DateTime? dueDate,
+    RecertMoveTarget? recert,
   }) async {
     String first(Iterable<String?> values, bool Function(String) ok) =>
         values.whereType<String>().firstWhere(ok, orElse: () => '');
@@ -283,6 +284,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         dueDate: dueDate ??
             followUpDueDate(lastAssessment, dueInDays, row.visit?.from),
         dueLabel: dueLabel,
+        recert: recert,
         loadVisits: (context, from, to) => getPatientCalendarVisits(
           context: context,
           patientId: row.patientRecord.patientId,
@@ -486,6 +488,11 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       null,
       dueDate: window.to,
       dueLabel: 'Recert Window Ends',
+      recert: RecertMoveTarget(
+        window: window,
+        discipline: missing.discipline,
+        suggested: missing.visit,
+      ),
     );
     if (moved && mounted) {
       await _saveRecertAfterMove(visit, name, window, result.skilledNeed);
@@ -502,7 +509,22 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     String skilledNeed,
   ) async {
     final plan = await _recertPlan(visit, window, null);
-    if (!mounted || plan == null || _needsRecertVisit(plan)) return;
+    if (!mounted || plan == null) return;
+    if (_needsRecertVisit(plan)) {
+      // E.g. the server moved the visit off a holiday, out of the window.
+      final who = plan.discipline.isEmpty ? '' : '${plan.discipline} ';
+      await showEmrCardDialog<void>(
+        context: context,
+        builder: (_) => StatusPopup.warning(
+          'There is still no ${who}visit for $name in the recert window '
+          '(${_recertWindowLabel(window.from, window.to)}), so Recert is not '
+          'saved yet. Move a visit into the window, or submit a physician '
+          'order for more visits.',
+          title: 'Recert Not Saved Yet',
+        ),
+      );
+      return;
+    }
     final result = await markVisitAsRecert(
       context,
       visitId: visit.visitId,

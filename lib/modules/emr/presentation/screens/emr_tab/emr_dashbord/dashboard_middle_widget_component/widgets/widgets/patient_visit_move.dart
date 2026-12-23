@@ -4,6 +4,8 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 
+import '../recert_window.dart';
+
 // Rescheduling a visit from the patient's calendar (Upcoming Reassessments /
 // Supervisory Visits → calendar icon): the rules for what may move where, and
 // the dialog that confirms a move (picked by tap, or by drag & drop).
@@ -108,6 +110,8 @@ class PatientVisitMoveDialog extends StatefulWidget {
     required this.save,
     this.loadReasons = noVisitMoveReasons,
     this.dragged = false,
+    this.recert,
+    this.onSaved,
   });
 
   final ClinicianCalendarVisitData visit;
@@ -135,6 +139,14 @@ class PatientVisitMoveDialog extends StatefulWidget {
   /// Opened by a drag & drop: it asks "Move this visit?" with the old and
   /// new time, and saves with "Yes, Move".
   final bool dragged;
+
+  /// Opened from the recert prompt's Review Schedule: the note says whether
+  /// the new day is in the recert window, and a move there asks "Mark As
+  /// Recert?" (it becomes the recert visit).
+  final RecertMoveTarget? recert;
+
+  /// Called with the saved start, just before the dialog pops true.
+  final ValueChanged<DateTime>? onSaved;
 
   @override
   State<PatientVisitMoveDialog> createState() => _PatientVisitMoveDialogState();
@@ -197,6 +209,7 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
     final error = await widget.save(_start, _end, _reasonId);
     if (!mounted) return;
     if (error == null) {
+      widget.onSaved?.call(_start);
       Navigator.of(context).pop(true);
     } else {
       setState(() {
@@ -221,6 +234,8 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
     final beforeDue = dueDate == null || onOrBeforeDue(_start, dueDate);
     final due = widget.dueLabel.toLowerCase();
     final name = v.patientName ?? '';
+    final recert = widget.recert;
+    final toRecert = recert != null && recert.converts(v, _start);
     return Dialog(
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.all(20),
@@ -240,7 +255,8 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
                   child: Row(children: [
                     const SizedBox(width: 16),
                     Expanded(
-                      child: Text('Reschedule Visit',
+                      child: Text(
+                          toRecert ? 'Move Visit for Recert' : 'Reschedule Visit',
                           style: emrT(14, FontWeight.w600, Colors.white)),
                     ),
                     IconButton(
@@ -259,7 +275,7 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.dragged && from != null) ...[
-                      _confirmQuestion(name, v.discipline, from),
+                      _confirmQuestion(name, v.discipline, from, toRecert),
                       const SizedBox(height: 14),
                     ],
                     Row(children: [
@@ -341,7 +357,10 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
                         );
                       },
                     ),
-                    if (dueDate != null) ...[
+                    if (recert != null) ...[
+                      const SizedBox(height: 12),
+                      _recertNote(recert, toRecert),
+                    ] else if (dueDate != null) ...[
                     const SizedBox(height: 12),
                     _note(
                       beforeDue
@@ -382,7 +401,11 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2, color: Colors.white),
                               )
-                            : Text(widget.dragged ? 'Yes, Move' : 'Save'),
+                            : Text(toRecert
+                                ? 'Yes, Mark As Recert'
+                                : widget.dragged
+                                    ? 'Yes, Move'
+                                    : 'Save'),
                       ),
                     ]),
                   ],
@@ -397,7 +420,8 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
 
   /// "Move this visit?" and "Ryan Mendoza (RN) · Fri 12/11 9:00 AM →
   /// Thu 12/05 9:00 AM" (the new time follows the fields below).
-  Widget _confirmQuestion(String name, String? discipline, DateTime from) {
+  Widget _confirmQuestion(
+      String name, String? discipline, DateTime from, bool toRecert) {
     final who = [
       if (name.isNotEmpty) name,
       if ((discipline ?? '').isNotEmpty) '($discipline)',
@@ -414,7 +438,11 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Move this visit?', style: emrT(15, FontWeight.w700)),
+          Text(
+              toRecert
+                  ? 'Move this visit and mark Recert?'
+                  : 'Move this visit?',
+              style: emrT(15, FontWeight.w700)),
           const SizedBox(height: 4),
           Text.rich(
             TextSpan(children: [
@@ -428,6 +456,31 @@ class _PatientVisitMoveDialogState extends State<PatientVisitMoveDialog> {
           ),
         ],
       ),
+    );
+  }
+
+  /// In the window: this visit becomes the recert visit and Recert is saved
+  /// on Yes. Not in it: Recert stays unsaved.
+  Widget _recertNote(RecertMoveTarget recert, bool toRecert) {
+    final window = '${_date.format(recert.window.from)} - '
+        '${_date.format(recert.window.to)}';
+    if (toRecert) {
+      return _note(
+        'In the recert window ($window). This visit becomes the recert '
+        'visit: on Yes it is moved, Recert is saved and the calendar closes.',
+        EmrC.completed,
+        Icons.check_circle_outline,
+      );
+    }
+    return _note(
+      recert.contains(_start)
+          ? 'Only a ${recert.discipline.isEmpty ? 'visit' : '${recert.discipline} visit'} '
+              'in the recert window can be the recert visit. Recert stays '
+              'unsaved.'
+          : 'Not in the recert window ($window). The visit is moved, but '
+              'Recert stays unsaved until a visit is in the window.',
+      EmrC.onTheWay,
+      Icons.warning_amber_rounded,
     );
   }
 

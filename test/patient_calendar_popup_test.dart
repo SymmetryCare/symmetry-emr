@@ -75,7 +75,8 @@ Future<List<ClinicianCalendarVisitData>?> _fakeVisits(
   return visits;
 }
 
-Future<void> _pump(WidgetTester tester, Size size) async {
+Future<void> _pump(WidgetTester tester, Size size,
+    {bool showDueTiles = true}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -93,6 +94,7 @@ Future<void> _pump(WidgetTester tester, Size size) async {
           patientName: 'Aaron Wang',
           mrn: '1045503',
           dueDate: DateTime.now().add(const Duration(days: 3)),
+          showDueTiles: showDueTiles,
           loadVisits: _fakeVisits,
         ),
       ),
@@ -152,6 +154,26 @@ void main() {
     await tester.tap(find.text('Day'));
     await _settle(tester);
     await _save(tester, 'patient_calendar_day');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('due and closest visit boxes show by default', (tester) async {
+    await _pump(tester, const Size(1400, 900));
+    await _settle(tester);
+    expect(find.text('Reassessment Due'), findsOneWidget);
+    expect(find.text('Closest Scheduled Visit'), findsOneWidget);
+  });
+
+  testWidgets('Edit Frequencies hides the due and closest visit boxes',
+      (tester) async {
+    await _pump(tester, const Size(1400, 900), showDueTiles: false);
+    await _settle(tester);
+    expect(find.text('Aaron Wang'), findsOneWidget);
+    expect(find.text('Reassessment Due'), findsNothing);
+    expect(find.text('Closest Scheduled Visit'), findsNothing);
+    // The date is still picked and flagged on the calendar.
+    expect(find.text('Reassessment due on this day'), findsOneWidget);
+    expect(find.text('Due'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
