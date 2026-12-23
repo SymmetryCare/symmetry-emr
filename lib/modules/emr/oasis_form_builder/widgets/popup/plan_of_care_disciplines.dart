@@ -22,6 +22,18 @@ List<SubQuestionWrapper> planOfCareRows(List<SubQuestionWrapper> rows) {
   return shown.isEmpty ? rows : shown;
 }
 
+/// A Plan of Care discipline's colour (SN, PT, HHA...), as on the patient's
+/// Schedule tab; SN has the RN's.
+Color frequencyDisciplineColor(String discipline) =>
+    scheduleDisciplineColors[discipline] ??
+    disciplineColor(frequencySupervisor(discipline) ?? discipline);
+
+/// [color] for text on a pale background: darker when it is too light to
+/// read (the RN's lime green).
+Color readableOnPale(Color color) => color.computeLuminance() > 0.45
+    ? Color.lerp(color, Colors.black, 0.45)!
+    : color;
+
 /// One discipline of Manage Frequency: the supervisor's and the assistant's
 /// rows (RN + LVN, PT + PTA, OT + COTA) with the one frequency they share.
 ///
@@ -61,6 +73,20 @@ class FrequencyGroup {
         r.updateTextFieldValue(0, '');
       }
     }
+    if (sorted.isEmpty && !selected) requestFollow = false;
+  }
+
+  /// "Request LVN to follow" (7.4.5), kept on the supervisor's row as its
+  /// second option, where the evaluation forms first had it.
+  bool get requestFollow {
+    final options = rows.first.subQuestion.options;
+    return options.length > 1 && options[1].selected;
+  }
+
+  set requestFollow(bool on) {
+    final options = rows.first.subQuestion.options;
+    if (options.length < 2 || options[1].selected == on) return;
+    rows.first.setOptionSelected(1, on);
   }
 
   void toggleVisit(DateTime day) {
@@ -85,28 +111,25 @@ class FrequencyGroup {
     for (final r in change) {
       r.toggleOption(0);
     }
+    if (!selected) requestFollow = false;
   }
 
   /// Its colour on the patient's Schedule tab; SN has the RN's.
-  Color get color =>
-      scheduleDisciplineColors[discipline] ??
-      disciplineColor(frequencySupervisor(discipline) ?? discipline);
+  Color get color => frequencyDisciplineColor(discipline);
 
   /// [color] for text on a pale day: darker when it is too light to read (the
   /// RN's lime green).
-  Color get textColor => color.computeLuminance() > 0.45
-      ? Color.lerp(color, Colors.black, 0.45)!
-      : color;
+  Color get textColor => readableOnPale(color);
 
   /// "SN 2W4, 1W4", '' with no visits.
   String get frequency =>
       frequencyWithDiscipline(discipline, frequencySummary(visits));
 
-  /// "RN" on the first and last visit of a frequency an assistant shares:
-  /// those are the supervisor's. '' for the visits between.
+  /// "RN" on the visits of a frequency an assistant shares that are the
+  /// supervisor's: the first, the last and, past 30 days, the 30-day one
+  /// ([supervisorVisitDays]). '' for the others.
   String supervisorOn(DateTime day) {
-    final days = visits;
-    if (days.isEmpty || (day != days.first && day != days.last)) return '';
+    if (!supervisorVisitDays(visits).contains(day)) return '';
     return frequencySupervisor(discipline) ?? '';
   }
 }

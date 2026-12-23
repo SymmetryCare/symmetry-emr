@@ -11,7 +11,11 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/buttons/primary_button.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_plan.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_setup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_text.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/new_discipline_data.dart';
@@ -36,6 +40,30 @@ class Question10032008 extends StatefulWidget {
 
 class _Question10032008State extends State<Question10032008> {
   bool isLoading = true;
+
+  /// The form clinician's employee type (RN, PT...), for "Request LVN to
+  /// follow"; '' until loaded or outside a saved form.
+  String _clinicianCode = '';
+  bool _clinicianAsked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_clinicianAsked) return;
+    _clinicianAsked = true;
+    final id = FormPatientScope.of(context);
+    if (id != null) _loadClinician(id);
+  }
+
+  Future<void> _loadClinician(int patientFormId) async {
+    try {
+      final form = await getPatientFormByPatientID(context,
+          patientFormId: patientFormId);
+      if (!mounted) return;
+      setState(() =>
+          _clinicianCode = form.assignedTo.clinician.abbreviation.trim());
+    } catch (_) {}
+  }
 
   @override
   void initState() {
@@ -78,6 +106,7 @@ class _Question10032008State extends State<Question10032008> {
       listenable: group.changes,
       builder: (context, _) {
         final frequency = group.frequency;
+        final follow = followRequestFor(group.discipline, _clinicianCode);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -114,6 +143,14 @@ class _Question10032008State extends State<Question10032008> {
                 '($frequency)',
                 style: FormBuilderTextStyle.normal10style,
               ),
+            if (group.selected && follow != null)
+              DynamicCheckboxElement(
+                label: 'Request $follow to follow',
+                value: '',
+                selected: group.requestFollow,
+                index: 1,
+                onTap: (_, __) => group.requestFollow = !group.requestFollow,
+              ),
           ],
         );
       },
@@ -122,6 +159,8 @@ class _Question10032008State extends State<Question10032008> {
 
   Future<void> openCalenderPopup(BuildContext context,
       QuestionWrapper questionWrapper, FrequencyGroup group) async {
+    // The dialog is another route: read the form's patient here.
+    final patientFormId = FormPatientScope.of(context);
     await showDialog(
         context: context,
         builder: (context) {
@@ -129,6 +168,7 @@ class _Question10032008State extends State<Question10032008> {
               templeteName: widget.templeteName,
               questionWrapper: questionWrapper,
               discipline: group.discipline,
+              patientFormId: patientFormId,
               requireMinVisits: widget.requireMinVisits);
         });
   }
@@ -213,11 +253,17 @@ class CalenderPopup extends StatefulWidget {
   final String discipline;
   final String templeteName;
   final bool requireMinVisits;
+
+  /// The form's patient form: its episode, the patient's visits and the
+  /// clinician's discipline. Null outside a saved form: the calendar then
+  /// starts this month and anyone plots anything.
+  final int? patientFormId;
   const CalenderPopup({
     super.key,
     required this.questionWrapper,
     required this.templeteName,
     required this.discipline,
+    this.patientFormId,
     this.requireMinVisits = false,
   });
 
@@ -234,6 +280,10 @@ class _CalenderPopupState extends State<CalenderPopup> {
       frequencyGroups(widget.questionWrapper.subQuestionWrappers);
   bool _showValidationError = false;
 
+  /// The patient's episode, visits and the clinician's discipline, once
+  /// loaded; [FrequencyCalendarSetup.none] until then.
+  FrequencyCalendarSetup _setup = FrequencyCalendarSetup.none;
+
   @override
   void initState() {
     days = generate70Days(DateTime.now());
@@ -241,6 +291,86 @@ class _CalenderPopupState extends State<CalenderPopup> {
         orElse: () => _groups.first);
     super.initState();
     _loadColors();
+    _loadSetup();
+  }
+
+  Future<void> _loadSetup() async {
+    final id = widget.patientFormId;
+    if (id == null) return;
+    final setup = await loadFrequencyCalendarSetup(context, id);
+    if (!mounted) return;
+    setState(() {
+      _setup = setup;
+      _scheduledByDay = disciplinesByDay(setup.visits);
+      if (setup.episodeStart != null) {
+        days = [
+          for (final d in frequencyCalendarDays(DateTime.now(),
+              episodeStart: setup.episodeStart, episodeEnd: setup.episodeEnd))
+            Day(date: d),
+        ];
+      }
+    });
+  }
+
+  /// Whether the patient already has a visit of [group]'s discipline.
+  bool _ordered(FrequencyGroup group) =>
+      _setup.visits.any((v) => v.discipline == group.discipline);
+
+  /// What the form's clinician may plot for [group] (7.4.1-7.4.3).
+  PlotRule _rule(FrequencyGroup group) => plotRule(
+      _setup.clinicianCode, group.discipline,
+      ordered: _ordered(group));
+
+  void _click(FrequencyGroup group, DateTime day) {
+    final rule = _rule(group);
+    if (rule == PlotRule.none) return;
+    if (rule == PlotRule.frequency) {
+      group.toggleVisit(day);
+    } else {
+      group.visits = plotClick(rule, group.visits, day);
+    }
+  }
+
+  /// A day's colour when nothing is picked on it: the episode's first 30
+  /// days, its second 30, or outside it (all one colour without an episode).
+  Color _dayColor(DateTime day) {
+    if (_setup.episodeStart == null) return _firstPeriodColor;
+    switch (episodePeriod(day, _setup.episodeStart, _setup.episodeEnd)) {
+      case 1:
+        return _firstPeriodColor;
+      case 2:
+        return _secondPeriodColor;
+      default:
+        return _outsideEpisodeColor;
+    }
+  }
+
+  /// The disciplines on [day]: the patient's visits, and the other
+  /// disciplines picked on this form.
+  ({List<String> scheduled, List<String> planned}) _visitsOn(DateTime day) {
+    final scheduled = _scheduledByDay[DateTime(day.year, day.month, day.day)] ??
+        const <String>[];
+    return (
+      scheduled: scheduled,
+      planned: [
+        for (final g in _othersOn(day))
+          if (!scheduled.contains(g.discipline)) g.discipline,
+      ],
+    );
+  }
+
+  /// The patient's visits by day ([disciplinesByDay]), set with [_setup].
+  Map<DateTime, List<String>> _scheduledByDay = const {};
+
+  /// The visit's label: "Visit#7" after the patient's 6 visits of this
+  /// discipline, "Evaluation" for the one visit of another's.
+  String _visitLabel(FrequencyGroup group, DateTime day, List<DateTime> picked) {
+    if (_rule(group) == PlotRule.oneEvaluation) return 'Evaluation';
+    final n = plannedVisitNumber(day, picked, _setup.visits, group.discipline);
+    return [
+      'Visit#$n',
+      if (group.supervisorOn(day).isNotEmpty) group.supervisorOn(day),
+    ].join(' · ');
   }
 
   /// The server's discipline colours, once (a form already answered does not
@@ -515,14 +645,36 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                   for (final g in _groups)
                                     if (g == group || g.visits.isNotEmpty) g,
                                 ]),
-                              if (selectedDates.isNotEmpty)
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Text(
-                                    '(${group.frequency})',
-                                    style: FormBuilderTextStyle.normal10style,
+                              Row(
+                                children: [
+                                  if (_setup.episodeStart != null)
+                                    const _PeriodLegend(),
+                                  const Spacer(),
+                                  if (selectedDates.isNotEmpty)
+                                    Text(
+                                      '(${group.frequency})',
+                                      style: FormBuilderTextStyle.normal10style,
+                                    ),
+                                ],
+                              ),
+                              if (plotRuleNote(_rule(group),
+                                      _setup.clinicianCode, group.discipline,
+                                      ordered: _ordered(group))
+                                  .isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      plotRuleNote(_rule(group),
+                                          _setup.clinicianCode, group.discipline,
+                                          ordered: _ordered(group)),
+                                      style: FormBuilderTextStyle.normal10style
+                                          .copyWith(color: Colors.orange.shade800),
+                                    ),
                                   ),
                                 ),
+                              const SizedBox(height: 6),
                               Expanded(
                                 child: GridView.builder(
                                   gridDelegate:
@@ -544,8 +696,9 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                     final day = days[index];
                                     bool isSelected =
                                         selectedDates.contains(day.date);
+                                    final onDay = _visitsOn(day.date);
                                     return InkWell(
-                                      onTap: () => group.toggleVisit(day.date),
+                                      onTap: () => _click(group, day.date),
                                       child: Container(
                                         padding: EdgeInsets.all(
                                             Responsive.isMobile(context)
@@ -556,7 +709,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                                 group.color
                                                     .withValues(alpha: 0.12),
                                                 Colors.white)
-                                            : const Color(0xfff9edff),
+                                            : _dayColor(day.date),
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
@@ -578,8 +731,10 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                                             .normal10style,
                                                   ),
                                                 ),
-                                                _OtherVisitDots(
-                                                    _othersOn(day.date)),
+                                                _DayVisitTags(
+                                                  scheduled: onDay.scheduled,
+                                                  planned: onDay.planned,
+                                                ),
                                               ],
                                             ),
                                             Responsive.isMobile(context)
@@ -599,15 +754,8 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                                   alignment:
                                                       Alignment.centerLeft,
                                                   child: Text(
-                                                    [
-                                                      'Visit#${selectedDates.indexOf(day.date) + 1}',
-                                                      if (group
-                                                          .supervisorOn(
-                                                              day.date)
-                                                          .isNotEmpty)
-                                                        group.supervisorOn(
-                                                            day.date),
-                                                    ].join(' · '),
+                                                    _visitLabel(group, day.date,
+                                                        selectedDates),
                                                     style: FormBuilderTextStyle
                                                         .bold10Style
                                                         .copyWith(
@@ -626,7 +774,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                       ),
                                     );
                                   },
-                                  itemCount: 70,
+                                  itemCount: days.length,
                                 ),
                               ),
                             ],
@@ -703,40 +851,91 @@ class _CalenderPopupState extends State<CalenderPopup> {
   }
 }
 
-class _ColorDot extends StatelessWidget {
-  const _ColorDot(this.color);
+// The days of the episode (7.3.2): its first 30, its second 30, outside it.
+const _firstPeriodColor = Color(0xfff9edff);
+const _secondPeriodColor = Color(0xffe8f3ff);
+const _outsideEpisodeColor = Color(0xfff4f4f4);
 
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 8,
-        height: 8,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      );
-}
-
-/// In a day's corner: a dot per other discipline with a visit picked that day;
-/// their names on hover.
-class _OtherVisitDots extends StatelessWidget {
-  const _OtherVisitDots(this.others);
-
-  final List<FrequencyGroup> others;
+/// Which colour is which 30 days of the episode.
+class _PeriodLegend extends StatelessWidget {
+  const _PeriodLegend();
 
   @override
   Widget build(BuildContext context) {
-    if (others.isEmpty) return const SizedBox.shrink();
+    Widget item(Color color, String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: [
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: color,
+                border: Border.all(color: AppColors.textFieldBorderColor),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Text(text, style: FormBuilderTextStyle.normal10style),
+          ],
+        );
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      children: [
+        item(_firstPeriodColor, 'First 30 days'),
+        item(_secondPeriodColor, 'Second 30 days'),
+      ],
+    );
+  }
+}
+
+/// In a day's corner (7.3.3): the patient's visits that day, by discipline
+/// only (no clinician, no time), and the other disciplines picked on this
+/// form (outlined). Their meaning on hover.
+class _DayVisitTags extends StatelessWidget {
+  const _DayVisitTags({required this.scheduled, required this.planned});
+
+  final List<String> scheduled;
+  final List<String> planned;
+
+  Widget _tag(String discipline, {required bool filled}) {
+    final color = frequencyDisciplineColor(discipline);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        color: filled ? color.withValues(alpha: 0.18) : Colors.white,
+        border: Border.all(color: color.withValues(alpha: filled ? 0.5 : 0.9)),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        discipline,
+        style: FormBuilderTextStyle.bold10Style
+            .copyWith(fontSize: 9, color: readableOnPale(color)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (scheduled.isEmpty && planned.isEmpty) return const SizedBox.shrink();
     return Expanded(
+      flex: 3,
       child: Align(
         alignment: Alignment.centerRight,
         child: Tooltip(
-          message: others.map((g) => g.discipline).join(', '),
+          message: [
+            if (scheduled.isNotEmpty) 'Scheduled: ${scheduled.join(', ')}',
+            if (planned.isNotEmpty) 'Picked on this form: ${planned.join(', ')}',
+          ].join('\n'),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 3,
-              children: [for (final g in others) _ColorDot(g.color)],
+              children: [
+                for (final d in scheduled) _tag(d, filled: true),
+                for (final d in planned) _tag(d, filled: false),
+              ],
             ),
           ),
         ),

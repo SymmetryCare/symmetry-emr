@@ -176,15 +176,17 @@ void main() {
     Color? textColor(Finder f) => tester.widget<Text>(f).style!.color;
     expect(textColor(find.text('Visit#1 · PT')), scheduleDisciplineColors['PT']);
 
-    // Days with other disciplines' visits: a dot each, named on hover.
-    Finder dots(String names) => inPopup(find.byTooltip(names));
-    expect(dots('SN'), findsNWidgets(2)); // days 8 and 10
-    expect(dots('HHA'), findsOneWidget); // day 9
+    // Days with other disciplines' visits picked here: a tag each, explained
+    // on hover.
+    Finder tags(String names) =>
+        inPopup(find.byTooltip('Picked on this form: $names'));
+    expect(tags('SN'), findsNWidgets(2)); // days 8 and 10
+    expect(tags('HHA'), findsOneWidget); // day 9
     await tester.tap(inList('SN').first);
     await tester.pumpAndSettle();
     expect(textColor(find.text('Visit#1 · RN')), const Color(0xFF112233));
-    expect(dots('PT'), findsNWidgets(2));
-    expect(dots('SN'), findsNothing);
+    expect(tags('PT'), findsNWidgets(2));
+    expect(tags('SN'), findsNothing);
   });
 
   test('only a colour too light to read is darkened for text', () {
