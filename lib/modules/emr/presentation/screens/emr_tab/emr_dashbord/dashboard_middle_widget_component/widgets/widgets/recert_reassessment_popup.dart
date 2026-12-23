@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:dio/dio.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/recert_window.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 
@@ -35,9 +36,24 @@ Future<String?> dischargePatientOnDate(
   }
 }
 
+/// What Mark As Recert closes with: the skilled need, whether it was saved,
+/// and the backend's answer about the Recert OASIS (null until the backend
+/// sends it).
+class RecertSaved {
+  const RecertSaved(this.skilledNeed, {this.saved = true, this.oasis});
+
+  final String skilledNeed;
+
+  /// False when [RecertPopup.beforeSave] stopped the save (no visit in the
+  /// recert window): nothing was sent and the patient stays on the list.
+  final bool saved;
+  final RecertOasisInfo? oasis;
+}
+
 /// Marks the recert [visitId] as decided: the patient is recertified for
-/// [skilledNeed]. Null when saved, else the message to show.
-Future<String?> markVisitAsRecert(
+/// [skilledNeed]. [error] is null when saved, else the message to show;
+/// [oasis] is the backend's answer about the Recert OASIS, when it sends one.
+Future<({String? error, RecertOasisInfo? oasis})> markVisitAsRecert(
   BuildContext context, {
   required int visitId,
   required String skilledNeed,
@@ -49,17 +65,24 @@ Future<String?> markVisitAsRecert(
       data: {'skilledNeed': skilledNeed},
     );
     final code = res.statusCode ?? 0;
-    if (code >= 200 && code < 300) return null;
     final data = res.data;
-    return data is Map && data['message'] is String ? data['message'] as String : failed;
+    if (code >= 200 && code < 300) {
+      return (error: null, oasis: RecertOasisInfo.fromResponse(data));
+    }
+    return (
+      error: data is Map && data['message'] is String
+          ? data['message'] as String
+          : failed,
+      oasis: null,
+    );
   } on DioException catch (e) {
     final data = e.response?.data;
     final m = data is Map ? data['message'] : null;
-    if (m is String && m.trim().isNotEmpty) return m;
-    if (m is List && m.isNotEmpty) return m.join('\n');
-    return failed;
+    if (m is String && m.trim().isNotEmpty) return (error: m, oasis: null);
+    if (m is List && m.isNotEmpty) return (error: m.join('\n'), oasis: null);
+    return (error: failed, oasis: null);
   } catch (_) {
-    return failed;
+    return (error: failed, oasis: null);
   }
 }
 
@@ -79,18 +102,30 @@ double _fieldHeight(BuildContext context) =>
         .ceilToDouble();
 
 /// Mark As Recert: the skilled need for recertification, saved on the
-/// recert visit. Closes with the skilled need once saved.
+/// recert visit. Closes with [RecertSaved].
 class RecertPopup extends StatefulWidget {
-  const RecertPopup({super.key, required this.visitId});
+  const RecertPopup({
+    super.key,
+    required this.visitId,
+    this.initialNeed = '',
+    this.beforeSave,
+  });
 
   final int visitId;
+
+  /// The skilled need typed last time Save was stopped, to start from.
+  final String initialNeed;
+
+  /// Runs on Save before anything is sent (the recert window check). False
+  /// stops the save: the popup closes with `saved: false`.
+  final Future<bool> Function(String skilledNeed)? beforeSave;
 
   @override
   State<RecertPopup> createState() => _RecertPopupState();
 }
 
 class _RecertPopupState extends State<RecertPopup> {
-  final _reason = TextEditingController();
+  late final _reason = TextEditingController(text: widget.initialNeed);
   String? _message;
   bool _saving = false;
 
@@ -115,15 +150,21 @@ class _RecertPopupState extends State<RecertPopup> {
       _saving = true;
       _message = null;
     });
-    final error = await markVisitAsRecert(context, visitId: widget.visitId, skilledNeed: need);
+    final check = widget.beforeSave;
+    if (check != null && !await check(need)) {
+      if (mounted) Navigator.of(context).pop(RecertSaved(need, saved: false));
+      return;
+    }
     if (!mounted) return;
-    if (error == null) {
-      Navigator.of(context).pop(need);
+    final result = await markVisitAsRecert(context, visitId: widget.visitId, skilledNeed: need);
+    if (!mounted) return;
+    if (result.error == null) {
+      Navigator.of(context).pop(RecertSaved(need, oasis: result.oasis));
       return;
     }
     setState(() {
       _saving = false;
-      _message = error;
+      _message = result.error;
     });
   }
 

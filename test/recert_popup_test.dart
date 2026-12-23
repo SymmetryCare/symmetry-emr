@@ -61,4 +61,44 @@ void main() {
     await tester.pump();
     expect(find.text('Enter the skilled need for recertification.'), findsOneWidget);
   });
+
+  testWidgets('no visit in the window: Save stops, nothing is sent, need kept',
+      (tester) async {
+    RecertSaved? closed;
+    String? checked;
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(fontFamily: AppFont.family),
+      home: Builder(
+        builder: (context) => Center(
+          child: TextButton(
+            onPressed: () async {
+              closed = await showDialog<RecertSaved>(
+                context: context,
+                builder: (_) => RecertPopup(
+                  visitId: 1,
+                  initialNeed: 'Wound care teaching',
+                  beforeSave: (need) async {
+                    checked = need;
+                    return false; // the schedule has no visit in the window
+                  },
+                ),
+              );
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    // Starts from the need typed last time.
+    expect(find.text('Wound care teaching'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(checked, 'Wound care teaching');
+    expect(closed, isNotNull);
+    expect(closed!.saved, isFalse);
+    expect(closed!.skilledNeed, 'Wound care teaching');
+    expect(find.byType(RecertPopup), findsNothing);
+  });
 }

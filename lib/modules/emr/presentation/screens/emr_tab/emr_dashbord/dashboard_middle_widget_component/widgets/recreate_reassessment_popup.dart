@@ -247,7 +247,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   /// patient), not the clinician's Calendar page. Visits can be rescheduled
   /// there (drag & drop or click) to meet the due date; once it closes after
   /// a move, the lists reload so Closest Scheduled Visit shows the new date.
-  Future<void> _openPatientCalendar(
+  Future<bool> _openPatientCalendar(
     UpcomingVisitRow row,
     AssignedPatientData? patient,
     DateTime? lastAssessment, {
@@ -314,6 +314,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       _loadSummary();
       _loadCalendar();
     }
+    return moved;
   }
 
   /// Document icon in Upcoming Supervisory Visits: starts (or reopens the
@@ -378,48 +379,66 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
             record.episodeTo,
       );
 
-  /// Recert on a Recert/DC Decisions row: saves the skilled need, then checks
-  /// the patient's schedule for a visit in the recert window. Only Recert
-  /// does this check, never Discharge (task 1.1.6). With no visit there, the
-  /// clinician is asked to move one into the window or to order more visits
-  /// (task 1.1.5) instead of the usual "Marked As Recert".
+  /// Recert on a Recert/DC Decisions row (client call 22 Dec 2026, section
+  /// 1.1). Only Recert does this, never Discharge. On Save the patient's
+  /// schedule is checked FIRST:
+  ///
+  /// - Another discipline higher in the RN, PT, OT, ST order already has the
+  ///   Recert OASIS in the window, or this discipline has a visit there (its
+  ///   last one is the Recert OASIS): Recert is saved.
+  /// - No visit in the window: nothing is saved and the patient stays on the
+  ///   list (user's choice, 23 Dec 2026). The clinician is asked to move a
+  ///   visit into the window or to order more visits; with no visit in or
+  ///   near the window to move, Review Schedule says a Physician Order is
+  ///   needed first. The typed skilled need is kept for next time, and once
+  ///   a visit is moved into the window Recert is saved with it.
+  ///
+  /// The backend's answer to the save (who has the Recert OASIS) wins when
+  /// it sends one: it sees every discipline's decision, the frontend cannot.
   Future<void> _showRecert(SummaryVisit visit) async {
-    // Closes with the skilled need once saved.
-    final skilledNeed = await showEmrCardDialog<String>(
-      context: context,
-      barrierColor: Colors.black26,
-      builder: (_) => RecertPopup(visitId: visit.visitId),
-    );
-    if (skilledNeed == null || !mounted) return;
-    // Recertified: the patient leaves Recert/DC Decisions.
-    _loadSummary();
-    _loadCalendar();
-    final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
     final patient = _patients[visit.patientId];
     final window = _recertWindowOf(visit, patient);
-    final missing =
-        window == null ? null : await _missingRecertVisit(visit, window);
-    if (!mounted) return;
-    if (window == null || missing == null) {
-      await showEmrCardDialog<void>(
-        context: context,
-        builder: (_) => StatusPopup.success(
-          '$name is marked for recertification.',
-          title: 'Marked As Recert',
-        ),
-      );
+    RecertPlan? plan;
+    final result = await showEmrCardDialog<RecertSaved>(
+      context: context,
+      barrierColor: Colors.black26,
+      builder: (_) => RecertPopup(
+        visitId: visit.visitId,
+        initialNeed: _recertDraftNeeds[visit.visitId] ?? '',
+        beforeSave: (_) async {
+          if (window == null) return true;
+          plan = await _recertPlan(visit, window, null);
+          return !_needsRecertVisit(plan);
+        },
+      ),
+    );
+    if (result == null || !mounted) return;
+    final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
+    if (result.saved) {
+      _recertDraftNeeds.remove(visit.visitId);
+      await _recertSaved(visit, name, window, plan, result.oasis);
       return;
     }
-    final who = missing.isEmpty ? '' : '$missing ';
-    final windowLabel = _recertWindowLabel(window.from, window.to)!;
+    _recertDraftNeeds[visit.visitId] = result.skilledNeed;
+    final missing = plan!;
+    final windowLabel = _recertWindowLabel(window!.from, window.to)!;
+    final who = missing.discipline.isEmpty ? '' : '${missing.discipline} ';
+    final on =
+        missing.date == null ? '' : ' on ${_dateFormat.format(missing.date!)}';
+    final near = missing.kind == RecertPlanKind.nearWindow;
+    const notSaved = 'Recert is not saved yet.';
     final next = await showEmrCardDialog<_RecertNext>(
       context: context,
       builder: (dialogContext) => ConfirmPopup(
         title: 'No Visit in the Recert Window',
-        message: '$name is marked for recertification, but no ${who}visit is '
-            'scheduled in the recert window '
-            '($windowLabel). Move a visit '
-            'into the window, or submit a physician order for more visits.',
+        message: near
+            ? '$notSaved No ${who}visit for $name is scheduled in the recert '
+                'window ($windowLabel), but your ${who}visit$on can be moved '
+                'into it. Move it into the window, or submit a physician '
+                'order for more visits.'
+            : '$notSaved No ${who}visit for $name is scheduled in or near the '
+                'recert window ($windowLabel). Move a visit into the window, '
+                'or submit a physician order for more visits.',
         icon: Icons.event_busy_rounded,
         showCancel: false,
         secondaryText: 'Physician Order',
@@ -428,42 +447,133 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         onConfirm: () => Navigator.of(dialogContext).pop(_RecertNext.schedule),
       ),
     );
-    if (!mounted) return;
-    switch (next) {
-      case _RecertNext.schedule:
-        await _openPatientCalendar(
-          UpcomingVisitRow(patientRecord: visit, visit: visit),
-          patient,
-          null,
-          dueDate: window.to,
-          dueLabel: 'Recert Window Ends',
-        );
-      case _RecertNext.order:
-        await _startPhysicianOrder(
-          visit,
-          patient,
-          sbarNote: recertVisitNote(
-            patientName: name,
-            discipline: missing,
-            window: windowLabel,
-            skilledNeed: skilledNeed,
-          ),
-        );
-      case null:
-        break;
+    if (!mounted || next == null) return;
+    var order = next == _RecertNext.order;
+    if (!order && !near) {
+      // Nothing in or near the window to move (task 1.1.6).
+      order = await showEmrCardDialog<bool>(
+            context: context,
+            builder: (dialogContext) => ConfirmPopup(
+              title: 'No Visit to Move',
+              message: 'There is no ${who}visit in or near the recert window '
+                  '($windowLabel) that can be moved into it. Submit a '
+                  'physician order for more visits first.',
+              icon: Icons.event_busy_rounded,
+              cancelText: 'Close',
+              confirmText: 'Physician Order',
+              onConfirm: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ) ==
+          true;
+      if (!mounted || !order) return;
+    }
+    if (order) {
+      await _startPhysicianOrder(
+        visit,
+        patient,
+        sbarNote: recertVisitNote(
+          patientName: name,
+          discipline: missing.discipline,
+          window: windowLabel,
+          skilledNeed: result.skilledNeed,
+        ),
+      );
+      return;
+    }
+    final moved = await _openPatientCalendar(
+      UpcomingVisitRow(patientRecord: visit, visit: visit),
+      patient,
+      null,
+      dueDate: window.to,
+      dueLabel: 'Recert Window Ends',
+    );
+    if (moved && mounted) {
+      await _saveRecertAfterMove(visit, name, window, result.skilledNeed);
     }
   }
 
-  /// The discipline that still needs a visit in [window] ('' when not
-  /// known), or null when the patient has one there. Also null when the
-  /// schedule could not be read: no prompt then, as before.
-  Future<String?> _missingRecertVisit(
+  /// A visit was moved on the patient calendar: if one is now in the recert
+  /// window, Recert is saved with the skilled need typed before (the
+  /// clinician already pressed Save). Still none: the patient stays listed.
+  Future<void> _saveRecertAfterMove(
+    SummaryVisit visit,
+    String name,
+    RecertWindow window,
+    String skilledNeed,
+  ) async {
+    final plan = await _recertPlan(visit, window, null);
+    if (!mounted || plan == null || _needsRecertVisit(plan)) return;
+    final result = await markVisitAsRecert(
+      context,
+      visitId: visit.visitId,
+      skilledNeed: skilledNeed,
+    );
+    if (!mounted) return;
+    if (result.error != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => EMRFailedPopup(
+          title: 'Recert not saved',
+          message: result.error!,
+        ),
+      );
+      return;
+    }
+    _recertDraftNeeds.remove(visit.visitId);
+    await _recertSaved(visit, name, window, plan, result.oasis);
+  }
+
+  /// Recert was saved: the patient leaves Recert/DC Decisions, and the
+  /// success popup says who does the Recert OASIS, on which visit.
+  Future<void> _recertSaved(
+    SummaryVisit visit,
+    String name,
+    RecertWindow? window,
+    RecertPlan? plan,
+    RecertOasisInfo? server,
+  ) async {
+    _loadSummary();
+    _loadCalendar();
+    if (server != null && window != null) {
+      plan = planRecert(const [], window,
+          discipline: plan?.discipline, server: server);
+    }
+    final marked = '$name is marked for recertification.';
+    final on = plan?.date == null ? '' : ' on ${_dateFormat.format(plan!.date!)}';
+    final who = (plan?.discipline ?? '').isEmpty ? '' : '${plan!.discipline} ';
+    final message = switch (plan?.kind) {
+      // No date: the backend says that discipline does it but has no visit
+      // in the window yet.
+      RecertPlanKind.alreadyPlotted => plan!.date == null
+          ? '$marked ${plan.discipline} does the Recert OASIS, so none of '
+              'your visits change.'
+          : '$marked ${plan.discipline} already has the Recert OASIS$on, so '
+              'none of your visits change.',
+      RecertPlanKind.inWindow => plan!.confirmedByServer
+          ? '$marked Your ${who}visit$on is now the Recert OASIS.'
+          : '$marked Your ${who}visit$on is the last visit in the recert '
+              'window, so it is the recert visit.',
+      _ => marked,
+    };
+    await showEmrCardDialog<void>(
+      context: context,
+      builder: (_) => StatusPopup.success(message, title: 'Marked As Recert'),
+    );
+  }
+
+  /// Who does the Recert OASIS for [visit], see [planRecert]: from the
+  /// backend's [server] answer when it sent one, else from the patient's
+  /// schedule (all clinicians) from a week before [window] to its end. Null
+  /// when the schedule could not be read: then just "Marked As Recert".
+  Future<RecertPlan?> _recertPlan(
     SummaryVisit visit,
     RecertWindow window,
+    RecertOasisInfo? server,
   ) async {
+    final nearFrom =
+        window.from.subtract(const Duration(days: kRecertNearDays));
     final from = visit.from;
-    final start =
-        from != null && from.isBefore(window.from) ? from : window.from;
+    final start = from != null && from.isBefore(nearFrom) ? from : nearFrom;
     final end = DateTime(window.to.year, window.to.month, window.to.day + 1);
     final visits = await getPatientCalendarVisits(
       context: context,
@@ -471,14 +581,19 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       dateFrom: ClinicTime.ymd(start),
       dateTo: ClinicTime.ymd(end),
     );
-    if (visits == null) return null;
+    if (visits == null && server == null) return null;
     // The recert visit's own discipline, else the clinician's.
-    final own = visits.where((v) => v.visitId == visit.visitId).firstOrNull;
+    final own = visits?.where((v) => v.visitId == visit.visitId).firstOrNull;
     final discipline =
         own?.discipline ?? _calendar?.discipline(visit) ?? _supervisor;
-    return visitInRecertWindow(visits, window, discipline: discipline) == null
-        ? (discipline ?? '').trim()
-        : null;
+    return planRecert(
+      visits ?? const [],
+      window,
+      discipline: discipline,
+      ownVisitId: visit.visitId,
+      today: _today,
+      server: server,
+    );
   }
 
   /// "Physician Order" in the recert prompt: starts a new Physician Order on
@@ -1568,6 +1683,16 @@ Future<List<ClinicianCalendarVisitData>?> loadRecertCalendar(
 
 /// What the clinician picked in the "No Visit in the Recert Window" prompt.
 enum _RecertNext { schedule, order }
+
+/// The skilled need typed per recert visit whose Save was stopped (no visit
+/// in the window), so Mark As Recert starts from it next time. Kept for the
+/// browser session, also when the dashboard popup is closed and reopened.
+final _recertDraftNeeds = <int, String>{};
+
+/// No visit in the recert window: Recert is not saved yet.
+bool _needsRecertVisit(RecertPlan? plan) =>
+    plan?.kind == RecertPlanKind.nearWindow ||
+    plan?.kind == RecertPlanKind.noVisit;
 
 
 /// The Recert Window cell: "01/09/2027 - 01/13/2027", or null when the
