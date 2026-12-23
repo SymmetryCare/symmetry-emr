@@ -6,16 +6,55 @@ import 'frequency_text.dart';
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
-/// One visit on the patient's schedule, by discipline only (no clinician, no
-/// time): what the clinician needs to avoid busy days.
+/// One visit on the patient's schedule. The day and discipline drive the
+/// rules (busy days, visit numbers, frequency); the rest is shown on the
+/// calendar like the patient's Schedule tab: "OT Revisit" and who does it.
 class PatientDayVisit {
-  const PatientDayVisit(this.day, this.discipline);
+  const PatientDayVisit(
+    this.day,
+    this.discipline, {
+    this.code = '',
+    this.label = '',
+    this.clinician = '',
+    this.start,
+    this.completed = false,
+    this.missed = false,
+  });
 
   /// Day only.
   final DateTime day;
 
   /// SN, PT, HHA... (RN and LVN are SN).
   final String discipline;
+
+  /// The clinician's own discipline as the server names it (RN, LVN, PTA
+  /// ...), for its colour; '' when not known.
+  final String code;
+
+  /// The Schedule tab's short label: "PTA Revisit", "RN Missed Visit".
+  final String label;
+
+  /// Who does the visit ("Ryan Mendoza"); '' when not known.
+  final String clinician;
+
+  /// When it starts, to list a day's visits in order.
+  final DateTime? start;
+
+  final bool completed;
+  final bool missed;
+}
+
+/// Each day's visits in [visits] (any discipline, '' too), earliest first.
+Map<DateTime, List<PatientDayVisit>> visitsByDay(
+    Iterable<PatientDayVisit> visits) {
+  final byDay = <DateTime, List<PatientDayVisit>>{};
+  for (final v in visits) {
+    byDay.putIfAbsent(_day(v.day), () => []).add(v);
+  }
+  for (final list in byDay.values) {
+    list.sort((a, b) => (a.start ?? a.day).compareTo(b.start ?? b.day));
+  }
+  return byDay;
 }
 
 /// What the calendar knows about the form's patient. [none] when the form is

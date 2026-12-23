@@ -16,6 +16,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/button
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_plan.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_setup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_day_visits.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/new_discipline_data.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/plan_of_care_disciplines.dart';
@@ -257,6 +258,11 @@ class CalenderPopup extends StatefulWidget {
   /// clinician's discipline. Null outside a saved form: the calendar then
   /// starts this month and anyone plots anything.
   final int? patientFormId;
+
+  /// Loads the episode, visits and clinician for [patientFormId]; tests
+  /// pass their own.
+  final Future<FrequencyCalendarSetup> Function(
+      BuildContext context, int patientFormId) loadSetup;
   const CalenderPopup({
     super.key,
     required this.questionWrapper,
@@ -264,6 +270,7 @@ class CalenderPopup extends StatefulWidget {
     required this.discipline,
     this.patientFormId,
     this.requireMinVisits = false,
+    this.loadSetup = loadFrequencyCalendarSetup,
   });
 
   @override
@@ -296,11 +303,12 @@ class _CalenderPopupState extends State<CalenderPopup> {
   Future<void> _loadSetup() async {
     final id = widget.patientFormId;
     if (id == null) return;
-    final setup = await loadFrequencyCalendarSetup(context, id);
+    final setup = await widget.loadSetup(context, id);
     if (!mounted) return;
     setState(() {
       _setup = setup;
       _scheduledByDay = disciplinesByDay(setup.visits);
+      _scheduledVisitsByDay = visitsByDay(setup.visits);
       if (setup.episodeStart != null) {
         days = [
           for (final d in frequencyCalendarDays(DateTime.now(),
@@ -360,6 +368,10 @@ class _CalenderPopupState extends State<CalenderPopup> {
 
   /// The patient's visits by day ([disciplinesByDay]), set with [_setup].
   Map<DateTime, List<String>> _scheduledByDay = const {};
+
+  /// The patient's visits themselves by day, listed in the day like the
+  /// Schedule tab ("OT Revisit · Maria Chen"), set with [_setup].
+  Map<DateTime, List<PatientDayVisit>> _scheduledVisitsByDay = const {};
 
   /// The visit's label: "Visit#7" after the patient's 6 visits of this
   /// discipline, "Evaluation" for the one visit of another's.
@@ -696,7 +708,14 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                     bool isSelected =
                                         selectedDates.contains(day.date);
                                     final onDay = _visitsOn(day.date);
-                                    return InkWell(
+                                    final mobile = Responsive.isMobile(context);
+                                    final dayVisits = _scheduledVisitsByDay[
+                                            DateUtils.dateOnly(day.date)] ??
+                                        const <PatientDayVisit>[];
+                                    return FrequencyDayVisitsHover(
+                                      day: day.date,
+                                      visits: dayVisits,
+                                      child: InkWell(
                                       onTap: () => _click(group, day.date),
                                       child: Container(
                                         padding: EdgeInsets.all(
@@ -730,15 +749,22 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                                             .normal10style,
                                                   ),
                                                 ),
+                                                // Wider screens list the
+                                                // visits below instead.
                                                 _DayVisitTags(
-                                                  scheduled: onDay.scheduled,
+                                                  scheduled: mobile
+                                                      ? onDay.scheduled
+                                                      : const [],
                                                   planned: onDay.planned,
                                                 ),
                                               ],
                                             ),
-                                            Responsive.isMobile(context)
+                                            mobile
                                                 ? const Spacer()
-                                                : Container(),
+                                                : Expanded(
+                                                    child: FrequencyDayVisitLines(
+                                                        dayVisits),
+                                                  ),
                                             if (isSelected)
                                               Padding(
                                                 padding: EdgeInsets.only(
@@ -771,6 +797,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                           ],
                                         ),
                                       ),
+                                    ),
                                     );
                                   },
                                   itemCount: days.length,

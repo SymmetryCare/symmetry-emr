@@ -4,6 +4,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/ca
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_schedule_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_schedule_data.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patint_schedule_tab/schedule_calendar_rules.dart';
 
 import 'frequency_calendar_plan.dart';
 import 'frequency_text.dart';
@@ -46,7 +47,21 @@ Future<FrequencyCalendarSetup> loadFrequencyCalendarSetup(
       final code = (v.discipline ?? '').trim();
       if (from == null || code.isEmpty) continue;
       rememberDisciplineColor(code, v.disciplineColor);
-      visits.add(PatientDayVisit(dayOnly(from), frequencyDiscipline(code)));
+      final missed = v.isVisitMissed == true;
+      final completed = v.isVisitCompleted == true;
+      // The patient calendar names each visit after its clinician.
+      final clinician = (v.patientName ?? '').trim();
+      visits.add(PatientDayVisit(
+        dayOnly(from),
+        frequencyDiscipline(code),
+        code: code,
+        label: scheduleVisitLabel(code, v.visitTypeName,
+            missed ? 'missed' : (completed ? 'completed' : '')),
+        clinician: clinician,
+        start: from,
+        completed: completed,
+        missed: missed,
+      ));
     }
     return FrequencyCalendarSetup(
       episodeStart: start,
