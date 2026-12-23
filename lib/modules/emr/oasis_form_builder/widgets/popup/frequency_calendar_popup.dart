@@ -82,8 +82,9 @@ Future<bool> openFrequencyCalendar(BuildContext context,
       patientId: patientId,
       patientName: '${p.patientFirstname} ${p.patientLastname}'.trim(),
       imgUrl: p.patientImageUrl,
+      // Opens on the new visit's day; no due / closest-visit tiles (7.3.6).
       dueDate: scheduledDateIn(detail) ?? ClinicTime.today(),
-      dueLabel: 'Visit Scheduled',
+      showDueTiles: false,
       loadVisits: (context, from, to) => getPatientCalendarVisits(
         context: context,
         patientId: patientId,
