@@ -176,8 +176,8 @@ void main() {
     });
 
     test('frequency label drops the effective date', () {
-      expect(frequencyLabel('2w2, 1w3 eff 4/2/2025'), '(2w2, 1w3)');
-      expect(frequencyLabel(''), '');
+      expect(frequencyLabel('PT', '2w2, 1w3 eff 4/2/2025'), '(PT 2W2, 1W3)');
+      expect(frequencyLabel('PT', ''), '');
     });
 
     test('server dates: ISO and US', () {

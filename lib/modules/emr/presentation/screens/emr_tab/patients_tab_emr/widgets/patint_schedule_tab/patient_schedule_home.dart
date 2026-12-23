@@ -167,12 +167,6 @@ String _dateKey(DateTime d) =>
 
 const _calendarBlue = Color(0xFF008ABD);
 const _calendarCheck = Color(0xFF008000);
-const _calendarDisciplineColors = {
-  'PT': Color(0xFFF33A94),
-  'PTA': Color(0xFFF33A94),
-  'OT': Color(0xFFF58817),
-  'ST': Color(0xFF3C78BA),
-};
 const _calendarWeekdayHeight = 28.0;
 const _calendarCellHeight = 80.0;
 const _calendarRowGap = 6.0;
@@ -367,7 +361,7 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
           // Short names, as in the design: "OT Revisit", "PTA Missed Visit".
           scheduleVisitLabel(
               discipline.abbreviation, visit.visitTypeName, visit.status),
-          _calendarDisciplineColors[discipline.abbreviation.toUpperCase()] ??
+          scheduleDisciplineColors[discipline.abbreviation.toUpperCase()] ??
               Color(int.parse(discipline.color.replaceFirst('#', '0xFF'))),
           hasCheck: visit.status.toLowerCase() == 'completed',
         ),

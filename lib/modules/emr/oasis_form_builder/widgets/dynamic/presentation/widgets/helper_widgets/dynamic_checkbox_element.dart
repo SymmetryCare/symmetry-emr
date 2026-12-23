@@ -6,6 +6,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/popup_handler.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_rules.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_option_label.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/order_medications_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/add_discipline_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/new_discipline_data.dart';
@@ -115,7 +116,7 @@ class DynamicCheckboxElement extends StatelessWidget {
                       // Each piece only as wide as its text (an Html box
                       // otherwise fills the whole line).
                       children: [
-                        if (label.isNotEmpty) IntrinsicWidth(child: _labelHtml()),
+                        if (label.isNotEmpty) IntrinsicWidth(child: _labelHtml(context)),
                         for (final w in _trailing(context, showDetail))
                           w is Html ? IntrinsicWidth(child: w) : w,
                       ],
@@ -128,7 +129,7 @@ class DynamicCheckboxElement extends StatelessWidget {
                           ? FlexFit.tight
                           : FlexFit.loose,
                       flex: alignDetail && showDetail ? 2 : 1,
-                      child: _labelHtml(),
+                      child: _labelHtml(context),
                     ),
                   if (showDetail)
                     Flexible(
@@ -154,8 +155,22 @@ class DynamicCheckboxElement extends StatelessWidget {
     );
   }
 
-  Widget _labelHtml() => Html(
-        data: label,
+  /// The label; "Edit Frequencies" reads "Add Frequency" until the patient
+  /// has one.
+  Widget _labelHtml(BuildContext context) {
+    final formId = _calendarFormId(context);
+    return formId == null
+        ? _labelText(label)
+        : FrequencyOptionLabel(
+            patientFormId: formId,
+            label: label,
+            detail: value,
+            builder: _labelText,
+          );
+  }
+
+  Widget _labelText(String text) => Html(
+        data: text,
         shrinkWrap: true,
         style: FormBuilderTextStyle.enableDisableHtmlStyle(enabled),
       );

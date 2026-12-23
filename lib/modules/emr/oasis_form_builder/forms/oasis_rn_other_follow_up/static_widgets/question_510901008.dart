@@ -7,6 +7,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/plan_of_care_disciplines.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/wrapper_checkbox.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_option_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
@@ -43,7 +44,7 @@ class _Question510901008State extends State<Question510901008> {
                 (BuildContext context, questionWrapper, Widget? child) {
               return Column(
                 children: [
-                  ...questionWrapper.subQuestionWrappers.map(
+                  ...planOfCareRows(questionWrapper.subQuestionWrappers).map(
                     (subQuestionWrapper) =>
                         ChangeNotifierProvider<SubQuestionWrapper>.value(
                       value: subQuestionWrapper,

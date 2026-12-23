@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_text.dart';
 
 /// Whether a checkbox option is the Physician Order's "Add a New Discipline":
 /// ticking it opens the Add Discipline popup instead of a text box.
@@ -45,6 +46,9 @@ void rememberDisciplineColor(String code, String? hex) {
   if (code.isNotEmpty && c != null) _serverColors[code.toUpperCase()] = c;
 }
 
+/// Whether the server's colours were loaded.
+bool get disciplineColorsLoaded => _serverColors.isNotEmpty;
+
 /// Each discipline's colour (avatar badge, visit labels): the server's, else
 /// a fixed one, else grey.
 Color disciplineColor(String code) =>
@@ -80,10 +84,10 @@ List<DisciplineOption> availableDisciplines(List<DisciplineOption> all,
     ];
 
 /// The frequency shown next to a care-team clinician: the Plan of Care's
-/// order without its "eff ..." date, in brackets ("(2w4, 1w3)").
-String frequencyLabel(String order) {
+/// order without its "eff ..." date, in brackets ("(PT 2W4, 1W3)").
+String frequencyLabel(String discipline, String order) {
   final text = order.replaceAll(RegExp(r'\s*eff\b.*$', caseSensitive: false), '').trim();
-  return text.isEmpty ? '' : '($text)';
+  return text.isEmpty ? '' : '(${frequencyWithDiscipline(discipline, text)})';
 }
 
 /// One visit on the episode calendar. [serverId] null = added here, not on

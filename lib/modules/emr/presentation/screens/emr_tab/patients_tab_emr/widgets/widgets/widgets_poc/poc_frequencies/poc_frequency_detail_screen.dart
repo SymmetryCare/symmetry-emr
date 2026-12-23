@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_text.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
@@ -133,7 +134,10 @@ class _FrequencyDetailScreenState extends State<FrequencyDetailScreen> {
               onChanged: (v) => setState(() => _discipline = v),
             ),
             const SizedBox(height: AppSize.s8),
-            Text(freq?.order ?? 'All disciplines',
+            Text(
+                freq == null
+                    ? 'All disciplines'
+                    : frequencyWithDiscipline(_discipline, freq.order),
                 style: const TextStyle(
                     fontSize: FontSize.s12,
                     fontStyle: FontStyle.italic,
@@ -161,8 +165,8 @@ class _FrequencyDetailScreenState extends State<FrequencyDetailScreen> {
                         icon: const Icon(Icons.arrow_back, size: 20, color: _kText),
                       ),
                       SizedBox(width: hPad > 60 ? hPad - 70 : AppSize.s6),
-                      const Text('Edit Frequencies',
-                          style: TextStyle(
+                      Text(nav.isAddingFrequency ? 'Add Frequency' : 'Edit Frequencies',
+                          style: const TextStyle(
                               fontSize: FontSize.s12,
                               fontWeight: FontWeight.w600,
                               color: _kText)),

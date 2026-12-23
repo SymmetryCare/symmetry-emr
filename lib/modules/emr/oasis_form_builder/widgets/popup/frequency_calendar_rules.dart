@@ -7,6 +7,16 @@ bool isEditFrequencies(String label) =>
     label.replaceAll(RegExp(r'<[^>]+>'), '').trim().toLowerCase() ==
     'edit frequencies';
 
+/// What "Edit Frequencies" says on screen: "Add Frequency" until something is
+/// added, i.e. the patient has no frequency yet and this order scheduled no
+/// visit. [hasFrequency] null = not known, the saved label stays.
+String frequencyOptionLabel(String label,
+        {required bool? hasFrequency, String detail = ''}) =>
+    hasFrequency == false && scheduledDateIn(detail) == null
+        ? label.replaceAll(
+            RegExp('edit frequencies', caseSensitive: false), 'Add Frequency')
+        : label;
+
 /// The date in an option's detail ("Visit scheduled for 12/22/2026", also
 /// 12/22/26), shown on the calendar; null when there is none.
 DateTime? scheduledDateIn(String text) {

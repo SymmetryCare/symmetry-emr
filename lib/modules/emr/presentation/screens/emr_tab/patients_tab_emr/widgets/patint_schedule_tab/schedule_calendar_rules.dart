@@ -24,6 +24,15 @@ String scheduleVisitShortName(String? typeOfVisit, {bool missed = false}) {
   return 'Revisit';
 }
 
+/// The design's colours by discipline abbreviation (also in Manage Frequency);
+/// any other discipline has the colour the server gives it.
+const scheduleDisciplineColors = <String, Color>{
+  'PT': Color(0xFFF33A94),
+  'PTA': Color(0xFFF33A94),
+  'OT': Color(0xFFF58817),
+  'ST': Color(0xFF3C78BA),
+};
+
 /// "PT SOC", "PTA Missed Visit": the discipline and the short visit name.
 String scheduleVisitLabel(String? abbreviation, String? typeOfVisit, String? status) {
   final short = scheduleVisitShortName(typeOfVisit, missed: (status ?? '').toLowerCase() == 'missed');

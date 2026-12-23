@@ -4,8 +4,14 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/helper_widgets/dynamic_checkbox_element.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_option_label.dart';
 
 void main() {
+  setUp(() {
+    FrequencyOptionLabel.lastKnown.clear();
+    FrequencyOptionLabel.load = (_, __) async => true;
+  });
+
   Future<void> pump(WidgetTester tester, double width, String label) async {
     tester.view.physicalSize = const Size(1600, 600);
     tester.view.devicePixelRatio = 1;
@@ -60,5 +66,16 @@ void main() {
     final d = tester.getRect(detail());
     expect(d.left, greaterThan(label.right - 1));
     expect((d.center.dy - label.center.dy).abs(), lessThan(8));
+  });
+
+  testWidgets('a patient with no frequency yet: "Add Frequency", same button',
+      (tester) async {
+    FrequencyOptionLabel.load = (_, __) async => false;
+    await pump(tester, 1500, 'Edit Frequencies');
+    Finder html(String text) =>
+        find.byWidgetPredicate((w) => w is Html && w.data == text);
+    expect(html('Add Frequency'), findsOneWidget);
+    expect(html('Edit Frequencies'), findsNothing);
+    expect(find.text('View Calendar'), findsOneWidget);
   });
 }

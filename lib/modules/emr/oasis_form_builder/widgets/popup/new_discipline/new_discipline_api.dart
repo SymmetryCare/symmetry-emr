@@ -95,7 +95,7 @@ class ApiNewDisciplineSource implements NewDisciplineSource {
       careTeam: [
         for (final r in team)
           ExistingDiscipline(r.code, r.clinician,
-              frequencyLabel(frequencies[r.code] ?? ''),
+              frequencyLabel(r.code, frequencies[r.code] ?? ''),
               imgUrl: r.imgUrl),
       ],
       options: options,

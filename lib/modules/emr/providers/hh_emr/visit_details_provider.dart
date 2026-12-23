@@ -213,8 +213,13 @@ class EMRNavigationController extends ChangeNotifier {
   bool _isViewingFrequencyDetail = false;
   bool get isViewingFrequencyDetail => _isViewingFrequencyDetail;
 
-  void openFrequencyDetail() {
+  /// The patient has no frequency yet: the screen says "Add Frequency".
+  bool _isAddingFrequency = false;
+  bool get isAddingFrequency => _isAddingFrequency;
+
+  void openFrequencyDetail({bool adding = false}) {
     _isViewingFrequencyDetail = true;
+    _isAddingFrequency = adding;
     notifyListeners();
   }
 
@@ -233,6 +238,7 @@ class EMRNavigationController extends ChangeNotifier {
     _isViewingAlerts          = false;
     _isViewingPlanOfCare      = false;
     _isViewingFrequencyDetail = false;
+    _isAddingFrequency        = false;
     _isViewingChartVisit      = false;
     _chartVisitId             = 0;
     _visitId                  = 0;
@@ -259,6 +265,7 @@ class EMRNavigationController extends ChangeNotifier {
         pocImgUrl: _pocImgUrl,
         pocCareTeam: List.of(_pocCareTeam),
         isViewingFrequencyDetail: _isViewingFrequencyDetail,
+        isAddingFrequency: _isAddingFrequency,
         isViewingChartVisit: _isViewingChartVisit,
         chartVisitId: _chartVisitId,
       );
@@ -279,6 +286,7 @@ class EMRNavigationController extends ChangeNotifier {
     _pocImgUrl = s.pocImgUrl;
     _pocCareTeam = List.of(s.pocCareTeam);
     _isViewingFrequencyDetail = s.isViewingFrequencyDetail;
+    _isAddingFrequency = s.isAddingFrequency;
     _isViewingChartVisit = s.isViewingChartVisit;
     _chartVisitId = s.chartVisitId;
     notifyListeners();
@@ -302,6 +310,7 @@ class EmrNavSnapshot {
     required this.pocImgUrl,
     required this.pocCareTeam,
     required this.isViewingFrequencyDetail,
+    required this.isAddingFrequency,
     required this.isViewingChartVisit,
     required this.chartVisitId,
   });
@@ -320,6 +329,7 @@ class EmrNavSnapshot {
   final String pocImgUrl;
   final List<String> pocCareTeam;
   final bool isViewingFrequencyDetail;
+  final bool isAddingFrequency;
   final bool isViewingChartVisit;
   final int chartVisitId;
 }

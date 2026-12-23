@@ -11,6 +11,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/plan_of_care_disciplines.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/wrapper_checkbox.dart';
 
 class Question10032008Date extends StatefulWidget {
@@ -46,7 +47,7 @@ class _Question10032008DateState extends State<Question10032008Date> {
               return Column(
                 spacing: 10.h,
                 children: [
-                  ...questionWrapper.subQuestionWrappers.map(
+                  ...planOfCareRows(questionWrapper.subQuestionWrappers).map(
                     (subQuestionWrapper) =>
                         ChangeNotifierProvider<SubQuestionWrapper>.value(
                       value: subQuestionWrapper,

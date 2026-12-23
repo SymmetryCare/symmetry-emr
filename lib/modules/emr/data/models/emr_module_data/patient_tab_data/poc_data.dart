@@ -359,6 +359,11 @@ class PocFrequenciesData {
   final List<PocFrequencyData> disciplines;
   const PocFrequenciesData(this.disciplines);
 
+  /// Whether any discipline has a frequency.
+  bool get hasAny => disciplines.any((d) =>
+      d.order.trim().isNotEmpty ||
+      d.segments.any((s) => s.text.trim().isNotEmpty));
+
   factory PocFrequenciesData.fromJson(dynamic j) {
     final m = _m(j);
     return PocFrequenciesData([
