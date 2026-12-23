@@ -13,11 +13,14 @@ Future<String?> dischargePatientOnDate(
   BuildContext context, {
   required int patientId,
   required String date,
+  int? visitId,
 }) async {
   try {
     final res = await Api(context).post(
       path: '/patient-visits/patient/$patientId/discharge',
-      data: {'date': date},
+      // [visitId]: the Recert/DC Decisions row's visit, so only its
+      // discipline is discharged and the others can still recert.
+      data: {'date': date, if (visitId != null) 'visitId': visitId},
     );
     final code = res.statusCode ?? 0;
     if (code >= 200 && code < 300) return null;
@@ -206,10 +209,14 @@ class DischargePopup extends StatefulWidget {
     super.key,
     required this.patientId,
     this.visitDate,
+    this.visitId,
   });
 
   final int patientId;
   final DateTime? visitDate;
+
+  /// The Recert/DC Decisions row's visit: only its discipline is discharged.
+  final int? visitId;
 
   @override
   State<DischargePopup> createState() => _DischargePopupState();
@@ -248,6 +255,7 @@ class _DischargePopupState extends State<DischargePopup> {
       context,
       patientId: widget.patientId,
       date: ClinicTime.ymd(date),
+      visitId: widget.visitId,
     );
     if (!mounted) return;
     if (error == null) {

@@ -221,3 +221,21 @@ The Clinical Manager frontend will show it once the field names are agreed.
 - `.../widgets/widgets/recert_reassessment_popup.dart` (`markVisitAsRecert`,
   `dischargePatientOnDate`): the save calls.
 - `test/recert_window_test.dart`: the rules as tests.
+
+---
+
+## Backend status (23 Dec 2026, `Symmetry-Application-BE` branch `vinod-dev`)
+
+| Task | Done | Notes |
+|---|---|---|
+| B1 | Yes | Recert rows for the next **14 days** (`RECERT_LIST_DAYS`); reassessment and supervisory rows stay at 7. A row leaves the list once **its discipline** decided (Recert or Discharge) for that episode. |
+| B2 | Yes | New table `RecertDecision`: one row per patient + chart + episode + discipline (`RN`/`PT`/`OT`/`ST`; LVN counts as RN), with decision, reason, discharge date, recert window, who and when. Discharge per discipline: **`visitId` in the discharge body**, `POST /patient-visits/patient/{patientId}/discharge` `{ "date": "YYYY-MM-DD", "visitId": 123 }` (the row's visit). The frontend now sends it. The patient is Discharged only when the last discipline discharges (as before). |
+| B3 | Yes | Lead = first `RECERT` in RN, PT, OT, ST order. One Recert OASIS per episode: a Recert OASIS that is already there (same or higher discipline, or already done) is never duplicated. **Implemented the proposal:** when the RN recerts after the PT had it, the RN's last visit becomes it and the PT visit goes back to its old type (*still to confirm with Jackie*). When the lead discharges, the next discipline that chose Recert gets it. |
+| B4 | Yes | `POST /patient-visits/{visitId}/recert` returns `message`, `recertOasis` and `recertStatus` exactly as in the contract above, and 409 `NO_VISIT_IN_WINDOW` (nothing saved). The visit type becomes the discipline's `OASIS RN/PT/OT/ST Recert`; its old type is kept to set it back. An assistant visit that becomes the Recert OASIS goes to its supervising clinician. |
+| B5 | Yes | After a visit is moved, created (`POST /patient-visits`, Physician Order `add-with-visits`), missed or cancelled, the patient's open Recert decisions are re-checked: the lead's last visit in the window becomes the Recert OASIS, and one that left the window goes back. |
+| B6 | Yes | `GET /patient-form/manager/case-conference` rows: `decision` = `"Recert"` / `"Discharge"`, and `recertDecisions` = `{ chartId, episodeNo, summary, leadDiscipline, recertOasis, disciplines: [{ discipline, decision, reason, dischargeDate, windowFrom, windowTo, decidedByEmployeeId, decidedByName, decidedAt }] }`. Only patients with a Case Conference form are listed there. |
+| B7 | Yes | The row's recert window now comes from **its own discipline's** episode covering the visit (episodes are stored per discipline); before, any episode of the patient could be picked. Calendar fields unchanged (`typeOfVisitName`, `employeeType.abbreviation`, `isVisitMissed`, `isVisitCompleted`). |
+
+Deploy: `npx prisma migrate deploy` (migration `20261223150000_recert_decisions`).
+
+Still open with Jackie: OT/ST order, B3 move to the RN, who recerts when only HHA/MSW are left.

@@ -61,42 +61,34 @@ void main() {
   });
 
   group('1.1.1 two-week list', () {
-    test('adds calendar recerts due in days 8-14 after the summary rows', () {
+    test('lists the summary rows only: calendar recerts are not added', () {
       final calendar = UpcomingDashboardVisits([
-        visit(1, '2027-01-02', patientId: 201), // day 11: listed
-        visit(2, '2027-01-05', patientId: 202), // day 14: past the list
-        visit(3, '2026-12-30', patientId: 203, missed: true), // missed
-        visit(4, '2026-12-28', patientId: 204, completed: true), // done
-        visit(6, '2027-01-01', patientId: 206), // day 10: listed, sorted first
+        visit(1, '2027-01-02', patientId: 201), // day 11
+        visit(6, '2027-01-01', patientId: 206), // day 10
       ], today);
       final rows = calendar.recertRows([summaryRecert(9, 300)]);
-      expect([for (final r in rows) r.visitId], [9, 6, 1]);
+      expect([for (final r in rows) r.visitId], [9]);
     });
 
-    test('days 1-7 are the summary\'s: a recert it left out (decided) stays out',
-        () {
-      final calendar = UpcomingDashboardVisits([
-        visit(5, '2026-12-25', patientId: 205), // day 3, not in the summary
-        visit(7, '2026-12-28', patientId: 207), // day 6, not in the summary
-        visit(8, '2026-12-29', patientId: 208), // day 7: first calendar day
-      ], today);
-      final rows = calendar.recertRows([summaryRecert(9, 300)]);
-      expect([for (final r in rows) r.visitId], [9, 8]);
+    test('a decided recert whose visit became the Recert OASIS stays out', () {
+      // The summary left the patient out (decided); the converted visit is
+      // still a recert on the calendar.
+      final calendar = UpcomingDashboardVisits(
+          [visit(7, '2027-01-01', patientId: 300)], today);
+      expect(calendar.recertRows(const []), isEmpty);
     });
 
-    test('lists a patient once, preferring the summary row', () {
-      final calendar = UpcomingDashboardVisits([
-        visit(9, '2026-12-26', patientId: 300), // same visit as the summary
-        visit(10, '2027-01-01', patientId: 300), // another recert, same patient
-      ], today);
-      final rows = calendar.recertRows([summaryRecert(9, 300)]);
+    test('lists a patient once', () {
+      final calendar = UpcomingDashboardVisits(const [], today);
+      final rows = calendar
+          .recertRows([summaryRecert(9, 300), summaryRecert(10, 300)]);
       expect([for (final r in rows) r.visitId], [9]);
     });
 
     test('the card counts the same rows', () {
       final calendar = UpcomingDashboardVisits(
           [visit(1, '2027-01-02', patientId: 201)], today);
-      expect(recertTabCounts([summaryRecert(9, 300)], calendar).recerts, 2);
+      expect(recertTabCounts([summaryRecert(9, 300)], calendar).recerts, 1);
     });
 
     test('reassessments and supervisory visits are not recerts', () {
