@@ -2,6 +2,8 @@
 // who may plot what (client meeting Dec 18, 2026, sections 7.3 and 7.4).
 // Pure rules (no widgets, no API), tested on the VM.
 
+import 'package:symmetry_emr/modules/emr/clinician_master/clinician_master.dart';
+
 import 'frequency_text.dart';
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -183,8 +185,12 @@ enum PlotRule {
   none,
 }
 
-const _assistants = {'LVN', 'LPN', 'PTA', 'COTA', 'OTA'};
-const _hhaPlotters = {'SN', 'PT', 'OT', 'ST'};
+/// Whether the discipline's lead may plot an aide's frequency: it supervises
+/// aides (RN, PT, OT, ST; Clinician Type Master).
+bool _plotsForAides(String discipline, ClinicianMaster m) {
+  final lead = m.leadOfFamily(discipline);
+  return lead != null && m.supervises(lead, 'HHA');
+}
 
 /// What a clinician of [clinicianCode] may plot for [discipline] (7.4.1-7.4.3):
 /// - their own discipline: a frequency (SN only by the RN, PT by the PT, OT
@@ -193,21 +199,24 @@ const _hhaPlotters = {'SN', 'PT', 'OT', 'ST'};
 /// - another discipline: one evaluation visit, by an RN only, and only while
 ///   the patient has no visit of it ([ordered] false).
 /// An unknown clinician (not on the Plan of Care list) keeps every choice.
-PlotRule plotRule(String clinicianCode, String discipline, {bool ordered = false}) {
+PlotRule plotRule(String clinicianCode, String discipline,
+    {bool ordered = false, ClinicianMaster? master}) {
+  final m = master ?? ClinicianMaster.current;
   final code = clinicianCode.replaceAll(RegExp(r'<[^>]+>'), '').trim().toUpperCase();
   if (code.isEmpty || !isPlanOfCareDiscipline(code)) return PlotRule.frequency;
-  if (_assistants.contains(code)) return PlotRule.none;
+  if (m.isAssistant(code)) return PlotRule.none;
   final own = frequencyDiscipline(code);
   final target = frequencyDiscipline(discipline);
   if (target == own) return PlotRule.frequency;
-  if (target == 'HHA' && _hhaPlotters.contains(own)) return PlotRule.frequency;
+  if (target == 'HHA' && _plotsForAides(own, m)) return PlotRule.frequency;
   if (own == 'SN' && !ordered) return PlotRule.oneEvaluation;
   return PlotRule.none;
 }
 
 /// Why [rule] limits the clinician on [discipline]; '' for a frequency.
 String plotRuleNote(PlotRule rule, String clinicianCode, String discipline,
-    {bool ordered = false}) {
+    {bool ordered = false, ClinicianMaster? master}) {
+  final m = master ?? ClinicianMaster.current;
   final d = frequencyDiscipline(discipline);
   final code = clinicianCode.replaceAll(RegExp(r'<[^>]+>'), '').trim().toUpperCase();
   switch (rule) {
@@ -216,8 +225,8 @@ String plotRuleNote(PlotRule rule, String clinicianCode, String discipline,
     case PlotRule.oneEvaluation:
       return 'One $d evaluation visit only: it tells the office the patient needs $d.';
     case PlotRule.none:
-      if (_assistants.contains(code)) {
-        final sup = frequencySupervisor(frequencyDiscipline(code)) ?? '';
+      if (m.isAssistant(code)) {
+        final sup = frequencySupervisor(frequencyDiscipline(code), m) ?? '';
         return sup.isEmpty
             ? 'Only the supervising clinician plots visits.'
             : 'Only the $sup plots visits.';
@@ -226,26 +235,25 @@ String plotRuleNote(PlotRule rule, String clinicianCode, String discipline,
         return '$d is already ordered for this patient; its clinician plots its visits.';
       }
       final own = frequencyDiscipline(code);
-      final hha = _hhaPlotters.contains(own) ? ' and HHA' : '';
+      final hha = _plotsForAides(own, m) ? ' and HHA' : '';
       return 'You plot visits for $own$hha only.';
   }
 }
 
-/// The assistant a ticked discipline may ask to follow (7.4.5): the LVN for
-/// SN; the PTA for PT and the COTA for OT, only when a PT (OT) completes the
-/// form. Null for the others.
-String? followRequestFor(String discipline, String clinicianCode) {
-  final code = clinicianCode.replaceAll(RegExp(r'<[^>]+>'), '').trim().toUpperCase();
-  switch (frequencyDiscipline(discipline)) {
-    case 'SN':
-      return 'LVN';
-    case 'PT':
-      return code == 'PT' ? 'PTA' : null;
-    case 'OT':
-      return code == 'OT' ? 'COTA' : null;
-    default:
-      return null;
-  }
+/// The assistant a ticked discipline may ask to follow (7.4.5): its
+/// assistant (Clinician Type Master): the LVN for SN, whoever completes the
+/// form; for the others (PTA for PT, COTA for OT) only when its own lead
+/// completes it. Null for disciplines with no assistant.
+String? followRequestFor(String discipline, String clinicianCode,
+    [ClinicianMaster? master]) {
+  final m = master ?? ClinicianMaster.current;
+  final code = ClinicianMaster.codeOf(clinicianCode);
+  final target = frequencyDiscipline(discipline);
+  final lead = m.leadOfFamily(target);
+  if (lead == null) return null;
+  final assistants = m.assistantsOf(lead);
+  if (assistants.isEmpty) return null;
+  return target == 'SN' || code == lead ? assistants.first : null;
 }
 
 /// [picked] after a click on [day] under [rule]: a frequency adds or removes

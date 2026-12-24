@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' show DateUtils;
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/clinician_master/clinician_master.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/order_sbar_note.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_form_tab/new_forms_menu.dart';
@@ -43,22 +44,18 @@ const int kRecertNearDays = 7;
 /// also said "OT, ST" vs "ST, OT" once) and who may do a Recert OASIS.
 const List<String> kRecertDisciplineOrder = ['RN', 'PT', 'OT', 'ST'];
 
-/// The discipline group that can do the Recert OASIS for [discipline]: an
-/// LVN visit is nursing (RN), a PTA's is PT, a COTA's OT. Null for
-/// disciplines that never do one (HHA, MSW, RD) or when unknown.
-String? recertDisciplineGroup(String? discipline) {
+/// The discipline group that can do the Recert OASIS for [discipline]: the
+/// OASIS discipline it is or works under (an LVN visit is nursing, RN; a
+/// PTA's is PT; a COTA's OT; Clinician Type Master). Null for disciplines
+/// that never do one (HHA, MSW, RD) or when unknown.
+String? recertDisciplineGroup(String? discipline, [ClinicianMaster? master]) {
+  final m = master ?? ClinicianMaster.current;
   final d = (discipline ?? '').toUpperCase().replaceAll(RegExp('[^A-Z]'), '');
-  switch (d) {
-    case 'RN' || 'LVN' || 'LPN' || 'SN':
-      return 'RN';
-    case 'PT' || 'PTA':
-      return 'PT';
-    case 'OT' || 'COTA' || 'OTA':
-      return 'OT';
-    case 'ST' || 'SLP':
-      return 'ST';
-  }
-  return null;
+  final lead = m.leadOf(d == 'SN' ? 'RN' : d);
+  return kRecertDisciplineOrder.contains(lead) &&
+          (m.rulesOf(lead)?.oasisEligible ?? false)
+      ? lead
+      : null;
 }
 
 /// [discipline]'s place in [kRecertDisciplineOrder] (0 = RN, first); last

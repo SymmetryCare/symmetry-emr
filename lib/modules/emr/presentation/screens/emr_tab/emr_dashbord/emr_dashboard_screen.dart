@@ -13,6 +13,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/todays_visit_column_widget.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_right_widget_components/order_supply_column_widgets.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/clinician_master/clinician_master_api.dart';
 
 class EMRDashboardScreen extends StatefulWidget {
   const EMRDashboardScreen({super.key});
@@ -23,6 +24,15 @@ class EMRDashboardScreen extends StatefulWidget {
 
 class _EMRDashboardScreenState extends State<EMRDashboardScreen> {
   final ScrollController _horizontalScrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    // The supervision and recert rules read the Clinician Type Master.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) loadClinicianMaster(context);
+    });
+  }
 
   @override
   void dispose() {
