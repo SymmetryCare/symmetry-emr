@@ -378,6 +378,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                               // HHA visits and the Home Health Aide
                                               // Care Plan (7.4.4): warn, the
                                               // clinician may go back or submit.
+                                              // A wrong OASIS M0080 (guide §13):
+                                              // go back and fix it first.
                                               if (!isAssistantReview) {
                                                 final warnings = await FormBuilderManager().getSubmitWarnings(
                                                   outerContext,

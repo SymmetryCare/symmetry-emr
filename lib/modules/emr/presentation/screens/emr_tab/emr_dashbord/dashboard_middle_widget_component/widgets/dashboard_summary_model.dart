@@ -145,17 +145,26 @@ class SummaryFollowUp {
   final DateTime? lastReassessmentAt;
   final DateTime? lastSupervisoryAt;
 
+  /// Start of the episode in effect (or of care).
+  final DateTime? episodeFrom;
+
   /// The patient's next reassessment / supervisory visit, whoever it is
   /// booked with ("Closest Scheduled Visit"); null when none is booked.
   final SummaryNextVisit? nextReassessment;
   final SummaryNextVisit? nextSupervisory;
 
+  /// The patient's due therapy reassessments and supervisory visits, worked
+  /// out by the server (plan 4.2), soonest first.
+  final List<SummaryDue> supervision;
+
   const SummaryFollowUp({
     required this.patientId,
     this.lastReassessmentAt,
     this.lastSupervisoryAt,
+    this.episodeFrom,
     this.nextReassessment,
     this.nextSupervisory,
+    this.supervision = const [],
   });
 
   // Wall-clock dates: only the calendar day matters.
@@ -168,9 +177,58 @@ class SummaryFollowUp {
         patientId: (j['patientId'] as num?)?.toInt() ?? 0,
         lastReassessmentAt: _day(j['lastReassessmentAt']) ?? _day(j['episodeFrom']),
         lastSupervisoryAt: _day(j['lastSupervisoryAt']) ?? _day(j['episodeFrom']),
+        episodeFrom: _day(j['episodeFrom']),
         nextReassessment: SummaryNextVisit.fromJson(j['nextReassessment']),
         nextSupervisory: SummaryNextVisit.fromJson(j['nextSupervisory']),
+        supervision: [
+          if (j['supervision'] is List)
+            for (final d in j['supervision'] as List)
+              if (SummaryDue.fromJson(d) case final due?) due,
+        ],
       );
+}
+
+/// A due therapy reassessment (PT / OT / ST, every 30 days, the therapist
+/// only) or supervisory visit (aide, LVN / PTA / COTA) from the server's
+/// rules (GET /patient-visits/patient/:id/supervision, plan 4.1).
+class SummaryDue {
+  /// THERAPY_REASSESSMENT, AIDE_SUPERVISION or ASSISTANT_SUPERVISION.
+  final String kind;
+
+  /// Whose clock: the therapy discipline, or the supervised aide / assistant.
+  final String discipline;
+
+  /// The last visit that reset it; null when none has yet.
+  final DateTime? lastAt;
+  final DateTime dueAt;
+
+  /// OK, DUE_SOON (5 days or less) or OVERDUE.
+  final String status;
+
+  const SummaryDue({
+    required this.kind,
+    required this.discipline,
+    required this.dueAt,
+    this.lastAt,
+    this.status = 'OK',
+  });
+
+  bool get isReassessment => kind == 'THERAPY_REASSESSMENT';
+
+  /// Null when [v] is not an item with a due date.
+  static SummaryDue? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final due = SummaryFollowUp._day(v['dueAt']);
+    if (due == null) return null;
+    final last = v['last'];
+    return SummaryDue(
+      kind: '${v['kind'] ?? ''}',
+      discipline: '${v['discipline'] ?? ''}'.trim().toUpperCase(),
+      dueAt: due,
+      lastAt: last is Map ? SummaryFollowUp._day(last['at']) : null,
+      status: '${v['status'] ?? 'OK'}',
+    );
+  }
 }
 
 /// A booked visit and the clinician it is booked with.

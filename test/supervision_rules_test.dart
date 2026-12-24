@@ -156,4 +156,60 @@ void main() {
     expect(supervisoryFormIdIn(menu('ST', 79)), 79);
     expect(supervisoryFormIdIn(menu('LVN', null)), isNull);
   });
+
+  group('the note form follows who is supervised (plan 1.4)', () {
+    test('LVN 76, PTA 77, COTA 78, an aide the HHA Supervisory Assessment', () {
+      expect(supervisoryFormForClinician(_staff(1, 'LVN'), 76), 76);
+      expect(supervisoryFormForClinician(_staff(2, 'PTA'), 77), 77);
+      expect(supervisoryFormForClinician(_staff(3, 'COTA'), 78), 78);
+      expect(supervisoryFormForClinician(_staff(4, 'HHA'), 76), 80);
+      expect(supervisoryFormForClinician(_staff(4, 'HHA'), 79), 80);
+    });
+
+    test("no clinician yet: the signed-in clinician's own form", () {
+      expect(supervisoryFormForClinician(null, 77), 77);
+    });
+
+    test('a discipline that supervises nobody gets no note', () {
+      expect(supervisoryFormForClinician(_staff(4, 'HHA'), null), isNull);
+    });
+  });
+
+  group('server due dates (plan 4.2)', () {
+    final followUp = SummaryFollowUp.fromJson({
+      'patientId': 5,
+      'episodeFrom': '2026-11-01T00:00:00.000Z',
+      'supervision': [
+        {'kind': 'AIDE_SUPERVISION', 'discipline': 'HHA', 'dueAt': '2026-12-20T00:00:00.000Z', 'status': 'OVERDUE', 'last': {'visitId': 1, 'at': '2026-12-06T09:00:00.000Z'}},
+        {'kind': 'THERAPY_REASSESSMENT', 'discipline': 'PT', 'dueAt': '2026-12-26T00:00:00.000Z', 'status': 'DUE_SOON', 'last': null},
+        {'kind': 'ASSISTANT_SUPERVISION', 'discipline': 'PTA', 'dueAt': '2027-01-10T00:00:00.000Z', 'status': 'OK'},
+        {'kind': 'THERAPY_REASSESSMENT', 'discipline': 'OT'},
+      ],
+    });
+    final items = followUp.supervision;
+
+    test('parses the items; one with no due date is dropped', () {
+      expect(items.map((d) => d.discipline), ['HHA', 'PT', 'PTA']);
+      expect(items.first.lastAt, DateTime(2026, 12, 6));
+      expect(items.first.dueAt, DateTime(2026, 12, 20));
+      expect(items[1].lastAt, isNull);
+      expect(followUp.episodeFrom, DateTime(2026, 11, 1));
+      expect(SummaryFollowUp.fromJson({'patientId': 1}).supervision, isEmpty);
+    });
+
+    test("a reassessment row takes its discipline's therapy clock; a PTA's visit the PT's", () {
+      expect(serverDueFor(items, reassessment: true, discipline: 'PT')?.discipline, 'PT');
+      expect(serverDueFor(items, reassessment: true, discipline: 'PTA')?.discipline, 'PT');
+      expect(serverDueFor(items, reassessment: true, discipline: 'RN'), isNull);
+      expect(serverDueFor(items, reassessment: true)?.discipline, 'PT');
+    });
+
+    test('a supervisory row takes its supervised clinician; none known: the soonest', () {
+      expect(serverDueFor(items, reassessment: false, discipline: 'PTA')?.dueAt, DateTime(2027, 1, 10));
+      expect(serverDueFor(items, reassessment: false, discipline: 'HHA')?.status, 'OVERDUE');
+      expect(serverDueFor(items, reassessment: false, discipline: 'LVN'), isNull);
+      expect(serverDueFor(items, reassessment: false)?.discipline, 'HHA');
+      expect(serverDueFor(const [], reassessment: false), isNull);
+    });
+  });
 }

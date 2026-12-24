@@ -2264,6 +2264,7 @@ class FullyStaticQuestionRepo {
       case 260521004:
       case 290527004:
       case 270523004:
+      case 821154004: // RD Missed Visit Note (form 82)
         return Question240517004(questionWrapper: questionWrapper);
 
       //48: Reporting to Supervising Clinician
@@ -2307,6 +2308,7 @@ class FullyStaticQuestionRepo {
 
       //57. Nutritional Assessment
       case 751139002:
+      case 811152002: // RD Visit Note (form 81)
         return Question751139002(questionWrapper: questionWrapper);
 
       //58. Oxygen Safety Assessment
@@ -2806,11 +2808,13 @@ class FullyStaticQuestionRepo {
       case 520925002:
         return InsertFromTemplatePopup(questionWrapper: questionWrapper);
       // The Supervisory Visits (standalone notes, their own layout): Skilled
-      // Nursing, Physical, Occupational and Speech Therapy.
+      // Nursing, Physical, Occupational and Speech Therapy, and the HHA
+      // Supervisory Assessment.
       case 761146002:
       case 771147002:
       case 781148002:
       case 791149002:
+      case 801150002:
         return Question761146002(questionWrapper: questionWrapper);
       default:
         return const SizedBox(); // Default return

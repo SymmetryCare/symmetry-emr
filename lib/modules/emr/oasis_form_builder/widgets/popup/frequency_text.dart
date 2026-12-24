@@ -1,18 +1,47 @@
 // How a visit frequency is written: discipline, then visits per week × weeks
 // ("SN 2W4, 1W4"). Pure rules (no widgets, no API), tested on the VM.
 
+import 'package:symmetry_emr/modules/emr/clinician_master/clinician_master.dart';
+
 /// The Plan of Care's disciplines (client meeting, Dec 18, 2026), in the order
-/// they are listed, each with the staff that share its one frequency. The
-/// supervisor's codes come before the assistant's.
-const planOfCareStaff = <String, List<String>>{
-  'SN': ['SN', 'RN', 'LVN', 'LPN'],
-  'PT': ['PT', 'PTA'],
-  'OT': ['OT', 'COTA', 'OTA'],
-  'ST': ['ST', 'SLP'],
-  'MSW': ['MSW'],
-  'HHA': ['HHA'],
-  'RD': ['RD', 'RDN'],
-};
+/// they are listed.
+const kPlanOfCareDisciplines = ['SN', 'PT', 'OT', 'ST', 'MSW', 'HHA', 'RD'];
+
+ClinicianMaster? _staffOf;
+Map<String, List<String>> _staff = const {};
+
+/// Each Plan of Care discipline with the staff that share its one frequency,
+/// from the Clinician Type Master: its members (RN and LVN for SN, PT and PTA
+/// for PT) and their old names (LPN, OTA, SLP, RDN). The supervisor's codes
+/// come before the assistant's: SN → SN, RN, LVN, LPN.
+Map<String, List<String>> get planOfCareStaff {
+  final m = ClinicianMaster.current;
+  if (!identical(m, _staffOf)) {
+    _staff = planOfCareStaffOf(m);
+    _staffOf = m;
+  }
+  return _staff;
+}
+
+Map<String, List<String>> planOfCareStaffOf(ClinicianMaster master) {
+  final members = [
+    ...master.all.where((r) => !r.requiresSupervisor),
+    ...master.all.where((r) => r.requiresSupervisor),
+  ];
+  return {
+    for (final d in kPlanOfCareDisciplines)
+      d: {
+        d,
+        for (final r in members)
+          if (r.parentDiscipline == d) ...[
+            r.code,
+            for (final MapEntry(key: alias, value: code)
+                in kClinicianCodeAliases.entries)
+              if (code == r.code) alias,
+          ],
+      }.toList(),
+  };
+}
 
 String _plainCode(String code) =>
     code.replaceAll(RegExp(r'<[^>]+>'), '').trim();
@@ -34,8 +63,11 @@ String frequencyDiscipline(String code) {
 
 /// Who does the first and the last visit of a frequency an assistant shares;
 /// null when the discipline has no assistant.
-String? frequencySupervisor(String discipline) =>
-    const {'SN': 'RN', 'PT': 'PT', 'OT': 'OT'}[discipline];
+String? frequencySupervisor(String discipline, [ClinicianMaster? master]) {
+  final m = master ?? ClinicianMaster.current;
+  final lead = m.leadOfFamily(discipline);
+  return lead != null && m.assistantsOf(lead).isNotEmpty ? lead : null;
+}
 
 /// The visits of a frequency that stay the supervisor's when an assistant
 /// follows up (client call Dec 21, 2026, 3.2.3): the last visit and, when the

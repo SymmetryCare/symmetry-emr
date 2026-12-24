@@ -6,10 +6,20 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/recert_window.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
-/// Discharges the patient on [date] (YYYY-MM-DD). Null when done, else the
-/// message to show.
-Future<String?> dischargePatientOnDate(
+/// The server's warnings in a discharge answer (guide §13, plan 3.5: only
+/// MSW / RD / HHA left on the case), none when it sends none.
+List<String> dischargeWarningsOf(dynamic body) {
+  final w = body is Map ? body['warnings'] : null;
+  return w is List ? w.map((e) => '$e').where((e) => e.trim().isNotEmpty).toList() : const [];
+}
+
+/// Discharges the patient on [date] (YYYY-MM-DD). [error] is null when done,
+/// else the message to show (a 409 says why, e.g. the agency blocks leaving
+/// only MSW / RD / HHA on the case); [warnings] are what to tell the
+/// clinician after it is done.
+Future<({String? error, List<String> warnings})> dischargePatientOnDate(
   BuildContext context, {
   required int patientId,
   required String date,
@@ -23,19 +33,22 @@ Future<String?> dischargePatientOnDate(
       data: {'date': date, if (visitId != null) 'visitId': visitId},
     );
     final code = res.statusCode ?? 0;
-    if (code >= 200 && code < 300) return null;
+    if (code >= 200 && code < 300) return (error: null, warnings: dischargeWarningsOf(res.data));
     final data = res.data;
-    return data is Map && data['message'] is String
-        ? data['message'] as String
-        : 'Could not discharge the patient. Please try again.';
+    return (
+      error: data is Map && data['message'] is String
+          ? data['message'] as String
+          : 'Could not discharge the patient. Please try again.',
+      warnings: const <String>[],
+    );
   } on DioException catch (e) {
     final data = e.response?.data;
     final m = data is Map ? data['message'] : null;
-    if (m is String && m.trim().isNotEmpty) return m;
-    if (m is List && m.isNotEmpty) return m.join('\n');
-    return 'Could not discharge the patient. Please try again.';
+    if (m is String && m.trim().isNotEmpty) return (error: m, warnings: const <String>[]);
+    if (m is List && m.isNotEmpty) return (error: m.join('\n'), warnings: const <String>[]);
+    return (error: 'Could not discharge the patient. Please try again.', warnings: const <String>[]);
   } catch (_) {
-    return 'Could not discharge the patient. Please try again.';
+    return (error: 'Could not discharge the patient. Please try again.', warnings: const <String>[]);
   }
 }
 
@@ -251,7 +264,7 @@ class _DischargePopupState extends State<DischargePopup> {
       _loading = true;
       _message = null;
     });
-    final error = await dischargePatientOnDate(
+    final (:error, :warnings) = await dischargePatientOnDate(
       context,
       patientId: widget.patientId,
       date: ClinicTime.ymd(date),
@@ -259,6 +272,20 @@ class _DischargePopupState extends State<DischargePopup> {
     );
     if (!mounted) return;
     if (error == null) {
+      // Discharged; only MSW / RD / HHA left on the case (plan 3.5): say so.
+      if (warnings.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => StatusPopup(
+            kind: StatusKind.warning,
+            title: 'Agency discharge needed',
+            message: 'The discipline is discharged.',
+            items: warnings,
+            autoClose: Duration.zero,
+          ),
+        );
+        if (!mounted) return;
+      }
       Navigator.of(context).pop(date);
       return;
     }

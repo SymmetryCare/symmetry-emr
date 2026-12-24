@@ -1,37 +1,32 @@
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/schedule_visit_data.dart';
+import 'package:symmetry_emr/modules/emr/clinician_master/clinician_master.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_form_tab/new_forms_menu.dart';
 
-String _abbr(VisitClinicianData c) =>
-    c.employeeTypeAbbreviation.trim().toUpperCase();
+import 'dashboard_summary_model.dart';
 
-bool _isAide(VisitClinicianData c) => _abbr(c) == 'HHA';
+// Who is supervised, by whom and how often comes from the Clinician Type
+// Master (plan 2.4); [master] defaults to ClinicianMaster.current.
+
+String _abbr(VisitClinicianData c) => c.employeeTypeAbbreviation;
 
 /// Staff a supervisory visit is about: the home health aide and the
 /// assistants who work under a licensed clinician (LVN / LPN under the RN,
-/// PTA under the PT, COTA under the OT).
-const _supervisedTypes = {'HHA', 'LVN', 'LPN', 'PTA', 'COTA'};
-
-bool isSupervisedStaff(VisitClinicianData c) =>
-    _supervisedTypes.contains(_abbr(c));
-
-/// Who each discipline supervises: RN the LVN (LPN) and the aide, PT the
-/// PTA and the aide, OT the COTA and the aide, ST the aide only.
-const _supervisedBy = {
-  'RN': {'LVN', 'LPN', 'HHA'},
-  'PT': {'PTA', 'HHA'},
-  'OT': {'COTA', 'HHA'},
-  'ST': {'HHA'},
-};
+/// PTA under the PT, COTA under the OT): whoever needs a supervisor.
+bool isSupervisedStaff(VisitClinicianData c, [ClinicianMaster? master]) =>
+    (master ?? ClinicianMaster.current).rulesOf(_abbr(c))?.requiresSupervisor ??
+    false;
 
 bool _known(String? discipline) => (discipline ?? '').trim().isNotEmpty;
 
 /// Whether a [supervisor] of this discipline (RN, PT, ...) supervises [c].
 /// With none (office staff, or not known yet) any supervised staff counts;
 /// a discipline that supervises nobody (LVN, HHA, MSW, ...) supervises none.
-bool supervisesStaff(String? supervisor, VisitClinicianData c) {
-  if (!_known(supervisor)) return isSupervisedStaff(c);
-  return _supervisedBy[supervisor!.trim().toUpperCase()]?.contains(_abbr(c)) ??
-      false;
+/// (RN the LVN and the aide, PT the PTA and the aide, OT the COTA and the
+/// aide, ST the aide only.)
+bool supervisesStaff(String? supervisor, VisitClinicianData c,
+    [ClinicianMaster? master]) {
+  if (!_known(supervisor)) return isSupervisedStaff(c, master);
+  return (master ?? ClinicianMaster.current).supervises(supervisor, _abbr(c));
 }
 
 /// Clinicians of Upcoming Supervisory Visits: the staff on the patient's
@@ -66,16 +61,53 @@ int? supervisoryFormIdIn(NewFormsMenu menu) {
   return null;
 }
 
+/// The Supervisory Visit form of each supervising discipline (forms.data).
+const _supervisoryFormOf = {'RN': 76, 'PT': 77, 'OT': 78, 'ST': 79};
+
+/// HHA Supervisory Assessment (plan 1.4).
+const _aideSupervisoryForm = 80;
+
+/// The form for supervising [clinician] (implementation plan 1.4: the form
+/// follows who is supervised): an assistant, the form of the discipline it
+/// works under (LVN 76, PTA 77, COTA 78); an aide (supervised, not an
+/// assistant), HHA Supervisory Assessment 80. Anyone else, or no clinician
+/// yet: [own], the signed-in clinician's Supervisory Visit. Null when [own]
+/// is null: their discipline supervises nobody, so no note.
+int? supervisoryFormForClinician(VisitClinicianData? clinician, int? own,
+    [ClinicianMaster? master]) {
+  if (own == null || clinician == null) return own;
+  final m = master ?? ClinicianMaster.current;
+  final abbr = _abbr(clinician);
+  if (m.isAssistant(abbr)) return _supervisoryFormOf[m.leadOf(abbr)] ?? own;
+  if (m.rulesOf(abbr)?.requiresSupervisor ?? false) return _aideSupervisoryForm;
+  return own;
+}
+
+/// Days between supervisory visits when the master gives none.
+const _defaultSupervisionDays = 30;
+
 /// Days from the last supervisory visit to the next one due for one
-/// clinician: 14 for a home health aide, else 30 (LVN / PTA / COTA).
-int supervisionIntervalFor(VisitClinicianData clinician) =>
-    _isAide(clinician) ? 14 : 30;
+/// clinician: their master row's interval (HHA 14, LVN / PTA / COTA 30).
+int supervisionIntervalFor(VisitClinicianData clinician,
+        [ClinicianMaster? master]) =>
+    (master ?? ClinicianMaster.current)
+        .rulesOf(_abbr(clinician))
+        ?.supervisionIntervalDays ??
+    _defaultSupervisionDays;
 
 /// Days from the last supervisory visit to the next one due for a patient
-/// whose rows are not split per clinician yet: 14 with a home health aide on
-/// the care team, else 30.
-int supervisionIntervalDays(List<VisitClinicianData> careTeam) =>
-    careTeam.any(_isAide) ? 14 : 30;
+/// whose rows are not split per clinician yet: the shortest interval of the
+/// supervised staff on the care team (14 with a home health aide), else 30.
+int supervisionIntervalDays(List<VisitClinicianData> careTeam,
+    [ClinicianMaster? master]) {
+  final days = [
+    for (final c in careTeam)
+      if (isSupervisedStaff(c, master)) supervisionIntervalFor(c, master),
+  ];
+  return days.isEmpty
+      ? _defaultSupervisionDays
+      : days.reduce((a, b) => a < b ? a : b);
+}
 
 /// One row of Upcoming Supervisory Visits: a patient's [row] and the one
 /// [clinician] it is about, or null while the care team is not known.
@@ -112,6 +144,34 @@ List<SupervisoryRow<T>> supervisoryRows<T>(
             ],
         },
     ];
+
+/// The server's due item for a row of Upcoming Reassessments
+/// ([reassessment]) or Upcoming Supervisory Visits (plan 4.2), from the
+/// patient's [items]. A reassessment row matches its discipline's therapy
+/// clock (a PTA's visit: the PT's); a supervisory row its supervised
+/// clinician's. With no [discipline] known yet, the soonest of the kind.
+/// Null when the server has none for it (an RN's reassessment, or a server
+/// that does not send them yet): the row works its date out as before.
+SummaryDue? serverDueFor(
+  List<SummaryDue> items, {
+  required bool reassessment,
+  String? discipline,
+  ClinicianMaster? master,
+}) {
+  final mine = [
+    for (final d in items)
+      if (d.isReassessment == reassessment) d,
+  ];
+  if (mine.isEmpty) return null;
+  final code = ClinicianMaster.codeOf(discipline);
+  if (code.isEmpty) return mine.first;
+  final wanted =
+      reassessment ? (master ?? ClinicianMaster.current).leadOf(code) : code;
+  for (final d in mine) {
+    if (d.discipline == wanted) return d;
+  }
+  return null;
+}
 
 /// Due By of a follow-up visit: the last one + [days]; with none on record
 /// yet, the visit [scheduled] to do it. Null when neither is known.

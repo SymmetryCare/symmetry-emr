@@ -23,6 +23,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/plan_o
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/helper_widgets/dynamic_checkbox_element.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_option_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
+import 'package:symmetry_emr/modules/emr/clinician_master/clinician_master_api.dart';
 
 class Question10032008 extends StatefulWidget {
   final QuestionWrapper questionWrapper;
@@ -303,7 +304,10 @@ class _CalenderPopupState extends State<CalenderPopup> {
   Future<void> _loadSetup() async {
     final id = widget.patientFormId;
     if (id == null) return;
+    // Who may plot what (plotRule) reads the Clinician Type Master.
+    final master = loadClinicianMaster(context);
     final setup = await widget.loadSetup(context, id);
+    await master;
     if (!mounted) return;
     setState(() {
       _setup = setup;

@@ -310,6 +310,7 @@ class FullyStaticSubQuestionRepo {
 
       // Nutritional Assessment
       case '751139006-1':
+      case '811152006-1': // RD Visit Note (form 81)
         return Question751139006(subQuestionWrapper: subQuestionWrapper);
       default:
         return const Text('Not Implemented'); // Default return

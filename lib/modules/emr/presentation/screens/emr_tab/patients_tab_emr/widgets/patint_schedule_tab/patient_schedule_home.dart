@@ -338,8 +338,8 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
         .insert(0, const CalEvent('Episode Starts', _calendarBlue,
             isMilestone: true));
 
-    // 2nd 30 day start marker: the first day of the 2nd 30 days zone.
-    final midKey = _dateKey(scheduleZoneStart(DateUtils.dateOnly(ClinicTime.parse(epFrom)!), ScheduleZone.second30));
+    // 2nd 30 day start marker: episode day 31, the 2nd billing period.
+    final midKey = _dateKey(scheduleSecondPeriodStart(DateUtils.dateOnly(ClinicTime.parse(epFrom)!)));
     result.putIfAbsent(midKey, () => []);
     result[midKey]!
         .insert(0, const CalEvent('Start of 2nd 30 days', _calendarBlue,
