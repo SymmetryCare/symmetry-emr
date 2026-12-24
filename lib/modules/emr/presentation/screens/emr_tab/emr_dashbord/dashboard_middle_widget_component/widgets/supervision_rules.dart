@@ -2,6 +2,8 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_da
 import 'package:symmetry_emr/modules/emr/clinician_master/clinician_master.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_form_tab/new_forms_menu.dart';
 
+import 'dashboard_summary_model.dart';
+
 // Who is supervised, by whom and how often comes from the Clinician Type
 // Master (plan 2.4); [master] defaults to ClinicianMaster.current.
 
@@ -142,6 +144,34 @@ List<SupervisoryRow<T>> supervisoryRows<T>(
             ],
         },
     ];
+
+/// The server's due item for a row of Upcoming Reassessments
+/// ([reassessment]) or Upcoming Supervisory Visits (plan 4.2), from the
+/// patient's [items]. A reassessment row matches its discipline's therapy
+/// clock (a PTA's visit: the PT's); a supervisory row its supervised
+/// clinician's. With no [discipline] known yet, the soonest of the kind.
+/// Null when the server has none for it (an RN's reassessment, or a server
+/// that does not send them yet): the row works its date out as before.
+SummaryDue? serverDueFor(
+  List<SummaryDue> items, {
+  required bool reassessment,
+  String? discipline,
+  ClinicianMaster? master,
+}) {
+  final mine = [
+    for (final d in items)
+      if (d.isReassessment == reassessment) d,
+  ];
+  if (mine.isEmpty) return null;
+  final code = ClinicianMaster.codeOf(discipline);
+  if (code.isEmpty) return mine.first;
+  final wanted =
+      reassessment ? (master ?? ClinicianMaster.current).leadOf(code) : code;
+  for (final d in mine) {
+    if (d.discipline == wanted) return d;
+  }
+  return null;
+}
 
 /// Due By of a follow-up visit: the last one + [days]; with none on record
 /// yet, the visit [scheduled] to do it. Null when neither is known.

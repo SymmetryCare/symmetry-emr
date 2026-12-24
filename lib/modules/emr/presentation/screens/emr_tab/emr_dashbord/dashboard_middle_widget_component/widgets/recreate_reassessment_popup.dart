@@ -898,20 +898,71 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       if (heading == 'End of Episode') return episodeEnd;
       return _recertWindowOf(row.patientRecord, patient)?.from;
     }
-    final last = _lastDone(kind, row, patient);
+    final last = _lastFor(kind, row, patient, clinician);
     final scheduled = _scheduled(kind, row);
     return switch (heading) {
       'Closest Scheduled Visit' => scheduled,
-      'Due By Date' => followUpDueDate(
-          last,
-          kind == UpcomingVisitKind.supervisory
-              ? _rowInterval(row, clinician)
-              : 30,
-          scheduled,
-        ),
+      'Due By Date' => _dueBy(kind, row, clinician, last, scheduled),
       _ => last,
     };
   }
+
+  /// The server's due item for a row (plan 4.2): a reassessment row's
+  /// discipline, a supervisory row's supervised clinician. Null when it has
+  /// none: the row works its dates out as before.
+  SummaryDue? _serverDue(
+    UpcomingVisitKind kind,
+    UpcomingVisitRow row,
+    VisitClinicianData? clinician,
+  ) {
+    final items =
+        _summary?.followUps[row.patientRecord.patientId]?.supervision ??
+            const <SummaryDue>[];
+    if (items.isEmpty) return null;
+    final reassessment = kind == UpcomingVisitKind.reassessment;
+    final visit = row.visit;
+    return serverDueFor(
+      items,
+      reassessment: reassessment,
+      discipline: reassessment
+          ? (visit == null ? null : _calendar?.discipline(visit))
+          : clinician?.employeeTypeAbbreviation,
+    );
+  }
+
+  /// Last Assessment / Supervisory Date: the visit that reset the server's
+  /// clock (with none yet, the episode start), else as before.
+  DateTime? _lastFor(
+    UpcomingVisitKind kind,
+    UpcomingVisitRow row,
+    AssignedPatientData? patient,
+    VisitClinicianData? clinician,
+  ) {
+    final due = _serverDue(kind, row, clinician);
+    if (due == null) return _lastDone(kind, row, patient);
+    return due.lastAt ??
+        _summary?.followUps[row.patientRecord.patientId]?.episodeFrom ??
+        ClinicTime.parse(patient?.currentEpisode?.episodeFrom);
+  }
+
+  /// Due By: the server's (an assistant's visit never resets a therapy
+  /// reassessment; aide-only supervision is 60 days), else the last one + 30
+  /// days (supervisory: the clinician's interval) or the visit booked.
+  DateTime? _dueBy(
+    UpcomingVisitKind kind,
+    UpcomingVisitRow row,
+    VisitClinicianData? clinician,
+    DateTime? last,
+    DateTime? scheduled,
+  ) =>
+      _serverDue(kind, row, clinician)?.dueAt ??
+      followUpDueDate(
+        last,
+        kind == UpcomingVisitKind.supervisory
+            ? _rowInterval(row, clinician)
+            : 30,
+        scheduled,
+      );
 
   /// The last reassessment / supervisory visit: the later of this
   /// clinician's calendar and the patient's history (any clinician; the
@@ -1026,11 +1077,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   }) {
     final kind = tab.upcomingKind;
     if (kind == null) return false;
-    final last = _lastDone(kind, row, _patients[row.patientRecord.patientId]);
-    final days = kind == UpcomingVisitKind.supervisory
-        ? _rowInterval(row, clinician)
-        : 30;
-    return isPastDue(followUpDueDate(last, days, _scheduled(kind, row)), _today);
+    final last = _lastFor(
+        kind, row, _patients[row.patientRecord.patientId], clinician);
+    return isPastDue(
+        _dueBy(kind, row, clinician, last, _scheduled(kind, row)), _today);
   }
 
   /// A row's cells. [clinician] is the one supervised clinician of an
@@ -1080,18 +1130,13 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
             employeeTypeAbbreviation: next.employeeTypeAbbreviation,
             employeeTypeColor: next.employeeTypeColor,
           );
-    final lastCompleted = kind == null ? null : _lastDone(kind, row, patient);
+    final lastCompleted =
+        kind == null ? null : _lastFor(kind, row, patient, clinician);
     // Red when nothing is booked, or what is booked falls after Due By (it
     // can be moved earlier from the calendar icon).
     final rowDue = kind == null
         ? null
-        : followUpDueDate(
-            lastCompleted,
-            kind == UpcomingVisitKind.supervisory
-                ? _rowInterval(row, clinician)
-                : 30,
-            scheduled,
-          );
+        : _dueBy(kind, row, clinician, lastCompleted, scheduled);
     final afterDue = scheduled != null &&
         rowDue != null &&
         !onOrBeforeDue(scheduled, rowDue);
@@ -1104,10 +1149,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         ? Tooltip(message: 'Scheduled after the due date', child: closestDate)
         : closestDate;
     final unavailable = _value('—', scale);
-    // Due by: the last one + 30 days; with none on record yet, the visit
-    // scheduled to do it.
-    Widget dueBy(DateTime? last, int days) {
-      final due = followUpDueDate(last, days, scheduled);
+    // Due by: the server's date for the row, else the last one + 30 days
+    // (supervisory: the clinician's interval) or the visit booked.
+    Widget dueBy() {
+      final due = rowDue;
       return _value(
         due == null ? 'Not Available' : _dateFormat.format(due),
         scale,
@@ -1194,10 +1239,11 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           patientCell,
           _value(_formatDate(lastCompleted), scale),
           closestCell,
-          dueBy(lastCompleted, 30),
+          dueBy(),
           IconButton(
             tooltip: 'Open Calendar',
-            onPressed: () => _openPatientCalendar(row, patient, lastCompleted),
+            onPressed: () => _openPatientCalendar(row, patient, lastCompleted,
+                dueDate: rowDue),
             color: _blue,
             icon: Icon(Icons.date_range_outlined, size: 20 * scale),
           ),
@@ -1208,7 +1254,6 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         // the patient.
         final teamVisitId = _teamVisitId(row);
         final details = teamVisitId > 0 ? _careTeam(teamVisitId) : null;
-        final interval = _rowInterval(row, clinician);
         // The form follows who is supervised (an aide: the HHA Supervisory
         // Assessment); the signed-in clinician's own until the row has one.
         final supervisoryFormId =
@@ -1234,9 +1279,9 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
           else
             unavailable,
           _value(_formatDate(lastCompleted), scale),
-          // Due by: the last one + 14 days for a home health aide, else + 30
-          // (PTA / LVN / COTA). Same interval as the red past-due row.
-          dueBy(lastCompleted, interval),
+          // Due by: the server's for the supervised clinician (aide 14 days,
+          // aide-only 60, PTA / LVN / COTA 30); same as the red past-due row.
+          dueBy(),
           closestCell,
           // Note and the patient's calendar side by side (the calendar as in
           // Reassessments), so a clinician can check the schedule near Due By.
@@ -1293,6 +1338,9 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
                     lastCompleted,
                     dueInDays: days,
                     dueLabel: 'Supervisory Due',
+                    dueDate: _serverDue(UpcomingVisitKind.supervisory, row,
+                            clinician)
+                        ?.dueAt,
                   );
                 },
                 color: _blue,
