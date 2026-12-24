@@ -74,6 +74,8 @@ void main() {
     expect([for (final f in [sn, pt, ot, st]) questionId(f)], [761146002, 771147002, 781148002, 791149002]);
     expect([for (final f in [sn, pt, ot, st]) f['title']], [for (final id in [76, 77, 78, 79]) supervisoryFormTitles[id]]);
     expect(isSupervisoryForm(78), isTrue);
+    expect(isSupervisoryForm(80), isTrue);
+    expect(supervisoryFormTitles[80], 'HHA Supervisory Assessment');
     expect(isSupervisoryForm(75), isFalse);
   });
 }

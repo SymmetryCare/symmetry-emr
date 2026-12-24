@@ -321,8 +321,8 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
 
   /// Document icon in Upcoming Supervisory Visits: starts (or reopens the
   /// clinician's draft of) a real Supervisory Visit on the patient's current
-  /// episode, linked to the supervisory visit, and opens it: the form of the
-  /// clinician's discipline (RN 76, PT 77, OT 78, ST 79). Saved and
+  /// episode, linked to the supervisory visit, and opens it: the form for the
+  /// clinician supervised (LVN 76, PTA 77, COTA 78, HHA 80). Saved and
   /// submitted like any chart form, so it shows in the patient chart.
   Future<void> _openSupervisoryNote(
     UpcomingVisitRow row,
@@ -1209,7 +1209,10 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         final teamVisitId = _teamVisitId(row);
         final details = teamVisitId > 0 ? _careTeam(teamVisitId) : null;
         final interval = _rowInterval(row, clinician);
-        final supervisoryFormId = _supervisoryFormId;
+        // The form follows who is supervised (an aide: the HHA Supervisory
+        // Assessment); the signed-in clinician's own until the row has one.
+        final supervisoryFormId =
+            supervisoryFormForClinician(clinician, _supervisoryFormId);
         return [
           patientCell,
           // One supervised clinician per row; while the care team loads, the

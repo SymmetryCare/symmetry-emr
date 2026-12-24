@@ -156,4 +156,22 @@ void main() {
     expect(supervisoryFormIdIn(menu('ST', 79)), 79);
     expect(supervisoryFormIdIn(menu('LVN', null)), isNull);
   });
+
+  group('the note form follows who is supervised (plan 1.4)', () {
+    test('LVN 76, PTA 77, COTA 78, an aide the HHA Supervisory Assessment', () {
+      expect(supervisoryFormForClinician(_staff(1, 'LVN'), 76), 76);
+      expect(supervisoryFormForClinician(_staff(2, 'PTA'), 77), 77);
+      expect(supervisoryFormForClinician(_staff(3, 'COTA'), 78), 78);
+      expect(supervisoryFormForClinician(_staff(4, 'HHA'), 76), 80);
+      expect(supervisoryFormForClinician(_staff(4, 'HHA'), 79), 80);
+    });
+
+    test("no clinician yet: the signed-in clinician's own form", () {
+      expect(supervisoryFormForClinician(null, 77), 77);
+    });
+
+    test('a discipline that supervises nobody gets no note', () {
+      expect(supervisoryFormForClinician(_staff(4, 'HHA'), null), isNull);
+    });
+  });
 }

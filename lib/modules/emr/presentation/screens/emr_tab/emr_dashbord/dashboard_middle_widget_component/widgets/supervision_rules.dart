@@ -66,6 +66,18 @@ int? supervisoryFormIdIn(NewFormsMenu menu) {
   return null;
 }
 
+/// The form for supervising [clinician] (implementation plan 1.4: the form
+/// follows who is supervised): LVN 76, PTA 77, COTA 78, HHA 80 (HHA
+/// Supervisory Assessment). Anyone else, or no clinician yet: [own], the
+/// signed-in clinician's Supervisory Visit. Null when [own] is null: their
+/// discipline supervises nobody, so no note.
+int? supervisoryFormForClinician(VisitClinicianData? clinician, int? own) {
+  if (own == null || clinician == null) return own;
+  return const {'LVN': 76, 'LPN': 76, 'PTA': 77, 'COTA': 78, 'HHA': 80}[
+          _abbr(clinician)] ??
+      own;
+}
+
 /// Days from the last supervisory visit to the next one due for one
 /// clinician: 14 for a home health aide, else 30 (LVN / PTA / COTA).
 int supervisionIntervalFor(VisitClinicianData clinician) =>

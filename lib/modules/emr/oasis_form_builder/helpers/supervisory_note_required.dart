@@ -6,13 +6,15 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/mode
 /// Form id of the Skilled Nursing Supervisory Visit note.
 const int supervisoryNoteFormId = 76;
 
-/// The Supervisory Visits and their headings: the nurse's (76) and the
-/// therapists' (77-79). Same questions, same layout and required rows.
+/// The Supervisory Visits and their headings: the nurse's (76), the
+/// therapists' (77-79) and the HHA Supervisory Assessment (80, any of them
+/// supervising an aide). Same questions, same layout and required rows.
 const Map<int, String> supervisoryFormTitles = {
   76: 'Skilled Nursing Supervisory Visit',
   77: 'Physical Therapy Supervisory Visit',
   78: 'Occupational Therapy Supervisory Visit',
   79: 'Speech Therapy Supervisory Visit',
+  80: 'HHA Supervisory Assessment',
 };
 
 /// True for any of the Supervisory Visits.
