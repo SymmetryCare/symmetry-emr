@@ -3,12 +3,13 @@ import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.d
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/intake/inirial_contact_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/intake/intro_call_transcript_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/sm_data/sm_intake_data/intake_initial_contact_data/initial_contact_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_profile_tab/emr_profile_info.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_profile_tab/tab_screen/intro_call_details_button.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_profile_tab/tab_screen/intro_call_details_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_refferal/widgets/refferal_pending_widgets/widgets/referral_Screen_const.dart';
-import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 /// Patient Profile → Initial Contact.
 ///
@@ -40,15 +41,14 @@ class _EmrInitialContactTabState extends State<EmrInitialContactTab> {
     return usDateFromString(raw, empty: '');
   }
 
-  // TODO(backend): EMR has no API for the intro call transcript yet. When
-  // one exists, show the transcript here like RIS does after the call.
+  /// The transcript of the RIS intro call. The endpoint is specified in
+  /// docs/intro-call-transcript-backend-spec.md; until it is live the server
+  /// answers 404 and the popup says there is no transcript.
   void _showIntroCallDetails() {
     showDialog<void>(
       context: context,
-      builder: (_) => const StatusPopup(
-        kind: StatusKind.info,
-        title: 'Intro Call Details',
-        message: 'The intro call transcript is not available in EMR yet.',
+      builder: (_) => IntroCallDetailsPopup(
+        load: () => getIntroCallTranscript(context: context, ptId: widget.patientId),
       ),
     );
   }
