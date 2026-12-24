@@ -1,4 +1,5 @@
 import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/submit_warnings_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/form_builder_provider.dart';
 
 
@@ -315,9 +316,9 @@ class FormBuilderManager {
   }
 
   /// What to warn about before Submit (GET /patient-form/:id/submit-warnings).
-  /// Empty when there is nothing, or when the server can't be asked: the
-  /// warnings never stop a Submit.
-  Future<List<String>> getSubmitWarnings(
+  /// None when there is nothing, or when the server can't be asked (Submit
+  /// itself still answers 409 for what the agency blocks).
+  Future<SubmitChecks> getSubmitWarnings(
     BuildContext context, {
     required int patientFormID,
   }) async {
@@ -326,10 +327,9 @@ class FormBuilderManager {
         path:
             '${FormBuilderRepository.getPatientFormByPatientFormID(patientFormID: patientFormID)}/submit-warnings',
       );
-      final warnings = response.statusCode == 200 ? response.data['warnings'] : null;
-      return warnings is List ? warnings.map((w) => '$w').toList() : const [];
+      return response.statusCode == 200 ? SubmitChecks.fromJson(response.data) : SubmitChecks.none;
     } catch (e) {
-      return const [];
+      return SubmitChecks.none;
     }
   }
 
