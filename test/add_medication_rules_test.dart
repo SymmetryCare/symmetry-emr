@@ -83,10 +83,12 @@ void main() {
     expect(b['purpose'], 'Reviewed with patient');
   });
 
-  test('new or changed medications without an order need one', () {
+  test('every medication added without an order needs one (2.1.1)', () {
     expect(medicationNeedsOrder(med(1, pocStatus: 'new'), {}), isTrue);
     expect(medicationNeedsOrder(med(1, pocStatus: 'new'), orderFor({1})), isFalse);
-    expect(medicationNeedsOrder(med(1), {}), isFalse);
+    expect(medicationNeedsOrder(med(1), {}), isTrue); // Existing
+    expect(medicationNeedsOrder(med(1), orderFor({1})), isFalse);
+    expect(medicationNeedsOrder(med(1, pocStatus: 'changed'), {}), isTrue);
     expect(medicationOrder(med(1, pocStatus: 'changed')).type, 'medication_change');
     expect(medicationOrder(med(1, pocStatus: 'new')).summary, 'Add Lasix, 20 mg, Daily');
   });
@@ -109,8 +111,8 @@ void main() {
     });
     test('any medication that shows Needs order keeps the popup open (5.1.1)', () {
       final listed = [med(1, pocStatus: 'new'), med(2, pocStatus: 'changed'), med(3), med(4, status: 'discontinued')];
-      expect(medicationsNeedingOrder(listed, {}), [1, 2, 4]);
-      expect(medicationsNeedingOrder(listed, orderFor({1, 2, 4})), isEmpty);
+      expect(medicationsNeedingOrder(listed, {}), [1, 2, 3, 4]);
+      expect(medicationsNeedingOrder(listed, orderFor({1, 2, 3, 4})), isEmpty);
     });
     test('a name, dose or frequency change after the order needs a new one (5.1.4)', () {
       final before = med(1, pocStatus: 'changed', orderDueAt: '2026-12-18T10:00:00.000Z');

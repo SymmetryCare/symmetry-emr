@@ -221,11 +221,15 @@ String medicationTagLabel(String pocStatus) => switch (pocStatus) {
       _ => '',
     };
 
-/// A new, changed or discontinued medication with no order covering it.
+/// Any medication added (Existing, New, Changed or Discontinued) with no
+/// order covering it (2.1.1, 12/23 to-do: Existing too).
 /// [changedHere] / [orderedHere]: see [orderCovering].
 bool medicationNeedsOrder(PocMedicationData m, Map<int, MedicationOrderInfo> orders,
         {Set<int> changedHere = const {}, Set<int> orderedHere = const {}}) =>
-    (m.pocStatus == 'new' || m.pocStatus == 'changed' || m.status == 'discontinued') &&
+    (m.pocStatus == 'existing' ||
+        m.pocStatus == 'new' ||
+        m.pocStatus == 'changed' ||
+        m.status == 'discontinued') &&
     orderCovering(m, orders, changedHere: changedHere, orderedHere: orderedHere) == null;
 
 /// The medications whose CURRENT version has a physician order (see
