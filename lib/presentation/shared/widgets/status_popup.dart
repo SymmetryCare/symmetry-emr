@@ -577,6 +577,8 @@ String defaultPopupTitle(StatusKind kind, String message) {
 ///  * "\nThank You.", "!!", "????" and odd spacing removed;
 ///  * Title Case Like This → a sentence; acronyms (PDF, DC) kept;
 ///  * ends with a full stop.
+/// A message of several lines (e.g. each blocking clinician validation on
+/// its own line) keeps its lines and is judged line by line.
 String polishPopupMessage(String raw, {StatusKind kind = StatusKind.error}) {
   final fallback = switch (kind) {
     StatusKind.success => 'Your changes have been saved.',
@@ -584,6 +586,15 @@ String polishPopupMessage(String raw, {StatusKind kind = StatusKind.error}) {
     StatusKind.error => 'Something went wrong. Please try again.',
     StatusKind.info => '',
   };
+  final lines = raw
+      .replaceAll(RegExp(r'\s*\bthank\s*you\b[.!]*', caseSensitive: false), '')
+      .split('\n')
+      .where((l) => l.trim().isNotEmpty)
+      .toList();
+  if (lines.length > 1) {
+    final polished = lines.map((l) => polishPopupMessage(l, kind: kind)).toList();
+    return polished.contains(fallback) ? fallback : polished.join('\n');
+  }
   var t = raw
       .replaceAll(RegExp(r'\s*\bthank\s*you\b[.!]*', caseSensitive: false), '')
       .replaceAll(RegExp(r'\s+'), ' ')

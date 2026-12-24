@@ -77,9 +77,22 @@ String friendlyStatusError(
 }
 
 /// The `message` the backend sent, if it is fit to show a user. NestJS sends a
-/// list of strings for validation errors; those are joined.
+/// list of strings for validation errors; those are joined. A clinician
+/// validation (Clinician Reference Guide §13: 409 `{ code, issues }`) is
+/// written for the user: its blocking issues are shown as they are, one per
+/// line, however long.
 String? _serverMessage(Object? body) {
   if (body is! Map) return null;
+  final issues = body['issues'];
+  if (issues is List && body['code'] is String) {
+    final blocking = issues
+        .whereType<Map>()
+        .where((i) => i['severity'] == 'BLOCK' && i['message'] is String)
+        .map((i) => _sentence(i['message'] as String))
+        .where((m) => m.isNotEmpty)
+        .toList();
+    if (blocking.isNotEmpty) return blocking.join('\n');
+  }
   final raw = body['message'] ?? body['error'];
   String? text;
   if (raw is String) {
