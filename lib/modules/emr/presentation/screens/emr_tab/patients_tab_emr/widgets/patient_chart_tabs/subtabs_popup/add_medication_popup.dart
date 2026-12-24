@@ -166,9 +166,9 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   /// Medications discontinued in this popup, kept on the list for their order.
   final Map<int, PocMedicationData> _discontinuedNow = {};
 
-  /// The listed medications that show Needs order: the popup stays open
-  /// while there are any (5.1.1), not only for those changed here.
-  List<int> get _unordered => medicationsNeedingOrder(_current, _orders,
+  /// The listed medications whose Needs order keeps the popup open (5.1.1),
+  /// not only those changed here. Existing ones show it but let it close.
+  List<int> get _unordered => medicationsBlockingClose(_current, _orders,
       changedHere: _touched, orderedHere: _orderedHere);
 
   /// The ticked medication whose name is locked: Changed / Discontinued edit
@@ -450,7 +450,11 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   Future<void> _writeInOrder() async {
     final formId = widget.orderFormId;
     if (formId == null || formId <= 0) return;
-    final ids = [for (final id in _unordered) if (_touched.contains(id)) id];
+    final ids = [
+      for (final id in medicationsNeedingOrder(_current, _orders,
+          changedHere: _touched, orderedHere: _orderedHere))
+        if (_touched.contains(id)) id
+    ];
     if (ids.isEmpty) return;
     try {
       final write = widget.writeInOrder ??

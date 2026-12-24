@@ -252,8 +252,8 @@ Set<int> currentlyOrdered(
 const String kMedicationOrderNeeded =
     'Create an order for the medications that show Needs order before leaving.';
 
-/// The listed medications that show Needs order: while there are any, the
-/// popup stays open (5.1.1).
+/// The listed medications that show Needs order. See [medicationsBlockingClose]
+/// for the ones that keep the popup open.
 List<int> medicationsNeedingOrder(
         List<PocMedicationData> listed, Map<int, MedicationOrderInfo> orders,
         {Set<int> changedHere = const {}, Set<int> orderedHere = const {}}) =>
@@ -261,6 +261,19 @@ List<int> medicationsNeedingOrder(
       for (final m in listed)
         if (medicationNeedsOrder(m, orders, changedHere: changedHere, orderedHere: orderedHere))
           m.id
+    ];
+
+/// The medications whose Needs order keeps the popup open (5.1.1): New,
+/// Changed and Discontinued. Existing ones show Needs order too (2.1.1) but
+/// do not stop the popup closing (user choice, 2026-12-24).
+List<int> medicationsBlockingClose(
+        List<PocMedicationData> listed, Map<int, MedicationOrderInfo> orders,
+        {Set<int> changedHere = const {}, Set<int> orderedHere = const {}}) =>
+    [
+      for (final m in listed)
+        if (m.pocStatus != 'existing' || m.status == 'discontinued')
+          if (medicationNeedsOrder(m, orders, changedHere: changedHere, orderedHere: orderedHere))
+            m.id
     ];
 
 /// The physician order raised for a medication: its type and one-line summary.
