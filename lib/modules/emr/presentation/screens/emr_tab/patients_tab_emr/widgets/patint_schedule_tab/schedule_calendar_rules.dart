@@ -49,13 +49,13 @@ DateTime scheduleGridEnd(DateTime to) =>
     DateTime(to.year, to.month, to.day + (6 - to.weekday % 7));
 
 /// Days of each zone, counted from the episode start, as the agency wants
-/// them: the eval window (the SOC day and the 5 after it) 6, the rest of the
-/// 1st 30 days 25, the 2nd 30 days 24 and the recert window 5: episode days
-/// 56–60, the last 5 days of the 60 (client answer Q3, plan Phase 7; the
-/// backend's recertWindow is the same days).
+/// them (the SOC day is day 1): the eval window 6 (days 1–6, the SOC day and
+/// the 5 after it), the rest of the 1st 30 days 24 (days 7–30), the 2nd 30
+/// days 25 (days 31–55) and the recert window 5 (days 56–60, the last 5 days;
+/// the backend's recertWindow is the same days). Client call 23 Dec, 5.1.
 const scheduleEvalWindowDays = 6;
-const scheduleFirst30Days = 25;
-const scheduleSecond30Days = 24;
+const scheduleFirst30Days = 24;
+const scheduleSecond30Days = 25;
 const scheduleRecertWindowDays = 5;
 
 /// The calendar zones. [afterRecert]: episode days past the recert window
@@ -72,10 +72,9 @@ int _zoneOffset(ScheduleZone zone) => switch (zone) {
     };
 
 /// "Start of 2nd 30 days": episode day 31, where the 2nd 30-day billing
-/// period starts (as on the New Discipline calendar). Not the 2nd 30 days
-/// zone, which follows the agency's eval window and starts a day later.
+/// period and its colour start (as on the New Discipline calendar).
 DateTime scheduleSecondPeriodStart(DateTime from) =>
-    DateTime(from.year, from.month, from.day + 30);
+    scheduleZoneStart(from, ScheduleZone.second30);
 
 /// The first day of [zone] in an episode that starts on [from].
 DateTime scheduleZoneStart(DateTime from, ScheduleZone zone) =>
