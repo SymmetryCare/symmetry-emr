@@ -159,9 +159,11 @@ class Question10004004 extends StatelessWidget {
                     : 1;
             return Expanded(
               flex: flex,
-              child: Html(
-                data: '<div style="text-align:center;"><b>$title</b></div>',
-                style: FormBuilderTextStyle.htmlTextStyle(false),
+              // Not Html: its 8 px margins broke "Unknown" in the narrow columns.
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: FormBuilderTextStyle.bold10Style,
               ),
             );
           },
@@ -199,10 +201,12 @@ class Question10004004 extends StatelessWidget {
                     ),
                     desktop: Row(
                       children: [
-                        Html(
-                          data: subQuestionWrapper.subQuestion.title,
-                          shrinkWrap: true,
-                          style: FormBuilderTextStyle.htmlTextStyle(false),
+                        Flexible(
+                          child: Html(
+                            data: subQuestionWrapper.subQuestion.title,
+                            shrinkWrap: true,
+                            style: FormBuilderTextStyle.htmlTextStyle(false),
+                          ),
                         ),
                         if (subQuestionWrapperIndex == 6)
                           Expanded(

@@ -103,7 +103,7 @@ class Question230000005 extends StatelessWidget {
       children: [
         SizedBox(
           height: 15.h,
-          width: 15.w,
+          width: 24,
           child: Radio(
             value: option.value,
             groupValue:
@@ -128,7 +128,7 @@ class Question230000005 extends StatelessWidget {
             },
           ),
         ),
-        customWidth(2.w),
+        customWidth(4),
         Flexible(
           child: Html(
             data: option.label,

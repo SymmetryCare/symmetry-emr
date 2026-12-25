@@ -39,42 +39,48 @@ class Question10010005 extends StatelessWidget {
                   );
                 }),
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ...List.generate(
-                          4,
-                          (index) => _visionGroup(
-                            subQuestionWrapper: subQuestionWrappers[index + 1],
-                            enabled: isEnabled,
-                            firstElementWidthMultiplier: 1.5,
-                          ),
-                        )
-                      ],
-                    ),
-                  ),
-                  if (!isMobile)
-                    Expanded(
-                      child: Column(
+              LayoutBuilder(builder: (context, constraints) {
+                final left = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ...List.generate(
+                      4,
+                      (index) => _visionGroup(
+                        subQuestionWrapper: subQuestionWrappers[index + 1],
+                        enabled: isEnabled,
+                        firstElementWidthMultiplier: 1.5,
+                      ),
+                    )
+                  ],
+                );
+                if (isMobile) return left;
+                final right = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ...List.generate(
+                      4,
+                      (index) => _visionGroup(
+                        subQuestionWrapper: subQuestionWrappers[index + 5],
+                        enabled: isEnabled,
+                        firstElementWidthMultiplier: 2,
+                      ),
+                    )
+                  ],
+                );
+                // Side by side only when the card has room for the labels.
+                return constraints.maxWidth < 560
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [left, right],
+                      )
+                    : Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ...List.generate(
-                            4,
-                            (index) => _visionGroup(
-                              subQuestionWrapper:
-                                  subQuestionWrappers[index + 5],
-                              enabled: isEnabled,
-                              firstElementWidthMultiplier: 2,
-                            ),
-                          )
+                          Expanded(child: left),
+                          Expanded(child: right),
                         ],
-                      ),
-                    ),
-                ],
-              ),
+                      );
+              }),
               if (isMobile)
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,10 +133,13 @@ class Question10010005 extends StatelessWidget {
             subQuestionWrapper: wrapper,
           );
           if (options.length == 1) return options.single;
+          // R and L need little more than their box; the first option gets
+          // the rest of the row.
           return Row(
             children: [
-              for (var index = 0; index < options.length; index++)
-                Expanded(flex: index == 0 ? 2 : 1, child: options[index]),
+              Expanded(child: options.first),
+              for (final option in options.skip(1))
+                SizedBox(width: 56, child: option),
             ],
           );
         },

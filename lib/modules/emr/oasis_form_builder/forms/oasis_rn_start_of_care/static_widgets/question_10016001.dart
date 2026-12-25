@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_check_box_widget.dart';
 import 'package:provider/provider.dart';
@@ -13,7 +14,7 @@ class Question10016001 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(
           builder: (BuildContext context, que, Widget? child) {
-        if (que.question.id == 10016001) {
+        if (que.question.id == 10016001 || !Responsive.isMobile(context)) {
           return _buildRnHistory(context, que);
         }
         return Column(

@@ -39,10 +39,10 @@ class Question741137002 extends StatelessWidget {
           ],
         ),
         Row(
-          spacing: 8.w,
+          spacing: 12,
           children: [
             SizedBox(
-              width: 95.w,
+              width: 130,
               child: TitleDescription(
                 title: subQuestionWrappers[1].subQuestion.title,
               ),

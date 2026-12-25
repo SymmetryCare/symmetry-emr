@@ -109,8 +109,8 @@ class Question10020002 extends StatelessWidget {
           : Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(
-                  flex: 1,
+                SizedBox(
+                  width: 44,
                   child: Column(
                     children: [
                       TitleDescription(

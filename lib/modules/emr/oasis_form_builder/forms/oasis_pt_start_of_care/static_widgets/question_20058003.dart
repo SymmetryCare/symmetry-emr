@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
@@ -34,20 +35,23 @@ class Question20058003 extends StatelessWidget {
               _getElement(questionWrapper.subQuestionWrappers[4], isMobile),
             ],
           )
-        : Column(
-            children: [
-              _getTitle(),
-              _getDivider(),
-              _getElement(questionWrapper.subQuestionWrappers[0], isMobile),
-              _getDivider(),
-              _getElement(questionWrapper.subQuestionWrappers[1], isMobile),
-              _getDivider(),
-              _getElement(questionWrapper.subQuestionWrappers[2], isMobile),
-              _getDivider(),
-              _getElement(questionWrapper.subQuestionWrappers[3], isMobile),
-              _getDivider(),
-              _getElement(questionWrapper.subQuestionWrappers[4], isMobile),
-            ],
+        : MinWidthScroll(
+            minWidth: 480,
+            child: Column(
+              children: [
+                _getTitle(),
+                _getDivider(),
+                _getElement(questionWrapper.subQuestionWrappers[0], isMobile),
+                _getDivider(),
+                _getElement(questionWrapper.subQuestionWrappers[1], isMobile),
+                _getDivider(),
+                _getElement(questionWrapper.subQuestionWrappers[2], isMobile),
+                _getDivider(),
+                _getElement(questionWrapper.subQuestionWrappers[3], isMobile),
+                _getDivider(),
+                _getElement(questionWrapper.subQuestionWrappers[4], isMobile),
+              ],
+            ),
           );
   }
 
@@ -70,7 +74,7 @@ class Question20058003 extends StatelessWidget {
               ? Column(
                   children: [
                     Row(
-                      spacing: 10.w,
+                      spacing: 12,
                       children: [
                         Flexible(
                           child: _getSingleTitle(
@@ -159,7 +163,7 @@ class Question20058003 extends StatelessWidget {
                   children: [
                     sbh(20),
                     Row(
-                      spacing: 10.w,
+                      spacing: 12,
                       children: [
                         Expanded(
                           flex: 1,
@@ -179,7 +183,7 @@ class Question20058003 extends StatelessWidget {
                     ),
                     const Divider(),
                     Row(
-                      spacing: 10.w,
+                      spacing: 12,
                       children: [
                         Expanded(
                           child: _getSingleBoldTitle(
@@ -190,16 +194,7 @@ class Question20058003 extends StatelessWidget {
                           child: _getTextField(subQuestionWrapper, options[1]),
                         ),
                         Expanded(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: 100.w,
-                                child: _getTextField(
-                                    subQuestionWrapper, options[2]),
-                              ),
-                            ],
-                          ),
+                          child: _getTextField(subQuestionWrapper, options[2]),
                         ),
                         Expanded(
                           child: _getTextField(subQuestionWrapper, options[3]),
@@ -207,7 +202,7 @@ class Question20058003 extends StatelessWidget {
                       ],
                     ),
                     Row(
-                      spacing: 10.w,
+                      spacing: 12,
                       children: [
                         Expanded(
                           child: _getSingleBoldTitle(
@@ -218,15 +213,7 @@ class Question20058003 extends StatelessWidget {
                           child: _getTextField(subQuestionWrapper, options[4]),
                         ),
                         Expanded(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                  width: 100.w,
-                                  child: _getTextField(
-                                      subQuestionWrapper, options[5])),
-                            ],
-                          ),
+                          child: _getTextField(subQuestionWrapper, options[5]),
                         ),
                         Expanded(
                           child: _getTextField(subQuestionWrapper, options[6]),
@@ -263,7 +250,7 @@ class Question20058003 extends StatelessWidget {
 
   Widget _getTitle() {
     return Row(
-      spacing: 10.w,
+      spacing: 12,
       children: const [
         Expanded(
           child: TitleDescription(

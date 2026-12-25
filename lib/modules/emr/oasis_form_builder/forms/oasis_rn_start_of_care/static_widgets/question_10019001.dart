@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -20,12 +21,14 @@ class Question10019001 extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _getCheckBox(subQuestionWrapper, 0),
-              Row(
+              OptionGrid(
+                labels: [
+                  for (var i = 1; i <= 4; i++)
+                    subQuestionWrapper.subQuestion.options[i].label,
+                ],
                 children: [
-                  Expanded(child: _getCheckBox(subQuestionWrapper, 1)),
-                  Expanded(child: _getCheckBox(subQuestionWrapper, 2)),
-                  Expanded(child: _getCheckBox(subQuestionWrapper, 3)),
-                  Expanded(child: _getCheckBox(subQuestionWrapper, 4)),
+                  for (var i = 1; i <= 4; i++)
+                    _getCheckBox(subQuestionWrapper, i),
                 ],
               ),
               _getCheckBox(subQuestionWrapper, 5),

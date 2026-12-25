@@ -14,7 +14,20 @@ class StaticInfoWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return subQuestion.scrollAxisAlignment == OptionsAlignment.horizontal
+    // In a narrow card a title with its item code gets ~70 px beside the
+    // value and breaks inside words, so the value goes under it.
+    if (subQuestion.code?.isNotEmpty ?? false) {
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _build(context, constraints.maxWidth < 330),
+      );
+    }
+    return _build(context, false);
+  }
+
+  Widget _build(BuildContext context, bool stacked) {
+    return subQuestion.scrollAxisAlignment == OptionsAlignment.horizontal &&
+            !stacked
         ? Row(
             children: [
               Expanded(

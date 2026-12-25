@@ -6,7 +6,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_s
 class CarePlanTaskTable extends StatefulWidget {
   const CarePlanTaskTable({super.key, required this.child});
 
-  static const columnFlex = [34, 16, 25, 25];
+  static const columnFlex = [34, 18, 24, 24];
   static const columnGap = 12.0;
   static const rowGap = 4.0;
 

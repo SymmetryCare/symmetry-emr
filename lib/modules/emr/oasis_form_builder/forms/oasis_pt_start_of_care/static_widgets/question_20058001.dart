@@ -16,86 +16,98 @@ class Question20058001 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile  =Responsive.isMobile(context);
-    return isMobile?Column(
-      spacing: 15,
-      children: [
-        StaticCheckBoxWidget(
-            subQuestionWrapper: questionWrapper.subQuestionWrappers[0]),
-        Column(
-          spacing: 10,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "MD Ordered Restrictions:",
-              style: FormBuilderTextStyle.bold10Style,
-            ),
-            _getQuestionElement(
-              questionWrapper.subQuestionWrappers[1],
-            ),
-          ],
-        ),
-        _getQuestionElement(
-          questionWrapper.subQuestionWrappers[3],
-        ),
-        _getQuestionElement(
-          questionWrapper.subQuestionWrappers[2],
-        ),
-        _getQuestionElement(
-          questionWrapper.subQuestionWrappers[4],
-        ),
-      ],
-    ):Column(
-      spacing: 10.h,
-      children: [
-        StaticCheckBoxWidget(
-            subQuestionWrapper: questionWrapper.subQuestionWrappers[0]),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 20.w,
-          children: [
-            Text(
-              "MD Ordered Restrictions:",
-              style: FormBuilderTextStyle.bold10Style,
-            ),
-            Expanded(
-              child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) => _build(
+        context,
+        // Two columns only fit in a full-width card.
+        Responsive.isMobile(context) || constraints.maxWidth < 700,
+      ),
+    );
+  }
+
+  Widget _build(BuildContext context, bool stacked) {
+    return stacked
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 15,
+            children: [
+              StaticCheckBoxWidget(
+                  subQuestionWrapper: questionWrapper.subQuestionWrappers[0]),
+              Column(
+                spacing: 10,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _getQuestionElement(
-                          questionWrapper.subQuestionWrappers[1],
-                        ),
-                      ),
-                      Expanded(
-                        child: _getQuestionElement(
-                          questionWrapper.subQuestionWrappers[2],
-                        ),
-                      ),
-                    ],
+                  Text(
+                    "MD Ordered Restrictions:",
+                    style: FormBuilderTextStyle.bold10Style,
                   ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _getQuestionElement(
-                          questionWrapper.subQuestionWrappers[3],
-                        ),
-                      ),
-                      Expanded(
-                        child: _getQuestionElement(
-                          questionWrapper.subQuestionWrappers[4],
-                        ),
-                      ),
-                    ],
-                  )
+                  _getQuestionElement(
+                    questionWrapper.subQuestionWrappers[1],
+                  ),
                 ],
               ),
-            ),
-          ],
-        )
-      ],
-    );
+              _getQuestionElement(
+                questionWrapper.subQuestionWrappers[3],
+              ),
+              _getQuestionElement(
+                questionWrapper.subQuestionWrappers[2],
+              ),
+              _getQuestionElement(
+                questionWrapper.subQuestionWrappers[4],
+              ),
+            ],
+          )
+        : Column(
+            spacing: 10.h,
+            children: [
+              StaticCheckBoxWidget(
+                  subQuestionWrapper: questionWrapper.subQuestionWrappers[0]),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 20,
+                children: [
+                  Text(
+                    "MD Ordered Restrictions:",
+                    style: FormBuilderTextStyle.bold10Style,
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _getQuestionElement(
+                                questionWrapper.subQuestionWrappers[1],
+                              ),
+                            ),
+                            Expanded(
+                              child: _getQuestionElement(
+                                questionWrapper.subQuestionWrappers[2],
+                              ),
+                            ),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _getQuestionElement(
+                                questionWrapper.subQuestionWrappers[3],
+                              ),
+                            ),
+                            Expanded(
+                              child: _getQuestionElement(
+                                questionWrapper.subQuestionWrappers[4],
+                              ),
+                            ),
+                          ],
+                        )
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            ],
+          );
   }
 
   Widget _getQuestionElement(SubQuestionWrapper subQuestionWrapper) {
@@ -116,8 +128,9 @@ class Question20058001 extends StatelessWidget {
                 isEnabled: true,
               ),
               Padding(
-                padding: EdgeInsets.only(left: 15.w),
-                child: Row(
+                padding: EdgeInsets.only(left: 28),
+                child: Wrap(
+                  spacing: 12,
                   children: [
                     ...options.sublist(1).map(
                           (option) => SubQuestionCheckbox(

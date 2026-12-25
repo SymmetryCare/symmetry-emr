@@ -236,7 +236,9 @@ class StaticRadioElement extends StatelessWidget {
         children: [
           SizedBox(
             height: compact ? 24 : 15.h,
-            width: compact ? 24 : 15.w,
+            // Fixed logical px: ScreenUtil runs on a 360-wide design, so
+            // `15.w` was ~60 px on desktop and squeezed the label.
+            width: 24,
             child: Radio(
               value: option.value,
               groupValue: groupValue,
@@ -273,7 +275,7 @@ class StaticRadioElement extends StatelessWidget {
               },
             ),
           ),
-          customWidth(compact ? 4 : 2.w),
+          customWidth(4),
           Flexible(
             fit: alignDetail && showDetail ? FlexFit.tight : FlexFit.loose,
             flex: alignDetail && showDetail ? 2 : 1,

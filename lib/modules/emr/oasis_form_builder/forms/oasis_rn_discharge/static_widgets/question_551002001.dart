@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
@@ -44,9 +45,11 @@ class Question551002001 extends StatelessWidget {
           ),
         ),
       ),
-    ):Column(
-      children: [
-        _getTitleRow(false),
+    ) : MinWidthScroll(
+            minWidth: 740,
+            child: Column(
+              children: [
+                _getTitleRow(false),
         _getDivider(),
         _getRow(questionWrapper.subQuestionWrappers[0],false),
         _getDivider(),
@@ -54,9 +57,10 @@ class Question551002001 extends StatelessWidget {
         _getDivider(),
         _getRow(questionWrapper.subQuestionWrappers[2],false),
         _getDivider(),
-        _getRow(questionWrapper.subQuestionWrappers[3],false),
-      ],
-    );
+        _getRow(questionWrapper.subQuestionWrappers[3], false),
+              ],
+            ),
+          );
   }
 
   Widget _getDivider() {

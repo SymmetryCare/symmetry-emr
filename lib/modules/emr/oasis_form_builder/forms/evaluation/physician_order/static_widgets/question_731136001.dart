@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_datefield_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/title_description.dart';
@@ -16,8 +14,7 @@ class Question731136001 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final subQuestionWrappers = questionWrapper.subQuestionWrappers;
-    return Responsive(
-        tablet: Column(
+    final stacked = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 20,
           children: [
@@ -40,12 +37,14 @@ class Question731136001 extends StatelessWidget {
             StaticTextFieldWidget(subQuestionWrapper: subQuestionWrappers[10]),
             StaticTextFieldWidget(subQuestionWrapper: subQuestionWrappers[11]),
           ],
-        ),
+        );
+    return Responsive(
+        tablet: stacked,
         desktop: LayoutBuilder(
-          builder: (context, constraints) => Row(
-          spacing: FormPatientScope.constrainControlsForComments(context)
-              ? 60.w.clamp(0.0, constraints.maxWidth * .18).toDouble()
-              : 60.w,
+          // Two columns only fit in a full-width card.
+          builder: (context, constraints) => constraints.maxWidth < 700 ? stacked : Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 24,
           children: [
             Expanded(
               child: Column(

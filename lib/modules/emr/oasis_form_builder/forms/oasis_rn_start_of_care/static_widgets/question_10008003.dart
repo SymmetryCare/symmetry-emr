@@ -22,7 +22,7 @@ class Question10008003 extends StatelessWidget {
     return ChangeNotifierProvider<QuestionWrapper>.value(
       value: queWrapper,
       child: Consumer<QuestionWrapper>(builder: (context, que, ch) {
-        if (que.question.id == 10008003) {
+        if (!isMobile || que.question.id == 10008003) {
           return Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Column(

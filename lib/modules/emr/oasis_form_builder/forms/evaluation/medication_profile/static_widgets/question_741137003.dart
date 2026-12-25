@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
@@ -44,7 +45,7 @@ class _Question741137003State extends State<Question741137003> {
                     backgroundColor: Colors.white,
                     children: [
                       Row(
-                        spacing: 30.w,
+                        spacing: 20,
                         children: List.generate(3, (index) {
                           final List<String> titles = [
                             "Allergies",
@@ -69,7 +70,7 @@ class _Question741137003State extends State<Question741137003> {
                         return Column(
                           children: [
                             Row(
-                              spacing: 30.w,
+                              spacing: 20,
                               children: [
                                 Expanded(
                                   child: _getTextField(
@@ -98,14 +99,14 @@ class _Question741137003State extends State<Question741137003> {
                         );
                       }),
                       Row(
-                        spacing: 15.w,
+                        spacing: 16,
                         children: [
                           Text(
                             'Add',
                             style: FormBuilderTextStyle.normal10style,
                           ),
                           SizedBox(
-                            width: 90.w,
+                            width: 72,
                             child: _getRawTextField(allergyNumberController),
                           ),
                           Text(
@@ -113,10 +114,10 @@ class _Question741137003State extends State<Question741137003> {
                             style: FormBuilderTextStyle.normal10style,
                           ),
                           SizedBox(
-                            width: 70.w,
+                            width: 88,
                             child: PrimaryButton(
                               padding: EdgeInsets.symmetric(
-                                  horizontal: 8.w, vertical: 8.w),
+                                  horizontal: 16, vertical: 12),
                               borderRadius: 12.r,
                               label: 'Add',
                               onTap: () {
@@ -172,148 +173,151 @@ class _Question741137003State extends State<Question741137003> {
             ),
           ],
         ),
-        desktop: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 20.w,
-          children: [
-            Expanded(
-              child: ChangeNotifierProvider<QuestionWrapper>.value(
-                value: widget.questionWrapper,
-                child: Consumer<QuestionWrapper>(
-                  builder: (BuildContext context,
-                      QuestionWrapper questionWrapper, Widget? child) {
-                    return AppCardWidget(
-                      margin: EdgeInsets.zero,
-                      backgroundColor: Colors.white,
-                      children: [
-                        Row(
-                          spacing: 30.w,
-                          children: List.generate(3, (index) {
-                            final List<String> titles = [
-                              "Allergies",
-                              "Start Effective Date",
-                              "Discontinued Date",
-                            ];
-                            return Expanded(
-                              child: Text(
-                                titles[index],
-                                style: FormBuilderTextStyle.bold10Style,
-                                textAlign: TextAlign.center,
-                              ),
-                            );
-                          }),
-                        ),
-                        Divider(
-                          height: 30.h,
-                        ),
-                        ...questionWrapper.subQuestionWrappers
-                            .sublist(4)
-                            .map((subQuestionWrapper) {
-                          return Column(
-                            children: [
-                              Row(
-                                spacing: 30.w,
-                                children: [
-                                  Expanded(
-                                    child: _getTextField(
-                                      subQuestionWrapper,
-                                      0,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _getDateField(
-                                      subQuestionWrapper,
-                                      1,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _getDateField(
-                                      subQuestionWrapper,
-                                      2,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Divider(
-                                height: 30.h,
-                              ),
-                            ],
-                          );
-                        }),
-                        Row(
-                          spacing: 15.w,
+        desktop: MinWidthScroll(
+            minWidth: 960,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 20,
+              children: [
+                Expanded(
+                  child: ChangeNotifierProvider<QuestionWrapper>.value(
+                    value: widget.questionWrapper,
+                    child: Consumer<QuestionWrapper>(
+                      builder: (BuildContext context,
+                          QuestionWrapper questionWrapper, Widget? child) {
+                        return AppCardWidget(
+                          margin: EdgeInsets.zero,
+                          backgroundColor: Colors.white,
                           children: [
-                            Text(
-                              'Add',
-                              style: FormBuilderTextStyle.normal10style,
+                            Row(
+                              spacing: 20,
+                              children: List.generate(3, (index) {
+                                final List<String> titles = [
+                                  "Allergies",
+                                  "Start Effective Date",
+                                  "Discontinued Date",
+                                ];
+                                return Expanded(
+                                  child: Text(
+                                    titles[index],
+                                    style: FormBuilderTextStyle.bold10Style,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                );
+                              }),
                             ),
-                            SizedBox(
-                              width: 90.w,
-                              child: _getRawTextField(allergyNumberController),
+                            Divider(
+                              height: 30.h,
                             ),
-                            Text(
-                              'Allergy(s)',
-                              style: FormBuilderTextStyle.normal10style,
-                            ),
-                            SizedBox(
-                              width: 70.w,
-                              child: PrimaryButton(
-                                padding: EdgeInsets.symmetric(
-                                    horizontal: 8.w, vertical: 8.w),
-                                borderRadius: 12.r,
-                                label: 'Add',
-                                onTap: () {
-                                  int rowsToAdd = int.tryParse(
-                                          allergyNumberController.text
-                                              .trim()) ??
-                                      1;
-                                  allergyNumberController.clear();
-                                  for (int i = 0; i < rowsToAdd; i++) {
-                                    questionWrapper.subQuestionWrappers.add(
-                                      SubQuestionWrapper(
-                                        subQuestion:
-                                            StaticQuestionModel.fromJson(
-                                          {
-                                            "question_id": questionWrapper
-                                                .subQuestionWrappers.length,
-                                            "type": "TEXTFIELD",
-                                            "options":
-                                                generateOptions(["", "", ""]),
-                                          },
+                            ...questionWrapper.subQuestionWrappers
+                                .sublist(4)
+                                .map((subQuestionWrapper) {
+                              return Column(
+                                children: [
+                                  Row(
+                                    spacing: 20,
+                                    children: [
+                                      Expanded(
+                                        child: _getTextField(
+                                          subQuestionWrapper,
+                                          0,
                                         ),
                                       ),
-                                    );
-                                  }
-                                  questionWrapper.forceNotify();
-                                },
-                              ),
-                            ),
+                                      Expanded(
+                                        child: _getDateField(
+                                          subQuestionWrapper,
+                                          1,
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: _getDateField(
+                                          subQuestionWrapper,
+                                          2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Divider(
+                                    height: 30.h,
+                                  ),
+                                ],
+                              );
+                            }),
+                            Row(
+                              spacing: 16,
+                              children: [
+                                Text(
+                                  'Add',
+                                  style: FormBuilderTextStyle.normal10style,
+                                ),
+                                SizedBox(
+                                  width: 72,
+                                  child:
+                                      _getRawTextField(allergyNumberController),
+                                ),
+                                Text(
+                                  'Allergy(s)',
+                                  style: FormBuilderTextStyle.normal10style,
+                                ),
+                                SizedBox(
+                                  width: 88,
+                                  child: PrimaryButton(
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 12),
+                                    borderRadius: 12.r,
+                                    label: 'Add',
+                                    onTap: () {
+                                      int rowsToAdd = int.tryParse(
+                                              allergyNumberController.text
+                                                  .trim()) ??
+                                          1;
+                                      allergyNumberController.clear();
+                                      for (int i = 0; i < rowsToAdd; i++) {
+                                        questionWrapper.subQuestionWrappers.add(
+                                          SubQuestionWrapper(
+                                            subQuestion:
+                                                StaticQuestionModel.fromJson(
+                                              {
+                                                "question_id": questionWrapper
+                                                    .subQuestionWrappers.length,
+                                                "type": "TEXTFIELD",
+                                                "options": generateOptions(
+                                                    ["", "", ""]),
+                                              },
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      questionWrapper.forceNotify();
+                                    },
+                                  ),
+                                ),
+                              ],
+                            )
                           ],
-                        )
-                      ],
-                    );
-                  },
+                        );
+                      },
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Expanded(
-                child: AppCardWidget(
-              backgroundColor: Colors.white,
-              margin: EdgeInsets.zero,
-              childrenSpacing: 10,
-              children: [
-                StaticDropdownWidget(
-                    subQuestionWrapper: subQuestionWrappers[0]),
-                StaticTextFieldWidget(
-                    subQuestionWrapper: subQuestionWrappers[1]),
-                StaticTextFieldWidget(
-                    subQuestionWrapper: subQuestionWrappers[2]),
-                StaticTextFieldWidget(
-                    subQuestionWrapper: subQuestionWrappers[3]),
+                Expanded(
+                    child: AppCardWidget(
+                  backgroundColor: Colors.white,
+                  margin: EdgeInsets.zero,
+                  childrenSpacing: 10,
+                  children: [
+                    StaticDropdownWidget(
+                        subQuestionWrapper: subQuestionWrappers[0]),
+                    StaticTextFieldWidget(
+                        subQuestionWrapper: subQuestionWrappers[1]),
+                    StaticTextFieldWidget(
+                        subQuestionWrapper: subQuestionWrappers[2]),
+                    StaticTextFieldWidget(
+                        subQuestionWrapper: subQuestionWrappers[3]),
+                  ],
+                )),
               ],
-            )),
-          ],
-        ));
+            )));
   }
 
   Widget _getTextField(SubQuestionWrapper subQuestionWrapper, int optionIndex) {

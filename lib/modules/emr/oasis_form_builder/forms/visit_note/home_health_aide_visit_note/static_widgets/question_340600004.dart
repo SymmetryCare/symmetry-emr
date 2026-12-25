@@ -23,62 +23,62 @@ class Question340600004 extends StatelessWidget {
     final isMobile = Responsive.isMobile(context);
     return isMobile
         ? Container(
-      constraints:
-      isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
-      child: Scrollbar(
-        controller: scrollController,
-        thumbVisibility: true,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            controller: scrollController,
-            child: Column(
-              spacing: 10.h,
-              children: [
-                _getHeadingRow(isMobile),
-                _getDataRow(
-                    questionWrapper.subQuestionWrappers[0], isMobile),
-                const Divider(),
-                _getDataRow(
-                    questionWrapper.subQuestionWrappers[1], isMobile),
-                const Divider(),
-                _getDataRow(
-                    questionWrapper.subQuestionWrappers[2], isMobile),
-                const Divider(),
-                _getDataRow4(
-                    questionWrapper.subQuestionWrappers[3], isMobile),
-                const Divider(),
-                _getDataRow5(
-                    questionWrapper.subQuestionWrappers[4], isMobile),
-                const Divider(),
-                _getDataRow(
-                    questionWrapper.subQuestionWrappers[5], isMobile),
-                const Divider(),
-              ],
+            constraints:
+                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
+            child: Scrollbar(
+              controller: scrollController,
+              thumbVisibility: true,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  controller: scrollController,
+                  child: Column(
+                    spacing: 10.h,
+                    children: [
+                      _getHeadingRow(isMobile),
+                      _getDataRow(
+                          questionWrapper.subQuestionWrappers[0], isMobile),
+                      const Divider(),
+                      _getDataRow(
+                          questionWrapper.subQuestionWrappers[1], isMobile),
+                      const Divider(),
+                      _getDataRow(
+                          questionWrapper.subQuestionWrappers[2], isMobile),
+                      const Divider(),
+                      _getDataRow4(
+                          questionWrapper.subQuestionWrappers[3], isMobile),
+                      const Divider(),
+                      _getDataRow5(
+                          questionWrapper.subQuestionWrappers[4], isMobile),
+                      const Divider(),
+                      _getDataRow(
+                          questionWrapper.subQuestionWrappers[5], isMobile),
+                      const Divider(),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
-    )
+          )
         : Column(
-      spacing: 10.h,
-      children: [
-        _getHeadingRow(isMobile),
-        _getDataRow(questionWrapper.subQuestionWrappers[0], isMobile),
-        const Divider(),
-        _getDataRow(questionWrapper.subQuestionWrappers[1], isMobile),
-        const Divider(),
-        _getDataRow(questionWrapper.subQuestionWrappers[2], isMobile),
-        const Divider(),
-        _getDataRow4(questionWrapper.subQuestionWrappers[3], isMobile),
-        const Divider(),
-        _getDataRow5(questionWrapper.subQuestionWrappers[4], isMobile),
-        const Divider(),
-        _getDataRow(questionWrapper.subQuestionWrappers[5], isMobile),
-        const Divider(),
-      ],
-    );
+            spacing: 10.h,
+            children: [
+              _getHeadingRow(isMobile),
+              _getDataRow(questionWrapper.subQuestionWrappers[0], isMobile),
+              const Divider(),
+              _getDataRow(questionWrapper.subQuestionWrappers[1], isMobile),
+              const Divider(),
+              _getDataRow(questionWrapper.subQuestionWrappers[2], isMobile),
+              const Divider(),
+              _getDataRow4(questionWrapper.subQuestionWrappers[3], isMobile),
+              const Divider(),
+              _getDataRow5(questionWrapper.subQuestionWrappers[4], isMobile),
+              const Divider(),
+              _getDataRow(questionWrapper.subQuestionWrappers[5], isMobile),
+              const Divider(),
+            ],
+          );
   }
 
   Widget _getDataRow4(SubQuestionWrapper subQuestionWrapper, bool isMobile) {
@@ -90,32 +90,37 @@ class Question340600004 extends StatelessWidget {
           final options = subQuestionWrapper.subQuestion.options;
           return Container(
             constraints:
-            isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
+                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: isMobile ? 10 : 20,
               children: [
                 Expanded(
                   flex: isMobile ? 3 : 1,
-                  child: isMobile ? Column(
-                    children: [
-                      TitleDescription(
-                        textAlign: 'left',
-                        title: subQuestionWrapper.subQuestion.title,
-                      ),
-                      _getTextField(subQuestionWrapper, 5),
-                    ],
-                  ) : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TitleDescription(
-                          textAlign: 'left',
-                          title: subQuestionWrapper.subQuestion.title,
+                  child: isMobile ||
+                          subQuestionWrapper.subQuestion.title.contains('every')
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TitleDescription(
+                              textAlign: 'left',
+                              title: subQuestionWrapper.subQuestion.title,
+                            ),
+                            _getTextField(subQuestionWrapper, 5),
+                          ],
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TitleDescription(
+                                textAlign: 'left',
+                                title: subQuestionWrapper.subQuestion.title,
+                              ),
+                            ),
+                            Expanded(
+                                child: _getTextField(subQuestionWrapper, 5)),
+                          ],
                         ),
-                      ),
-                      Expanded(child: _getTextField(subQuestionWrapper, 5)),
-                    ],
-                  ),
                 ),
                 Expanded(
                   flex: isMobile ? 2 : 1,
@@ -154,9 +159,9 @@ class Question340600004 extends StatelessWidget {
           final options = subQuestionWrapper.subQuestion.options;
           return Container(
             constraints:
-            isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
+                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: isMobile ? 10 : 20,
               children: [
                 Expanded(
                   flex: isMobile ? 3 : 1,
@@ -221,9 +226,9 @@ class Question340600004 extends StatelessWidget {
           final options = subQuestionWrapper.subQuestion.options;
           return Container(
             constraints:
-            isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
+                isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: isMobile ? 10 : 20,
               children: [
                 Expanded(
                   flex: isMobile ? 3 : 1,
@@ -236,10 +241,9 @@ class Question340600004 extends StatelessWidget {
                       ),
                       if (options.length > 5)
                         ...options.sublist(5).map(
-                              (option) =>
-                              _getCheckBox(
+                              (option) => _getCheckBox(
                                   subQuestionWrapper, option.index),
-                        ),
+                            ),
                     ],
                   ),
                 ),
@@ -274,9 +278,9 @@ class Question340600004 extends StatelessWidget {
   Widget _getHeadingRow(bool isMobile) {
     return Container(
       constraints:
-      isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
+          isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
       child: Row(
-        spacing: isMobile ? 10 : 20.w,
+        spacing: isMobile ? 10 : 20,
         children: [
           ...List.generate(6, (index) {
             final titleList = [
@@ -288,13 +292,15 @@ class Question340600004 extends StatelessWidget {
               "Comments",
             ];
             return Expanded(
-                flex: isMobile ? [0, 2, 3, 5].contains(index) ? 3 : 2:1,
-            child: TitleDescription(
-            title: index == 0
-            ? "<b>${titleList[index]}</b>"
-                : "<div style='text-align:center'><b>${titleList[index]}</b></div>"
-            )
-            );
+                flex: isMobile
+                    ? [0, 2, 3, 5].contains(index)
+                        ? 3
+                        : 2
+                    : 1,
+                child: TitleDescription(
+                    title: index == 0
+                        ? "<b>${titleList[index]}</b>"
+                        : "<div style='text-align:center'><b>${titleList[index]}</b></div>"));
           }),
         ],
       ),

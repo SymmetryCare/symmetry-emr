@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
@@ -21,8 +22,9 @@ class Question10015004 extends StatelessWidget {
         builder: (BuildContext context, que, Widget? child) {
           final mainOptionSelected =
               que.subQuestionWrappers[0].subQuestion.options.first.selected;
-          final useAlignedTable =
-              que.question.id == 10015004 || que.question.id == 360607003;
+          final useAlignedTable = !Responsive.isMobile(context) ||
+              que.question.id == 10015004 ||
+              que.question.id == 360607003;
           final isMobile = Responsive.isMobile(context);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -157,38 +159,35 @@ class Question10015004 extends StatelessWidget {
     }
 
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(
-          width: constraints.maxWidth < 425 ? 425 : constraints.maxWidth,
-          child: Table(
-            columnWidths: const {0: FlexColumnWidth(1.45)},
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            children: [
+      builder: (context, constraints) => MinWidthScroll(
+        minWidth: 425,
+        child: Table(
+          columnWidths: const {0: FlexColumnWidth(1.45)},
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          children: [
+            TableRow(
+              children: [
+                const SizedBox.shrink(),
+                for (final heading in headings)
+                  label(heading.label, centered: true),
+              ],
+            ),
+            for (final group in groups.skip(2))
               TableRow(
                 children: [
-                  const SizedBox.shrink(),
-                  for (final heading in headings)
-                    label(heading.label, centered: true),
+                  label(group.subQuestion.title),
+                  for (var index = 0; index < headings.length; index++)
+                    Align(
+                      alignment: Alignment.center,
+                      child: SubQuestionCheckbox(
+                        subQuestionWrapper: group,
+                        optionIndex: index,
+                        isEnabled: enabled,
+                      ),
+                    ),
                 ],
               ),
-              for (final group in groups.skip(2))
-                TableRow(
-                  children: [
-                    label(group.subQuestion.title),
-                    for (var index = 0; index < headings.length; index++)
-                      Align(
-                        alignment: Alignment.center,
-                        child: SubQuestionCheckbox(
-                          subQuestionWrapper: group,
-                          optionIndex: index,
-                          isEnabled: enabled,
-                        ),
-                      ),
-                  ],
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );

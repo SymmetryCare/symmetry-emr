@@ -28,7 +28,7 @@ class Question10015003 extends StatelessWidget {
               children: [
                _getPrefixLabel(),
                 SizedBox(
-                  width: 75.w,
+                  width: 112,
                   child: _getTextField(que.subQuestionWrappers[0]),
                 ),
                 _getSuffixLabel(que.subQuestionWrappers[1]),

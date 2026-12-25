@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -31,8 +32,7 @@ class Question10006001 extends StatelessWidget {
       value: questionWrapper.subQuestionWrappers.first,
       child: Consumer<SubQuestionWrapper>(
         builder: (BuildContext context, subQuestionWrapper, Widget? child) {
-          if (questionWrapper.question.id == 10006001 &&
-              !Responsive.isMobile(context)) {
+          if (!Responsive.isMobile(context)) {
             return _buildRnTable(subQuestionWrapper);
           }
           return Responsive.isMobile(context)
@@ -88,44 +88,41 @@ class Question10006001 extends StatelessWidget {
           color: Theme.of(context).dividerColor,
           width: 0.5,
         );
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: constraints.maxWidth < 480 ? 480 : constraints.maxWidth,
-            child: Table(
-              columnWidths: const {
-                0: FlexColumnWidth(0.95),
-                1: FlexColumnWidth(1.1),
-                3: FlexColumnWidth(1.1),
-              },
-              border: TableBorder(horizontalInside: divider, bottom: divider),
-              children: [
-                TableRow(
-                  children: [
-                    _tableText('<b>$_type</b>'),
-                    for (final heading in _assistance)
-                      _tableText('<b>$heading</b>'),
-                  ],
-                ),
-                TableRow(
-                  children: [
-                    _tableText(_activity),
-                    for (var index = 0; index < _assistance.length; index++)
-                      TableCell(
-                        verticalAlignment: TableCellVerticalAlignment.middle,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 5),
-                          child: StaticRadioElement(
-                            subQueWrapper: wrapper,
-                            optionIndex: index,
-                            compact: true,
-                          ),
+        return MinWidthScroll(
+          minWidth: 540,
+          child: Table(
+            columnWidths: const {
+              0: FlexColumnWidth(0.95),
+              1: FlexColumnWidth(1.1),
+              3: FlexColumnWidth(1.1),
+            },
+            border: TableBorder(horizontalInside: divider, bottom: divider),
+            children: [
+              TableRow(
+                children: [
+                  _tableText('<b>$_type</b>'),
+                  for (final heading in _assistance)
+                    _tableText('<b>$heading</b>'),
+                ],
+              ),
+              TableRow(
+                children: [
+                  _tableText(_activity),
+                  for (var index = 0; index < _assistance.length; index++)
+                    TableCell(
+                      verticalAlignment: TableCellVerticalAlignment.middle,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 5),
+                        child: StaticRadioElement(
+                          subQueWrapper: wrapper,
+                          optionIndex: index,
+                          compact: true,
                         ),
                       ),
-                  ],
-                ),
-              ],
-            ),
+                    ),
+                ],
+              ),
+            ],
           ),
         );
       },

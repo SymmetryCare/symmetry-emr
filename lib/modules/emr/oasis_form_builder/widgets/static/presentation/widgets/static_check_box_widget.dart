@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/helper_widgets/dynamic_checkbox_element.dart';
@@ -123,8 +126,29 @@ class StaticCheckBoxWidget extends StatelessWidget {
     SubQuestionWrapper subQuestionWrapper,
   ) {
     return LayoutBuilder(builder: (context, constraints) {
-      final finalColumnCount =
-          calculateColumnCount(subQuestionWrapper, context);
+      final wantedColumns = calculateColumnCount(subQuestionWrapper, context);
+      // Fewer columns when a label's words would not fit, all equally wide.
+      final fitting = OptionLabelSize.columns(
+        context,
+        subQuestionWrapper.subQuestion.options.map((o) => o.label),
+        // A wider first column leaves less for the others.
+        constraints.maxWidth / math.max(1.0, firstElementWidthMultiplier),
+        max: wantedColumns,
+      );
+      if (fitting < wantedColumns) {
+        final width = (constraints.maxWidth / fitting).floorToDouble();
+        return Wrap(
+          crossAxisAlignment: WrapCrossAlignment.start,
+          children: [
+            for (final option in subQuestionWrapper.subQuestion.options)
+              SizedBox(
+                width: width,
+                child: _getCheckbox(subQuestionWrapper, option),
+              ),
+          ],
+        );
+      }
+      final finalColumnCount = wantedColumns;
 
       // Regular Item Width
       double baseItemWidth = (constraints.maxWidth / finalColumnCount);

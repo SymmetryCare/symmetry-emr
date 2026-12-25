@@ -28,7 +28,7 @@ class Question621099002 extends StatelessWidget {
       spacing: 10.h,
       children: [
         Row(
-          spacing: 20.w,
+          spacing: 20,
           children: [
             Expanded(
               child: StaticTextFieldWidget(
@@ -40,7 +40,7 @@ class Question621099002 extends StatelessWidget {
           ],
         ),
         Row(
-          spacing: 20.w,
+          spacing: 20,
           children: [
             Expanded(
               child: StaticTextFieldWidget(

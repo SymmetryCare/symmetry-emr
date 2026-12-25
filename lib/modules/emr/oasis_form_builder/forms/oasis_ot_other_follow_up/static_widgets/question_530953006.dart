@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/picker_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
@@ -238,11 +239,16 @@ class _ExerciseFlowsheetDialogState extends State<ExerciseFlowsheetDialog> {
 
   Widget _getDateField(SubQuestionWrapper subQuestionWrapper, int optionIndex) {
     final option = subQuestionWrapper.subQuestion.options[optionIndex];
-    return InkWell(
+    final initialDate = DateTime.tryParse(option.value);
+    return PickerField(
+      bordered: false,
+      value: initialDate == null
+          ? null
+          : DateFormat('MM/dd/yyyy').format(initialDate),
       onTap: () async {
         final date = await showDatePicker(
           context: context,
-          initialDate: DateTime.tryParse(option.value),
+          initialDate: initialDate,
           firstDate: DateTime(1000),
           lastDate: DateTime(5000),
         );
@@ -251,40 +257,6 @@ class _ExerciseFlowsheetDialogState extends State<ExerciseFlowsheetDialog> {
               optionIndex, date.toIso8601String());
         }
       },
-      child: Row(
-        children: [
-          Expanded(
-            child: AbsorbPointer(
-              absorbing: true,
-              child: TextFormField(
-                key: UniqueKey(),
-                initialValue: DateTime.tryParse(option.value) == null
-                    ? null
-                    : DateFormat('MM/dd/yyyy')
-                        .format(DateTime.tryParse(option.value)!),
-                readOnly: true,
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  hintStyle: FormBuilderTextStyle.normal10style.copyWith(
-                      fontSize: 10.sp,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.hintGreyColor),
-                  hintText: "MM-DD-YYYY",
-                ),
-                style: FormBuilderTextStyle.bold10Style,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
-          const Icon(
-            Icons.calendar_month,
-            color: AppColors.textGreyColor,
-          ),
-        ],
-      ),
     );
   }
 

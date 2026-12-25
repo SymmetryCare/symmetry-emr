@@ -20,7 +20,7 @@ class Question140427004 extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
-              flex: 4,
+              flex: 1,
               child: Column(
                 children: [
                   Html(
@@ -37,7 +37,7 @@ class Question140427004 extends StatelessWidget {
               ),
             ),
             Expanded(
-              flex: 3,
+              flex: 1,
               child: Column(
                 children: [
                   Html(
@@ -98,14 +98,14 @@ class Question140427004 extends StatelessWidget {
           return Row(
             children: [
               Expanded(
-                flex: 4,
+                flex: 1,
                 child: Html(
                   data: subQuestion.title,
                   style: FormBuilderTextStyle.htmlTextStyle(false),
                 ),
               ),
               Expanded(
-                  flex: 3,
+                  flex: 1,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [

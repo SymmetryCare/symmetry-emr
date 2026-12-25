@@ -19,7 +19,7 @@ class Question10025007 extends StatelessWidget {
         Row(
           children: [
             Expanded(
-                flex: 3,
+                flex: 1,
                 child: Column(
                   children: [
                     const TitleDescription(
@@ -34,13 +34,13 @@ class Question10025007 extends StatelessWidget {
                   ],
                 )),
             if (!Responsive.isMobile(context))
-              const Expanded(flex: 7, child: SizedBox()),
+              const Expanded(flex: 1, child: SizedBox()),
           ],
         ),
         Row(
           children: [
             Expanded(
-              flex: 3,
+              flex: 1,
               child: TitleDescription(
                 title: Responsive.isMobile(context)
                     ? " "
@@ -48,7 +48,7 @@ class Question10025007 extends StatelessWidget {
               ),
             ),
             Expanded(
-              flex: 7,
+              flex: 1,
               child: Column(
                 children: [
                   Text(
@@ -103,13 +103,13 @@ class Question10025007 extends StatelessWidget {
         Row(
           children: [
             const Expanded(
-              flex: 3,
+              flex: 1,
               child: TitleDescription(
                 title: "Z. <b>None of the above</b>",
               ),
             ),
             Expanded(
-              flex: 7,
+              flex: 1,
               child: Row(
                 spacing: 10,
                 children: [
@@ -137,13 +137,13 @@ class Question10025007 extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              flex: 3,
+              flex: 1,
               child: TitleDescription(
                 title: title,
               ),
             ),
             Expanded(
-                flex: 7,
+                flex: 1,
                 child: Row(
                   spacing: 10,
                   children: [

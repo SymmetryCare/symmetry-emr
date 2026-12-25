@@ -22,7 +22,16 @@ class Question30093001 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => _build(
+        context,
+        // Five columns only fit in a full-width card.
+        Responsive.isMobile(context) || constraints.maxWidth < 700,
+      ),
+    );
+  }
+
+  Widget _build(BuildContext context, bool isMobile) {
     return Column(
       children: [
         ChangeNotifierProvider<QuestionWrapper>.value(
@@ -89,26 +98,66 @@ class Question30093001 extends StatelessWidget {
                 subQuestionWrapper: questionWrapper.subQuestionWrappers[114],
               ),
             ),
-            if (!isMobile)
-              Expanded(
-                child: sbw(0),
-              ),
           ],
         )
       ],
     );
   }
 
+  /// Strength and ROM on their own lines, so a dropdown keeps room for its
+  /// value in a half-width card.
+  Widget _getNarrowRow(
+      QuestionWrapper questionWrapper,
+      SubQuestionWrapper right,
+      SubQuestionWrapper left,
+      SubQuestionWrapper rom) {
+    Widget line(String label, Widget child) => Row(
+          children: [
+            SizedBox(
+              width: _narrowLabelWidth,
+              child: Text(label, style: FormBuilderTextStyle.normal10style),
+            ),
+            Expanded(child: child),
+          ],
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        TitleDescription(title: right.subQuestion.title),
+        line(
+          'Strength',
+          Row(
+            spacing: 5,
+            children: [
+              Expanded(child: _getElement(questionWrapper, right, 'R', true)),
+              Expanded(child: _getElement(questionWrapper, left, 'L', true)),
+            ],
+          ),
+        ),
+        line('ROM', _getTextFieldRow(rom, true)),
+        const Divider(color: AppColors.textFieldBorderColor),
+      ],
+    );
+  }
+
+  static const double _narrowLabelWidth = 68;
+
   Widget _getRow(QuestionWrapper questionWrapper, int index, bool isMobile) {
     final subQuestionWrapper = questionWrapper.subQuestionWrappers[index];
     final subQuestionWrapper2 = questionWrapper.subQuestionWrappers[index + 1];
     final subQuestionWrapper3 = questionWrapper.subQuestionWrappers[index + 2];
     final subQuestion = subQuestionWrapper.subQuestion;
+    if (isMobile) {
+      return _getNarrowRow(questionWrapper, subQuestionWrapper,
+          subQuestionWrapper2, subQuestionWrapper3);
+    }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         sbh(5),
         Row(
-          spacing: isMobile ? 5 : 20.w,
+          spacing: isMobile ? 5 : 20,
           children: [
             if (!isMobile)
               Expanded(
@@ -119,7 +168,7 @@ class Question30093001 extends StatelessWidget {
             Expanded(
               flex: 3,
               child: Row(
-                spacing: isMobile ? 0 : 10.w,
+                spacing: isMobile ? 0 : 12,
                 children: [
                   Expanded(
                     child: _getElement(
@@ -154,7 +203,7 @@ class Question30093001 extends StatelessWidget {
             Widget? child) {
           final options = subQuestionWrapper.subQuestion.options;
           return Row(
-            spacing: isMobile ? 5 : 40.w,
+            spacing: isMobile ? 5 : 16,
             children: [
               Expanded(
                 child: StaticTextFieldElement(
@@ -268,7 +317,7 @@ class Question30093001 extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(10),
       child: Row(
-        spacing: 20.w,
+        spacing: 20,
         children: [
           Expanded(
             flex: isMobile ? 2 : 1,
@@ -285,7 +334,8 @@ class Question30093001 extends StatelessWidget {
                 PopupHandler.showPopup(
                     context, "MusculoskeletalStrength", (_) {});
               },
-              child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
                 child: Text(
                   'STRENGTH',
                   style: FormBuilderTextStyle.bold14style.copyWith(
@@ -324,6 +374,23 @@ class Question30093001 extends StatelessWidget {
   }
 
   Widget _getSubTitle(bool isMobile) {
+    if (isMobile) {
+      Widget side(String text) => Expanded(
+            child: Text(
+              text,
+              style: FormBuilderTextStyle.bold10Style,
+              textAlign: TextAlign.center,
+            ),
+          );
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(children: [
+          const SizedBox(width: _narrowLabelWidth),
+          side('R'),
+          side('L'),
+        ]),
+      );
+    }
     return Container(
       decoration: BoxDecoration(
           border: isMobile
@@ -333,7 +400,7 @@ class Question30093001 extends StatelessWidget {
               : null),
       padding: const EdgeInsets.all(10),
       child: Row(
-        spacing: 20.w,
+        spacing: 20,
         children: [
           if (!isMobile)
             Expanded(
@@ -512,7 +579,7 @@ class _CopySelectionDialogState extends State<CopySelectionDialog> {
             direction: !isMobile ? Axis.horizontal : Axis.vertical,
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            spacing: isMobile ? 0 : 50.w,
+            spacing: isMobile ? 0 : 24,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,7 +651,7 @@ class _CopySelectionDialogState extends State<CopySelectionDialog> {
             direction: !isMobile ? Axis.horizontal : Axis.vertical,
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            spacing: isMobile ? 0 : 50.w,
+            spacing: isMobile ? 0 : 24,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

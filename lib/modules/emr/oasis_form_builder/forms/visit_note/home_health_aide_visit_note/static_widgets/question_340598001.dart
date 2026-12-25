@@ -59,7 +59,7 @@ class Question340598001 extends StatelessWidget {
             labelSpacing: _isCarePlan ? 24 : 4,
             onChange: (_) => questionWrapper.forceNotify(),
           );
-          if (_isCarePlan) {
+          if (_isCarePlan || !isMobile) {
             return LayoutBuilder(
               builder: (context, constraints) {
                 const labelWidth = 190.0;
@@ -93,7 +93,7 @@ class Question340598001 extends StatelessWidget {
           return Column(
             children: [
               Row(
-                spacing: 10.w,
+                spacing: 12,
                 children: [
                   Expanded(
                     child: checkbox,

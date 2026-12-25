@@ -60,33 +60,37 @@ class HorizontalTextFields extends StatelessWidget {
       child: Consumer<SubQuestionWrapper>(
         builder: (BuildContext context, SubQuestionWrapper subQuestionWrapper,
             Widget? child) {
-          return Container(
-            width: maxWidth,
-            child: Row(
-              spacing: 15,
-              mainAxisSize: MainAxisSize.min,
+          return LayoutBuilder(builder: (context, constraints) {
+            final field1 = Row(
               children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      _getLabel(subQuestionWrapper, option1Index),
-                      sbw(8),
-                      _getTextField(subQuestionWrapper, option1Index),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Row(
-                    children: [
-                      _getLabel(subQuestionWrapper, option2Index),
-                      sbw(8),
-                      _getTextField(subQuestionWrapper, option2Index),
-                    ],
-                  ),
-                )
+                _getLabel(subQuestionWrapper, option1Index),
+                sbw(8),
+                _getTextField(subQuestionWrapper, option1Index),
               ],
-            ),
-          );
+            );
+            final field2 = Row(
+              children: [
+                _getLabel(subQuestionWrapper, option2Index),
+                sbw(8),
+                _getTextField(subQuestionWrapper, option2Index),
+              ],
+            );
+            // Side by side the label gets ~27 px in a half-width card.
+            if (constraints.maxWidth < 360) {
+              return Column(spacing: 8, children: [field1, field2]);
+            }
+            return SizedBox(
+              width: maxWidth,
+              child: Row(
+                spacing: 15,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Expanded(child: field1),
+                  Expanded(child: field2),
+                ],
+              ),
+            );
+          });
         },
       ),
     );
@@ -112,6 +116,79 @@ class HorizontalTextFields extends StatelessWidget {
         onUpdate: (optionIndex, value) {
           subQuestionWrapper.updateTextFieldValue(optionIndex, value);
         },
+      ),
+    );
+  }
+}
+
+typedef _FieldBuilder = Widget Function(
+    BuildContext context, SubQuestionWrapper subQuestionWrapper);
+
+/// Title, date and flag on one line. In a narrow card (comments open) the
+/// date goes under the title, or it gets only ~30 px.
+class _DateRow extends StatelessWidget {
+  const _DateRow({
+    required this.subQuestionWrapper,
+    required this.builder,
+    this.below,
+  });
+
+  final SubQuestionWrapper subQuestionWrapper;
+  final _FieldBuilder builder;
+  final _FieldBuilder? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final subQuestion = subQuestionWrapper.subQuestion;
+    final title = TitleDescription(
+      code: subQuestion.code,
+      title: subQuestion.title,
+    );
+    final flags = FlagOverlayWidget(flagList: subQuestion.flags);
+    return ChangeNotifierProvider.value(
+      value: subQuestionWrapper,
+      child: Consumer<SubQuestionWrapper>(
+        builder: (context, wrapper, _) => LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 460) {
+              return Column(
+                spacing: 5,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [Expanded(child: title), flags],
+                  ),
+                  SizedBox(width: 160, child: builder(context, wrapper)),
+                  if (below != null) below!(context, wrapper),
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 4, child: title),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    spacing: 5,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(flex: 2, child: builder(context, wrapper)),
+                          const Spacer(),
+                          flags,
+                        ],
+                      ),
+                      if (below != null) below!(context, wrapper),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -171,71 +248,33 @@ class Question10002001_12 extends StatelessWidget {
               ),
             ],
           )
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 4,
-                child: TitleDescription(
-                  code: subQuestion.code,
-                  title: subQuestion.title,
-                ),
-              ),
-              Expanded(
-                flex: 5,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: ChangeNotifierProvider.value(
-                        value: subQuestionWrapper,
-                        child: Consumer<SubQuestionWrapper>(
-                          builder: (BuildContext context, subQuestionWrapper,
-                              Widget? child) {
-                            final subQuestion = subQuestionWrapper.subQuestion;
-                            final option1 = subQuestion.options[0];
-                            final option2 = subQuestion.options[1];
-                            return Column(
-                              spacing: 5.h,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 2,
-                                      child: StaticDateFieldElement(
-                                          onDateChange: (newDate) {
-                                            option2.value =
-                                                newDate.toIso8601String();
-                                            option1.selected = false;
-                                            subQuestionWrapper.forceNotify();
-                                          },
-                                          initialDate:
-                                              DateTime.tryParse(option2.value)),
-                                    ),
-                                    Expanded(child: sbh(0))
-                                  ],
-                                ),
-                                SubQuestionCheckbox(
-                                  subQuestionWrapper: subQuestionWrapper,
-                                  optionIndex: option1.index,
-                                  isEnabled: true,
-                                  onChange: (value) {
-                                    option2.textEditingController?.clear();
-                                    option2.value = "";
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    FlagOverlayWidget(flagList: subQuestion.flags)
-                  ],
-                ),
-              )
-            ],
+        : _DateRow(
+            subQuestionWrapper: subQuestionWrapper,
+            builder: (context, subQuestionWrapper) {
+              final option1 = subQuestionWrapper.subQuestion.options[0];
+              final option2 = subQuestionWrapper.subQuestion.options[1];
+              return StaticDateFieldElement(
+                onDateChange: (newDate) {
+                  option2.value = newDate.toIso8601String();
+                  option1.selected = false;
+                  subQuestionWrapper.forceNotify();
+                },
+                initialDate: DateTime.tryParse(option2.value),
+              );
+            },
+            below: (context, subQuestionWrapper) {
+              final option1 = subQuestionWrapper.subQuestion.options[0];
+              final option2 = subQuestionWrapper.subQuestion.options[1];
+              return SubQuestionCheckbox(
+                subQuestionWrapper: subQuestionWrapper,
+                optionIndex: option1.index,
+                isEnabled: true,
+                onChange: (value) {
+                  option2.textEditingController?.clear();
+                  option2.value = "";
+                },
+              );
+            },
           );
   }
 }
@@ -277,55 +316,18 @@ class Question10002001_11 extends StatelessWidget {
               ),
             ],
           )
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 4,
-                child: TitleDescription(
-                  code: subQuestion.code,
-                  title: subQuestion.title,
-                ),
-              ),
-              Expanded(
-                flex: 5,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: ChangeNotifierProvider.value(
-                        value: subQuestionWrapper,
-                        child: Consumer<SubQuestionWrapper>(
-                          builder: (BuildContext context, subQuestionWrapper,
-                              Widget? child) {
-                            final subQuestion = subQuestionWrapper.subQuestion;
-                            final option1 = subQuestion.options[0];
-                            return Row(
-                              children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: StaticDateFieldElement(
-                                    onDateChange: (newDate) {
-                                      subQuestionWrapper.updateTextFieldValue(
-                                          option1.index,
-                                          newDate.toIso8601String());
-                                    },
-                                    initialDate:
-                                        DateTime.tryParse(option1.value),
-                                  ),
-                                ),
-                                Expanded(child: sbh(0))
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    FlagOverlayWidget(flagList: subQuestion.flags)
-                  ],
-                ),
-              )
-            ],
+        : _DateRow(
+            subQuestionWrapper: subQuestionWrapper,
+            builder: (context, subQuestionWrapper) {
+              final option = subQuestionWrapper.subQuestion.options[0];
+              return StaticDateFieldElement(
+                onDateChange: (newDate) {
+                  subQuestionWrapper.updateTextFieldValue(
+                      option.index, newDate.toIso8601String());
+                },
+                initialDate: DateTime.tryParse(option.value),
+              );
+            },
           );
   }
 }

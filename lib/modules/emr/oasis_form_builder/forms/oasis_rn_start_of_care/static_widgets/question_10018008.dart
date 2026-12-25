@@ -78,7 +78,7 @@ class Question10018008 extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                        flex: index == 10 ? 2 : 1,
+                        flex: index == 10 ? 5 : 1,
                         child: index == 10
                             ? StaticTextFieldWidget(
                                 subQuestionWrapper:

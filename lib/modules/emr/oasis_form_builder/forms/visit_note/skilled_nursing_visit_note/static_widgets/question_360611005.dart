@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
@@ -18,7 +17,6 @@ class Question360611005 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     final subWrapper1 = questionWrapper.subQuestionWrappers[0];
     final subWrapper2 = questionWrapper.subQuestionWrappers[1];
     final subWrapper3 = questionWrapper.subQuestionWrappers[2];
@@ -35,19 +33,20 @@ class Question360611005 extends StatelessWidget {
                 children: [
                   _getCheckBox(subQuestionWrapper, 0),
                   Padding(
-                    padding: EdgeInsets.only(left: 35.w),
+                    padding: EdgeInsets.only(left: 28),
                     child: Column(
                       children: [
                         Row(
                           children: [
                             Expanded(
+                              flex: 2,
                               child: Text(
                                 subQuestion.options[1].label,
                                 style: FormBuilderTextStyle.normal10style,
                               ),
                             ),
                             Expanded(
-                              flex: 2,
+                              flex: 3,
                               child: StaticTextFieldElement(
                                 option: subQuestion.options[1],
                                 subQuestion: subQuestion,
@@ -73,13 +72,14 @@ class Question360611005 extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
+                              flex: 2,
                               child: Text(
                                 subQuestion.options[2].label,
                                 style: FormBuilderTextStyle.normal10style,
                               ),
                             ),
                             Expanded(
-                              flex: 2,
+                              flex: 3,
                               child: StaticTextFieldElement(
                                 option: subQuestion.options[2],
                                 subQuestion: subQuestion,
@@ -120,19 +120,20 @@ class Question360611005 extends StatelessWidget {
                 children: [
                   _getCheckBox(subQuestionWrapper, 0),
                   Padding(
-                    padding: EdgeInsets.only(left: 35.w),
+                    padding: EdgeInsets.only(left: 28),
                     child: Column(
                       children: [
                         Row(
                           children: [
                             Expanded(
+                              flex: 2,
                               child: Text(
                                 subQuestion.options[1].label,
                                 style: FormBuilderTextStyle.normal10style,
                               ),
                             ),
                             Expanded(
-                              flex: 2,
+                              flex: 3,
                               child: StaticTextFieldElement(
                                 option: subQuestion.options[1],
                                 subQuestion: subQuestion,
@@ -158,13 +159,14 @@ class Question360611005 extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
+                              flex: 2,
                               child: Text(
                                 subQuestion.options[2].label,
                                 style: FormBuilderTextStyle.normal10style,
                               ),
                             ),
                             Expanded(
-                              flex: 2,
+                              flex: 3,
                               child: StaticTextFieldElement(
                                 option: subQuestion.options[2],
                                 subQuestion: subQuestion,

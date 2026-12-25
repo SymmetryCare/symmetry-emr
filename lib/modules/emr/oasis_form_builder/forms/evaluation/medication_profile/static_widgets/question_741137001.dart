@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/picker_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -83,7 +84,7 @@ class Question741137001 extends StatelessWidget {
                     style: FormBuilderTextStyle.htmlTextStyle(false),
                   ),
                   SizedBox(
-                      width: 110,
+                      width: PickerField.dateWidth,
                       child: _getDateField(context, subQuestionWrappers[3], 0)),
                   Html(
                     data: 'To',
@@ -91,33 +92,31 @@ class Question741137001 extends StatelessWidget {
                     style: FormBuilderTextStyle.htmlTextStyle(false),
                   ),
                   SizedBox(
-                      width: 110,
+                      width: PickerField.dateWidth,
                       child: _getDateField(context, subQuestionWrappers[3], 1)),
                 ],
               ),
             ],
           ),
-          desktop: Row(
-            spacing: 30.w,
+          desktop: Wrap(
+            spacing: 24,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                  child: Row(
-                spacing: 20.w,
-                children: [
-                  Expanded(
-                    child: StaticDateFieldWidget(
-                        subQuestionWrapper: subQuestionWrappers[1]),
-                  ),
-                  Expanded(
-                    child: StaticDateFieldWidget(
-                        subQuestionWrapper: subQuestionWrappers[2]),
-                  ),
-                ],
-              )),
-              Expanded(
-                  child: Wrap(
-                spacing: 5.w,
-                alignment: WrapAlignment.end,
+              SizedBox(
+                width: 280,
+                child: StaticDateFieldWidget(
+                    subQuestionWrapper: subQuestionWrappers[1]),
+              ),
+              SizedBox(
+                width: 280,
+                child: StaticDateFieldWidget(
+                    subQuestionWrapper: subQuestionWrappers[2]),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Html(
                     data: subQuestionWrappers[3].subQuestion.title,
@@ -125,7 +124,7 @@ class Question741137001 extends StatelessWidget {
                     style: FormBuilderTextStyle.htmlTextStyle(false),
                   ),
                   SizedBox(
-                    width: 120.w,
+                    width: PickerField.dateWidth,
                     child: _getDateField(context, subQuestionWrappers[3], 0),
                   ),
                   Html(
@@ -134,11 +133,11 @@ class Question741137001 extends StatelessWidget {
                     style: FormBuilderTextStyle.htmlTextStyle(false),
                   ),
                   SizedBox(
-                    width: 120.w,
+                    width: PickerField.dateWidth,
                     child: _getDateField(context, subQuestionWrappers[3], 1),
                   ),
                 ],
-              )),
+              ),
             ],
           ),
         ),

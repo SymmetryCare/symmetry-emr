@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
@@ -30,8 +31,14 @@ class Question10014004 extends StatelessWidget {
                   _getCheckBox(subQuestionWrapper, 0, true),
                   LayoutBuilder(
                     builder: (BuildContext context, BoxConstraints constraints) {
-                      final itemWidth = constraints.maxWidth /
-                          (Responsive.isMobile(context) ? 2 : 4);
+                      final itemWidth = (constraints.maxWidth /
+                          OptionLabelSize.columns(
+                            context,
+                            options.skip(1).map((o) => o.label),
+                            constraints.maxWidth,
+                            max: Responsive.isMobile(context) ? 2 : 4,
+                          ))
+                      .floorToDouble();
                       return Wrap(
                       children: [
                         ...List.generate(options.length - 1, (index) {

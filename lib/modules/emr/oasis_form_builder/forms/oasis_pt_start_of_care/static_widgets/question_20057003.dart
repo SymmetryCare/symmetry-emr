@@ -27,7 +27,7 @@ class Question20057003 extends StatelessWidget {
         ],
       ),
       desktop: Row(
-        spacing: 10.w,
+        spacing: 12,
         children: [
           Expanded(
               child: _getColumn(
@@ -116,31 +116,26 @@ class Question20057003 extends StatelessWidget {
                 return StaticRadioElement(
                     subQueWrapper: subQuestionWrapper, optionIndex: index);
               }),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      options.last.label,
-                      style: FormBuilderTextStyle.normal10style,
-                    ),
-                  ),
-                  Expanded(
-                    child: StaticTextFieldElement(
+              // Label over the field: side by side each had half of a third of
+            // the card.
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(
+                  options.last.label,
+                  style: FormBuilderTextStyle.normal10style,
+                ),
+                StaticTextFieldElement(
                       option: options.last,
                       subQuestion: subQuestion,
                       onUpdate: (optionIndex, value) {
-                        print('Before');
-                        print(subQuestion.toJson());
                         subQuestionWrapper.updateTextFieldValue(
-                            optionIndex, value);
-                        print('After');
-                        print(subQuestion.toJson());
-
-                      },
-                    ),
-                  ),
-                ],
-              ),
+                        optionIndex, value);
+                  },
+                ),
+              ],
+            ),
             ],
           );
         },

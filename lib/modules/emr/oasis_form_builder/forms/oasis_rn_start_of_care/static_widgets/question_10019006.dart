@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
@@ -33,7 +32,7 @@ class Question10019006 extends StatelessWidget {
                 children: [
                   _getCheckBox(subQuestionWrapper, 0),
                   Padding(
-                    padding: EdgeInsets.only(left: isMobile?0:35.w),
+                    padding: EdgeInsets.only(left: isMobile?0:28),
                     child: Column(
                       spacing:10,
                       children: [
@@ -58,7 +57,7 @@ class Question10019006 extends StatelessWidget {
                 children: [
                   _getCheckBox(subQuestionWrapper, 0),
                   Padding(
-                    padding: EdgeInsets.only(left: isMobile?0:35.w),
+                    padding: EdgeInsets.only(left: isMobile?0:28),
                     child: Column(
                       spacing:10,
                       children: [
@@ -92,11 +91,11 @@ class Question10019006 extends StatelessWidget {
     ):Row(
       children: [
         Expanded(
-          child:
-          _getLabel(subQuestion, optionIndex),
+          flex: 2,
+          child: _getLabel(subQuestion, optionIndex),
         ),
         Expanded(
-          flex: 2,
+          flex: 3,
           child: _getTextField(subQuestionWrapper, optionIndex),
         ),
         _getIconButton(context, subQuestionWrapper, optionIndex),

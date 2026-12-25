@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/picker_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -39,8 +40,23 @@ class StaticTextFieldWidget extends StatelessWidget {
     this.showTitle = true,
   });
 
+  /// Under this width a title with its item code goes above the field: beside
+  /// it, "Certification" gets ~70 px and breaks inside the word.
+  static const double _minInlineWidth = 330;
+
   @override
   Widget build(BuildContext context) {
+    final code = subQuestionWrapper.subQuestion.code;
+    if (!showTitle || titleWidth != null || code == null || code.isEmpty) {
+      return _build(context, false);
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _build(context, constraints.maxWidth < _minInlineWidth),
+    );
+  }
+
+  Widget _build(BuildContext context, bool stacked) {
     return ChangeNotifierProvider<SubQuestionWrapper>.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
@@ -48,6 +64,7 @@ class StaticTextFieldWidget extends StatelessWidget {
           final subQuestion = subQuestionWrapper.subQuestion;
           return subQuestion.scrollAxisAlignment ==
                       OptionsAlignment.horizontal &&
+                  !stacked &&
                   !Responsive.isMobile(context)
               ? Row(
                   children: [
@@ -177,14 +194,14 @@ class StaticTextFieldWidget extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: _getTextFieldElement(option, subQuestion),
-              ),
-              if (inlineHint && (option.hint?.trim().isNotEmpty ?? false))
-                _getHintWidget(option)
-              else if (!inlineHint && (option.hint?.isNotEmpty ?? false))
-                Expanded(
-                  child: _getHintWidget(option),
+                // Same width rule as the date fields, so the two line up.
+                child: FieldWithHint(
+                  hintText: option.hint,
+                  inlineHint: inlineHint,
+                  field: _getTextFieldElement(option, subQuestion),
+                  hint: _getHintWidget(option),
                 ),
+              ),
               if (option.popupCode != null) _getEditIconButton(context, option)
             ],
           ),

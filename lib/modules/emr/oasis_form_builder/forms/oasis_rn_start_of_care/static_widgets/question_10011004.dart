@@ -55,7 +55,7 @@ class Question10011004 extends StatelessWidget {
                     ],
                   ),
                 ),
-                customWidth(isTablet?50:100),
+                customWidth(32),
                 Expanded(child: _getAdditionalDetailsWidget(context, subQuestionWrappers[2]))
               ],
             ),
@@ -73,7 +73,7 @@ class Question10011004 extends StatelessWidget {
                     ],
                   ),
                 ),
-                customWidth(97.w),
+                customWidth(32),
                 Expanded(child: _getAdditionalDetailsWidget(context, subQuestionWrappers[5])),
               ],
             ),
@@ -91,7 +91,7 @@ class Question10011004 extends StatelessWidget {
                     ],
                   ),
                 ),
-                customWidth(97.w),
+                customWidth(32),
                 Expanded(child: _getAdditionalDetailsWidget(context, subQuestionWrappers[8]))
               ],
             ),
@@ -116,7 +116,7 @@ class Question10011004 extends StatelessWidget {
         Expanded(
             child:
             StaticTextFieldWidget(subQuestionWrapper: subQuestionWrapper)),
-        customWidth(10.w),
+        customWidth(8),
         IconButton(
           onPressed: () {
             PopupHandler.showPopup(context, 'EDITPOPUP', (newValue) {

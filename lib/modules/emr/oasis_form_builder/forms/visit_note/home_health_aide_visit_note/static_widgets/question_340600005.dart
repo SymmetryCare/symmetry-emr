@@ -75,7 +75,7 @@ class Question340600005 extends StatelessWidget {
           isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
 
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: isMobile ? 10 : 20,
               children: [
                 Expanded(
                   flex: isMobile ? 3 : 1,
@@ -127,7 +127,7 @@ class Question340600005 extends StatelessWidget {
     isMobile ? BoxConstraints(maxWidth: maxWidthForMobile) : null,
 
       child: Row(
-        spacing: isMobile ? 10 : 20.w,
+        spacing: isMobile ? 10 : 20,
         children: [
           ...List.generate(6, (index) {
             final titleList = [

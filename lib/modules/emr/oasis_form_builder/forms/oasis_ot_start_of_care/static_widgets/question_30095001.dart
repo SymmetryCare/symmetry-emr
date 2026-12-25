@@ -76,7 +76,7 @@ class Question30095001 extends StatelessWidget {
             children: [
               sbh(30),
               Row(
-                spacing: isMobile ? 8 : 50.w,
+                spacing: isMobile ? 8 : 24,
                 children: [
                   Expanded(
                     flex: isMobile ? 4 : 1,
@@ -204,7 +204,7 @@ class Question30095001 extends StatelessWidget {
             children: [
               sbh(30),
               Row(
-                spacing: isMobile ? 8 : 50.w,
+                spacing: isMobile ? 8 : 24,
                 children: [
                   Expanded(
                     child: Row(

@@ -1,8 +1,7 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/picker_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/date_formatter.dart';
 import 'package:provider/provider.dart';
@@ -71,83 +70,32 @@ class DynamicDateFieldSection extends StatelessWidget {
                 ),
             ],
           )
-        : Row(
-            children: [
-              Expanded(
-                child: _getDateFieldElement(context, option, initialDate),
-              ),
-              if (option.hint != null && option.hint!.isNotEmpty)
-                Expanded(
-                  child: Html(
-                    data: option.hint,
-                    style: FormBuilderTextStyle.htmlTextStyle(false),
-                  ),
-                ),
-            ],
+        : FieldWithHint(
+            hintText: option.hint,
+            field: _getDateFieldElement(context, option, initialDate),
+            hint: Html(
+              data: option.hint,
+              style: FormBuilderTextStyle.htmlTextStyle(false),
+            ),
           );
   }
 
-  Widget _getDateFieldElement(BuildContext context, OptionDataModel option, DateTime? initialDate)
-  {
-    return Container(
-      decoration: BoxDecoration(
-          border: Border.all(
-              color: AppColors.textFieldBorderColor, width: 1),
-          borderRadius: BorderRadius.circular(5.r),
-          color: Colors.white),
-      padding: questionWrapper.question.id == 140419003
-          ? const EdgeInsets.only(left: 10, right: 28)
-          : EdgeInsets.symmetric(horizontal: 5.w),
-      child: InkWell(
-        onTap: () async {
-          final date = await showDatePicker(
-            context: context,
-            initialDate: DateTime.tryParse(option.value),
-            firstDate: DateTime(1000),
-            lastDate: DateTime(5000),
-          );
-          if (date != null) {
-            questionWrapper.updateTextFieldValue(
-                option.index, date.toIso8601String());
-          }
-        },
-        child: Row(
-          children: [
-            Expanded(
-              child: AbsorbPointer(
-                absorbing: true,
-                child: TextFormField(
-                  key: UniqueKey(),
-                  initialValue: initialDate == null
-                      ? null
-                      : formatDate(initialDate),
-                  readOnly: true,
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(
-                      vertical:
-                      Responsive.isDesktop(context) ? 10 : 15,
-                    ),
-                    hintStyle: FormBuilderTextStyle.normal10style
-                        .copyWith(
-                        // fontSize: 10.sp,
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.hintGreyColor),
-                    hintText: "MM-DD-YYYY",
-                  ),
-                  style: FormBuilderTextStyle.normal10style,
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.calendar_month,
-              color: AppColors.textGreyColor,
-            ),
-          ],
-        ),
-      ),
+  Widget _getDateFieldElement(
+      BuildContext context, OptionDataModel option, DateTime? initialDate) {
+    return PickerField(
+      value: initialDate == null ? null : formatDate(initialDate),
+      onTap: () async {
+        final date = await showDatePicker(
+          context: context,
+          initialDate: DateTime.tryParse(option.value),
+          firstDate: DateTime(1000),
+          lastDate: DateTime(5000),
+        );
+        if (date != null) {
+          questionWrapper.updateTextFieldValue(
+              option.index, date.toIso8601String());
+        }
+      },
     );
   }
-
 }

@@ -100,14 +100,14 @@ class Question10024001 extends StatelessWidget {
               return Row(
                 children: [
                   Expanded(
-                      flex: 7,
                       child: Text(
                         'A score of 4 or more is considered at risk for falling',
                         style: FormBuilderTextStyle.normal10style
                             .copyWith(fontWeight: FontWeight.bold),
                       )),
-                  Expanded(
-                    flex: 3,
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 150,
                     child: Row(
                       children: [
                         Text(

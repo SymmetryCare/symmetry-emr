@@ -88,8 +88,13 @@ class DynamicOptionElement extends StatelessWidget {
             : */Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _getOptionsBox(context, isTitleCenter: isTitleCenter, optionsAlignment: optionsAlignment),
-                  if ((hint ?? "").isNotEmpty) _getHint(hint!),
+                  // A long label wraps instead of running out of the card.
+                  Flexible(
+                    flex: (hint ?? "").isEmpty ? 1 : 0,
+                    child: _getOptionsBox(context, isTitleCenter: isTitleCenter, optionsAlignment: optionsAlignment),
+                  ),
+                  if ((hint ?? "").isNotEmpty)
+                    Flexible(child: _getHint(hint!)),
                 ],
               );
   }

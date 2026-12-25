@@ -52,13 +52,18 @@ class DynamicButtonElement extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (maxButtonWidth == null)
-          button
+          Flexible(
+            flex: (hint?.trim().isNotEmpty ?? false) ? 0 : 1,
+            child: button,
+          )
         else
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxButtonWidth),
             child: button,
           ),
-        if (showHint ?? (hint != null)) Flexible(child: _getHintWidget()),
+        // Not for a blank hint: in a narrow card it was left 0 px and crashed.
+        if (showHint ?? (hint?.trim().isNotEmpty ?? false))
+          Flexible(child: _getHintWidget()),
       ],
     );
   }

@@ -23,13 +23,19 @@ class Question140420004_1 extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Route of Transmission',
-                    style: FormBuilderTextStyle.bold10Style,
+                  Flexible(
+                    child: Text(
+                      'Route of Transmission',
+                      style: FormBuilderTextStyle.bold10Style,
+                    ),
                   ),
-                  Text(
-                    '↓  Check all that apply  ↓',
-                    style: FormBuilderTextStyle.bold10Style,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '↓  Check all that apply  ↓',
+                      textAlign: TextAlign.end,
+                      style: FormBuilderTextStyle.bold10Style,
+                    ),
                   )
                 ],
               ),
@@ -54,7 +60,7 @@ class Question140420004_1 extends StatelessWidget {
           ),
         ),
         _getCheckBox(option, subQuestionWrapper),
-        sbw(40),
+        const SizedBox(width: 60),
       ],
     );
   }

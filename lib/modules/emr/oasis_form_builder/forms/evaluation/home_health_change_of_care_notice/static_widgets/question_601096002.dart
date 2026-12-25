@@ -62,7 +62,7 @@ class Question601096002 extends StatelessWidget {
           spacing: 10,
           children: [
             Row(
-              spacing: 20.w,
+              spacing: 20,
               children: [
                 Expanded(
                   child: StaticTextFieldWidget(
@@ -81,7 +81,7 @@ class Question601096002 extends StatelessWidget {
               title: "<b>Patient Name:</b>",
             ),
             Row(
-              spacing: 20.w,
+              spacing: 20,
               children: [
                 Expanded(
                   child: StaticTextFieldWidget(
@@ -91,7 +91,7 @@ class Question601096002 extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: Row(
-                    spacing: 20.w,
+                    spacing: 20,
                     children: [
                       Expanded(
                         child: StaticTextFieldWidget(
@@ -114,7 +114,7 @@ class Question601096002 extends StatelessWidget {
               ],
             ),
             Row(
-              spacing: 20.w,
+              spacing: 20,
               children: [
                 Expanded(
                   child: StaticTextFieldWidget(
@@ -124,7 +124,7 @@ class Question601096002 extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: Row(
-                    spacing: 20.w,
+                    spacing: 20,
                     children: [
                       Expanded(
                         child: StaticTextFieldWidget(
@@ -143,7 +143,7 @@ class Question601096002 extends StatelessWidget {
               ],
             ),
             Row(
-              spacing: 20.w,
+              spacing: 20,
               children: [
                 Expanded(
                   child: StaticTextFieldWidget(
@@ -153,7 +153,7 @@ class Question601096002 extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: Row(
-                    spacing: 20.w,
+                    spacing: 20,
                     children: [
                       Expanded(
                         child: StaticTextFieldWidget(
@@ -174,7 +174,7 @@ class Question601096002 extends StatelessWidget {
               ],
             ),
             Row(
-              spacing: 20.w,
+              spacing: 20,
               children: [
                 Expanded(
                   child: StaticTextFieldWidget(

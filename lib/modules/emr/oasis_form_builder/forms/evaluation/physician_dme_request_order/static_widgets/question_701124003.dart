@@ -1,9 +1,8 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/picker_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/date_formatter.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
@@ -108,56 +107,19 @@ class PhysicianDmeDetails extends StatelessWidget {
     StaticOptionModel option,
   ) {
     final initialDate = DateTime.tryParse(option.value);
-    final style = FormBuilderTextStyle.normal10style;
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.textFieldBorderColor),
-        borderRadius: BorderRadius.circular(5.r),
-        color: Colors.white,
-      ),
-      padding: const EdgeInsets.only(left: 10, right: 20),
-      child: InkWell(
-        onTap: () async {
-          final date = await showDatePicker(
-            context: context,
-            initialDate: initialDate,
-            firstDate: DateTime(1000),
-            lastDate: DateTime(5000),
-          );
-          if (date != null) {
-            group.updateTextFieldValue(option.index, date.toIso8601String());
-          }
-        },
-        child: Row(
-          children: [
-            Expanded(
-              child: AbsorbPointer(
-                child: TextFormField(
-                  key: UniqueKey(),
-                  initialValue:
-                      initialDate == null ? null : formatDate(initialDate),
-                  readOnly: true,
-                  textAlign: TextAlign.left,
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(
-                      vertical: Responsive.isDesktop(context) ? 10 : 15,
-                    ),
-                    hintText: 'MM-DD-YYYY',
-                    hintStyle: style.copyWith(
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.hintGreyColor,
-                    ),
-                  ),
-                  style: style,
-                ),
-              ),
-            ),
-            const Icon(Icons.calendar_month, color: AppColors.textGreyColor),
-          ],
-        ),
-      ),
+    return PickerField(
+      value: initialDate == null ? null : formatDate(initialDate),
+      onTap: () async {
+        final date = await showDatePicker(
+          context: context,
+          initialDate: initialDate,
+          firstDate: DateTime(1000),
+          lastDate: DateTime(5000),
+        );
+        if (date != null) {
+          group.updateTextFieldValue(option.index, date.toIso8601String());
+        }
+      },
     );
   }
 }

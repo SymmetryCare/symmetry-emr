@@ -25,11 +25,10 @@ class Question691122002 extends StatelessWidget {
       children: List.generate(2, (index) {
         final baseIndex = index * 3;
         return _buildQuestionRow(
-          checkBoxIndex: baseIndex,
-          textFieldIndex: baseIndex + 1,
-          dateFieldIndex: baseIndex + 2,
-          isMobile: isMobile
-        );
+            checkBoxIndex: baseIndex,
+            textFieldIndex: baseIndex + 1,
+            dateFieldIndex: baseIndex + 2,
+            isMobile: isMobile);
       }),
     );
   }
@@ -40,45 +39,54 @@ class Question691122002 extends StatelessWidget {
     required int dateFieldIndex,
     required bool isMobile,
   }) {
-    return isMobile
-        ? Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        StaticCheckBoxWidget(
-          subQuestionWrapper:
-          questionWrapper.subQuestionWrappers[checkBoxIndex],
-        ),
-        Expanded(
-            child: Column(
-              children: [
-                StaticTextFieldWidget(
-                  subQuestionWrapper: questionWrapper.subQuestionWrappers[textFieldIndex],
-                ),
-                StaticDateFieldWidget(
-                  subQuestionWrapper: questionWrapper.subQuestionWrappers[dateFieldIndex],
-                ),
-              ],
-            ))
-      ],
-    )
-        : Row(
-      children: [
-        StaticCheckBoxWidget(
-          subQuestionWrapper: questionWrapper.subQuestionWrappers[checkBoxIndex],
-        ),
-        Expanded(
-          flex: 2,
-          child: StaticTextFieldWidget(
-            subQuestionWrapper: questionWrapper.subQuestionWrappers[textFieldIndex],
-          ),
-        ),
-        Expanded(
-          flex: 2,
-          child: StaticDateFieldWidget(
-            subQuestionWrapper: questionWrapper.subQuestionWrappers[dateFieldIndex],
-          ),
-        ),
-      ],
-    );
+    return LayoutBuilder(
+        builder: (context, constraints) => isMobile ||
+                constraints.maxWidth < 700
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StaticCheckBoxWidget(
+                    subQuestionWrapper:
+                        questionWrapper.subQuestionWrappers[checkBoxIndex],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 28),
+                    child: Column(
+                      children: [
+                        StaticTextFieldWidget(
+                          subQuestionWrapper: questionWrapper
+                              .subQuestionWrappers[textFieldIndex],
+                        ),
+                        StaticDateFieldWidget(
+                          subQuestionWrapper: questionWrapper
+                              .subQuestionWrappers[dateFieldIndex],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  StaticCheckBoxWidget(
+                    subQuestionWrapper:
+                        questionWrapper.subQuestionWrappers[checkBoxIndex],
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: StaticTextFieldWidget(
+                      subQuestionWrapper:
+                          questionWrapper.subQuestionWrappers[textFieldIndex],
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: StaticDateFieldWidget(
+                      subQuestionWrapper:
+                          questionWrapper.subQuestionWrappers[dateFieldIndex],
+                    ),
+                  ),
+                ],
+              ));
   }
 }

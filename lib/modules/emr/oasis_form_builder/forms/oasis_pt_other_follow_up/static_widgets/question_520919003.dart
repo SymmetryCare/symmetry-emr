@@ -39,28 +39,28 @@ class Question520919003 extends StatelessWidget {
                 }),
               ],
             ),
-            desktop: Row(
-              children: [
-                ...List.generate(
-                  3,
-                  (index) {
-                    return Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          StaticRadioWidget(
-                              subQuestionWrapper:
-                                  questionWrapper.subQuestionWrappers[index]),
-                          StaticTextFieldWidget(
-                              subQuestionWrapper: questionWrapper
-                                  .subQuestionWrappers[index + 3]),
-                        ],
-                      ),
-                    );
-                  },
+            desktop: LayoutBuilder(builder: (context, constraints) {
+              final items = List.generate(
+                3,
+                (index) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    StaticRadioWidget(
+                        subQuestionWrapper:
+                            questionWrapper.subQuestionWrappers[index]),
+                    StaticTextFieldWidget(
+                        subQuestionWrapper:
+                            questionWrapper.subQuestionWrappers[index + 3]),
+                  ],
                 ),
-              ],
-            ));
+              );
+              // Three columns only fit in a full-width card.
+              return constraints.maxWidth < 700
+                  ? Column(spacing: 12, children: items)
+                  : Row(children: [
+                      for (final item in items) Expanded(child: item),
+                    ]);
+            }));
       }),
     );
   }

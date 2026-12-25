@@ -90,13 +90,13 @@ class Question10015006 extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        if (!isSkilledNursingVisitNote) customWidth(20.w),
+                        if (!isSkilledNursingVisitNote) const SizedBox(width: 8),
                         Expanded(
                           child: _getTextField(
                             que.subQuestionWrappers[0],
                           ),
                         ),
-                        customWidth(isSkilledNursingVisitNote ? 8 : 50.w),
+                        const SizedBox(width: 8),
                         InkWell(
                           onTap: () {
                             PopupHandler.showPopup(context, 'EDITPOPUP',
@@ -119,8 +119,8 @@ class Question10015006 extends StatelessWidget {
                                 )
                               : Image.asset(
                                   AppAsset.editIcon,
-                                  width: isSkilledNursingVisitNote ? 26 : 20.w,
-                                  height: isSkilledNursingVisitNote ? 26 : 20.h,
+                                  width: 26,
+                                  height: 26,
                                 ),
                         )
                       ],

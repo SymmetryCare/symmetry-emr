@@ -37,10 +37,10 @@ class Question140437013 extends StatelessWidget {
         StaticCheckBoxWidget(
             subQuestionWrapper: questionWrapper.subQuestionWrappers[0]),
         sbh(15),
-        isMobile
-            ? Column(
-                children: [
-                  StaticDateFieldWidget(
+        LayoutBuilder(
+          builder: (context, constraints) => isMobile ||
+                  constraints.maxWidth < 560
+              ? Column( children: [ StaticDateFieldWidget(
                     subQuestionWrapper: questionWrapper.subQuestionWrappers[1],
                   ),
                   sbh(10),
@@ -59,13 +59,14 @@ class Question140437013 extends StatelessWidget {
                   ),
                   sbw(10),
                   Expanded(
-                    child: StaticTimePickerWidget(
-                      subQuestionWrapper:
-                          questionWrapper.subQuestionWrappers[2],
+                      child: StaticTimePickerWidget(
+                        subQuestionWrapper:
+                            questionWrapper.subQuestionWrappers[2],
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+        ),
         sbh(15),
         StaticTextFieldWidget(
           subQuestionWrapper: questionWrapper.subQuestionWrappers[3],

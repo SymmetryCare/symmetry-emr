@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_radio_widget.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_textfield_widget.dart';
@@ -21,12 +20,13 @@ class Question30093003 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(
           builder: (BuildContext context, questionWrapper, Widget? child) {
-        return Column(
+        return LayoutBuilder(
+            builder: (context, constraints) => Column(
           children: [
             ...List.generate(
               5,
               (index) {
-                return isMobile
+                return isMobile || constraints.maxWidth < 560
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -37,7 +37,7 @@ class Question30093003 extends StatelessWidget {
                         ],
                       )
                     : Row(
-                        spacing: 10.w,
+                        spacing: 12,
                         children: [
                           Expanded(
                               flex: 5,
@@ -54,7 +54,7 @@ class Question30093003 extends StatelessWidget {
             StaticTextFieldWidget(
                 subQuestionWrapper: questionWrapper.subQuestionWrappers[10])
           ],
-        );
+        ));
       }),
     );
   }

@@ -97,7 +97,7 @@ class Question621099007 extends StatelessWidget {
                 shrinkWrap: true,
               ),
               SizedBox(
-                width: 120.w,
+                width: 160,
                 child: ChangeNotifierProvider<SubQuestionWrapper>.value(
                   value: subQuestionWrapper2,
                   child: Consumer<SubQuestionWrapper>(

@@ -27,12 +27,8 @@ class Question30094001 extends StatelessWidget {
           child: Consumer<QuestionWrapper>(
             builder: (BuildContext context, QuestionWrapper questionWrapper,
                 Widget? child) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: isMobile ? 10 : 50.w,
-                children: [
-                  Expanded(
-                    child: Column(
+              return LayoutBuilder(builder: (context, constraints) {
+                final left = Column(
                       children: [
                         _getTitle(isMobile),
                         _getRow(questionWrapper, 0, isMobile),
@@ -48,10 +44,8 @@ class Question30094001 extends StatelessWidget {
                         _getRow(questionWrapper, 20, isMobile),
                         _getRow(questionWrapper, 22, isMobile),
                       ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
+                    );
+                final right = Column(
                       children: [
                         _getTitle(isMobile),
                         _getRow(questionWrapper, 24, isMobile),
@@ -67,10 +61,17 @@ class Question30094001 extends StatelessWidget {
                         _getRow(questionWrapper, 44, isMobile),
                         _getOtherRow(questionWrapper, 46, isMobile),
                       ],
-                    ),
-                  ),
-                ],
-              );
+                    );
+                // Two tables side by side only fit in a full-width card.
+                if (!isMobile && constraints.maxWidth < 700) {
+                  return Column(spacing: 16, children: [left, right]);
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: isMobile ? 10 : 24,
+                  children: [Expanded(child: left), Expanded(child: right)],
+                );
+              });
             },
           ),
         ),
@@ -112,14 +113,14 @@ class Question30094001 extends StatelessWidget {
                     child: Row(
                       children: [
                         const SizedBox(
-                          width: 20,
+                          width: 8,
                           child: Divider(),
                         ),
                         Expanded(
                             child:
                                 _getLabelWidget(subQuestion.title, isMobile)),
                         const SizedBox(
-                          width: 20,
+                          width: 8,
                           child: Divider(),
                         ),
                       ],
@@ -389,7 +390,7 @@ class Question30094001 extends StatelessWidget {
                     child: Row(
                       children: [
                         const SizedBox(
-                          width: 20,
+                          width: 8,
                           child: Divider(),
                         ),
                         Expanded(
@@ -411,7 +412,7 @@ class Question30094001 extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(
-                          width: 20,
+                          width: 8,
                           child: Divider(),
                         ),
                       ],
@@ -528,7 +529,7 @@ class _CopySelectionDialogState extends State<CopySelectionDialog> {
           Flex(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            spacing: isMobile ? 0 : 50.w,
+            spacing: isMobile ? 0 : 24,
             direction: isMobile ? Axis.vertical : Axis.horizontal,
             children: [
               Column(

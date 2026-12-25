@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/picker_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_html/flutter_html.dart';
@@ -248,7 +249,6 @@ class StaticDateTimeFieldElement extends StatelessWidget {
         ? FormBuilderTextStyle.normal10style.copyWith(fontSize: 15)
         : FormBuilderTextStyle.normal10style;
     final hintStyle = fieldStyle.copyWith(
-      fontSize: separateFields ? fieldStyle.fontSize : (compact ? 15 : 10.sp),
       fontWeight: FontWeight.w400,
       color: AppColors.hintGreyColor,
     );
@@ -310,33 +310,17 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: AbsorbPointer(
-                                      absorbing: true,
-                                      child: TextFormField(
-                                        key: UniqueKey(),
-                                        initialValue: oldDate == null
+                                    child: Padding(
+ padding: const EdgeInsets.symmetric(
+ horizontal: 8, vertical: 10),
+ child: PickerText(
+ value: oldDate == null
                                             ? null
                                             : DateFormat('MM/dd/yyyy')
                                                 .format(oldDate),
-                                        readOnly: true,
-                                        decoration: InputDecoration(
-                                          border: InputBorder.none,
-                                          isDense: true,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                  horizontal: 10, vertical: 10),
-                                          hintStyle: FormBuilderTextStyle
-                                              .normal10style
-                                              .copyWith(
-                                                  fontWeight: FontWeight.w400,
-                                                  color:
-                                                      AppColors.hintGreyColor),
-                                          hintText: "MM-DD-YYYY",
-                                        ),
-                                        style:
-                                            FormBuilderTextStyle.normal10style,
-                                      ),
-                                    ),
+ hint: 'MM-DD-YYYY',
+ ),
+ ),
                                   ),
                                   const Icon(
                                     Icons.calendar_month,
@@ -378,33 +362,17 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: AbsorbPointer(
-                                      absorbing: true,
-                                      child: TextFormField(
-                                        key: UniqueKey(),
-                                        initialValue: oldDate == null
+                                    child: Padding(
+ padding: const EdgeInsets.symmetric(
+ horizontal: 8, vertical: 10),
+ child: PickerText(
+ value: oldDate == null
                                             ? null
                                             : DateFormat('hh:mm:ss a')
                                                 .format(oldDate!),
-                                        readOnly: true,
-                                        decoration: InputDecoration(
-                                          border: InputBorder.none,
-                                          isDense: true,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                  horizontal: 10, vertical: 10),
-                                          hintStyle: FormBuilderTextStyle
-                                              .normal10style
-                                              .copyWith(
-                                                  fontWeight: FontWeight.w400,
-                                                  color:
-                                                      AppColors.hintGreyColor),
-                                          hintText: "HH:MM:SS AM/PM",
-                                        ),
-                                        style:
-                                            FormBuilderTextStyle.normal10style,
-                                      ),
-                                    ),
+ hint: 'HH:MM:SS AM/PM',
+ ),
+ ),
                                   ),
                                   const Icon(
                                     Icons.timer_outlined,
@@ -460,7 +428,9 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                           builder: (context, constraints) {
                             final stacked =
                                 (compact && constraints.maxWidth < 310) ||
-                                (separateFields && constraints.maxWidth < 300);
+                                (separateFields && constraints.maxWidth < 300) ||
+                                // Room for the whole date and time.
+                                constraints.maxWidth < 270;
                             return Flex(
                               direction:
                                   stacked ? Axis.vertical : Axis.horizontal,
@@ -522,7 +492,7 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                         ),
                                         Icon(
                                           Icons.calendar_month,
-                                          size: compact ? 20 : null,
+                                          size: 20,
                                           color: AppColors.textGreyColor,
                                         ),
                                       ],
@@ -582,7 +552,7 @@ class StaticDateTimeFieldElement extends StatelessWidget {
                                         ),
                                         Icon(
                                           Icons.timer_outlined,
-                                          size: compact ? 20 : null,
+                                          size: 20,
                                           color: AppColors.textGreyColor,
                                         ),
                                       ],
@@ -610,34 +580,13 @@ class StaticDateTimeFieldElement extends StatelessWidget {
     required EdgeInsets contentPadding,
     TextAlign? textAlign,
   }) {
-    if (separateFields) {
-      return Semantics(
-        textField: true,
-        readOnly: true,
-        child: Text(
-          value ?? hint,
-          style: value == null ? hintStyle : style,
-          textAlign: textAlign,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      );
-    }
-
-    return AbsorbPointer(
-      absorbing: true,
-      child: TextFormField(
-        key: UniqueKey(),
-        initialValue: value,
-        readOnly: true,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          isDense: true,
-          contentPadding: contentPadding,
-          hintStyle: hintStyle,
-          hintText: hint,
-        ),
+    return Padding(
+      padding: separateFields ? EdgeInsets.zero : contentPadding,
+      child: PickerText(
+        value: value,
+        hint: hint,
         style: style,
+        hintStyle: hintStyle,
       ),
     );
   }
@@ -652,7 +601,7 @@ class StaticDateTimeFieldElement extends StatelessWidget {
         borderRadius: BorderRadius.circular(5.r),
         color: Colors.white,
       ),
-      padding: EdgeInsets.symmetric(horizontal: separateFieldPadding ?? 5.w),
+      padding: EdgeInsets.symmetric(horizontal: separateFieldPadding ?? 8),
       child: field,
     );
   }

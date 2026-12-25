@@ -52,23 +52,19 @@ class Question10033004_2 extends StatelessWidget {
               Expanded(
                 flex: 5,
                 child: Row(
-                  children: [
-                    Expanded(
-                      child: _getTextFiledWidget(
-                          subQuestionWrapper, subQuestion),
-                    ),
-                    Expanded(
-                        child: Row(
-                          children: [
-                            const SizedBox(width: 20,),
-                            SizedBox(
-                                width: 80,
-                                child: _getClearTextfieldButton(
-                                    subQuestionWrapper)),
-                          ],
-                        )),
-                  ],
-                )
+                              spacing: 12,
+                              children: [
+                                Expanded(
+                                  child: _getTextFiledWidget(
+                                      subQuestionWrapper, subQuestion),
+                                ),
+                                SizedBox(
+                                  width: 80,
+                                  child: _getClearTextfieldButton(
+                                      subQuestionWrapper),
+                                ),
+                              ],
+                            )
               ),
             ],
           );

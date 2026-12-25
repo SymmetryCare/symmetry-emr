@@ -36,7 +36,7 @@ class Question60177008 extends StatelessWidget {
         builder: (BuildContext context, subQuestionWrapper, Widget? child) {
           return Row(
             children: [
-              Expanded(flex: 1, child: _getCheckBox(subQuestionWrapper, 0)),
+              SizedBox(width: 88, child: _getCheckBox(subQuestionWrapper, 0)),
               Expanded(
                 flex: 2,
                 child: _getDateFieldRow(context, subQuestionWrapper, 1),
@@ -55,9 +55,13 @@ class Question60177008 extends StatelessWidget {
 
   Widget _getDateFieldRow(BuildContext context,
       SubQuestionWrapper subQuestionWrapper, int optionIndex) {
-    return StaticDateFieldElement(onDateChange: (newDate){
-      subQuestionWrapper.updateTextFieldValue(optionIndex, newDate.toIso8601String());
-    },initialDate: DateTime.tryParse(subQuestionWrapper.subQuestion.options[optionIndex].value));
+    return StaticDateFieldElement(
+        onDateChange: (newDate) {
+          subQuestionWrapper.updateTextFieldValue(
+              optionIndex, newDate.toIso8601String());
+        },
+        initialDate: DateTime.tryParse(
+            subQuestionWrapper.subQuestion.options[optionIndex].value));
   }
 
   Widget _getCheckBox(SubQuestionWrapper subQuestionWrapper, optionIndex) {

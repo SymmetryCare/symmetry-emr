@@ -194,7 +194,7 @@ class Question20059001 extends StatelessWidget {
             children: [
               sbh(isMobile ? 15 : 30),
               Row(
-                spacing: isMobile ? 8 : 50.w,
+                spacing: isMobile ? 8 : 24,
                 children: [
                   Expanded(flex: isMobile ? 4 : 1, child: title),
                   Expanded(flex: isMobile ? 7 : 1, child: results),
@@ -251,7 +251,7 @@ class Question20059001 extends StatelessWidget {
       );
     }
     return Row(
-      spacing: isMobile ? 5 : 15.w,
+      spacing: isMobile ? 5 : 16,
       children: [
         if (isMobile && label == null)
           sbw(0)
@@ -340,7 +340,7 @@ class Question20059001 extends StatelessWidget {
               if (!isMobile) sbh(30),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: isMobile ? 10 : 50.w,
+                spacing: isMobile ? 10 : 24,
                 children: [
                   Expanded(
                     child: Column(

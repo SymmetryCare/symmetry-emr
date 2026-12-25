@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/picker_field.dart';
 
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
@@ -40,10 +41,10 @@ class Question741137007 extends StatelessWidget {
                         final option2 = subQuestionWrapper.subQuestion.options.last;
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 30.w,
+                          spacing: 16,
                           children: [
                             SizedBox(
-                              width: 120.w,
+                              width: PickerField.dateWidth,
                               child: StaticDateFieldElement(
                                 onDateChange: (newDate) {
                                   subQuestionWrapper.updateTextFieldValue(

@@ -372,7 +372,7 @@ class Question10008001 extends StatelessWidget {
           _dropdownRow(
             groups[4],
             label: isSpeechTherapy ? groups[4].subQuestion.title : null,
-            labelWidth: isSpeechTherapy ? 68 : 64,
+            labelWidth: isSpeechTherapy ? 68 : 76,
             fieldWidth: isSpeechTherapy ? 324 : 306,
             inset: 0,
           ),

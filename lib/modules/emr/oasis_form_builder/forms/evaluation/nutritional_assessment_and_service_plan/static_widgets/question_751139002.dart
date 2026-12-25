@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
@@ -22,9 +23,7 @@ class Question751139002 extends StatelessWidget {
           child: Consumer<SubQuestionWrapper>(
             builder: (BuildContext context,
                 SubQuestionWrapper subQuestionWrapper, Widget? child) {
-              return Column(
-                children: [
-                  _getTitle(subQuestionWrapper.subQuestion.title),
+              return _buildGroup(subQuestionWrapper, [
                   _getExpandedRow([
                     _getCheckBox(subQuestionWrapper, 0),
                     _getCheckBox(subQuestionWrapper, 1),
@@ -55,8 +54,7 @@ class Question751139002 extends StatelessWidget {
                     sbw(0),
                     sbw(0),
                   ]),
-                ],
-              );
+                ]);
             },
           ),
         ),
@@ -65,9 +63,7 @@ class Question751139002 extends StatelessWidget {
           child: Consumer<SubQuestionWrapper>(
             builder: (BuildContext context,
                 SubQuestionWrapper subQuestionWrapper, Widget? child) {
-              return Column(
-                children: [
-                  _getTitle(subQuestionWrapper.subQuestion.title),
+              return _buildGroup(subQuestionWrapper, [
                   _getExpandedRow([
                     _getCheckBox(subQuestionWrapper, 0),
                     _getCheckBox(subQuestionWrapper, 1),
@@ -80,8 +76,7 @@ class Question751139002 extends StatelessWidget {
                     sbw(0),
                     sbw(0),
                   ]),
-                ],
-              );
+                ]);
             },
           ),
         ),ChangeNotifierProvider<SubQuestionWrapper>.value(
@@ -89,9 +84,7 @@ class Question751139002 extends StatelessWidget {
           child: Consumer<SubQuestionWrapper>(
             builder: (BuildContext context,
                 SubQuestionWrapper subQuestionWrapper, Widget? child) {
-              return Column(
-                children: [
-                  _getTitle(subQuestionWrapper.subQuestion.title),
+              return _buildGroup(subQuestionWrapper, [
                   _getExpandedRow([
                     _getCheckBox(subQuestionWrapper, 0),
                     _getCheckBox(subQuestionWrapper, 1),
@@ -104,10 +97,33 @@ class Question751139002 extends StatelessWidget {
                     sbw(0),
                     sbw(0),
                   ]),
-                ],
-              );
+                ]);
             },
           ),
+        ),
+      ],
+    );
+  }
+
+  /// The designed rows of four when the labels fit, else a plain grid.
+  Widget _buildGroup(SubQuestionWrapper wrapper, List<Widget> rows) {
+    final labels = wrapper.subQuestion.options.map((o) => o.label).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _getTitle(wrapper.subQuestion.title),
+        LayoutBuilder(
+          builder: (context, constraints) =>
+              OptionLabelSize.columns(context, labels, constraints.maxWidth) ==
+                      4
+                  ? Column(children: rows)
+                  : OptionGrid(
+                      labels: labels,
+                      children: [
+                        for (var i = 0; i < labels.length; i++)
+                          _getCheckBox(wrapper, i),
+                      ],
+                    ),
         ),
       ],
     );

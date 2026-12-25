@@ -42,51 +42,55 @@ class Question691122001 extends StatelessWidget {
     required int dateTimeFieldIndex,
     required bool isMobile,
   }) {
-    return isMobile
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              StaticCheckBoxWidget(
-                subQuestionWrapper:
-                    questionWrapper.subQuestionWrappers[checkBoxIndex],
-              ),
-              Expanded(
-                  child: Column(
-                children: [
-                  StaticTextFieldWidget(
-                    subQuestionWrapper:
-                        questionWrapper.subQuestionWrappers[textFieldIndex],
-                  ),
-                  StaticDateTimeFieldElement(
-                    subQuestionWrapper:
-                        questionWrapper.subQuestionWrappers[dateTimeFieldIndex],
-                  ),
-                ],
-              ))
-            ],
-          )
-        : Row(
-            children: [
-              StaticCheckBoxWidget(
-                subQuestionWrapper:
-                    questionWrapper.subQuestionWrappers[checkBoxIndex],
-              ),
-              Expanded(
-                flex: 2,
-                child: StaticTextFieldWidget(
-                  subQuestionWrapper:
-                      questionWrapper.subQuestionWrappers[textFieldIndex],
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: StaticDateTimeFieldElement(
-                  subQuestionWrapper:
-                      questionWrapper.subQuestionWrappers[dateTimeFieldIndex],
-                ),
-              ),
-            ],
-          );
+    return LayoutBuilder(
+        builder: (context, constraints) =>
+            isMobile || constraints.maxWidth < 700
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      StaticCheckBoxWidget(
+                        subQuestionWrapper:
+                            questionWrapper.subQuestionWrappers[checkBoxIndex],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 28),
+                        child: Column(
+                          children: [
+                            StaticTextFieldWidget(
+                              subQuestionWrapper: questionWrapper
+                                  .subQuestionWrappers[textFieldIndex],
+                            ),
+                            StaticDateTimeFieldElement(
+                              subQuestionWrapper: questionWrapper
+                                  .subQuestionWrappers[dateTimeFieldIndex],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      StaticCheckBoxWidget(
+                        subQuestionWrapper:
+                            questionWrapper.subQuestionWrappers[checkBoxIndex],
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: StaticTextFieldWidget(
+                          subQuestionWrapper: questionWrapper
+                              .subQuestionWrappers[textFieldIndex],
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: StaticDateTimeFieldElement(
+                          subQuestionWrapper: questionWrapper
+                              .subQuestionWrappers[dateTimeFieldIndex],
+                        ),
+                      ),
+                    ],
+                  ));
   }
 }
 
@@ -107,7 +111,8 @@ class PatientIncidentNotificationRows extends StatelessWidget {
       spacing: 10,
       children: [
         for (var index = 0; index < groups.length; index += 3)
-          _buildRow(context, groups[index], groups[index + 1], groups[index + 2]),
+          _buildRow(
+              context, groups[index], groups[index + 1], groups[index + 2]),
       ],
     );
   }
@@ -128,7 +133,7 @@ class PatientIncidentNotificationRows extends StatelessWidget {
       children: [
         SizedBox(width: 24, child: checkbox),
         SizedBox(
-          width: includeTime ? 110 : 122,
+          width: includeTime ? 120 : 122,
           child: name.getTitleWidget(context, nameGroup.subQuestion),
         ),
         Expanded(

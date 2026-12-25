@@ -25,7 +25,9 @@ class Question10012005 extends StatelessWidget {
       child: Consumer<QuestionWrapper>(
         builder: (context, que, ch) {
           var subQuestion = que.subQuestionWrappers;
-          if (que.question.id == 10012005 || que.question.id == 360606001) {
+          if (que.question.id == 10012005 ||
+              que.question.id == 360606001 ||
+              !Responsive.isMobile(context)) {
             return _buildRnStatus(context, subQuestion);
           }
           return Column(
@@ -128,7 +130,7 @@ class Question10012005 extends StatelessWidget {
     final location = _labelled(
       _label(questions[9].subQuestion.title),
       SizedBox(width: isVisitNote ? 146 : 220, child: _field(questions[9])),
-      labelWidth: isVisitNote ? 88 : 72,
+      labelWidth: 88,
     );
     return LayoutBuilder(
       builder: (context, constraints) {

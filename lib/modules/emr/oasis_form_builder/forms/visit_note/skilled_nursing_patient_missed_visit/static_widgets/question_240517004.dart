@@ -13,7 +13,14 @@ class Question240517004 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => _build(
+        Responsive.isMobile(context) || constraints.maxWidth < 560,
+      ),
+    );
+  }
+
+  Widget _build(bool isMobile) {
     return Column(
       spacing: 10,
       children: [

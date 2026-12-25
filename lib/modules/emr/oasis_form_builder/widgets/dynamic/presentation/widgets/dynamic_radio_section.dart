@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/text_popup_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
@@ -63,8 +64,12 @@ class DynamicRadioSection extends StatelessWidget {
     return LayoutBuilder(builder: (context, constraints) {
       final columnCount = subQuestion.id == 10005001
           ? (constraints.maxWidth / 100).floor().clamp(1, 3)
-          : 4;
-      double itemWidth = (constraints.maxWidth / columnCount);
+          : OptionLabelSize.columns(
+              context,
+              subQuestion.options!.map((o) => o.label),
+              constraints.maxWidth,
+            );
+      final itemWidth = (constraints.maxWidth / columnCount).floorToDouble();
       return Wrap(
         crossAxisAlignment: WrapCrossAlignment.start,
         children: [
@@ -113,7 +118,8 @@ class DynamicRadioSection extends StatelessWidget {
           padding: EdgeInsets.only(top: compact ? 0 : 8),
           child: SizedBox(
             height: compact ? 32 : 15.h,
-            width: compact ? 24 : 15.w,
+            // Not `15.w`: ~60 px on desktop, which squeezed the label.
+            width: 24,
             child: Radio(
               value: option.value,
               groupValue: groupValue,
@@ -141,7 +147,7 @@ class DynamicRadioSection extends StatelessWidget {
             ),
           ),
         ),
-        customWidth(subQuestion.id == 50141005 ? 16 : (compact ? 6 : 1.w)),
+        customWidth(subQuestion.id == 50141005 ? 16 : (compact ? 6 : 4)),
         Flexible(
           child: Html(
             data: option.label,

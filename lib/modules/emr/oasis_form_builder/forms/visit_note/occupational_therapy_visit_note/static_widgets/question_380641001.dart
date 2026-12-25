@@ -160,7 +160,7 @@ class Question380641001 extends StatelessWidget {
             );
           }
           return _legacyRow(
-            spacing: isMobile ? 8 : 50.w,
+            spacing: isMobile ? 8 : 24,
             flex: isMobile ? const [4, 7, 6] : const [1, 1, 1],
             cells: [
               title,
@@ -224,7 +224,7 @@ class Question380641001 extends StatelessWidget {
             );
           }
           return _legacyRow(
-            spacing: isMobile ? 8 : 50.w,
+            spacing: isMobile ? 8 : 24,
             flex: const [1, 1, 1],
             cells: [
               Row(children: [title, Expanded(child: name)]),

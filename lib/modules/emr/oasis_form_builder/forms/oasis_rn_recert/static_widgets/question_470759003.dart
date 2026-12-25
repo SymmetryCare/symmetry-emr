@@ -83,12 +83,12 @@ class Question470759003 extends StatelessWidget {
                   spacing: 10.h,
                   children: [
                     Row(
-                      spacing: 15,
+                      spacing: 12,
                       children: [
                         _getLabelWidget(
                             subQuestionWrappers[0].subQuestion.title),
                         Expanded(
-                          flex: 6,
+                          flex: 4,
                           child: _getTextFieldWidget(
                               context, subQuestionWrappers[0], options[0],
                               (index, value) {
@@ -97,7 +97,7 @@ class Question470759003 extends StatelessWidget {
                           }),
                         ),
                         Expanded(
-                          flex: 4,
+                          flex: 6,
                           child: _getCheckbox(
                               subQuestionWrappers[1], options[0], (value) {
                             subQuestionWrappers[0]
@@ -108,10 +108,10 @@ class Question470759003 extends StatelessWidget {
                       ],
                     ),
                     Row(
-                      spacing: 15,
+                      spacing: 12,
                       children: [
                         Expanded(
-                          flex: 4,
+                          flex: 6,
                           child: _getCheckbox(
                             subQuestionWrappers[2],
                             options[0],
@@ -123,7 +123,7 @@ class Question470759003 extends StatelessWidget {
                         _getLabelWidget(
                             subQuestionWrappers[3].subQuestion.title),
                         Expanded(
-                          flex: 6,
+                          flex: 4,
                           child: _getTextFieldWidget(
                             context,
                             subQuestionWrappers[3],

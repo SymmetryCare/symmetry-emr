@@ -1,14 +1,12 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/picker_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
 import 'package:provider/provider.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/popup_handler.dart';
@@ -136,7 +134,7 @@ class StaticTimePickerWidget extends StatelessWidget {
                 children: [if (option.label.trim().isNotEmpty)
                   _getLabelWidget(option),
                   _getTimeFieldWidget(option, subQuestionWrapper),
-                  if (option.hint != null && option.hint!.isNotEmpty)
+                  if (option.hint != null && option.hint!.trim().isNotEmpty)
                     _getHintWidget(option)
                 ],
               )
@@ -149,17 +147,11 @@ class StaticTimePickerWidget extends StatelessWidget {
                     ),
                   Expanded(
                     flex: 5,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child:
-                              _getTimeFieldWidget(option, subQuestionWrapper),
-                        ),
-                        if (option.hint != null && option.hint!.isNotEmpty)
-                          Expanded(
-                            child: _getHintWidget(option),
-                          ),
-                      ],
+                    child: FieldWithHint(
+                      hintText: option.hint,
+                      minFieldWidth: PickerField.timeWidth,
+                      field: _getTimeFieldWidget(option, subQuestionWrapper),
+                      hint: _getHintWidget(option),
                     ),
                   ),
                 ],
@@ -201,9 +193,12 @@ class StaticTimePickerElement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isSkilledNursingDischarge =
-        context.read<QuestionWrapper?>()?.question.id == 180499011;
-    return InkWell(
+    return PickerField(
+      value: initialDate == null
+          ? null
+          : DateFormat('hh:mm:ss a').format(initialDate!),
+      hint: PickerField.timeHint,
+      icon: Icons.timer_outlined,
       onTap: () async {
         final time = await showTimePicker(
             context: context,
@@ -220,35 +215,6 @@ class StaticTimePickerElement extends StatelessWidget {
           );
         }
       },
-      borderRadius: BorderRadius.circular(5.r),
-      child: Container(
-        height: 38,
-        decoration: BoxDecoration(
-            border: Border.all(color: AppColors.textFieldBorderColor, width: 1),
-            borderRadius: BorderRadius.circular(5.r),
-            color: Colors.white),
-        padding: const EdgeInsets.only(left: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                initialDate == null
-                    ? "HH:MM:SS AM/PM"
-                    : DateFormat('hh:mm:ss a').format(initialDate!),
-                textAlign: isSkilledNursingDischarge ? TextAlign.left : null,
-                style: FormBuilderTextStyle.normal10style.copyWith(color:initialDate == null?AppColors.hintGreyColor:null ),
-              ),
-            ),
-            const Icon(
-              Icons.timer_outlined,
-              color: AppColors.textGreyColor,
-            ),
-            SizedBox(
-              width: isSkilledNursingDischarge ? 8 : 5.w,
-            )
-          ],
-        ),
-      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -21,8 +22,8 @@ class Question10005002 extends StatelessWidget {
       child: Consumer<SubQuestionWrapper>(
         builder: (BuildContext context, subQuestionWrapper, Widget? child) {
           final isRnStartOfCare = questionWrapper.question.id == 10005002;
-          if (isRnStartOfCare && !Responsive.isMobile(context)) {
-            return _buildRnTable(subQuestionWrapper);
+          if (!Responsive.isMobile(context)) {
+            return _buildRnTable(subQuestionWrapper, isRnStartOfCare);
           }
           return Responsive.isMobile(context)
               ? Column(
@@ -152,7 +153,7 @@ class Question10005002 extends StatelessWidget {
     );
   }
 
-  Widget _buildRnTable(SubQuestionWrapper wrapper) {
+  Widget _buildRnTable(SubQuestionWrapper wrapper, bool showDescription) {
     const headings = [
       '<b>Living Arrangement</b>',
       '<b>Around the clock</b>',
@@ -172,16 +173,16 @@ class Question10005002 extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth < 490 ? 490.0 : constraints.maxWidth;
+        final width = constraints.maxWidth < 580 ? 580.0 : constraints.maxWidth;
         final rowBorder = Border(
           bottom: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
         );
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: width,
-            child: Column(
-              children: [
+        return MinWidthScroll(
+          minWidth: 580,
+          child: Column(
+            children: [
+              // The other forms show it above, in the question box.
+              if (showDescription)
                 Padding(
                   padding: EdgeInsets.only(
                       left: width * arrangementFlex / totalFlex),
@@ -190,38 +191,37 @@ class Question10005002 extends StatelessWidget {
                     centered: true,
                   ),
                 ),
-                Table(
-                  columnWidths: const {
-                    0: FlexColumnWidth(arrangementFlex),
-                    4: FlexColumnWidth(occasionalFlex),
-                  },
-                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                  children: [
+              Table(
+                columnWidths: const {
+                  0: FlexColumnWidth(arrangementFlex),
+                  4: FlexColumnWidth(occasionalFlex),
+                },
+                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                children: [
+                  TableRow(
+                    children: [
+                      for (var column = 0; column < headings.length; column++)
+                        _tableText(headings[column], centered: column != 0),
+                    ],
+                  ),
+                  for (var row = 0; row < arrangements.length; row++)
                     TableRow(
+                      decoration: BoxDecoration(border: rowBorder),
                       children: [
-                        for (var column = 0; column < headings.length; column++)
-                          _tableText(headings[column], centered: column != 0),
+                        _tableText(arrangements[row]),
+                        for (var column = 0; column < 5; column++)
+                          Align(
+                            alignment: Alignment.center,
+                            child: SubQuestionCheckbox(
+                              subQuestionWrapper: wrapper,
+                              optionIndex: row * 5 + column,
+                            ),
+                          ),
                       ],
                     ),
-                    for (var row = 0; row < arrangements.length; row++)
-                      TableRow(
-                        decoration: BoxDecoration(border: rowBorder),
-                        children: [
-                          _tableText(arrangements[row]),
-                          for (var column = 0; column < 5; column++)
-                            Align(
-                              alignment: Alignment.center,
-                              child: SubQuestionCheckbox(
-                                subQuestionWrapper: wrapper,
-                                optionIndex: row * 5 + column,
-                              ),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
         );
       },

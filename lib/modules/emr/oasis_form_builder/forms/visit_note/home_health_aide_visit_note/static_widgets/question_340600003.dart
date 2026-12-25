@@ -85,7 +85,7 @@ class Question340600003 extends StatelessWidget {
           return Container(
             constraints: isMobile?BoxConstraints(maxWidth: maxWidthForMobile):null,
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: isMobile ? 10 : 20,
               children: [
                 Expanded(
                   flex: isMobile ? 3 : 1,
@@ -148,7 +148,7 @@ class Question340600003 extends StatelessWidget {
           return Container( constraints: isMobile?BoxConstraints(maxWidth: maxWidthForMobile):null,
 
             child: Row(
-              spacing: isMobile ? 10 : 20.w,
+              spacing: isMobile ? 10 : 20,
               children: [
                 Expanded(
                   flex: isMobile ? 3 : 1,
@@ -199,7 +199,7 @@ class Question340600003 extends StatelessWidget {
     return Container(
       constraints: isMobile?BoxConstraints(maxWidth: maxWidthForMobile):null,
       child: Row(
-        spacing: isMobile ? 10 : 20.w,
+        spacing: isMobile ? 10 : 20,
         children: [
           ...List.generate(6, (index) {
             final titleList = [
@@ -243,7 +243,7 @@ class Question340600003 extends StatelessWidget {
       children: [
         SizedBox(
           height: 15.h,
-          width: 15.w,
+          width: 24,
           child: Radio(
             value: option.value,
             groupValue:
@@ -268,7 +268,7 @@ class Question340600003 extends StatelessWidget {
             },
           ),
         ),
-        customWidth(2.w),
+        customWidth(4),
         Flexible(
           child: Html(
             data: option.label,
