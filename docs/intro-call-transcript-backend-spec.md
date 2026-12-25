@@ -21,6 +21,17 @@ tell us and skip that part.
 So there are two parts. **Part 1 is small and can go live now.** Part 2 creates the
 transcripts and needs decisions first.
 
+## Where it stands (2026-12-25)
+
+| Piece | State |
+|---|---|
+| Part 1 endpoint | **Done**, backend `ae22c3c7`. Staff of the patient's company only |
+| 2.2 `Call.patientId`, `Call.purpose`; 2.3 `CallTranscript` table | **Done** (migration `20261225120000_intro_call_transcript`). The endpoint reads this table |
+| 2.1 Placing the phone call, recording, speech-to-text | **Not started.** Waits for the speech-to-text BAA (answer 3) |
+| 2.4 RIS Transcripts tab | Not started. Needs 2.1 |
+
+Until 2.1 is built, no `CallTranscript` rows exist, so every patient gets `NOT_RECORDED`.
+
 ## What the EMR does now (done)
 
 - The button shows only when `introCallComplete` is true. This has not changed.
@@ -109,10 +120,10 @@ The RIS Contact panel needs a real call behind its Call button. The current call
 dial pad**, and a new referral usually has no app account, so this most likely needs a
 phone calling service. See question 1.
 
-### 2.2 Link the call to the patient
+### 2.2 Link the call to the patient (fields added)
 
-When the call starts, the RIS frontend will send the patient and the purpose. Suggested
-fields:
+When the call starts, the RIS frontend will send the patient and the purpose. These fields
+now exist:
 
 ```
 Call.patientId  Int?      // pt_id of the referral
@@ -126,8 +137,11 @@ Call.purpose    String?   // "INTRO_CALL"
 2. When it ends, set the transcript to `PROCESSING` and start the speech-to-text job.
 3. Save the messages and set `READY`. If it fails after retries, set `FAILED`.
 4. If nobody answered, do not create a transcript.
+5. Once the text is saved, delete the audio (answer 4).
+6. At the start of the call, play "This call is being recorded" (answer 2).
 
-Suggested table:
+Table (added; it has no foreign key to `Call`, so deleting a call never deletes the
+transcript, which is part of the medical record):
 
 ```
 model CallTranscript {
@@ -150,17 +164,20 @@ model CallTranscript {
 RIS should show the same transcript in its Transcripts tab in place of the sample
 messages. That is a RIS frontend task once Part 2 works.
 
-## Decisions needed before Part 2
+## Answers to the decisions (2026-12-25)
 
-1. **How is the intro call made?** By phone to the patient's number, or as an app call?
-   This decides the calling service. *(Jackie and the backend team)*
-2. **Is recording allowed, and how is the patient told?** Call recording rules differ by
-   state, and some states need everyone on the call to agree. *(Symmetry compliance)*
-3. **Which speech-to-text service?** It will handle patient information, so it needs a
-   signed BAA. *(Backend team and compliance)*
-4. **How long do we keep the audio and the text?** *(Compliance)*
-5. **Should `introCallComplete` be ticked automatically** when the call ends, or stay a
-   manual tick? *(Jackie)*
+| Question | Answer | Status |
+|---|---|---|
+| 1. Phone or app call? | A **phone call** to the patient, made from inside RIS. Jackie said intake makes the call in RIS, "when they answer the phone call" | Jackie to confirm (nobody asked them directly) |
+| 2. Recording permission, and how is the patient told? | A short message at the start: "This call is being recorded" | Compliance must approve the wording and consent steps. California needs everyone on the call to agree |
+| 3. Which speech-to-text service? | Not discussed. The backend team must pick one that signs a BAA | **Open. No real patient calls until it is signed** |
+| 4. How long to keep audio and text? | **Text:** as long as the medical record (Jackie: "at least five years"). **Audio:** not kept once the transcript is saved | Compliance to confirm. Federal rule: 5 years after discharge; California: 7 |
+| 5. `introCallComplete` automatic or manual? | Keep it **manual**. When the call ends, RIS asks "Mark intro call complete?" | Jackie to confirm |
+
+What this means for the build:
+- 2.1 uses a phone calling service, not the Agora app call.
+- The service and the speech-to-text service both need a signed BAA before any real call.
+- The backend never ticks `introCallComplete`. The RIS prompt in answer 5 is part of 2.1.
 
 ## How to check
 
