@@ -1,3 +1,6 @@
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/app/services/time/us_date.dart';
+
 // ── Episode Chart Dropdown ────────────────────────────────────────────────────
 class EpisodeChartDropdownData {
   final int ptEpisodeId;
@@ -21,6 +24,43 @@ class EpisodeChartDropdownData {
     this.isCurrent = false,
     this.displayLabel = '',
   });
+
+  /// What every episode picker shows. After a recert one chart has several
+  /// episodes, so the episode number must always be there ([label] lacks it).
+  String get pickerLabel {
+    if (displayLabel.isNotEmpty) return displayLabel;
+    final from = ClinicTime.parse(episodeFrom);
+    final to = ClinicTime.parse(episodeTo);
+    final name = 'Ch #$chartId Ep #$episodeId';
+    return from == null || to == null
+        ? name
+        : '$name:${usDate(from)}-${usDate(to)}';
+  }
+}
+
+/// The episode to open on: the one the server marks as current, else the one
+/// that started last. The next episode is created when the recert visit is
+/// done, up to 5 days before it starts, so the last one in the list may still
+/// be in the future.
+EpisodeChartDropdownData? episodeInEffect(
+    List<EpisodeChartDropdownData> episodes,
+    {DateTime? today}) {
+  if (episodes.isEmpty) return null;
+  for (final e in episodes) {
+    if (e.isCurrent) return e;
+  }
+  final now = today ?? ClinicTime.today();
+  EpisodeChartDropdownData? started;
+  DateTime? startedOn;
+  for (final e in episodes) {
+    final from = ClinicTime.parse(e.episodeFrom);
+    if (from == null || from.isAfter(now)) continue;
+    if (startedOn == null || !from.isBefore(startedOn)) {
+      started = e;
+      startedOn = from;
+    }
+  }
+  return started ?? episodes.last;
 }
 
 // ── LUPA ──────────────────────────────────────────────────────────────────────

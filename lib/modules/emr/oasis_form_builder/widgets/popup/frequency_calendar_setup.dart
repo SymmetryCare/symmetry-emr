@@ -24,11 +24,7 @@ Future<FrequencyCalendarSetup> loadFrequencyCalendarSetup(
     final clinician = form.assignedTo.clinician.abbreviation.trim();
 
     final episodes = await getEpisodeChartDropdown(context, patientId);
-    EpisodeChartDropdownData? current;
-    for (final e in episodes) {
-      if (e.isCurrent) current = e;
-    }
-    current ??= episodes.isEmpty ? null : episodes.last;
+    final current = episodeInEffect(episodes);
     final start = parseServerDate(current?.episodeFrom);
     final end = parseServerDate(current?.episodeTo);
     if (start == null || !context.mounted) {

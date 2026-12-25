@@ -31,9 +31,7 @@ class ChartEpisodeOption {
         episodeId: d.episodeId,
         ptEpisodeId: d.ptEpisodeId,
         isCurrent: d.isCurrent,
-        label: d.displayLabel.isNotEmpty
-            ? d.displayLabel
-            : 'Ch #${d.chartId} Ep #${d.episodeId}',
+        label: d.pickerLabel,
       );
 }
 
@@ -88,8 +86,10 @@ class _PatientChartEpisodeDropdownState
         shown != null &&
         e.chartId == shown.chartId &&
         e.episodeId == shown.episodeId);
-    if (index < 0) index = items.indexWhere((e) => e.isCurrent);
-    if (index < 0) index = items.isEmpty ? 0 : items.length - 1;
+    if (index < 0) {
+      final current = episodeInEffect(rows);
+      index = current == null ? 0 : rows.indexOf(current);
+    }
     setState(() {
       _items = items;
       _selected = index;

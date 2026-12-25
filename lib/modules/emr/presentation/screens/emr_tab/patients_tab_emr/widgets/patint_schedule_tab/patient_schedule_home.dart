@@ -88,7 +88,7 @@ class _EpisodeChartDropdownState extends State<EpisodeChartDropdown> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 10),
                               child: Text(
-                                ep.label,
+                                ep.pickerLabel,
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color:  Color(0xFF444444),
@@ -145,7 +145,7 @@ class _EpisodeChartDropdownState extends State<EpisodeChartDropdown> {
                 child: Text(
                   !hasItems
                       ? 'No episodes found!'
-                      : (_selectedValue?.label ?? 'Select Episode'),
+                      : (_selectedValue?.pickerLabel ?? 'Select Episode'),
                   style: const TextStyle(
                     fontSize: 11, color: Color(0xFF444444), fontWeight: FontWeight.w500,),
                   overflow: TextOverflow.ellipsis,
@@ -248,12 +248,9 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
     setState(() {
       _episodeList = data;
       _loadingEpisodes = false;
-      // Open on the episode in effect (the server marks it), else the latest:
-      // the first one is usually long over.
-      if (data.isNotEmpty) {
-        _selectedEpisode =
-            data.firstWhere((e) => e.isCurrent, orElse: () => data.last);
-      }
+      // Open on the episode in effect, not on one that is over or one that a
+      // recert has created but that has not started yet.
+      _selectedEpisode = episodeInEffect(data);
     });
     if (data.isNotEmpty) {
       await _loadAllSchedules(data);

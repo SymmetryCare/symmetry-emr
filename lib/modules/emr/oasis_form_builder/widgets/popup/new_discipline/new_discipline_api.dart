@@ -80,12 +80,7 @@ class ApiNewDisciplineSource implements NewDisciplineSource {
     }
     if (options.isEmpty) throw 'The list of disciplines could not be loaded.';
 
-    // The episode in effect today, else the latest.
-    EpisodeChartDropdownData? current;
-    for (final e in episodes) {
-      if (e.isCurrent) current = e;
-    }
-    current ??= episodes.isEmpty ? null : episodes.last;
+    final current = episodeInEffect(episodes);
     final from = parseServerDate(current?.episodeFrom);
     if (from == null) throw 'This patient has no episode to schedule in.';
     final to = parseServerDate(current?.episodeTo);
