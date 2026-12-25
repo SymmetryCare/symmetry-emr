@@ -20,6 +20,9 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/freque
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/new_discipline_data.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/plan_of_care_disciplines.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/discipline_follow_ups.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/discipline_follow_ups_api.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_text.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/presentation/widgets/helper_widgets/dynamic_checkbox_element.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_option_model.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
@@ -47,6 +50,10 @@ class _Question10032008State extends State<Question10032008> {
   String _clinicianCode = '';
   bool _clinicianAsked = false;
 
+  /// Who follows up each discipline in RIS and the assistants who could, by
+  /// lead (RN, PT, OT); task list 1.6.
+  Map<String, DisciplineFollowUp> _followUps = const {};
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -63,7 +70,28 @@ class _Question10032008State extends State<Question10032008> {
       if (!mounted) return;
       setState(() =>
           _clinicianCode = form.assignedTo.clinician.abbreviation.trim());
+      final followUps = await loadDisciplineFollowUps(context, form.patientId);
+      if (!mounted) return;
+      setState(() => _followUps = followUps);
+      for (final group
+          in frequencyGroups(widget.questionWrapper.subQuestionWrappers)) {
+        _tickWhenAssistantFollows(group);
+      }
     } catch (_) {}
+  }
+
+  /// RIS's follow-up setup for [group]'s discipline; null when it has none.
+  DisciplineFollowUp? _followUpOf(FrequencyGroup group) {
+    final lead = frequencySupervisor(frequencyDiscipline(group.discipline));
+    return lead == null ? null : _followUps[lead];
+  }
+
+  /// An assistant already follows up in RIS: "Request LVN to follow" is
+  /// ticked for the clinician (task list 1.6).
+  void _tickWhenAssistantFollows(FrequencyGroup group) {
+    if (!group.selected || group.requestFollow) return;
+    if (followRequestFor(group.discipline, _clinicianCode) == null) return;
+    if (_followUpOf(group)?.assistantFollows == true) group.requestFollow = true;
   }
 
   @override
@@ -121,7 +149,10 @@ class _Question10032008State extends State<Question10032008> {
                         value: '',
                         selected: group.selected,
                         index: 0,
-                        onTap: (_, __) => group.toggleSelected(),
+                        onTap: (_, __) {
+                          group.toggleSelected();
+                          _tickWhenAssistantFollows(group);
+                        },
                       ),
                     ],
                   ),
@@ -152,9 +183,66 @@ class _Question10032008State extends State<Question10032008> {
                 index: 1,
                 onTap: (_, __) => group.requestFollow = !group.requestFollow,
               ),
+            if (group.selected && follow != null && group.requestFollow)
+              _followAssistant(group, follow),
           ],
         );
       },
+    );
+  }
+
+  /// Under a ticked "Request LVN to follow": who follows up in RIS, or, when
+  /// nobody does, an optional pick of the assistant to ask for.
+  Widget _followAssistant(FrequencyGroup group, String follow) {
+    final setup = _followUpOf(group);
+    final followUp = setup?.followUp;
+    if (followUp != null && followUp.assistant) {
+      return Padding(
+        padding: EdgeInsets.only(left: 8.w),
+        child: Text(
+          '${followUp.name} (${followUp.abbreviation}) follows up, set in RIS',
+          style: FormBuilderTextStyle.normal10style,
+        ),
+      );
+    }
+    final assistants = setup?.assistants ?? const <FollowUpClinician>[];
+    if (assistants.isEmpty) return const SizedBox.shrink();
+    final picked = group.followAssistantId;
+    return Padding(
+      padding: EdgeInsets.only(left: 8.w),
+      child: Row(
+        children: [
+          Text('Ask for: ', style: FormBuilderTextStyle.normal10style),
+          Flexible(
+            child: DropdownButton<int?>(
+              value: assistants.any((a) => a.employeeId == picked)
+                  ? picked
+                  : null,
+              isDense: true,
+              isExpanded: true,
+              style: FormBuilderTextStyle.normal10style
+                  .copyWith(color: Colors.black),
+              items: [
+                DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('Any $follow (scheduler picks)'),
+                ),
+                for (final a in assistants)
+                  DropdownMenuItem<int?>(
+                    value: a.employeeId,
+                    child: Text('${a.name} (${a.abbreviation})'),
+                  ),
+              ],
+              onChanged: (id) => group.setFollowAssistant(id,
+                  name: assistants
+                          .where((a) => a.employeeId == id)
+                          .firstOrNull
+                          ?.name ??
+                      ''),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

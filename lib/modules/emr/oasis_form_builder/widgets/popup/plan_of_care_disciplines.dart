@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_option_model.dart';
 
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patint_schedule_tab/schedule_calendar_rules.dart';
 
@@ -86,7 +88,52 @@ class FrequencyGroup {
   set requestFollow(bool on) {
     final options = rows.first.subQuestion.options;
     if (options.length < 2 || options[1].selected == on) return;
+    if (!on) _clearFollowAssistant();
     rows.first.setOptionSelected(1, on);
+  }
+
+  /// The assistant the clinician asks for by name (task list 1.6), kept as
+  /// the supervisor row's third option: label = name, value = employeeId.
+  /// Null: any assistant.
+  int? get followAssistantId {
+    final options = rows.first.subQuestion.options;
+    if (options.length < 3 || !options[2].selected) return null;
+    return int.tryParse(options[2].value.trim());
+  }
+
+  void setFollowAssistant(int? employeeId, {String name = ''}) {
+    final options = rows.first.subQuestion.options;
+    if (employeeId == null) {
+      if (_clearFollowAssistant()) rows.first.forceNotify();
+      return;
+    }
+    if (options.length < 2) return;
+    if (options.length < 3) {
+      options.add(StaticOptionModel(
+        index: 2,
+        label: name,
+        value: '$employeeId',
+        selected: true,
+        questionAnswerType: AnswerType.textBox,
+      ));
+    } else {
+      options[2]
+        ..label = name
+        ..value = '$employeeId'
+        ..selected = true;
+    }
+    rows.first.forceNotify();
+  }
+
+  /// Unnames the assistant; true when one was named.
+  bool _clearFollowAssistant() {
+    final options = rows.first.subQuestion.options;
+    if (options.length < 3 || !options[2].selected) return false;
+    options[2]
+      ..label = ''
+      ..value = ''
+      ..selected = false;
+    return true;
   }
 
   void toggleVisit(DateTime day) {
