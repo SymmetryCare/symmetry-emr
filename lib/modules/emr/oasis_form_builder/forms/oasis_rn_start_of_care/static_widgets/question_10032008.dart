@@ -332,6 +332,17 @@ class _CalenderPopupState extends State<CalenderPopup> {
       _setup.clinicianCode, group.discipline,
       ordered: _ordered(group));
 
+  /// Whether Save / Back must wait for more visits: a frequency needs two,
+  /// another discipline's evaluation is one day (task list 1.5).
+  bool get _tooFewVisits {
+    if (!widget.requireMinVisits) return false;
+    final n = _selected.visits.length;
+    if (n >= 2 || _rule(_selected) == PlotRule.oneEvaluation) return false;
+    return !(n == 1 &&
+        frequencyDaysValid(widget.questionWrapper.question.id,
+            _selected.discipline, n));
+  }
+
   void _click(FrequencyGroup group, DateTime day) {
     final rule = _rule(group);
     if (rule == PlotRule.none) return;
@@ -459,13 +470,11 @@ class _CalenderPopupState extends State<CalenderPopup> {
                     context,
                     back: IconButton(
                       onPressed: () {
-                        if (widget.requireMinVisits) {
-                          if (_selected.visits.length < 2) {
-                            setState(() {
-                              _showValidationError = true;
-                            });
-                            return;
-                          }
+                        if (_tooFewVisits) {
+                          setState(() {
+                            _showValidationError = true;
+                          });
+                          return;
                         }
                         Navigator.pop(context);
                       },
@@ -817,7 +826,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
                     const Padding(
                       padding: EdgeInsets.only(top: 12),
                       child: Text(
-                        'Please select more than one visit in date calendar',
+                        'A frequency needs at least two visits. Another discipline\'s evaluation can be one visit.',
                         style: TextStyle(color: Colors.red, fontSize: 12),
                         textAlign: TextAlign.center,
                       ),
@@ -846,13 +855,11 @@ class _CalenderPopupState extends State<CalenderPopup> {
                               ),
                               PrimaryButton(
                                 onTap: () {
-                                  if (widget.requireMinVisits) {
-                                    if (_selected.visits.length < 2) {
-                                      setState(() {
-                                        _showValidationError = true;
-                                      });
-                                      return;
-                                    }
+                                  if (_tooFewVisits) {
+                                    setState(() {
+                                      _showValidationError = true;
+                                    });
+                                    return;
                                   }
                                   Navigator.pop(context);
                                 },

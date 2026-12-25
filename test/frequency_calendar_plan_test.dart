@@ -197,4 +197,23 @@ void main() {
       expect(disciplineFrequency('PT', scheduled, [d(12, 23), d(12, 24)]), '2W1');
     });
   });
+
+  group('how many days a frequency needs (task list 1.5)', () {
+    const rnEval = 300547007, ptRecert = 480808008;
+    test('an RN plots one PT or OT evaluation day', () {
+      expect(frequencyDaysValid(rnEval, 'PT', 1), isTrue);
+      expect(frequencyDaysValid(rnEval, 'OT', 1), isTrue);
+    });
+    test("the form's own discipline and HHA need two or more", () {
+      expect(frequencyDaysValid(rnEval, 'RN', 1), isFalse);
+      expect(frequencyDaysValid(rnEval, 'LVN', 1), isFalse);
+      expect(frequencyDaysValid(rnEval, 'HHA', 1), isFalse);
+      expect(frequencyDaysValid(ptRecert, 'PTA', 1), isFalse);
+      expect(frequencyDaysValid(ptRecert, 'PT', 2), isTrue);
+    });
+    test('none picked is fine; an unknown question keeps the old rule', () {
+      expect(frequencyDaysValid(rnEval, 'RN', 0), isTrue);
+      expect(frequencyDaysValid(12345, 'PT', 1), isFalse);
+    });
+  });
 }

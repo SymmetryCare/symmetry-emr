@@ -172,6 +172,26 @@ int plannedVisitNumber(DateTime day, List<DateTime> picked,
   return before + earlierPicks + 1;
 }
 
+/// The Plan of Care's own discipline on each Evaluation, ROC/Recert and
+/// Recert form's Manage Frequency question.
+const Map<int, String> frequencyQuestionDiscipline = {
+  300547007: 'SN', 310564008: 'PT', 320581009: 'OT', 330594009: 'ST', // Evaluations
+  100313008: 'SN', 110348008: 'PT', 120383008: 'OT', 130416008: 'ST', // ROC / Recert
+  470773008: 'SN', 480808008: 'PT', 490843008: 'OT', 500876008: 'ST', // Recert
+};
+
+/// Whether [days] picked for [discipline] on Manage Frequency question
+/// [questionId] can be saved (task list 1.5). A frequency needs two or more
+/// visits; one day for another discipline is its evaluation (an RN plots one
+/// PT evaluation), which the server sends to the Scheduler. HHA is always a
+/// frequency. None picked is fine.
+bool frequencyDaysValid(int questionId, String discipline, int days) {
+  if (days == 0 || days >= 2) return true;
+  final own = frequencyQuestionDiscipline[questionId];
+  final d = frequencyDiscipline(discipline);
+  return own != null && d != own && d != 'HHA';
+}
+
 /// How a clinician may plot a discipline's visits on Manage Frequency.
 enum PlotRule {
   /// Any number of visits: their own discipline, or HHA.
