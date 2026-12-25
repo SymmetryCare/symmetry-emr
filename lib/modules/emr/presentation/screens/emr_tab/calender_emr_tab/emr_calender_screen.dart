@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:symmetry_emr/app/services/api/emr_data_version.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
@@ -78,6 +81,27 @@ class _EMRCalendarScreenState extends State<EMRCalendarScreen> with EmrTabShown 
     _calendarNav.date = today;
     _mapNav.date = today;
     _ensureRange(today, today);
+    EmrDataVersion.notifier.addListener(_onDataChanged);
+  }
+
+  Timer? _changeDebounce;
+
+  /// Something was saved, e.g. a form submitted from a visit opened here
+  /// (task list 1.4: its visits are created and assigned on Submit): reload
+  /// the months on screen when the calendar is the tab showing, so the new
+  /// visits and their clinicians show without switching tabs.
+  void _onDataChanged() {
+    _changeDebounce?.cancel();
+    _changeDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted && EmrActiveTab.notifier.value == tabIndex) onTabShown();
+    });
+  }
+
+  @override
+  void dispose() {
+    _changeDebounce?.cancel();
+    EmrDataVersion.notifier.removeListener(_onDataChanged);
+    super.dispose();
   }
 
   /// Loads whatever months [from]..[to] touch that are missing or stale.

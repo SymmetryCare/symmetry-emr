@@ -1,4 +1,5 @@
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_plan.dart' show frequencyDaysValid;
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/submit_warnings_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/saved_comments.dart';
@@ -507,7 +508,10 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                             ? sub.subQuestion.options.first.value
                                             : '';
                                         final dates = val.split(',').where((s) => s.trim().isNotEmpty).toList();
-                                        if (dates.isNotEmpty && dates.length < 2) {
+                                        final discipline = sub.subQuestion.options.isNotEmpty
+                                            ? sub.subQuestion.options.first.label
+                                            : '';
+                                        if (!frequencyDaysValid(wrapper.question.id, discipline, dates.length)) {
                                           freqInvalid = true;
                                           break outer;
                                         }
@@ -518,7 +522,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                                     await showDialog(
                                       context: context,
                                       builder: (ctx) => const AddErrorPopup(
-                                        message: 'Please select more than one visit in date calendar',
+                                        message: 'A frequency needs at least two visits. Another discipline\'s evaluation can be one visit.',
                                       ),
                                     );
                                     return;
