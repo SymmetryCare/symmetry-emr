@@ -1,11 +1,12 @@
 /// Every signed-in EMR screen and the URL it lives at.
 ///
 /// EMR is served at `/emr/` with real paths — no `#` — so the page is in the
-/// address bar, for each of the three role desktops:
+/// address bar, for each of the four role desktops:
 ///
 ///   /emr/patients                  (clinician)
 ///   /emr/qa/my-tasks               (QA Coordinator)
 ///   /emr/coder/dashboard           (Coder)
+///   /emr/clinical-manager/case-conference   (Clinical Manager)
 ///
 /// Refreshing, pressing Enter in the address bar and opening a copied link
 /// all land on that page. Paths below are relative to the base href.
@@ -19,11 +20,12 @@
 /// on the page under it.
 library;
 
-/// The three role desktops. [prefix] is the path every page of it starts with.
+/// The four role desktops. [prefix] is the path every page of it starts with.
 enum EmrDesktop {
   clinician(''),
   qa('/qa'),
-  coder('/coder');
+  coder('/coder'),
+  clinicalManager('/clinical-manager');
 
   const EmrDesktop(this.prefix);
 
@@ -31,8 +33,9 @@ enum EmrDesktop {
 }
 
 /// The pages of a desktop, with the slot each has in its own page state —
-/// the clinician PageView (Chat is 4, a panel over it), or QaCoordinator /
-/// CoderProvider's pageIdx (Chat is 2).
+/// the clinician PageView (Chat is 4, a panel over it), QaCoordinator /
+/// CoderProvider's pageIdx (Chat is 2), or ClinicalCoordinatorProvider's
+/// pageIdx.
 enum EmrPage {
   dashboard(EmrDesktop.clinician, 'dashboard', 0),
   calendar(EmrDesktop.clinician, 'calendar', 1),
@@ -44,7 +47,13 @@ enum EmrPage {
   qaChat(EmrDesktop.qa, 'chat', 2),
   coderDashboard(EmrDesktop.coder, 'dashboard', 0),
   coderMyTasks(EmrDesktop.coder, 'my-tasks', 1),
-  coderChat(EmrDesktop.coder, 'chat', 2);
+  coderChat(EmrDesktop.coder, 'chat', 2),
+  cmDashboard(EmrDesktop.clinicalManager, 'dashboard', 0),
+  cmMyTasks(EmrDesktop.clinicalManager, 'my-tasks', 1),
+  cmCaseConference(EmrDesktop.clinicalManager, 'case-conference', 2),
+  cmClinicianCalendar(EmrDesktop.clinicalManager, 'clinician-calendar', 3),
+  cmMyClinicians(EmrDesktop.clinicalManager, 'my-clinicians', 4),
+  cmReports(EmrDesktop.clinicalManager, 'reports', 5);
 
   const EmrPage(this.desktop, this.slug, this.slot);
 
@@ -68,6 +77,7 @@ enum EmrPage {
         EmrDesktop.clinician => dashboard,
         EmrDesktop.qa => qaDashboard,
         EmrDesktop.coder => coderDashboard,
+        EmrDesktop.clinicalManager => cmDashboard,
       };
 }
 
@@ -137,21 +147,35 @@ class EmrRoutes {
   /// as the old route table did; nothing else depends on it.
   static String bootRole = '';
 
-  /// The desktop a page-less URL opens for [role]. QA and Coder have their
-  /// own; every other role — Clinical Manager, QA Manager and DME included,
+  /// The desktop a page-less URL opens for [role]. QA, Coder and Clinical
+  /// Manager have their own; every other role — QA Manager and DME included,
   /// whose desktops are not in this repo — gets the clinician one.
   static EmrDesktop desktopFor(String role) => switch (role) {
         'QA' => EmrDesktop.qa,
         'Coder' => EmrDesktop.coder,
+        'Clinical Manager' => EmrDesktop.clinicalManager,
         _ => EmrDesktop.clinician,
       };
 
   /// Where the module opens: the boot role's dashboard.
   static String get home => EmrPage.homeOf(desktopFor(bootRole)).path;
 
-  /// The clinician dashboard — where `/home`, the old `/emrDesktop` and every
-  /// login led, whatever the role.
-  static String get clinicianHome => EmrPage.dashboard.path;
+  /// Where this app's own login screen leads: the clinician dashboard, as
+  /// `/home` and the old `/emrDesktop` always did, except for a Clinical
+  /// Manager, who gets theirs.
+  static String get loginHome =>
+      desktopFor(bootRole) == EmrDesktop.clinicalManager
+          ? EmrPage.cmDashboard.path
+          : EmrPage.dashboard.path;
+
+  /// The login screen just signed [role] in. main() read [bootRole] before
+  /// that, so it still names nobody, or whoever was signed in before.
+  static void signedInAs(String role) {
+    if (desktopFor(role) == EmrDesktop.clinicalManager ||
+        desktopFor(bootRole) == EmrDesktop.clinicalManager) {
+      bootRole = role;
+    }
+  }
 
   /// Old route names, and where they lead.
   static final Map<String, String> _legacy = <String, String>{
@@ -159,6 +183,7 @@ class EmrRoutes {
     '/home': EmrPage.dashboard.path,
     '/qaCoordinatorDesktop': EmrPage.qaDashboard.path,
     '/coderDesktop': EmrPage.coderDashboard.path,
+    '/clinicalDesktop': EmrPage.cmDashboard.path,
   };
 
   /// The URL of [at].
@@ -177,9 +202,11 @@ class EmrRoutes {
 
     EmrDesktop desktop = EmrDesktop.clinician;
     int at = 0;
-    if (segments[0] == 'qa' || segments[0] == 'coder') {
-      desktop = segments[0] == 'qa' ? EmrDesktop.qa : EmrDesktop.coder;
-      at = 1;
+    for (final EmrDesktop d in EmrDesktop.values) {
+      if (d.prefix == '/${segments[0]}') {
+        desktop = d;
+        at = 1;
+      }
     }
     if (segments.length <= at) return EmrLocation(EmrPage.homeOf(desktop));
 

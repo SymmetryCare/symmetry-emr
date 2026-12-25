@@ -104,7 +104,7 @@ class _CompanyLogoWidgetState extends State<CompanyLogoWidget> {
           ? () {
               final GoRouter? router = GoRouter.maybeOf(context);
               if (router != null) {
-                router.go(EmrRoutes.clinicianHome);
+                router.go(EmrRoutes.loginHome);
                 return;
               }
               Navigator.of(context).pushNamedAndRemoveUntil(

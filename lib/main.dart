@@ -22,6 +22,8 @@ import 'package:symmetry_emr/firebase_options.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/form_builder_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/side_drawer/side_drawer_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/const_form_tap.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_provider/clinical_dashboard_provider.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_provider/clinical_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_provider/coder_myTask_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_provider/coder_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/qa_coordinator/qa_provider/qa_dashboard_provider.dart';
@@ -71,8 +73,8 @@ Future<void> main() async {
 
   final accessToken = await TokenManager.getAccessToken();
   if (accessToken.isNotEmpty) {
-    // Picks the desktop a URL naming no page opens (`/`): QA and Coder have
-    // their own. Only read signed in — an anonymous boot goes to the login
+    // Picks the desktop a URL naming no page opens (`/`): QA, Coder and
+    // Clinical Manager have their own. Only read signed in — an anonymous boot goes to the login
     // screen whatever role a stale localStorage entry names.
     EmrRoutes.bootRole = await TokenManager.getRole();
     AppSession.instance.start();
@@ -150,6 +152,14 @@ class EmrApplication extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DiagnosisProvider()),
         ChangeNotifierProvider(create: (_) => PriDiagnosisProvider()),
         ChangeNotifierProvider(create: (_) => EmergencyContactProvider()),
+
+        // The Clinical Manager desktop: its page and filter panels, the My
+        // Tasks and Case Conference sub-tabs, and their shared search box.
+        ChangeNotifierProvider(create: (_) => ClinicalProvider()),
+        ChangeNotifierProvider(create: (_) => ClinicalDashboardProvider()),
+        ChangeNotifierProvider(create: (_) => ClinicalCoordinatorProvider()),
+        ChangeNotifierProvider(create: (_) => OutstandingDocSearchProvider()),
+        ChangeNotifierProvider(create: (_) => ClinicalCaseConfTabProvider()),
 
         // Screens the OASIS form mapper reaches for the QA and Coder roles,
         // and the Company Identity / map widgets the app bar and address

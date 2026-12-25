@@ -23,10 +23,15 @@ for the Clinical, Assistant, Office Admin and CEO roles:
   notes, earnings, availability
 - The **OASIS form builder** the chart and Start Visit open
 
-The separate role screens the monolith routes QA, QA Manager, Coder, Clinical
-Manager and DME to (`/qaCoordinatorDesktop`, `/qamDesktop`, `/coderDesktop`,
-`/clinicalDesktop`, `/dmeDesktop`) are **not** routes of this app. Some of
-their widgets are carried because the EMR and OASIS code reaches for them (see
+QA, Coder and Clinical Manager have their own desktops, at `/qa/…`,
+`/coder/…` and `/clinical-manager/…`; the signed-in role picks which one the
+module root opens (`lib/app/router/emr_routes.dart`). The Clinical Manager
+desktop has Dashboard, My Tasks, Case Conference, Clinician Calendar, My
+Clinicians and Reports, under `presentation/shared_widgets/clinical_manager/`.
+
+The monolith's QA Manager and DME desktops (`/qamDesktop`, `/dmeDesktop`) are
+**not** in this app; those roles get the clinician screens. Some of their
+widgets are carried because the EMR and OASIS code reaches for them (see
 Notes).
 
 ## Where the code came from

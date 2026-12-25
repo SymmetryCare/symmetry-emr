@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/screen_route_name.dart';
+import 'package:symmetry_emr/app/router/emr_routes.dart';
 import 'package:symmetry_emr/app/services/session/app_session.dart';
 import 'package:symmetry_emr/app/services/shell/shell_link.dart';
+import 'package:symmetry_emr/app/services/token/token_manager.dart';
 import 'package:symmetry_emr/data/navigator_arguments/screen_arguments.dart';
 import 'package:symmetry_emr/presentation/screens/login_module/email_verification/email_verification.dart';
 import 'package:symmetry_emr/presentation/screens/login_module/forget_pass_verification/forget_pass_verification.dart';
@@ -77,8 +79,10 @@ class LoginFlowApp extends StatelessWidget {
       // The login flow completed, so the token is written by now.
       case RouteStrings.emrDesktop:
       case RouteStrings.home:
-        WidgetsBinding.instance
-            .addPostFrameCallback((_) => AppSession.instance.start());
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          EmrRoutes.signedInAs(await TokenManager.getRole());
+          AppSession.instance.start();
+        });
         page = const SizedBox.shrink();
         break;
       case EmailVerification.routeName:

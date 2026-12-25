@@ -278,7 +278,7 @@ class _AppBarWebState extends State<AppBarWeb> {
                                                   GoRouter.maybeOf(context);
                                               if (router != null) {
                                                 router.go(
-                                                    EmrRoutes.clinicianHome);
+                                                    EmrRoutes.loginHome);
                                                 return;
                                               }
                                               Navigator.of(context)

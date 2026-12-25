@@ -2,11 +2,11 @@ import 'package:flutter/widgets.dart';
 import 'package:symmetry_emr/app/router/emr_router.dart';
 import 'package:symmetry_emr/app/router/emr_routes.dart';
 
-/// Keeps a QA or Coder desktop on the page its URL names, and its URL on the
+/// Keeps a QA, Coder or Clinical Manager desktop on the page its URL names, and its URL on the
 /// page it is on.
 ///
 /// Those desktops keep their page in an app-wide provider (QaCoordinator /
-/// CoderProvider) and change it with `jumpTo` from their own tab buttons and
+/// Coder / ClinicalCoordinatorProvider) and change it with `jumpTo` from their own tab buttons and
 /// dashboard cards. This sits between that provider and the URL:
 ///
 /// * the URL changes (refresh, a link, Back/Forward) → `jumpTo` that page;

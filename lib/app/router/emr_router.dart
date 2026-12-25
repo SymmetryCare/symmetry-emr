@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:symmetry_emr/app/router/emr_routes.dart';
 import 'package:symmetry_emr/app/services/session/app_session.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/responsive_screen/responsive_screen_emr.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_responsive_screen/clinical_responsive_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/responsive_screen/coder_responsive.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/qa_coordinator/responsive_screen/qa_responsive.dart';
 
@@ -30,8 +31,8 @@ class EmrRouter {
   /// config) runs its API call with.
   ///
   /// The first opens on the URL the page was loaded with — a deep link, a
-  /// refresh. One made after signing in again opens on the clinician
-  /// dashboard, where a login always led; a router kept from the last
+  /// refresh. One made after signing in again opens on
+  /// [EmrRoutes.loginHome], where a login always led; a router kept from the last
   /// session would show its last page while the address bar still said where
   /// the login flow left it.
   static GoRouter router(GlobalKey<NavigatorState> navigatorKey) {
@@ -42,7 +43,7 @@ class EmrRouter {
     return _router = GoRouter(
       navigatorKey: navigatorKey,
       initialLocation:
-          afterSignIn ? EmrRoutes.clinicianHome : EmrRoutes.home,
+          afterSignIn ? EmrRoutes.loginHome : EmrRoutes.home,
       overridePlatformDefaultLocation: afterSignIn,
       redirect: (BuildContext context, GoRouterState state) =>
           EmrRoutes.canonical(state.uri),
@@ -77,6 +78,7 @@ class EmrRouter {
       EmrDesktop.clinician => ResponsiveScreenEMR(location: at),
       EmrDesktop.qa => ResponsiveScreenQA(page: at.page),
       EmrDesktop.coder => ResponsiveScreenCoder(page: at.page),
+      EmrDesktop.clinicalManager => ResponsiveScreenClinical(page: at.page),
     };
     return NoTransitionPage<void>(
       key: ValueKey<String>('emr-${at.page.desktop.name}'),

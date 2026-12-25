@@ -2,6 +2,29 @@
 
 All notable changes to this repo. Newest first.
 
+## 2026-12-25 — Clinical Manager desktop
+
+A Clinical Manager now opens their own desktop at `/clinical-manager/…`
+instead of the clinician one. Copied from `Symmetry-Application-FE`
+`lib/presentation/screens/clinical_manager` (working copy on `dev_final`,
+uncommitted changes included) with the managers, repositories and models it
+needs: 51 files, plus `recert_decision_cell_test.dart`. The monolith was not
+changed.
+
+Different from the monolith:
+
+- Each tab has a URL, kept on refresh. The desktop no longer jumps to
+  Dashboard when it opens.
+- Signing in on this app's own login screen, the logo and the app bar's close
+  button lead a Clinical Manager to their own dashboard.
+- Clinician Calendar reads visit times with `ClinicTime`, like the rest of
+  this module; the monolith converted them to the browser's time zone.
+
+Carried over as it was: made-up names and numbers in the Dashboard's
+Outstanding Documentation and Clinician Productivity lists, the Outstanding
+Documentation screen, and a clinician's Productivity and Missed Visits tabs;
+the calendar does not draw weekend visits.
+
 ## 2026-10-30 — Default API endpoint is now ProHealth
 
 With no `--dart-define=API_ENDPOINT`, the app now calls
