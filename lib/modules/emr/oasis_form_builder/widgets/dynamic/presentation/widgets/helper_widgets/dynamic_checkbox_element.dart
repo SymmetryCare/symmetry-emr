@@ -5,6 +5,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_i
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/popup_handler.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/order_frequency_calendar.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_rules.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_option_label.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/order_medications_popup.dart';
@@ -189,11 +190,16 @@ class DynamicCheckboxElement extends StatelessWidget {
 
   /// The Physician Order's View Calendar / View Medications, once ticked.
   List<Widget> _buttons(BuildContext context) => [
-        // Edit Frequencies: the patient's calendar, opened again.
+        // Edit Frequencies: the frequency calendar, opened again (task list 1.9).
         if (selected && _calendarFormId(context) != null)
           TextButton.icon(
-            onPressed: () => openFrequencyCalendar(context,
-                patientFormId: _calendarFormId(context)!, detail: value),
+            onPressed: () => openOrderFrequencyCalendar(context,
+                    patientFormId: _calendarFormId(context)!, detail: value)
+                .then((detail) {
+              if (detail != null && detail.isNotEmpty) {
+                onPopupValueChange?.call(detail);
+              }
+            }),
             icon: const Icon(Icons.calendar_month, size: 16),
             label: const Text('View Calendar'),
           ),
@@ -258,12 +264,14 @@ class DynamicCheckboxElement extends StatelessWidget {
           if (opened) onTap(true, index);
         });
       } else if (value == true && calendarFormId != null) {
-        // Edit Frequencies: the patient's calendar (with the new visit), not a text box.
-        openFrequencyCalendar(context,
+        // Edit Frequencies: the frequency calendar with the patient's visits
+        // (task list 1.9), not a text box. The days changed go in the detail.
+        openOrderFrequencyCalendar(context,
                 patientFormId: calendarFormId, detail: this.value)
-            .then((opened) {
-          if (!opened) return;
-          onPopupValueChange?.call(editFrequenciesDetail(this.value));
+            .then((detail) {
+          if (detail == null) return;
+          onPopupValueChange?.call(
+              detail.isEmpty ? editFrequenciesDetail(this.value) : detail);
           onTap(true, index);
         });
       } else if (value == true && isAddNewDiscipline(label)) {
