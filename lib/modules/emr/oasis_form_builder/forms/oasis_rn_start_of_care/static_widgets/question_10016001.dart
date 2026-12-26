@@ -14,7 +14,9 @@ class Question10016001 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(
           builder: (BuildContext context, que, Widget? child) {
-        if (que.question.id == 10016001 || !Responsive.isMobile(context)) {
+        if (que.question.id == 10016001 ||
+            que.question.id == 300536001 ||
+            !Responsive.isMobile(context)) {
           return _buildRnHistory(context, que);
         }
         return Column(
@@ -54,19 +56,28 @@ class Question10016001 extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         StaticCheckBoxWidget(subQuestionWrapper: groups[0]),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Table(
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            children: [
-              for (var index = 0; index < rowCount; index++)
-                TableRow(children: [
-                  index < left.length ? left[index] : const SizedBox.shrink(),
-                  index < right.length ? right[index] : const SizedBox.shrink(),
-                ]),
-            ],
-          ),
-        ),
+        LayoutBuilder(builder: (context, constraints) {
+          if (question.question.id == 300536001 &&
+              constraints.maxWidth < 310) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [...left, ...right],
+            );
+          }
+          return ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Table(
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              children: [
+                for (var index = 0; index < rowCount; index++)
+                  TableRow(children: [
+                    index < left.length ? left[index] : const SizedBox.shrink(),
+                    index < right.length ? right[index] : const SizedBox.shrink(),
+                  ]),
+              ],
+            ),
+          );
+        }),
         StaticCheckBoxWidget(subQuestionWrapper: groups[3]),
       ],
     );

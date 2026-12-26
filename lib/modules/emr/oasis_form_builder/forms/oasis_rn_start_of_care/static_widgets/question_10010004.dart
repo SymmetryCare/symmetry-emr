@@ -14,8 +14,19 @@ class Question10010004 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
-    ValueNotifier<bool> isEnabled = ValueNotifier(true);
+    final isEnabled = ValueNotifier(true);
+    if (queWrapper.question.id == 300532001) {
+      return LayoutBuilder(
+        builder: (context, constraints) => _build(
+          isEnabled,
+          stackOptions: constraints.maxWidth < 450,
+        ),
+      );
+    }
+    return _build(isEnabled, stackOptions: Responsive.isMobile(context));
+  }
+
+  Widget _build(ValueNotifier<bool> isEnabled, {required bool stackOptions}) {
     return ChangeNotifierProvider<QuestionWrapper>.value(
       value: queWrapper,
       child: Consumer<QuestionWrapper>(builder: (context, que, ch) {
@@ -72,7 +83,7 @@ class Question10010004 extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if(!isMobile)Expanded(
+                          if (!stackOptions) Expanded(
                             child: StaticCheckBoxWidget(
                               subQuestionWrapper: subquestion[4],
                               enabled: val,
@@ -80,7 +91,7 @@ class Question10010004 extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if(isMobile)StaticCheckBoxWidget(
+                      if (stackOptions) StaticCheckBoxWidget(
                         subQuestionWrapper: subquestion[4],
                         enabled: val,
                       ),

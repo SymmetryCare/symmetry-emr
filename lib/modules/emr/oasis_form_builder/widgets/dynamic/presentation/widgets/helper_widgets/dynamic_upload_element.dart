@@ -26,6 +26,13 @@ class DynamicUploadElement extends StatelessWidget {
   bool get _isPhysicalTherapySignature =>
       questionWrapper.question.id == 370619001;
   bool get _isSpeechTherapySignature => questionWrapper.question.id == 390645001;
+  bool get _isRnOtherFollowUpSignature =>
+      questionWrapper.question.id == 510879001;
+  bool get _usesWrappingSignatureLayout =>
+      questionWrapper.question.id == 300528001 ||
+      questionWrapper.question.id == 300549003 ||
+      questionWrapper.question.id == 430692001 ||
+      _isRnOtherFollowUpSignature;
 
   static bool usesCompactPatientSignatureLayout(
     BuildContext context,
@@ -40,6 +47,7 @@ class DynamicUploadElement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_usesWrappingSignatureLayout) return _buildRow(context);
     final restorePositions =
         _isMedicalSocialServicesSignature(context, questionWrapper.question.id);
     final useCompactLayout = restorePositions ||
@@ -97,6 +105,14 @@ class DynamicUploadElement extends StatelessWidget {
       useCompactLayout: useCompactLayout,
       restorePositions: restorePositions,
     );
+    if (_usesWrappingSignatureLayout) {
+      return Wrap(
+        spacing: 16,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [button, status],
+      );
+    }
     if (stacked) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,6 +199,7 @@ class DynamicUploadElement extends StatelessWidget {
         useCompactLayout;
     return PrimaryButton(
         width: 137.w,
+        centerLabel: !_usesWrappingSignatureLayout,
         padding: constrained
             ? const EdgeInsets.symmetric(horizontal: 8, vertical: 10)
             : restorePositions
@@ -198,13 +215,7 @@ class DynamicUploadElement extends StatelessWidget {
             : isVisitNotePatientSignature || isDmeSignature
             ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
             : null,
-        iconSpacing: constrained ||
-                usesLargerIcon ||
-                isVisitNotePatientSignature ||
-                isDmeSignature ||
-                isInfectionSignature
-            ? 8
-            : null,
+        iconSpacing: 8,
         icon: SvgPicture.asset(
           AppAsset.uploadSvgIcon,
           width: usesLargerIcon ? 22 : null,
@@ -214,6 +225,8 @@ class DynamicUploadElement extends StatelessWidget {
           showDialog(
             context: context,
             builder: (context) => SignatureUploadPopup(
+              wrapActions: questionWrapper.question.id == 430692001 ||
+                  _isRnOtherFollowUpSignature,
               onTakePhotoTap: () => onTakePhotoButtonAction(
                   context: context,
                   index: option.index,

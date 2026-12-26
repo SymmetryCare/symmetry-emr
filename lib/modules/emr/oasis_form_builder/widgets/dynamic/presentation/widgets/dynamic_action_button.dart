@@ -22,10 +22,8 @@ class DynamicActionButton extends StatelessWidget {
                 offset: const Offset(0, 4),
                 blurRadius: 4,
                 spreadRadius: 0,
-                color: Colors.black.withAlpha(25)
-            )
-          ]
-      ),
+                color: Colors.black.withAlpha(25))
+          ]),
       padding: EdgeInsets.symmetric(
         vertical: isGenerateSummary ? 9 : 10,
         horizontal: 20,
@@ -34,10 +32,12 @@ class DynamicActionButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            questionWrapper.question.options!.first.label,
-            style: FormBuilderTextStyle.bold14style
-                .copyWith(color: Colors.white, fontSize: 14),
+          Flexible(
+            child: Text(
+              questionWrapper.question.options!.first.label,
+              style: FormBuilderTextStyle.bold14style
+                  .copyWith(color: Colors.white, fontSize: 14),
+            ),
           ),
         ],
       ),

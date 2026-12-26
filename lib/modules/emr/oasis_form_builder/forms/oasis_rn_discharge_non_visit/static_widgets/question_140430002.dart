@@ -1,12 +1,8 @@
-
-
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/static_option_widget.dart';
-import 'package:provider/provider.dart';
 
 class Question140430002 extends StatelessWidget {
   final QuestionWrapper questionWrapper;
@@ -15,31 +11,27 @@ class Question140430002 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final subQuestionWrapper1 = questionWrapper.subQuestionWrappers[0];
-    final isMobile = Responsive.isMobile(context);
-    return Row(
-      children: [
-        Expanded(
-          child: ChangeNotifierProvider<SubQuestionWrapper>.value(
-            value: subQuestionWrapper1,
-            child: Consumer<SubQuestionWrapper>(
-              builder:
-                  (BuildContext context, subQuestionWrapper, Widget? child) {
-                return StaticOptionWidget(
-                    subQuestionWrapper: subQuestionWrapper);
-              },
-            ),
+    return layoutOptions(
+      StaticOptionWidget(
+        subQuestionWrapper: questionWrapper.subQuestionWrappers.first,
+      ),
+    );
+  }
+
+  static Widget layoutOptions(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gap = 20.w;
+        if (Responsive.isMobile(context) || constraints.maxWidth < 720 + gap) {
+          return child;
+        }
+        return Padding(
+          padding: EdgeInsetsDirectional.only(
+            end: (constraints.maxWidth + gap) / 2,
           ),
-        ),
-        if (!isMobile)
-          SizedBox(
-            width: 20.w,
-          ),
-        if (!isMobile)
-          const Expanded(
-            child: SizedBox(),
-          ),
-      ],
+          child: child,
+        );
+      },
     );
   }
 }

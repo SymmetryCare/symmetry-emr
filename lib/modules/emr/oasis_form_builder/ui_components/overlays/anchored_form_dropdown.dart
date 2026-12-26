@@ -119,8 +119,6 @@ class _AnchoredFormDropdownState<T> extends State<AnchoredFormDropdown<T>> {
               Expanded(
                 child: Text(
                   selected == null ? widget.hint : widget.labelFor(selected),
-                  maxLines: selected == null ? 1 : null,
-                  overflow: selected == null ? TextOverflow.ellipsis : null,
                   style: selected == null
                       ? widget.hintStyle ?? style
                       : widget.headerStyle ?? style,

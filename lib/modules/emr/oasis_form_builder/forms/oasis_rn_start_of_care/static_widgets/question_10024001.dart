@@ -97,42 +97,50 @@ class Question10024001 extends StatelessWidget {
           child: Consumer<SubQuestionWrapper>(
             builder: (BuildContext context, subQuestionWrapper, Widget? child) {
               final subQuestion = subQuestionWrapper.subQuestion;
-              return Row(
-                children: [
-                  Expanded(
-                      child: Text(
-                        'A score of 4 or more is considered at risk for falling',
-                        style: FormBuilderTextStyle.normal10style
-                            .copyWith(fontWeight: FontWeight.bold),
-                      )),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 150,
-                    child: Row(
-                      children: [
-                        Text(
-                          'Total',
-                          style: FormBuilderTextStyle.normal10style
-                              .copyWith(fontWeight: FontWeight.bold),
-                          textAlign: TextAlign.end,
-                        ),
-                        const SizedBox(
-                          width: 15,
-                        ),
-                        Expanded(
-                          child: StaticTextFieldElement(
-                            option: subQuestion.options.first,
-                            subQuestion: subQuestion,
-                            onUpdate: (index, value) {
-                              subQuestionWrapper.updateTextFieldValue(
-                                  index, value);
-                            },
-                          ),
-                        ),
-                      ],
+              final description = Text(
+                'A score of 4 or more is considered at risk for falling',
+                style: FormBuilderTextStyle.normal10style
+                    .copyWith(fontWeight: FontWeight.bold),
+              );
+              final total = SizedBox(
+                width: 150,
+                child: Row(
+                  spacing: 15,
+                  children: [
+                    Text(
+                      'Total',
+                      style: FormBuilderTextStyle.normal10style
+                          .copyWith(fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.end,
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: StaticTextFieldElement(
+                        option: subQuestion.options.first,
+                        subQuestion: subQuestion,
+                        onUpdate: (index, value) {
+                          subQuestionWrapper.updateTextFieldValue(index, value);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              );
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  if (const {300541003, 470765001}.contains(
+                          questionWrapper.question.id) &&
+                      constraints.maxWidth < 330) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [description, total],
+                    );
+                  }
+                  return Row(
+                    spacing: 8,
+                    children: [Expanded(child: description), total],
+                  );
+                },
               );
             },
           ),

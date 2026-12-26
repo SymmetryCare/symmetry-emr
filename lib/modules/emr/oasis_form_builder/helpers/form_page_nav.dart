@@ -88,8 +88,8 @@ class FormPageButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: next
-              ? [Text(nextLabel, style: textStyle), icon]
-              : [icon, Text(previousLabel, style: textStyle)],
+              ? [Flexible(child: Text(nextLabel, style: textStyle)), icon]
+              : [icon, Flexible(child: Text(previousLabel, style: textStyle))],
         ),
       ),
     );
@@ -113,19 +113,82 @@ class FormPageNavRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasPages = FormPageScope.maybeOf(context)?.hasPages ?? false;
     if (child == null && !hasPages) return const SizedBox.shrink();
-    return SizedBox(
-      height: 200,
-      width: double.maxFinite,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          children: [
-            const FormPageButton(next: false),
-            Expanded(child: Center(child: child ?? const SizedBox.shrink())),
-            const FormPageButton(next: true),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const previous = FormPageButton(next: false);
+          const next = FormPageButton(next: true);
+          final actions = child ?? const SizedBox.shrink();
+          if (constraints.maxWidth < 720) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                spacing: 16,
+                children: [
+                  if (hasPages)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      spacing: 8,
+                      children: [
+                        Flexible(child: previous),
+                        Flexible(child: next),
+                      ],
+                    ),
+                  if (child != null) actions,
+                ],
+              ),
+            );
+          }
+          return ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 200),
+            child: Row(
+              children: [
+                previous,
+                Expanded(child: Center(child: actions)),
+                next,
+              ],
+            ),
+          );
+        },
       ),
+    );
+  }
+}
+
+/// Two question groups share a row when both have room for their fields.
+class FormQuestionColumns extends StatelessWidget {
+  const FormQuestionColumns({
+    super.key,
+    required this.leading,
+    required this.trailing,
+    this.allowTabletColumns = false,
+  });
+
+  final List<Widget> leading;
+  final List<Widget> trailing;
+  final bool allowTabletColumns;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canUseColumns =
+            allowTabletColumns || MediaQuery.sizeOf(context).width >= 1280;
+        if (!canUseColumns ||
+            constraints.maxWidth < 960 ||
+            leading.isEmpty ||
+            trailing.isEmpty) {
+          return Column(children: [...leading, ...trailing]);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Column(children: leading)),
+            Expanded(child: Column(children: trailing)),
+          ],
+        );
+      },
     );
   }
 }

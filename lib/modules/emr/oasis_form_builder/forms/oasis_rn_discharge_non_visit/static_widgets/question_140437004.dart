@@ -17,6 +17,17 @@ class Question140437004 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
+    if (!isMobile &&
+        const {430709003, 551010004}.contains(questionWrapper.question.id)) {
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _build(stacked: constraints.maxWidth < 410),
+      );
+    }
+    return _build(stacked: isMobile);
+  }
+
+  Widget _build({required bool stacked}) {
     return Column(
       spacing: 10.h,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -26,7 +37,7 @@ class Question140437004 extends StatelessWidget {
           style: FormBuilderTextStyle.normal10style,
         ),
         ...questionWrapper.subQuestionWrappers
-            .map((subQuestionWrapper) => _getRow(subQuestionWrapper, isMobile)),
+            .map((subQuestionWrapper) => _getRow(subQuestionWrapper, stacked)),
       ],
     );
   }

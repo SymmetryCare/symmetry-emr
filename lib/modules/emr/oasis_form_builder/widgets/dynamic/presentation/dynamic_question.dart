@@ -32,6 +32,18 @@ class DynamicQuestion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (const {47, 55}.contains(questionWrapper.question.id ~/ 10000000)) {
+      return LayoutBuilder(
+        builder: (context, constraints) => _buildCard(
+          context,
+          narrowCard: constraints.maxWidth < 420,
+        ),
+      );
+    }
+    return _buildCard(context);
+  }
+
+  Widget _buildCard(BuildContext context, {bool narrowCard = false}) {
     bool isDesktop = Responsive.isDesktop(context);
 
     final question = questionWrapper.question;
@@ -50,6 +62,7 @@ class DynamicQuestion extends StatelessWidget {
     final isInfusionComments = question.id == 360613005;
     final isIncidentFollowUp = question.id == 681120001;
     final isGenerateSummary = question.id == 360615001;
+    final hasTransparentCard = isGenerateSummary || question.id == 300549001;
     final isPhysicalTherapySubjective =
         question.id == 370621001 || question.id == 370621002;
     final isSpeechPain = question.id >= 390648001 && question.id <= 390648011;
@@ -101,6 +114,8 @@ class DynamicQuestion extends StatelessWidget {
       _ when isSpeechPain => const EdgeInsets.fromLTRB(14, 10, 28, 16),
       701124002 || 701124004 || 701124005 =>
         const EdgeInsets.fromLTRB(20, 14, 24, 16),
+      _ when narrowCard =>
+        const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       _ => EdgeInsets.symmetric(
           horizontal: isRnAssessmentDate ||
                   isRnMaritalStatus ||
@@ -124,7 +139,9 @@ class DynamicQuestion extends StatelessWidget {
             (question.description?.trim().isEmpty ?? true))
         ? const SizedBox()
         : Padding(
-            padding: isDesktop && isTransferAdministrative
+            padding: narrowCard
+                ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
+                : isDesktop && isTransferAdministrative
                 ? EdgeInsetsDirectional.fromSTEB(
                     isTransferLeftCard ? 10.w : 10,
                     18,
@@ -141,7 +158,7 @@ class DynamicQuestion extends StatelessWidget {
             child: Column(
               children: [
                 Material(
-                  type: isGenerateSummary
+                  type: hasTransparentCard
                       ? MaterialType.transparency
                       : MaterialType.canvas,
                   borderRadius: isDesktop
@@ -160,7 +177,7 @@ class DynamicQuestion extends StatelessWidget {
                           Widget? child) {
                         return Container(
                           decoration: BoxDecoration(
-                            color: isGenerateSummary
+                            color: hasTransparentCard
                                 ? Colors.transparent
                                 : highlightColor ??
                                     (isAnswered || isTransferAssessmentDate

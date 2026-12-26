@@ -136,40 +136,50 @@ class _Question10032008State extends State<Question10032008> {
       builder: (context, _) {
         final frequency = group.frequency;
         final follow = followRequestFor(group.discipline, _clinicianCode);
+        final discipline = DynamicCheckboxElement(
+          label: group.discipline,
+          value: '',
+          selected: group.selected,
+          index: 0,
+          onTap: (_, __) {
+            group.toggleSelected();
+            _tickWhenAssistantFollows(group);
+          },
+        );
+        final manage = TextButton(
+          onPressed: () =>
+              openCalenderPopup(context, widget.questionWrapper, group),
+          child: Text(
+            'Manage Frequency',
+            style: FormBuilderTextStyle.bold10Style
+                .copyWith(color: AppColors.primaryAppLightColor),
+          ),
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      DynamicCheckboxElement(
-                        label: group.discipline,
-                        value: '',
-                        selected: group.selected,
-                        index: 0,
-                        onTap: (_, __) {
-                          group.toggleSelected();
-                          _tickWhenAssistantFollows(group);
-                        },
+            if (widget.questionWrapper.question.id == 470773008)
+              LayoutBuilder(
+                builder: (context, constraints) => constraints.maxWidth < 340
+                    ? Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [discipline, manage],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(child: discipline),
+                          Expanded(child: manage),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => openCalenderPopup(
-                        context, widget.questionWrapper, group),
-                    child: Text(
-                      'Manage Frequency',
-                      style: FormBuilderTextStyle.bold10Style
-                          .copyWith(color: AppColors.primaryAppLightColor),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(child: Row(children: [discipline])),
+                  Expanded(child: manage),
+                ],
+              ),
             if (frequency.isNotEmpty)
               Text(
                 '($frequency)',

@@ -681,52 +681,36 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
         FormReadOnly.of(context));
     final hasPages = FormPageScope.maybeOf(context)?.hasPages ?? false;
     if (!showActions && !hasPages) return const SizedBox.shrink();
-    return SizedBox(
-      height: 200,
-      width: double.maxFinite,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 10.w),
-        child: Row(
-          children: [
-            const FormPageButton(next: false),
-            Expanded(
-              child: !showActions
-                  ? const SizedBox.shrink()
-                  : Wrap(
-                      alignment: WrapAlignment.center,
-                      runAlignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      // Closer together when Previous / Next page
-                      // take the two ends.
-                      spacing: hasPages ? 30 : 50,
-                      runSpacing: 16,
-                      children: [
-                        // Supervisory Note (Figma): Save and Close + Submit.
-                        // Other forms: Cancel, Save, Submit.
-                        if (!_isSupervisoryNote)
-                          _bottomActionButton(
-                            "Cancel",
-                            () async {
-                              // Leaves the form: asks first, like Back.
-                              if (!await confirmLeaveForm(context)) return;
-                              if (mounted) Navigator.pop(context);
-                            },
-                            outlined: true,
-                          ),
-                        _bottomActionButton(
-                          _saveLabel,
-                          _saveAction,
-                          outlined: _isSupervisoryNote,
-                        ),
-                        if (_isSupervisoryNote || _showBottomSubmit)
-                          _bottomActionButton(_submitLabel, _onSubmitTap),
-                      ],
-                    ),
-            ),
-            const FormPageButton(next: true),
-          ],
-        ),
-      ),
+    return FormPageNavRow(
+      child: showActions
+          ? Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: hasPages ? 30 : 50,
+              runSpacing: 16,
+              children: [
+                // Supervisory Note (Figma): Save and Close + Submit.
+                // Other forms: Cancel, Save, Submit.
+                if (!_isSupervisoryNote)
+                  _bottomActionButton(
+                    "Cancel",
+                    () async {
+                      // Leaves the form: asks first, like Back.
+                      if (!await confirmLeaveForm(context)) return;
+                      if (mounted) Navigator.pop(context);
+                    },
+                    outlined: true,
+                  ),
+                _bottomActionButton(
+                  _saveLabel,
+                  _saveAction,
+                  outlined: _isSupervisoryNote,
+                ),
+                if (_isSupervisoryNote || _showBottomSubmit)
+                  _bottomActionButton(_submitLabel, _onSubmitTap),
+              ],
+            )
+          : null,
     );
   }
 
@@ -782,25 +766,20 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
               skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 10, padding: EdgeInsets.all(24)),
               builder: (context) {
             if (snap.hasData) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Previous page on the left of the top bar
-                  // (Save / Submit / Restart, or the role's own buttons).
-                  Row(
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.only(left: 10.w, top: 10.h),
-                        child: const FormPageButton(next: false),
-                      ),
-                      Expanded(
-                        child:
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final previous = Padding(
+                    padding: EdgeInsets.only(left: 10.w, top: 10.h),
+                    child: const FormPageButton(next: false),
+                  );
+                  final actions =
                   widget.userRole == "DME" || widget.userRole == "Clinical Manager" ?
                       const Offstage() :
                 widget.userRole == "QA" ? Padding(
                   padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 10.w),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    runSpacing: 8,
                     spacing: 20,
                     children: [
                       InkWell(
@@ -977,8 +956,9 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                   ),
                 ) : widget.userRole == "Coder" ? Padding(
                   padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 10.w),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    runSpacing: 8,
                     spacing: 20,
                     children: [
                       InkWell(
@@ -1240,8 +1220,9 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                   ),
                 ): FormReadOnly.of(context) ? const FormViewOnlyBanner() : Padding(
                     padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 10.w),
-                    child: Row(
-                       mainAxisAlignment: MainAxisAlignment.end,
+                    child: Wrap(
+                    alignment: WrapAlignment.end,
+                    runSpacing: 8,
                       spacing: 20,
                       children: [
                         ///add order button do not delete
@@ -1392,132 +1373,160 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
 
                       ],
                     ),
-                  ),
-                      ),
-                    ],
-                  ),
-                  Padding(
-                        padding:
-                            EdgeInsets.symmetric(vertical: 8.h, horizontal: 10.w),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 10.h,
+                  );
+                  final compact = constraints.maxWidth <
+                      (widget.userRole == "QA" ||
+                              widget.userRole == "Coder"
+                          ? 780
+                          : 600);
+                  final toolbar = compact
+                      ? Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              widget.templateName,
-                              style: FormBuilderTextStyle.bold14style.copyWith(
-                                  fontSize: 20, fontWeight: FontWeight.w700),
-                            ),
-                            // Skip the subtitle when it repeats the heading
-                            // (e.g. Skilled Nursing Supervisory Visit).
-                            if (widget.formTitle != widget.templateName)
-                            Text(
-                              widget.formTitle,
-                              style: FormBuilderTextStyle.bold14style
-                                  .copyWith(fontSize: 16),
-                            ),
+                            Align(
+                                alignment: Alignment.centerLeft,
+                                child: previous),
+                            actions
                           ],
-                        ),
-                      ),
-
-                  Expanded(
-                    child: Row(
+                        )
+                      : Row(children: [
+                          previous,
+                          Expanded(child: actions)
+                        ]);
+                  final heading = Padding(
+                    padding: EdgeInsets.symmetric(
+                        vertical: 8.h, horizontal: 10.w),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 10.h,
                       children: [
-                        Expanded(
-                          child: ListView(
-                            // One list (and scroll position) per section:
-                            // a page opened by Previous / Next page or Save
-                            // starts at its top, or where it was left.
-                            // Was a ValueKey for form 23 only.
-                            key: PageStorageKey<Object>((
-                              'oasis-section',
-                              widget.patientFormID,
-                              widget.subFormId,
-                            )),
-                            children: [
-                              ...lockedForView(context, [
-                              ...wideWidgets,
-                        Responsive(
-                          tablet: Column(
-                            children: [
-                              ...comprehensiveQtn,
-                              ...nonComprehensiveQtn,
-                            ],
-                          ),
-                          desktop: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              comprehensiveQtn.isNotEmpty
-                                  ? Expanded(
-                                      child: Column(
-                                        children: comprehensiveQtn,
-                                      ),
-                                    )
-                                  : const SizedBox(
-                                      width: 1,
-                                    ),
-                              nonComprehensiveQtn.isNotEmpty
-                                  ? Expanded(
-                                      child: Column(
-                                      children: nonComprehensiveQtn,
-                                    ))
-                                  : const SizedBox(
-                                      width: 1,
-                                    ),
-                            ],
-                          ),
+                        Text(
+                          widget.templateName,
+                          style: FormBuilderTextStyle.bold14style
+                              .copyWith(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700),
                         ),
-                              ]),
-                              // Under the form, outside the view-only lock:
-                              // Previous page / Next page work on every form.
-                              _bottomBar(),
-                            ],
-                          ),
-                        ),
-                        if (_selectedQuestionId != null)
-                          Padding(
-                            padding: const EdgeInsets.only(right:15),
-                            child: QuestionCommentPanel(
-                              key: ValueKey(_selectedQuestionId),
-                              patientFormId: widget.patientFormID,
-                              questionId: _selectedQuestionId!,
-                              questionTitle: _selectedQuestionTitle ?? '',
-                              initialComments: _preloadedCommentsByQuestion[_selectedQuestionId] ?? [],
-                              commentUsers: _commentUsers,
-                              reloadToken: _commentReloadToken,
-                              onCommentResolved: _resolvePreloadedComment,
-                              onCommentDeleted: _deletePreloadedComment,
-                              onClose: () => setState(() {
-                                _selectedQuestionId = null;
-                                _selectedQuestionTitle = null;
-                              }),
-                              onCommentAdded: (qId, comment, index) async{
-                                final usrId = await TokenManager.getuserId();
-                                if (!mounted) return;
-                                setState(() {
-                                  _pendingComments.add({
-                                    'question_id': qId,
-                                    'comment': comment,
-                                    "created_at": DateTime.now().toIso8601String(),
-                                    "modified_at": DateTime.now().toIso8601String(),
-                                    "user_id":usrId,
-                                    "resolution_status":false,
-                                    "index":index,
-                                  });
-                                });
-                                _commentsUpdated();
-                                if (!context.mounted || _isLocalForm) return;
-                                // A comment is saved as soon as it is sent,
-                                // with the whole form (like Save).
-                                await _saveWithComments();
-                              },
-                            ),
+                        // Skip the subtitle when it repeats the heading
+                        // (e.g. Skilled Nursing Supervisory Visit).
+                        if (widget.formTitle != widget.templateName)
+                          Text(
+                            widget.formTitle,
+                            style: FormBuilderTextStyle.bold14style
+                                .copyWith(fontSize: 16),
                           ),
                       ],
                     ),
-                  ),
-                ],
+                  );
+                  final scrollHeader =
+                      compact || constraints.maxHeight < 400;
+                  final formList = ListView(
+                    // One list (and scroll position) per section:
+                    // a page opened by Previous / Next page or Save
+                    // starts at its top, or where it was left.
+                    // Was a ValueKey for form 23 only.
+                    key: PageStorageKey<Object>((
+                      'oasis-section',
+                      widget.patientFormID,
+                      widget.subFormId,
+                    )),
+                    children: [
+                      if (scrollHeader) ...[toolbar, heading],
+                      ...lockedForView(context, [
+                        ...wideWidgets,
+                        FormQuestionColumns(
+                          leading: comprehensiveQtn,
+                          trailing: nonComprehensiveQtn,
+                        ),
+                      ]),
+                      // Under the form, outside the view-only lock:
+                      // Previous page / Next page work on every form.
+                      _bottomBar(),
+                    ],
+                  );
+                  final reflowComments =
+                      const {47, 51, 55, 60}.contains(widget.formId);
+                  final comments = _selectedQuestionId == null
+                      ? null
+                      : QuestionCommentPanel(
+                          key: ValueKey(_selectedQuestionId),
+                          reflowContent: reflowComments,
+                          patientFormId: widget.patientFormID,
+                          questionId: _selectedQuestionId!,
+                          questionTitle: _selectedQuestionTitle ?? '',
+                          initialComments: _preloadedCommentsByQuestion[
+                                  _selectedQuestionId] ??
+                              [],
+                          commentUsers: _commentUsers,
+                          reloadToken: _commentReloadToken,
+                          onCommentResolved: _resolvePreloadedComment,
+                          onCommentDeleted: _deletePreloadedComment,
+                          onClose: () => setState(() {
+                            _selectedQuestionId = null;
+                            _selectedQuestionTitle = null;
+                          }),
+                          onCommentAdded: (qId, comment, index) async {
+                            final usrId =
+                                await TokenManager.getuserId();
+                            if (!mounted) return;
+                            setState(() {
+                              _pendingComments.add({
+                                'question_id': qId,
+                                'comment': comment,
+                                "created_at":
+                                    DateTime.now().toIso8601String(),
+                                "modified_at":
+                                    DateTime.now().toIso8601String(),
+                                "user_id": usrId,
+                                "resolution_status": false,
+                                "index": index,
+                              });
+                            });
+                            _commentsUpdated();
+                            if (!context.mounted || _isLocalForm)
+                              return;
+                            // A comment is saved as soon as it is sent,
+                            // with the whole form (like Save).
+                            await _saveWithComments();
+                          },
+                        );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!scrollHeader) ...[toolbar, heading],
+                      Expanded(
+                        child: comments == null
+                            ? formList
+                            : reflowComments
+                                ? _responsiveCommentsLayout(
+                                    formList, comments, constraints.maxWidth)
+                            : constraints.maxWidth < 760
+                                ? Column(
+                                    children: [
+                                      Expanded(child: formList),
+                                      Expanded(
+                                        child: SizedBox.expand(
+                                            child: comments),
+                                      ),
+                                    ],
+                                  )
+                                : Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(child: formList),
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                            right: 15),
+                                        child: comments,
+                                      ),
+                                    ],
+                                  ),
+                      ),
+                    ],
+                  );
+                },
               );
             }
 
@@ -1531,6 +1540,25 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
           }),
     ));
 
+  }
+
+  Widget _responsiveCommentsLayout(Widget form, Widget comments, double width) {
+    final stacked = width < 850;
+    return Flex(
+      direction: stacked ? Axis.vertical : Axis.horizontal,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: form),
+        Flexible(
+          flex: stacked ? 1 : 0,
+          fit: FlexFit.tight,
+          child: Padding(
+            padding: EdgeInsets.only(right: stacked ? 0 : 15),
+            child: comments,
+          ),
+        ),
+      ],
+    );
   }
 
   SideDrawerItem _buildSidebarItem(PatientForm form, PatientSubForm subForm) {

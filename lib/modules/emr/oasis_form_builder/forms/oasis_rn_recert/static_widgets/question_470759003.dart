@@ -30,6 +30,57 @@ class Question470759003 extends StatelessWidget {
           final options = subQuestionWrappers
               .map((wrapper) => wrapper.subQuestion.options.first)
               .toList();
+          if (questionWrapper.question.id == 470759003) {
+            final type = subQuestionWrappers[0];
+            final residual = subQuestionWrappers[3];
+            final notApplicable = _getCheckbox(
+              subQuestionWrappers[1], options[0], (_) {
+                type.clearTextFieldAt(options[0].index);
+                questionWrapper.forceNotify();
+              },
+            );
+            final placement = _getCheckbox(
+              subQuestionWrappers[2], options[0],
+              (_) => questionWrapper.forceNotify(),
+            );
+            final residualField = _recertField(
+              residual.subQuestion.title,
+              _getTextFieldWidget(context, residual, options[3],
+                  (_, __) => questionWrapper.forceNotify()),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                _recertField(
+                  type.subQuestion.title,
+                  _getTextFieldWidget(context, type, options[0], (_, __) {
+                    options[1].selected = false;
+                    questionWrapper.forceNotify();
+                  }),
+                  notApplicable,
+                ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                    if (constraints.maxWidth < 510 * scale) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [placement, residualField],
+                      );
+                    }
+                    return Row(
+                      spacing: 12,
+                      children: [
+                        SizedBox(width: 174 * scale, child: placement),
+                        Expanded(child: residualField),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            );
+          }
           return isMobile
               ? Column(
             spacing: 5,
@@ -139,6 +190,30 @@ class Question470759003 extends StatelessWidget {
                 );
         },
       ),
+    );
+  }
+
+  Widget _recertField(String label, Widget field, [Widget? trailing]) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final title = _getLabelWidget(label);
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        if (constraints.maxWidth >= (trailing == null ? 320 : 365) * scale) {
+          return Row(
+            spacing: 12,
+            children: [
+              SizedBox(width: 120 * scale, child: title),
+              Expanded(child: field),
+              if (trailing != null) trailing,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [title, field, if (trailing != null) trailing],
+        );
+      },
     );
   }
 

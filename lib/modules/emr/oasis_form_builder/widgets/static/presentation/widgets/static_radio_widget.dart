@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:get/get.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
@@ -29,6 +30,22 @@ class StaticRadioWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = Responsive.isMobile(context);
+    final questionId = context.read<QuestionWrapper?>()?.question.id ?? 0;
+    if (!isMobile &&
+        !compact &&
+        const {43, 47, 55}.contains(questionId ~/ 10000000) &&
+        subQuestionWrapper.subQuestion.scrollAxisAlignment ==
+            OptionsAlignment.horizontal) {
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _build(stacked: constraints.maxWidth < 330),
+      );
+    }
+    return _build(stacked: isMobile);
+  }
+
+  Widget _build({required bool stacked}) {
     return ChangeNotifierProvider<SubQuestionWrapper>.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
@@ -54,7 +71,7 @@ class StaticRadioWidget extends StatelessWidget {
             }
             return subQuestion.scrollAxisAlignment ==
                 OptionsAlignment.horizontal
-                ? Responsive.isMobile(context)
+                ? stacked
                 ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

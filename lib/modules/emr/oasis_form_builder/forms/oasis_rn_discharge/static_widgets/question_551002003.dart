@@ -16,33 +16,42 @@ class Question551002003 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
     return Padding(
       padding: const EdgeInsets.only(top: 15),
-      child: isMobile?Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _getCoddingColumn(isMobile),
-          sbh(20),
-          _getDataColumn(isMobile),
-        ],
-      ):Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 2,
-            child: _getCoddingColumn(isMobile),
-          ),
-          Expanded(
-            flex: 8,
-            child: _getDataColumn(isMobile),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) => _buildContent(
+          Responsive.isMobile(context) || constraints.maxWidth < 540,
+        ),
       ),
     );
   }
 
-  Widget _getDataColumn(bool isMobile){
+  Widget _buildContent(bool isMobile) {
+    return isMobile
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _getCoddingColumn(isMobile),
+              sbh(20),
+              _getDataColumn(isMobile),
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 2,
+                child: _getCoddingColumn(isMobile),
+              ),
+              Expanded(
+                flex: 8,
+                child: _getDataColumn(isMobile),
+              ),
+            ],
+          );
+  }
+
+  Widget _getDataColumn(bool isMobile) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -51,14 +60,14 @@ class Question551002003 extends StatelessWidget {
           style: FormBuilderTextStyle.bold10Style,
         ),
         sbh(20),
-        _getRow(questionWrapper.subQuestionWrappers[0],isMobile),
-        _getRow(questionWrapper.subQuestionWrappers[1],isMobile),
-        _getRow(questionWrapper.subQuestionWrappers[2],isMobile),
+        _getRow(questionWrapper.subQuestionWrappers[0], isMobile),
+        _getRow(questionWrapper.subQuestionWrappers[1], isMobile),
+        _getRow(questionWrapper.subQuestionWrappers[2], isMobile),
       ],
     );
   }
 
-  Widget _getCoddingColumn(bool isMobile){
+  Widget _getCoddingColumn(bool isMobile) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -66,9 +75,11 @@ class Question551002003 extends StatelessWidget {
           "CODING:",
           style: FormBuilderTextStyle.bold10Style,
         ),
-        sbh(isMobile?5:20),
+        sbh(isMobile ? 5 : 20),
         Text(
-          isMobile? "0. None  1. One  2. Two or More":"0. None\n\n1. One\n\n2. Two or More",
+          isMobile
+              ? "0. None  1. One  2. Two or More"
+              : "0. None\n\n1. One\n\n2. Two or More",
           style: FormBuilderTextStyle.normal10style,
         ),
       ],
@@ -79,33 +90,45 @@ class Question551002003 extends StatelessWidget {
     return ChangeNotifierProvider.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
-        builder: (BuildContext context, SubQuestionWrapper value, Widget? child) {
-          return  isMobile?Column(
-            children: [
-              StaticDropdownElement(
-                subQuestionWrapper: subQuestionWrapper,
-                onChanged: (newOption) {
-                  subQuestionWrapper.toggleOption(newOption!.index);
-                },
-              ),
-              TitleDescription(title: subQuestionWrapper.subQuestion.title,),
-              sbh(10),
-            ],
-          ):Row(
-            spacing: 15,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: StaticDropdownElement(
-                subQuestionWrapper: subQuestionWrapper,
-                onChanged: (newOption) {
-                  subQuestionWrapper.toggleOption(newOption!.index);
-                },
-              ), flex: 3,),
-              Expanded(child: TitleDescription(title: subQuestionWrapper.subQuestion.title,), flex: 4,),
-            ],
-          );
+        builder:
+            (BuildContext context, SubQuestionWrapper value, Widget? child) {
+          return isMobile
+              ? Column(
+                  children: [
+                    StaticDropdownElement(
+                      subQuestionWrapper: subQuestionWrapper,
+                      onChanged: (newOption) {
+                        subQuestionWrapper.toggleOption(newOption!.index);
+                      },
+                    ),
+                    TitleDescription(
+                      title: subQuestionWrapper.subQuestion.title,
+                    ),
+                    sbh(10),
+                  ],
+                )
+              : Row(
+                  spacing: 15,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: StaticDropdownElement(
+                        subQuestionWrapper: subQuestionWrapper,
+                        onChanged: (newOption) {
+                          subQuestionWrapper.toggleOption(newOption!.index);
+                        },
+                      ),
+                      flex: 3,
+                    ),
+                    Expanded(
+                      child: TitleDescription(
+                        title: subQuestionWrapper.subQuestion.title,
+                      ),
+                      flex: 4,
+                    ),
+                  ],
+                );
         },
-
       ),
     );
   }

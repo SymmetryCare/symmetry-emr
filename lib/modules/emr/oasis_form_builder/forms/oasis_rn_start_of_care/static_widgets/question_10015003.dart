@@ -15,16 +15,26 @@ class Question10015003 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
+    if (!isMobile && const {430697002, 470756002}.contains(queWrapper.question.id)) {
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _build(stacked: constraints.maxWidth < 275),
+      );
+    }
+    return _build(stacked: isMobile);
+  }
+
+  Widget _build({required bool stacked}) {
     return ChangeNotifierProvider<QuestionWrapper>.value(
       value: queWrapper,
       child: Consumer<QuestionWrapper>(
           builder: (BuildContext context, que, Widget? child) {
-        if (que.question.id == 360607002 && !isMobile) {
+        if (que.question.id == 360607002 && !stacked) {
           return _buildVisitNoteLayout(context, que.subQuestionWrappers);
         }
         return Column(
           children: [
-            if(!isMobile)Row(
+            if (!stacked) Row(
               children: [
                _getPrefixLabel(),
                 SizedBox(
@@ -37,7 +47,7 @@ class Question10015003 extends StatelessWidget {
                 )
               ],
             ),
-            if(isMobile) Column(
+            if (stacked) Column(
               children: [
                 Row(
                   children: [

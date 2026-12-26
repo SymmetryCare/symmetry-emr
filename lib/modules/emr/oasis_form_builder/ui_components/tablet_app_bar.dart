@@ -63,9 +63,10 @@ class _TabletAppBarState extends State<TabletAppBar> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 600;
     return Material(
       child: SizedBox(
-        height: AppBar().preferredSize.height + 5,
+        height: compact ? 88 : AppBar().preferredSize.height + 5,
         width: double.maxFinite,
         child: Row(
           // mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -84,7 +85,7 @@ class _TabletAppBarState extends State<TabletAppBar> {
 
             ///logo
             Container(
-              width: AppSize.s120,
+              width: compact ? 96 : AppSize.s120,
               //color: Colors.red,
               margin: const EdgeInsets.only(
                 left: AppPadding.p5,
@@ -108,22 +109,29 @@ class _TabletAppBarState extends State<TabletAppBar> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 0),
                       child: SizedBox(
-                        child: Row(
+                        child: Flex(
+                          direction: compact ? Axis.vertical : Axis.horizontal,
+                          crossAxisAlignment: compact
+                              ? CrossAxisAlignment.stretch
+                              : CrossAxisAlignment.center,
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             ///ask klip
                             Expanded(
                               flex: 2,
-                              child: Text(
-                                widget.headingText,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  widget.headingText,
                                 style: FormBuilderTextStyle.bold14style.copyWith(color: Colors.black),
+                                ),
                               ),
                             ),
 
                             Expanded(
                               flex: 3,
                               child: Row(
-                                spacing: 10,
+                                spacing: compact ? 4 : 10,
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   MouseRegion(
@@ -223,7 +231,8 @@ class _TabletAppBarState extends State<TabletAppBar> {
                                     ),
                                   ),
                                   const SizedBox(height: AppSize.s5),
-                                  FutureBuilder(
+                                  Flexible(
+                                    child: FutureBuilder(
                                     future: user(),
                                     builder: (context, snap) {
                                       if (snap.connectionState ==
@@ -317,6 +326,7 @@ class _TabletAppBarState extends State<TabletAppBar> {
                                             )),
                                       );
                                     },
+                                    ),
                                   ),
                                   const Icon(
                                     Icons.keyboard_arrow_down,

@@ -15,7 +15,7 @@ class Question140435001 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (questionWrapper.question.id == 140435001) {
+    if (const {140435001, 551007001}.contains(questionWrapper.question.id)) {
       return LayoutBuilder(
         builder: (context, constraints) {
           // The full-width row uses three ScreenUtil-scaled radio controls.

@@ -44,6 +44,16 @@ class Question140436002 extends StatelessWidget {
       return _buildAlignedLayout(useCompactLayout: useCompactLayout);
     }
     final isMobile = Responsive.isMobile(context);
+    if (!isMobile && const {430708002, 471140002, 551009002}.contains(id)) {
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _buildStandardLayout(stackName: constraints.maxWidth < 540),
+      );
+    }
+    return _buildStandardLayout(stackName: isMobile);
+  }
+
+  Widget _buildStandardLayout({required bool stackName}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -55,7 +65,7 @@ class Question140436002 extends StatelessWidget {
               StaticRadioWidget(
                 subQuestionWrapper: questionWrapper.subQuestionWrappers[0],
               ),
-              if (isMobile) _getNameTextField(),
+              if (stackName) _getNameTextField(),
               StaticRadioWidget(
                 subQuestionWrapper: questionWrapper.subQuestionWrappers[1],
               ),
@@ -92,7 +102,7 @@ class Question140436002 extends StatelessWidget {
             ],
           ),
         ),
-        if (!isMobile)
+        if (!stackName)
           Expanded(
             flex: 3,
             child: Column(

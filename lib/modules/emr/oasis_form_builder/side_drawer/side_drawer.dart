@@ -100,8 +100,6 @@ class _CustomSideDrawerState extends State<CustomSideDrawer> {
                                 .copyWith(color: Colors.white)
                                 : FormBuilderTextStyle.normal10style
                                 .copyWith(color: Colors.white),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
                           ),
                         ),
                         if (drawerItem.commentCount != 0) ...[

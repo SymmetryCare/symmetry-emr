@@ -25,6 +25,8 @@ class Question10016002 extends StatelessWidget {
           builder: (BuildContext context, que, Widget? child) {
         if (que.question.id == 10016002 ||
             que.question.id == 360608001 ||
+            que.question.id == 430698001 ||
+            que.question.id == 470757001 ||
             !Responsive.isMobile(context)) {
           return _buildAlignedStatus(context, que);
         }

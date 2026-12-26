@@ -41,37 +41,49 @@ class DynamicInsertTemplatePopup extends StatelessWidget {
 
   Future<void> processShowDialog(
       BuildContext context, SubQuestionWrapper subQuestionWrapper) async {
+    final questionId = questionWrapper.question.id;
+    final planOfCare = questionId >= 10032001 && questionId <= 10032006;
     final label = subQuestionWrapper.subQuestion.options.first.label.trim();
     final compact = FormPatientScope.usesAnchoredMenus(context) &&
         !RegExp(r'^[A-Z][0-9][A-Z0-9]+$').hasMatch(label);
     await showDialog(
       context: context,
+      barrierColor: planOfCare ? Colors.black26 : null,
       builder: (context) {
+        final headingStyle = FormBuilderTextStyle.htmlTextStyle(false);
+        if (planOfCare) {
+          headingStyle['body']!.margin = Margins.zero;
+          headingStyle['b']!.fontSize = FontSize(12);
+        }
         final content = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Html(
               data: '<b>MENTAL STATUS</b>',
-              style: FormBuilderTextStyle.htmlTextStyle(false),
+              style: headingStyle,
             ),
-            sbh(compact ? 12 : 20),
+            sbh(planOfCare ? 24 : (compact ? 12 : 20)),
             Html(
               data: '<b>Patient: OASIS, E - 43761</b>',
-              style: FormBuilderTextStyle.htmlTextStyle(false),
+              style: headingStyle,
             ),
-            sbh(compact ? 8 : 15),
+            sbh(planOfCare ? 20 : (compact ? 8 : 15)),
             Html(
               data: '<b>Chart # 3 | Lead</b>',
-              style: FormBuilderTextStyle.htmlTextStyle(false),
+              style: headingStyle,
             ),
-            sbh(compact ? 16 : 20),
+            sbh(planOfCare ? 32 : (compact ? 16 : 20)),
             InkWell(
               onTap: () {
                 showDialog(
                     context: context,
+                    barrierColor: planOfCare ? Colors.black26 : null,
                     builder: (context) {
-                      return ChooseCategoryPopup(compact: compact);
+                      return ChooseCategoryPopup(
+                        compact: compact,
+                        planOfCare: planOfCare,
+                      );
                     });
               },
               child: Container(
@@ -80,21 +92,33 @@ class DynamicInsertTemplatePopup extends StatelessWidget {
                       color: AppColors.greyColor,
                     ),
                     borderRadius: BorderRadius.circular(5)),
-                width: compact ? 184 : null,
-                alignment: compact ? Alignment.center : null,
-                padding: compact
-                    ? const EdgeInsets.symmetric(vertical: 6, horizontal: 8)
-                    : EdgeInsets.symmetric(vertical: 5.h, horizontal: 25.w),
+                width: planOfCare
+                    ? _planOfCareActionWidth
+                    : (compact ? 184 : null),
+                alignment: planOfCare || compact ? Alignment.center : null,
+                padding: planOfCare
+                    ? const EdgeInsets.symmetric(vertical: 2, horizontal: 8)
+                    : compact
+                        ? const EdgeInsets.symmetric(vertical: 6, horizontal: 8)
+                        : EdgeInsets.symmetric(vertical: 5.h, horizontal: 25.w),
                 child: Text(
                   'Insert From Template',
-                  style: FormBuilderTextStyle.normal10style,
+                  style: planOfCare
+                      ? FormBuilderTextStyle.regular12style
+                      : FormBuilderTextStyle.normal10style,
+                  textAlign: planOfCare ? TextAlign.center : null,
                 ),
               ),
             ),
             sbh(10),
             _TemplateDialogActions(
               compact: compact,
-              insert: CommonButton(onTap: () {}, label: 'Insert To Form'),
+              planOfCare: planOfCare,
+              insert: CommonButton(
+                onTap: () {},
+                label: 'Insert To Form',
+                dense: planOfCare,
+              ),
               cancel: CommonButton(
                 onTap: () {
                   if (compact && ModalRoute.of(context)?.isCurrent == true) {
@@ -102,12 +126,21 @@ class DynamicInsertTemplatePopup extends StatelessWidget {
                   }
                 },
                 label: 'Cancel',
+                dense: planOfCare,
                 buttonColor: Colors.white,
                 textColor: AppColors.textGreyColor,
               ),
             )
           ],
         );
+        if (planOfCare) {
+          return _planOfCareDialog(
+            width: 552,
+            minHeight: 254,
+            alignment: Alignment.topLeft,
+            child: content,
+          );
+        }
         return Dialog(
           insetPadding: compact ? _templateDialogInsets : null,
           shape:
@@ -146,6 +179,30 @@ class DynamicInsertTemplatePopup extends StatelessWidget {
 
 const _templateDialogInsets =
     EdgeInsets.symmetric(horizontal: 20, vertical: 24);
+const _planOfCareActionWidth = 138.0;
+
+Dialog _planOfCareDialog({
+  required double width,
+  required double minHeight,
+  required Alignment alignment,
+  required Widget child,
+}) {
+  return Dialog(
+    insetPadding: _templateDialogInsets,
+    backgroundColor: Colors.white,
+    elevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    child: SingleChildScrollView(
+      child: Container(
+        width: width,
+        constraints: BoxConstraints(minHeight: minHeight),
+        padding: const EdgeInsets.all(22),
+        alignment: alignment,
+        child: child,
+      ),
+    ),
+  );
+}
 
 double _templateDialogWidth(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
@@ -157,16 +214,32 @@ double _templateDialogWidth(BuildContext context) {
 class _TemplateDialogActions extends StatelessWidget {
   const _TemplateDialogActions({
     required this.compact,
+    required this.planOfCare,
     required this.insert,
     required this.cancel,
   });
 
   final bool compact;
+  final bool planOfCare;
   final Widget insert;
   final Widget cancel;
 
   @override
   Widget build(BuildContext context) {
+    if (planOfCare) {
+      return SizedBox(
+        width: 472,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            SizedBox(width: _planOfCareActionWidth, child: insert),
+            SizedBox(width: _planOfCareActionWidth, child: cancel),
+          ],
+        ),
+      );
+    }
     if (!compact) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -192,9 +265,14 @@ class _TemplateDialogActions extends StatelessWidget {
 }
 
 class ChooseCategoryPopup extends StatefulWidget {
-  const ChooseCategoryPopup({super.key, this.compact = false});
+  const ChooseCategoryPopup({
+    super.key,
+    this.compact = false,
+    this.planOfCare = false,
+  });
 
   final bool compact;
+  final bool planOfCare;
 
   @override
   State<ChooseCategoryPopup> createState() => _ChooseCategoryPopupState();
@@ -214,10 +292,14 @@ class _ChooseCategoryPopupState extends State<ChooseCategoryPopup> {
   @override
   Widget build(BuildContext context) {
     final compact = widget.compact;
+    final planOfCare = widget.planOfCare;
+    final textStyle = planOfCare
+        ? FormBuilderTextStyle.regular12style
+        : FormBuilderTextStyle.normal10style;
     final categoryLabel = Text(
       'Category:',
-      style: FormBuilderTextStyle.normal10style,
-      textAlign: TextAlign.center,
+      style: textStyle,
+      textAlign: planOfCare ? TextAlign.start : TextAlign.center,
     );
     final controls = Column(
       mainAxisSize: MainAxisSize.min,
@@ -248,51 +330,84 @@ class _ChooseCategoryPopupState extends State<ChooseCategoryPopup> {
             },
             hintText: '(Select Category)',
             listItemBuilder: (context, value, _, __) {
-              return Text(value, style: FormBuilderTextStyle.normal10style);
+              return Text(value, style: textStyle);
             },
             headerBuilder: (context, value, ___) {
               return Text(
                 value,
-                style: FormBuilderTextStyle.normal10style
-                    .copyWith(fontWeight: FontWeight.bold),
+                style: textStyle.copyWith(fontWeight: FontWeight.bold),
               );
             },
             decoration: CustomDropdownDecoration(
               closedBorder: Border.all(color: AppColors.textFieldBorderColor),
               closedBorderRadius: BorderRadius.circular(5),
-              hintStyle: FormBuilderTextStyle.normal10style,
+              closedSuffixIcon: planOfCare
+                  ? const Icon(
+                      Icons.arrow_drop_down,
+                      size: 16,
+                      color: AppColors.textGreyColor,
+                    )
+                  : null,
+              hintStyle: textStyle,
             ),
-            closedHeaderPadding:
-                const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+            closedHeaderPadding: EdgeInsets.symmetric(
+              vertical: planOfCare ? 2 : 5,
+              horizontal: 10,
+            ),
           ),
-        sbh(compact ? 24 : 15),
+        sbh(planOfCare ? 18 : (compact ? 24 : 15)),
         Text(
           selectedCategory.isEmpty
               ? 'Please Select a Category'
               : selectedCategory,
-          style: FormBuilderTextStyle.normal10style,
-          textAlign: compact ? TextAlign.center : null,
+          style: textStyle,
+          textAlign: planOfCare || compact ? TextAlign.center : null,
         ),
-        sbh(compact ? 40 : 15),
+        sbh(planOfCare ? 18 : (compact ? 40 : 15)),
         Container(
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.greyColor),
             borderRadius: BorderRadius.circular(5),
           ),
-          padding: compact
-              ? const EdgeInsets.symmetric(vertical: 6, horizontal: 8)
-              : EdgeInsets.symmetric(vertical: 5.h, horizontal: 20.w),
+          padding: planOfCare
+              ? const EdgeInsets.symmetric(vertical: 2, horizontal: 8)
+              : compact
+                  ? const EdgeInsets.symmetric(vertical: 6, horizontal: 8)
+                  : EdgeInsets.symmetric(vertical: 5.h, horizontal: 20.w),
           width: double.infinity,
           child: Center(
             child: Text(
               'Insert Template To ELIGIBILITY',
-              textAlign: compact ? TextAlign.center : null,
-              style: FormBuilderTextStyle.normal10style,
+              textAlign: planOfCare || compact ? TextAlign.center : null,
+              style: textStyle,
             ),
           ),
         ),
       ],
     );
+    if (planOfCare) {
+      return _planOfCareDialog(
+        width: 470,
+        minHeight: 204,
+        alignment: Alignment.center,
+        child: SizedBox(
+          width: 273,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 78,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4, right: 8),
+                  child: categoryLabel,
+                ),
+              ),
+              Expanded(child: controls),
+            ],
+          ),
+        ),
+      );
+    }
     final categoryRow = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

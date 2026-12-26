@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:get/get.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_asset.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
@@ -26,155 +25,120 @@ class Question10009003 extends StatelessWidget {
         return Column(
           children: [
             customHeight(isSpeechTherapyPain ? 10 : 14.h),
-            Responsive.isMobile(context)
-                ? GridView.count(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisCount: 3,
-                    children: List.generate(
-                      6,
-                      (index) {
-                        return ChangeNotifierProvider<SubQuestionWrapper>.value(
-                          value: que.subQuestionWrappers[0],
-                          child: Consumer<SubQuestionWrapper>(
-                            builder: (context, value, child) {
-                              final subQuestion = value.subQuestion;
-                              var groupValue = subQuestion.options
-                                  .firstWhereOrNull((option) => option.selected)
-                                  ?.value;
-
-                              return Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Image.asset(
-                                    [
-                                      AppAsset.firstPainReview,
-                                      AppAsset.secondPainReview,
-                                      AppAsset.thirdPainReview,
-                                      AppAsset.forthPainReview,
-                                      AppAsset.fifthPainReview,
-                                      AppAsset.sixthPainReview,
-                                    ].elementAt(index),
-                                    height: 40,
-                                  ),
-                                  customHeight(10),
-                                  Text(
-                                    que.subQuestionWrappers[0].subQuestion
-                                        .options[index].label,
-                                    textAlign: TextAlign.center,
-                                    style: FormBuilderTextStyle.normal10style
-                                        .copyWith(
-                                            fontWeight: FontWeight.w600),
-                                  ),
-                                  customHeight(10),
-                                  AppRadioButton(
-                                    value: subQuestion.options[index].value,
-                                    groupValue: groupValue,
-                                    onChanged: (value) {
-                                      groupValue = value ?? "";
-                                      for (var i in subQuestion.options) {
-                                        i.selected = (value == i.value);
-                                      }
-                                      que.subQuestionWrappers[0]
-                                          .forceNotify();
-                                    },
-                                  ),
-                                  customHeight(14),
-                                ],
-                              );
-                            },
-                          ),
-                        );
-                      },
-                    ),
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: List.generate(
-                      6,
-                      (index) {
-                        return ChangeNotifierProvider<SubQuestionWrapper>.value(
-                          value: que.subQuestionWrappers[0],
-                          child: Consumer<SubQuestionWrapper>(
-                              builder: (context, value, child) {
-                            final subQuestion = value.subQuestion;
-                            var groupValue = subQuestion.options
-                                .firstWhereOrNull((option) => option.selected)
-                                ?.value;
-                            final label = Text(
-                              subQuestion.options[index].label,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: _labelStyle,
-                            );
-                            return Expanded(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final mobile = Responsive.isMobile(context);
+                final group = que.subQuestionWrappers[0];
+                final labelStyle = mobile
+                    ? FormBuilderTextStyle.normal10style
+                        .copyWith(fontWeight: FontWeight.w600)
+                    : _labelStyle;
+                final minItemWidth = _minItemWidth(
+                  context,
+                  group.subQuestion.options.map((option) => option.label),
+                  labelStyle,
+                );
+                // Keep each face, label and radio together as the card narrows.
+                final columns = [if (!mobile) 6, 3, 2, 1].firstWhere(
+                  (count) =>
+                      count == 1 ||
+                      constraints.maxWidth >= count * minItemWidth,
+                );
+                final itemWidth =
+                    (constraints.maxWidth / columns).floorToDouble();
+                return ChangeNotifierProvider<SubQuestionWrapper>.value(
+                  value: group,
+                  child: Consumer<SubQuestionWrapper>(
+                    builder: (context, group, _) {
+                      final options = group.subQuestion.options;
+                      final selected =
+                          options.firstWhereOrNull((option) => option.selected);
+                      return Wrap(
+                        alignment: WrapAlignment.center,
+                        children: [
+                          for (final (index, asset) in const [
+                            AppAsset.firstPainReview,
+                            AppAsset.secondPainReview,
+                            AppAsset.thirdPainReview,
+                            AppAsset.forthPainReview,
+                            AppAsset.fifthPainReview,
+                            AppAsset.sixthPainReview,
+                          ].indexed)
+                            SizedBox(
+                              width: itemWidth,
                               child: Padding(
-                                // Was `14.w` (~66 px a side on desktop with
-                                // ScreenUtil's 360 design), which left the
-                                // label ~1 letter wide and hid the faces.
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 4),
                                 child: Column(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Image.asset(
-                                      [
-                                        AppAsset.firstPainReview,
-                                        AppAsset.secondPainReview,
-                                        AppAsset.thirdPainReview,
-                                        AppAsset.forthPainReview,
-                                        AppAsset.fifthPainReview,
-                                        AppAsset.sixthPainReview,
-                                      ].elementAt(index),
-                                      height: 48.h,
+                                    Image.asset(asset,
+                                        height: mobile ? 40 : 48.h),
+                                    customHeight(mobile || isSpeechTherapyPain
+                                        ? 10
+                                        : 10.h),
+                                    Text(
+                                      options[index].label,
+                                      textAlign: TextAlign.center,
+                                      style: labelStyle,
                                     ),
-                                    customHeight(isSpeechTherapyPain ? 10 : 10.h),
-                                    // Two-line slot so the radios line up
-                                    // whether or not a label wraps.
-                                    SizedBox(
-                                      height: _labelStyle.fontSize! * 2.8,
-                                      child: isSpeechTherapyPain
-                                          ? Center(child: label)
-                                          : label,
-                                    ),
-                                    customHeight(isSpeechTherapyPain ? 4 : 10.h),
+                                    customHeight(mobile
+                                        ? 10
+                                        : (isSpeechTherapyPain ? 4 : 10.h)),
                                     AppRadioButton(
-                                      value: subQuestion.options[index].value,
-                                      groupValue: groupValue,
-                                      // activeColor: AppColors.textGreyColor,
-                                      // fillColor:
-                                      //     const WidgetStatePropertyAll(AppColors.textGreyColor),
+                                      value: options[index].value,
+                                      groupValue: selected?.value,
                                       onChanged: (value) {
-                                        // subQuestionWrapper.toggleOption(static.index);
-                                        groupValue = value ?? "";
-                                        for (var i in subQuestion.options) {
-                                          i.selected = (value == i.value);
+                                        for (final option in options) {
+                                          option.selected =
+                                              value == option.value;
                                         }
-                                        que.subQuestionWrappers[0]
-                                            .forceNotify();
-                                        // widget.onChanged?.call(value);
-                                        // if (widget.onChanged != null) {
-                                        //   widget.onChanged!(value);
-                                        // }
+                                        group.forceNotify();
                                       },
                                     ),
-                                    customHeight(isSpeechTherapyPain ? 6 : 14.h)
+                                    customHeight(mobile
+                                        ? 14
+                                        : (isSpeechTherapyPain ? 6 : 14.h)),
                                   ],
                                 ),
                               ),
-                            );
-                          }),
-                        );
-                      },
-                    ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
+                );
+              },
+            ),
             Html(
-                data: "<i>" +
-                    que.subQuestionWrappers[1].subQuestion.description +
-                    "</i>")
+                data:
+                    '<i>${que.subQuestionWrappers[1].subQuestion.description}</i>')
           ],
         );
       }),
     );
+  }
+
+  double _minItemWidth(
+    BuildContext context,
+    Iterable<String> labels,
+    TextStyle style,
+  ) {
+    const horizontalPadding = 8.0;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    var width = 90.0;
+    for (final label in labels) {
+      painter
+        ..text = TextSpan(text: label, style: style)
+        ..layout();
+      final labelWidth = painter.width.ceilToDouble() + horizontalPadding;
+      if (labelWidth > width) width = labelWidth;
+    }
+    painter.dispose();
+    return width;
   }
 }

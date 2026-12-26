@@ -14,6 +14,14 @@ class Question10025007 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildTable(
+        stacked: Responsive.isMobile(context) || constraints.maxWidth < 440,
+      ),
+    );
+  }
+
+  Widget _buildTable({required bool stacked}) {
     return Column(
       children: [
         Row(
@@ -26,27 +34,26 @@ class Question10025007 extends StatelessWidget {
                       title:
                           "<b>1. Is taking</b><br><br> Check if the patient is taking any medications by pharmacological classification, not how it is used, in the following classes",
                     ),
-                    if (Responsive.isMobile(context))
+                    if (stacked)
                       const TitleDescription(
                         title:
                             "<b>2. Indication Noted</b><br><br> If Column 1 is checked, check if there is an indication noted for all medications in the drug class",
                       )
                   ],
                 )),
-            if (!Responsive.isMobile(context))
-              const Expanded(flex: 1, child: SizedBox()),
+            if (!stacked) const Expanded(flex: 1, child: SizedBox()),
           ],
         ),
         Row(
           children: [
-            Expanded(
-              flex: 1,
-              child: TitleDescription(
-                title: Responsive.isMobile(context)
-                    ? " "
-                    : "<b>2. Indication Noted</b><br><br> If Column 1 is checked, check if there is an indication noted for all medications in the drug class",
+            if (!stacked)
+              const Expanded(
+                flex: 1,
+                child: TitleDescription(
+                  title:
+                      "<b>2. Indication Noted</b><br><br> If Column 1 is checked, check if there is an indication noted for all medications in the drug class",
+                ),
               ),
-            ),
             Expanded(
               flex: 1,
               child: Column(
@@ -98,66 +105,43 @@ class Question10025007 extends StatelessWidget {
           return _getRow(
               list[index],
               questionWrapper.subQuestionWrappers[(index * 2)],
-              questionWrapper.subQuestionWrappers[(index * 2) + 1]);
+              questionWrapper.subQuestionWrappers[(index * 2) + 1],
+              stacked: stacked);
         }),
-        Row(
-          children: [
-            const Expanded(
-              flex: 1,
-              child: TitleDescription(
-                title: "Z. <b>None of the above</b>",
-              ),
-            ),
-            Expanded(
-              flex: 1,
-              child: Row(
-                spacing: 10,
-                children: [
-                  Expanded(
-                    child: StaticRadioWidget(
-                        subQuestionWrapper:
-                            questionWrapper.subQuestionWrappers[12]),
-                  ),
-                  const Expanded(
-                    child: SizedBox(),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        )
+        _getRow(
+          "Z. <b>None of the above</b>",
+          questionWrapper.subQuestionWrappers[12],
+          null,
+          stacked: stacked,
+        ),
       ],
     );
   }
 
   Widget _getRow(
-      String title, SubQuestionWrapper wrapper1, SubQuestionWrapper wrapper2) {
-    return Column(
+    String title,
+    SubQuestionWrapper wrapper1,
+    SubQuestionWrapper? wrapper2, {
+    required bool stacked,
+  }) {
+    final label = TitleDescription(title: title);
+    final fields = Row(
+      spacing: 10,
       children: [
-        Row(
-          children: [
-            Expanded(
-              flex: 1,
-              child: TitleDescription(
-                title: title,
-              ),
-            ),
-            Expanded(
-                flex: 1,
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(
-                      child: StaticRadioWidget(subQuestionWrapper: wrapper1),
-                    ),
-                    Expanded(
-                      child: StaticRadioWidget(subQuestionWrapper: wrapper2),
-                    ),
-                  ],
-                )),
-          ],
+        Expanded(child: StaticRadioWidget(subQuestionWrapper: wrapper1)),
+        Expanded(
+          child: wrapper2 == null
+              ? const SizedBox.shrink()
+              : StaticRadioWidget(subQuestionWrapper: wrapper2),
         ),
-        const Divider(),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (stacked) ...[label, fields] else
+          Row(children: [Expanded(child: label), Expanded(child: fields)]),
+        if (wrapper2 != null) const Divider(),
       ],
     );
   }

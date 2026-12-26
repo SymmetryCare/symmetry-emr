@@ -39,7 +39,11 @@ class TitleDescription extends StatelessWidget {
     final isMobile = Responsive.isMobile(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < _minInlineWidth) {
+        final questionId = context.read<QuestionWrapper?>()?.question.id ?? 0;
+        if (constraints.maxWidth < _minInlineWidth ||
+            (options != null &&
+                questionId ~/ 10000000 == 47 &&
+                constraints.maxWidth < 400)) {
           return _stacked(context, isMobile);
         }
         return isMobile ? _mobile(context, isMobile) : _inline(context, isMobile);
