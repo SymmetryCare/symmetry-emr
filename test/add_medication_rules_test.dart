@@ -47,18 +47,18 @@ void main() {
   });
 
   test('end date is optional', () {
-    const f = MedicationForm(name: 'A', startDate: '12/01/2026', endDate: '', dose: '1', frequency: 'd', indication: 'x');
+    const f = MedicationForm(name: 'A', startDate: '12/01/2026', endDate: '', dose: '1 tablet', frequency: 'd', indication: 'x');
     expect(medicationFormError(f, MedicationStatusType.new_), isNull);
     expect(medicationBody(f, MedicationStatusType.new_, ptId: 1).containsKey('endDate'), isFalse);
   });
 
   test('end date before start date is refused', () {
-    const f = MedicationForm(name: 'A', startDate: '12/05/2026', endDate: '12/01/2026', dose: '1', frequency: 'd', indication: 'x');
+    const f = MedicationForm(name: 'A', startDate: '12/05/2026', endDate: '12/01/2026', dose: '1 tablet', frequency: 'd', indication: 'x');
     expect(medicationFormError(f, MedicationStatusType.new_), 'End Date is before Start Date.');
   });
 
   test('changed needs one ticked medication, and may leave the dates blank', () {
-    const f = MedicationForm(name: 'A', startDate: '', endDate: '', dose: '1', frequency: 'd', indication: 'x');
+    const f = MedicationForm(name: 'A', startDate: '', endDate: '', dose: '1 tablet', frequency: 'd', indication: 'x');
     expect(medicationFormError(f, MedicationStatusType.changed), 'Tick the one current medication you are changing.');
     expect(medicationFormError(f, MedicationStatusType.changed, changingId: 7), isNull);
   });
@@ -75,7 +75,7 @@ void main() {
   });
 
   test('the change body leaves out the patient, status and blank dates', () {
-    const f = MedicationForm(name: 'A', startDate: '', endDate: '', dose: '1', frequency: 'd', indication: 'x', purpose: true);
+    const f = MedicationForm(name: 'A', startDate: '', endDate: '', dose: '1 tablet', frequency: 'd', indication: 'x', purpose: true);
     final b = medicationBody(f, MedicationStatusType.changed, ptId: 42);
     expect(b.containsKey('patientId'), isFalse);
     expect(b.containsKey('pocStatus'), isFalse);

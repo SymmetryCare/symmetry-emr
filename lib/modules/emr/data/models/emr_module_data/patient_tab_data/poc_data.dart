@@ -3,6 +3,7 @@
 // camelCase, dates YYYY-MM-DD, no response envelope).
 
 import 'package:intl/intl.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/dose_types.dart';
 
 String _s(dynamic v) => v == null ? '' : v.toString();
 String? _sn(dynamic v) => v?.toString();
@@ -411,6 +412,12 @@ class PocMedicationData {
   /// When its name, dose or frequency last changed (ISO, '' when never): an
   /// order made before that no longer covers it.
   final String orderDueAt;
+  /// The amount and type [dose] is made of ('' / null when the backend does
+  /// not send them, or the dose is only text).
+  final String doseAmount;
+  final DoseType? doseType;
+  /// The dose types this medication can have (empty when not sent).
+  final List<DoseType> doseTypes;
   const PocMedicationData({
     required this.id,
     required this.name,
@@ -431,6 +438,9 @@ class PocMedicationData {
     this.holdUntilDate = '',
     this.holdResumeType = '',
     this.orderDueAt = '',
+    this.doseAmount = '',
+    this.doseType,
+    this.doseTypes = const [],
   });
 
   factory PocMedicationData.fromJson(Map<String, dynamic> m) => PocMedicationData(
@@ -453,6 +463,9 @@ class PocMedicationData {
         holdUntilDate: _s(_m(m['hold'])['untilDate']),
         holdResumeType: _s(_m(m['hold'])['resumeType']),
         orderDueAt: _s(m['orderDueAt']),
+        doseAmount: _s(m['doseAmount']),
+        doseType: DoseType.fromJson({'code': m['doseType']}),
+        doseTypes: DoseType.listFrom(m['doseTypes']),
       );
 }
 

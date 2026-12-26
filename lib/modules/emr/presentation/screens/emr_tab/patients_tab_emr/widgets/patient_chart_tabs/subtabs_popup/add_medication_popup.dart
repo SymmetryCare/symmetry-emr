@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_scrollbar.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/dose_types.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/pending_order_dialog.dart';
@@ -23,6 +24,10 @@ class AppTextField extends StatelessWidget {
   /// Text and hint size; 11 unless a popup needs to match 12 px labels.
   final double fontSize;
 
+  /// For a narrow pick-only field: less space at the sides, [suffixIcon] at
+  /// its own width (48 px otherwise), and no text selection.
+  final bool compactSuffix;
+
   const AppTextField({
     super.key,
     required this.controller,
@@ -32,6 +37,7 @@ class AppTextField extends StatelessWidget {
     this.suffixIcon,
     this.focusNode,
     this.fontSize = FontSize.s11,
+    this.compactSuffix = false,
   });
 
   @override
@@ -42,6 +48,7 @@ class AppTextField extends StatelessWidget {
         controller: controller,
         focusNode: focusNode,
         readOnly: readOnly,
+        enableInteractiveSelection: compactSuffix ? false : null,
         onTap: onTap,
         style: TextStyle(
           fontSize: fontSize,
@@ -54,8 +61,11 @@ class AppTextField extends StatelessWidget {
             color: ColorManager.mediumgrey,
           ),
           suffixIcon: suffixIcon,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppPadding.p8,
+          suffixIconConstraints: compactSuffix
+              ? const BoxConstraints(minWidth: AppSize.s18, minHeight: AppSize.s30)
+              : null,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: compactSuffix ? 4 : AppPadding.p8,
             vertical: AppPadding.p8,
           ),
           constraints: const BoxConstraints(
@@ -83,7 +93,7 @@ class AppTextField extends StatelessWidget {
 // ── Main Popup ────────────────────────────────────────────────────────────────
 /// Plan of Care → Medications → Add Medications. Existing / New add a
 /// medication (POST /patient-medications); Changed changes the one ticked
-/// current medication (PATCH /patient-medications/:id); Discontinued stops it
+/// current medication (PATCH /patient-medications/:id); Discontinue stops it
 /// (POST /patient-medications/:id/discontinue). Saving keeps the popup open:
 /// the medication shows on the left, ticked, with *Needs Order. Create Order
 /// starts ONE Physician Order for the ticked medications and opens it. The
@@ -94,7 +104,11 @@ class AddMedicationPopup extends StatefulWidget {
 
   /// Replaces the drug search API in tests.
   @visibleForTesting
-  final Future<List<String>> Function(String q)? searchDrugs;
+  final Future<List<DrugOption>> Function(String q)? searchDrugs;
+
+  /// Replaces GET /drugs/dose-types in tests.
+  @visibleForTesting
+  final Future<List<DoseType>> Function()? loadDoseTypes;
 
   /// Replaces the current medications + their orders APIs in tests.
   @visibleForTesting
@@ -127,7 +141,7 @@ class AddMedicationPopup extends StatefulWidget {
   @visibleForTesting
   final Future<PendingPhysicianOrder?> Function()? findPendingOrder;
 
-  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.openOrderForm, this.changeMedicationId, this.fromOrder = false, this.orderFormId, this.onOrderNote, this.writeInOrder, this.findPendingOrder, this.loadCurrent});
+  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.loadDoseTypes, this.openOrderForm, this.changeMedicationId, this.fromOrder = false, this.orderFormId, this.onOrderNote, this.writeInOrder, this.findPendingOrder, this.loadCurrent});
 
   @override
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
@@ -171,7 +185,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   List<int> get _unordered => medicationsBlockingClose(_current, _orders,
       changedHere: _touched, orderedHere: _orderedHere);
 
-  /// The ticked medication whose name is locked: Changed / Discontinued edit
+  /// The ticked medication whose name is locked: Changed / Discontinue edit
   /// that medication, and a different drug or strength is a new one (5.1.3).
   bool get _nameLocked =>
       (_selectedStatus == MedicationStatusType.changed ||
@@ -200,6 +214,33 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
   final TextEditingController _doseController = TextEditingController();
+  final GlobalKey _doseTypeFieldKey = GlobalKey();
+  final TextEditingController _doseTypeController = TextEditingController();
+  DoseType? _pickedDoseType;
+
+  /// The dose type; setting it also shows it in its field.
+  DoseType? get _doseType => _pickedDoseType;
+  set _doseType(DoseType? type) {
+    _pickedDoseType = type;
+    _doseTypeController.text = type?.label ?? '';
+  }
+
+  /// Every dose type, for a medication that is not in the medication list.
+  List<DoseType> _allDoseTypes = kDoseTypes;
+
+  /// Whether the backend takes the dose's amount and type (it answered
+  /// GET /drugs/dose-types); one that does not takes the dose as text only.
+  bool _doseFields = false;
+
+  /// The medication picked from the list, until its name is edited.
+  DrugOption? _picked;
+
+  /// What the dose type dropdown offers: the dose types of the medication
+  /// being changed or picked, else all of them.
+  List<DoseType> get _doseTypes {
+    final own = _nameLocked ? _singleChecked!.doseTypes : _picked?.doseTypes ?? const <DoseType>[];
+    return own.isEmpty ? _allDoseTypes : own;
+  }
   final TextEditingController _frequencyController = TextEditingController();
   final GlobalKey _frequencyFieldKey = GlobalKey();
   final TextEditingController _indicationController = TextEditingController();
@@ -213,8 +254,42 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   @override
   void initState() {
     super.initState();
+    _medicationController.addListener(_onMedicationText);
     _loadCurrent();
+    _loadDoseTypes();
   }
+
+  Future<void> _loadDoseTypes() async {
+    try {
+      final all = await (widget.loadDoseTypes?.call() ?? getPocDoseTypes(context));
+      if (!mounted || all.isEmpty) return;
+      setState(() {
+        _allDoseTypes = all;
+        _doseFields = true;
+      });
+    } catch (_) {
+      // Not on this backend yet: the built-in list, and the dose as text.
+    }
+  }
+
+  /// A picked medication whose name is then edited is another medication:
+  /// its dose type goes too.
+  void _onMedicationText() {
+    final picked = _picked;
+    if (picked == null || _medicationController.text == picked.name) return;
+    setState(() {
+      _picked = null;
+      _doseType = null;
+    });
+  }
+
+  /// [drug] was picked from the list: only its dose types are offered, and
+  /// the only one is filled in.
+  void _onDrugPicked(DrugOption drug) => setState(() {
+        _picked = drug;
+        final types = _doseTypes;
+        if (!types.contains(_doseType)) _doseType = types.length == 1 ? types.first : null;
+      });
 
   @override
   void dispose() {
@@ -224,6 +299,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     _startDateController.dispose();
     _endDateController.dispose();
     _doseController.dispose();
+    _doseTypeController.dispose();
     _frequencyController.dispose();
     _indicationController.dispose();
     _specialInstructionsController.dispose();
@@ -286,7 +362,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     return null;
   }
 
-  /// Changed / Discontinued: the form starts from the ticked medication.
+  /// Changed / Discontinue: the form starts from the ticked medication.
   void _prefillFromChecked() {
     final m = _singleChecked;
     if ((_selectedStatus != MedicationStatusType.changed &&
@@ -294,8 +370,14 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         m == null) {
       return;
     }
+    _picked = null;
     _medicationController.text = m.name;
-    _doseController.text = m.dose;
+    // A dose that is not one amount and one type stays in the box as it is.
+    final dose = parseDose(m.dose);
+    _doseType = m.doseType ?? dose?.type;
+    _doseController.text = m.doseType != null && m.doseAmount.isNotEmpty
+        ? m.doseAmount
+        : dose?.amount ?? m.dose;
     _frequencyController.text = m.frequency;
     _indicationController.text = m.indication;
     _specialInstructionsController.text = m.specialInstructions;
@@ -304,6 +386,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   }
 
   void _clearForm() {
+    _picked = null;
+    _doseType = null;
     for (final c in [
       _medicationController,
       _startDateController,
@@ -325,6 +409,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         startDate: _startDateController.text,
         endDate: _endDateController.text,
         dose: _doseController.text,
+        doseType: _doseType,
+        doseTypes: _doseTypes,
         frequency: _frequencyController.text,
         indication: _indicationController.text,
         specialInstructions: _specialInstructionsController.text,
@@ -377,7 +463,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     final changing = _selectedStatus == MedicationStatusType.changed || discontinuing
         ? _singleChecked
         : null;
-    final problem = medicationFormError(_form, _selectedStatus, changingId: changing?.id);
+    final problem = medicationFormError(_form, _selectedStatus,
+        changingId: changing?.id, savedDose: changing?.dose);
     if (problem != null) {
       _say(problem, error: true);
       return;
@@ -409,7 +496,11 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         _touched.add(changing.id);
         _orderedHere.remove(changing.id);
       } else {
-        final body = medicationBody(_form, _selectedStatus, ptId: widget.ptId);
+        final body = medicationBody(_form, _selectedStatus,
+            ptId: widget.ptId,
+            savedDose: changing?.dose,
+            doseFields: _doseFields,
+            rxcui: _picked?.rxcui);
         if (changing != null) {
           orderedChange = changeNeedsOrder(changing, _form);
           await updatePocMedication(context, changing.id, body);
@@ -721,7 +812,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     );
   }
 
-  Future<List<String>> _searchDrugs(String q) =>
+  Future<List<DrugOption>> _searchDrugs(String q) =>
       widget.searchDrugs?.call(q) ?? searchPocDrugs(context, q);
 
   /// Arrow tap: fetches the medication list for what is typed (all of it when
@@ -732,11 +823,11 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     _medicationListLoading = true;
     _medicationFocus.unfocus(); // closes the as-you-type list, if open
     final q = _medicationController.text.trim();
-    List<String> names;
+    List<DrugOption> drugs;
     try {
-      names = await _searchDrugs(q);
+      drugs = await _searchDrugs(q);
     } catch (_) {
-      names = const [];
+      drugs = const [];
     }
     _medicationListLoading = false;
     if (!mounted) return;
@@ -748,7 +839,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
     );
     final itemStyle = TextStyle(fontSize: FontSize.s11, color: ColorManager.darkgrey);
-    final picked = await showMenu<String>(
+    final picked = await showMenu<DrugOption>(
       context: context,
       position: RelativeRect.fromRect(below, Offset.zero & overlay.size),
       constraints: BoxConstraints(
@@ -757,9 +848,9 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       color: ColorManager.white,
       elevation: 4,
       menuPadding: EdgeInsets.zero,
-      items: names.isEmpty
+      items: drugs.isEmpty
           ? [
-              PopupMenuItem<String>(
+              PopupMenuItem<DrugOption>(
                 enabled: false,
                 height: 32,
                 child: Text(
@@ -768,33 +859,36 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
               ),
             ]
           : [
-              for (final n in names)
-                PopupMenuItem<String>(
-                  value: n,
+              for (final d in drugs)
+                PopupMenuItem<DrugOption>(
+                  value: d,
                   height: 32,
-                  child: Text(n, style: itemStyle),
+                  child: Text(d.name, style: itemStyle),
                 ),
             ],
     );
     if (picked == null || !mounted) return;
     _medicationController.value = TextEditingValue(
-      text: picked,
-      selection: TextSelection.collapsed(offset: picked.length),
+      text: picked.name,
+      selection: TextSelection.collapsed(offset: picked.name.length),
     );
+    _onDrugPicked(picked);
   }
 
-  /// Medication name, with names already used in this agency offered as you type.
+  /// Medication name, with the medication list offered as you type.
   Widget _medicationField() {
-    return RawAutocomplete<String>(
+    return RawAutocomplete<DrugOption>(
+      displayStringForOption: (d) => d.name,
+      onSelected: _onDrugPicked,
       textEditingController: _medicationController,
       focusNode: _medicationFocus,
       optionsBuilder: (value) async {
         final q = value.text.trim();
-        if (q.length < 2) return const <String>[];
+        if (q.length < 2) return const <DrugOption>[];
         try {
           return await _searchDrugs(q);
         } catch (_) {
-          return const <String>[];
+          return const <DrugOption>[];
         }
       },
       fieldViewBuilder: (context, controller, focusNode, onSubmit) => KeyedSubtree(
@@ -844,7 +938,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                           horizontal: AppPadding.p10, vertical: AppPadding.p8),
-                      child: Text(o,
+                      child: Text(o.name,
                           style: TextStyle(
                               fontSize: FontSize.s11, color: ColorManager.darkgrey)),
                     ),
@@ -880,33 +974,98 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     );
   }
 
+  /// Dose: a small box for the amount and, next to it, a pick-only dropdown
+  /// with the dose types of the medication.
+  Widget _doseField() {
+    return Row(
+      children: [
+        Expanded(
+          flex: 4,
+          child: AppTextField(controller: _doseController, hint: 'e.g. 1'),
+        ),
+        const SizedBox(width: AppSize.s6),
+        Expanded(
+          flex: 7,
+          child: KeyedSubtree(
+            key: _doseTypeFieldKey,
+            child: AppTextField(
+              controller: _doseTypeController,
+              hint: 'type',
+              readOnly: true,
+              onTap: _openDoseTypeList,
+              compactSuffix: true,
+              suffixIcon: InkWell(
+                onTap: _openDoseTypeList,
+                child: Icon(
+                  Icons.arrow_drop_down,
+                  size: AppSize.s18,
+                  color: ColorManager.darkgrey,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openDoseTypeList() async {
+    final picked = await _pickFromList<DoseType>(
+      fieldKey: _doseTypeFieldKey,
+      options: _doseTypes,
+      current: _doseType,
+      label: (t) => t.label,
+      minWidth: 110,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _doseType = picked);
+  }
+
   Future<void> _openFrequencyList() async {
-    final box = _frequencyFieldKey.currentContext?.findRenderObject() as RenderBox?;
+    final picked = await _pickFromList<String>(
+      fieldKey: _frequencyFieldKey,
+      options: kMedicationFrequencies,
+      current: _frequencyController.text.trim(),
+      label: (f) => f,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _frequencyController.text = picked);
+  }
+
+  /// The menu of a pick-only field, right under it and as wide as it is (at
+  /// least [minWidth]), with [current] marked.
+  Future<T?> _pickFromList<T>({
+    required GlobalKey fieldKey,
+    required List<T> options,
+    required T? current,
+    required String Function(T) label,
+    double minWidth = 0,
+  }) async {
+    final box = fieldKey.currentContext?.findRenderObject() as RenderBox?;
     final overlay = Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
-    if (box == null || overlay == null || !box.attached) return;
+    if (box == null || overlay == null || !box.attached) return null;
     final below = Rect.fromPoints(
       box.localToGlobal(Offset(0, box.size.height), ancestor: overlay),
       box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
     );
-    final current = _frequencyController.text.trim();
+    final width = box.size.width < minWidth ? minWidth : box.size.width;
     final itemStyle = TextStyle(fontSize: FontSize.s11, color: ColorManager.darkgrey);
-    final picked = await showMenu<String>(
+    return showMenu<T>(
       context: context,
       position: RelativeRect.fromRect(below, Offset.zero & overlay.size),
-      constraints: BoxConstraints(
-          minWidth: box.size.width, maxWidth: box.size.width, maxHeight: 340),
+      constraints: BoxConstraints(minWidth: width, maxWidth: width, maxHeight: 340),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSize.s4)),
       color: ColorManager.white,
       elevation: 4,
       menuPadding: EdgeInsets.zero,
-      initialValue: kMedicationFrequencies.contains(current) ? current : null,
+      initialValue: options.contains(current) ? current : null,
       items: [
-        for (final f in kMedicationFrequencies)
-          PopupMenuItem<String>(
+        for (final f in options)
+          PopupMenuItem<T>(
             value: f,
             height: 32,
             child: Text(
-              f,
+              label(f),
               style: f == current
                   ? itemStyle.copyWith(
                       fontWeight: FontWeight.w600, color: ColorManager.blueprime)
@@ -915,8 +1074,6 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
           ),
       ],
     );
-    if (picked == null || !mounted) return;
-    setState(() => _frequencyController.text = picked);
   }
 
   static const double _kDesignWidth = 855;
@@ -1085,7 +1242,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                             ('Existing', MedicationStatusType.existing),
                                             ('New', MedicationStatusType.new_),
                                             ('Changed', MedicationStatusType.changed),
-                                            ('Discontinued', MedicationStatusType.discontinued),
+                                            ('Discontinue', MedicationStatusType.discontinued),
                                           ].indexed) ...[
                                             if (i > 0) const SizedBox(height: AppSize.s8),
                                             SizedBox(
@@ -1139,12 +1296,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                                                       style: MedicationTextConst.customTextStyle()),
                                                 ),
                                                 const SizedBox(width: AppSize.s6),
-                                                Expanded(
-                                                  child: AppTextField(
-                                                    controller: _doseController,
-                                                    hint: 'enter text',
-                                                  ),
-                                                ),
+                                                Expanded(child: _doseField()),
                                               ],
                                             ),
                                             const SizedBox(height: AppSize.s8),

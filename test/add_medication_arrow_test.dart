@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/dose_types.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_popup.dart';
 
 void main() {
@@ -27,7 +28,7 @@ void main() {
           ptId: 1,
           searchDrugs: (q) async {
             asked.add(q);
-            return drugs;
+            return [for (final d in drugs) DrugOption(name: d)];
           },
         ),
       ),
