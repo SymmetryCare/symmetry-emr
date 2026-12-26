@@ -342,14 +342,20 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
           decoration: emrRowCardDecoration(),
           child: Column(
             children: [
-              if (status.isNotEmpty)
-                Padding(
+              // The status line is always laid out, so a patient with no
+              // status yet gets a card as tall as the others.
+              Padding(
                   padding: const EdgeInsets.only(top: 8, right: 12),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      EmrChip(
-                        status,
+                      Visibility(
+                        visible: status.isNotEmpty,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: EmrChip(
+                        status.isEmpty ? 'Admitted' : status,
                         isAdmitted
                             ? ColorManager.greenDark
                             : isResumption
@@ -357,6 +363,7 @@ class _EMRPatientsHomeScreenState extends State<EMRPatientsHomeScreen> with EmrT
                             : isDischarge
                             ? const Color(0xFFC62828)
                             : const Color(0xFFE0A100),
+                        ),
                       ),
                     ],
                   ),
