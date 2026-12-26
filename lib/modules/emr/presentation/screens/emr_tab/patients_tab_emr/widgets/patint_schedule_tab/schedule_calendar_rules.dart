@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 /// Patient Schedule calendar rules, as in the ProHealth design.
 
 /// The short name of a visit type on the calendar ("OT Revisit", not
-/// "Occupational Therapy Visit Note"): SOC, ROC, Recert, Eval, Re-eval,
+/// "Occupational Therapy Visit Note"): SOC, ROC, ROC/Recert (the combined form
+/// of a ROC inside the recert window), Recert, Eval, Re-eval,
 /// Discipline DC, DC OASIS, Supervisory, Missed Visit, else Revisit.
 String scheduleVisitShortName(String? typeOfVisit, {bool missed = false}) {
   final t = (typeOfVisit ?? '').trim().toLowerCase();
@@ -11,6 +12,9 @@ String scheduleVisitShortName(String? typeOfVisit, {bool missed = false}) {
   if (t.contains('oasis') && t.contains('discharge')) return 'DC OASIS';
   if (t.contains('discharge')) return 'Discipline DC';
   if (t.contains('start of care') || t == 'soc') return 'SOC';
+  if (t.contains('recert') && RegExp(r'\broc\b|resumption').hasMatch(t)) {
+    return 'ROC/Recert';
+  }
   if (t.contains('resumption') || t == 'roc') return 'ROC';
   if (t.contains('recert')) return 'Recert';
   if (t.contains('reassess') || t.contains('re-assess') || t.contains('re-eval') || t.contains('reeval')) {
