@@ -70,3 +70,32 @@ Future<List<NotificationData>> getNotificationData(BuildContext context) async {
     return itemsList;
   }
 }
+
+/// Marks one notification read (PATCH /notifications/:id/read). True when saved.
+Future<bool> markNotificationRead(BuildContext context, int notificationId) async {
+  try {
+    final response = await Api(context).patchNoRequest(
+      path: EMRDashboardRepo.markNotificationRead(notificationId: notificationId),
+    );
+    return response.statusCode == 200 || response.statusCode == 201;
+  } catch (e) {
+    debugPrint('Mark notification $notificationId read failed: $e');
+    return false;
+  }
+}
+
+/// Marks every notification of the signed-in user read
+/// (PATCH /notifications/:userId/read-all). True when saved.
+Future<bool> markAllNotificationsRead(BuildContext context) async {
+  try {
+    final api = Api(context);
+    final userId = await TokenManager.getuserId();
+    final response = await api.patchNoRequest(
+      path: EMRDashboardRepo.markAllNotificationsRead(userId: userId),
+    );
+    return response.statusCode == 200 || response.statusCode == 201;
+  } catch (e) {
+    debugPrint('Mark all notifications read failed: $e');
+    return false;
+  }
+}

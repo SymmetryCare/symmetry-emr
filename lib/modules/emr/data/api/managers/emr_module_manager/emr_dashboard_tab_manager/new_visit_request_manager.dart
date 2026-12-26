@@ -34,56 +34,7 @@ Future<RequestVisitResponseData> getRequestVisitList(
     );
     print("Response::********:::: $response  *******");
     if (response.statusCode == 200 || response.statusCode == 201) {
-      final rawVisits = response.data['visits'] as List? ?? [];
-      List<RequestVisitData> visitsList = [];
-
-      for (var item in rawVisits) {
-        final rawVisitList = item['visitList'] as List? ?? [];
-        List<VisitListItemData> visitListItems = [];
-        for (var v in rawVisitList) {
-          visitListItems.add(VisitListItemData(
-            visitId: v['visitId'] ?? 0,
-            visitDateFrom: v['visitDateFrom'] ?? '',
-            visitDateTo: v['visitDateTo'] ?? '',
-            employeeTypeId: v['employeeTypeId'] ?? 0,
-            employeeTypeAbbreviation: v['employeeTypeAbbreviation'] ?? '',
-            employeeTypeColor: v['employeeTypeColor'] ?? '',
-          ));
-        }
-
-        visitsList.add(RequestVisitData(
-          visitId: item['visitId'] ?? 0,
-          visitStatus: item['visitStatus'],
-          visitDateTime: item['visitDateTime'],
-          warning: item['warning'],
-          ptId: item['pt_id'] ?? 0,
-          mrn: item['mrn'] ?? 0,
-          patientName: item['patientName'] ?? '',
-          patientImage: item['patientImage'] ?? '',
-          patientGenderId: item['patientGenderId'] ?? 0,
-          genderName: item['genderName'] ?? '',
-          patientAge: item['patientAge'] ?? 0,
-          primaryDiagnosisId: item['primaryDiagnosisId'] ?? 0,
-          primaryDiagnosisName: item['primaryDiagnosisName'] ?? '',
-          visitType: item['visitType'] ?? '',
-          visitTimeframeFrom: item['visitTimeframeFrom'] ?? '',
-          visitTimeframeTo: item['visitTimeframeTo'] ?? '',
-          requestType: item['requestType'],
-          isZone: item['isZone'] ?? '',
-          zoneId: item['zoneId'] ?? 0,
-          zoneName: item['zoneName'] ?? '',
-          patientAddress: item['patientAddress'] ?? '',
-          distance: (item['distance'] ?? 0).toDouble(),
-          visitNote: item['visit_note'] ?? '',
-          visitCharge: (item['visit_charge'] ?? 0).toDouble(),
-          visitList: visitListItems,
-        ));
-      }
-
-      return RequestVisitResponseData(
-        todaysDate: response.data['todaysDate'] ?? '',
-        visits: visitsList,
-      );
+      return _parseRequestVisits(response.data);
     } else {
       print('Api Error');
       return RequestVisitResponseData(todaysDate: '', visits: []);
@@ -91,6 +42,82 @@ Future<RequestVisitResponseData> getRequestVisitList(
   } catch (e) {
     print("Error $e");
     return RequestVisitResponseData(todaysDate: '', visits: []);
+  }
+}
+
+/// The request list's JSON (GET request_visit/... or pending-request/...).
+RequestVisitResponseData _parseRequestVisits(dynamic data) {
+  final rawVisits = data['visits'] as List? ?? [];
+  List<RequestVisitData> visitsList = [];
+
+  for (var item in rawVisits) {
+    final rawVisitList = item['visitList'] as List? ?? [];
+    List<VisitListItemData> visitListItems = [];
+    for (var v in rawVisitList) {
+      visitListItems.add(VisitListItemData(
+        visitId: v['visitId'] ?? 0,
+        visitDateFrom: v['visitDateFrom'] ?? '',
+        visitDateTo: v['visitDateTo'] ?? '',
+        employeeTypeId: v['employeeTypeId'] ?? 0,
+        employeeTypeAbbreviation: v['employeeTypeAbbreviation'] ?? '',
+        employeeTypeColor: v['employeeTypeColor'] ?? '',
+      ));
+    }
+
+    visitsList.add(RequestVisitData(
+      visitId: item['visitId'] ?? 0,
+      visitStatus: item['visitStatus'],
+      visitDateTime: item['visitDateTime'],
+      warning: item['warning'],
+      ptId: item['pt_id'] ?? 0,
+      mrn: item['mrn'] ?? 0,
+      patientName: item['patientName'] ?? '',
+      patientImage: item['patientImage'] ?? '',
+      patientGenderId: item['patientGenderId'] ?? 0,
+      genderName: item['genderName'] ?? '',
+      patientAge: item['patientAge'] ?? 0,
+      primaryDiagnosisId: item['primaryDiagnosisId'] ?? 0,
+      primaryDiagnosisName: item['primaryDiagnosisName'] ?? '',
+      visitType: item['visitType'] ?? '',
+      visitTimeframeFrom: item['visitTimeframeFrom'] ?? '',
+      visitTimeframeTo: item['visitTimeframeTo'] ?? '',
+      requestType: item['requestType'],
+      isZone: item['isZone'] ?? '',
+      zoneId: item['zoneId'] ?? 0,
+      zoneName: item['zoneName'] ?? '',
+      patientAddress: item['patientAddress'] ?? '',
+      distance: (item['distance'] ?? 0).toDouble(),
+      visitNote: item['visit_note'] ?? '',
+      visitCharge: (item['visit_charge'] ?? 0).toDouble(),
+      visitList: visitListItems,
+    ));
+  }
+
+  return RequestVisitResponseData(
+    todaysDate: data['todaysDate'] ?? '',
+    visits: visitsList,
+  );
+}
+
+/// One visit request still waiting for [clinicianId]'s answer, whatever its
+/// date (GET /patient-visits/pending-request/:clinicianId/:visitId), or null
+/// once it was answered, taken by someone else, or is not theirs. For the
+/// notification panel's Accept / Decline.
+Future<RequestVisitData?> getPendingVisitRequest(
+  BuildContext context, {
+  required int clinicianId,
+  required int visitId,
+}) async {
+  try {
+    final response = await Api(context).get(
+      path: RequestVisitRepository.getPendingVisitRequest(clinicianId: clinicianId, visitId: visitId),
+    );
+    if (response.statusCode != 200 && response.statusCode != 201) return null;
+    final visits = _parseRequestVisits(response.data).visits;
+    return visits.where((v) => v.visitId == visitId).firstOrNull;
+  } catch (e) {
+    debugPrint('Pending visit request $visitId failed: $e');
+    return null;
   }
 }
 
