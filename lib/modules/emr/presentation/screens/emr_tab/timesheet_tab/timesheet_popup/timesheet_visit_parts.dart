@@ -6,7 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/visit_type_code.dart';
 
 /// The code a Timesheet row shows for its visit type: the same code as the
-/// strip on the dashboard's Today's Visits (SOC, RECERT, PRN, SUPERVISORY, REVISIT).
+/// strip on the dashboard's Today's Visits (SOC, ROC, EVAL, RECERT, REEVAL, DC, PRN, SUPERVISORY, REVISIT).
 String timesheetVisitWord(String? typeOfVisit) => todayVisitStripCode(typeOfVisit);
 
 /// The coloured strip on the left of a Timesheet row, drawn exactly like the

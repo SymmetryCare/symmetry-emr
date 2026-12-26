@@ -18,7 +18,7 @@ void main() {
       expect(timesheetVisitWord(name), todayVisitStripCode(name));
     }
     expect(timesheetVisitWord('OASIS RN Recert'), 'RECERT');
-    expect(timesheetVisitWord('Speech Therapy Reassessment'), 'RECERT');
+    expect(timesheetVisitWord('Speech Therapy Reassessment'), 'REEVAL');
     expect(timesheetVisitWord('Supervisory Notes'), 'SUPERVISORY');
   });
 
