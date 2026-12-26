@@ -33,6 +33,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/schedule_visit_details.dart'
     hide VisitDetailsScreen;
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_notification_panel.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_notification_requests.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_top_menu.dart';
 
 /// Patient and visit screens a page had open when the top menu (or Back)
@@ -59,16 +60,15 @@ class _NotifBadge extends StatefulWidget {
 }
 
 class _NotifBadgeState extends State<_NotifBadge> {
-  bool _hasUnread = false;
-  int _lastSeenId = 0;
-  bool _firstCheck = true;
+  /// Unread notifications among the newest the server lists.
+  int _unread = 0;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _check();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _check());
+    refresh();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => refresh());
   }
 
   @override
@@ -77,54 +77,53 @@ class _NotifBadgeState extends State<_NotifBadge> {
     super.dispose();
   }
 
-  Future<void> _check() async {
-    try {
-      final data = await getNotificationData(context);
-      if (!mounted || data.isEmpty) return;
-      final newestId = data.first.notificationId;
-      setState(() {
-        if (_firstCheck) {
-          _lastSeenId = newestId;
-          _firstCheck = false;
-        } else {
-          _hasUnread = newestId > _lastSeenId;
-        }
-      });
-    } catch (_) {}
-  }
-
-  Future<void> markSeen() async {
+  /// Counts the unread ones again (on a timer, and when the panel marks
+  /// some read or a request is answered). Opening the panel does not clear
+  /// the count: reading them does.
+  Future<void> refresh() async {
     try {
       final data = await getNotificationData(context);
       if (!mounted) return;
-      setState(() {
-        if (data.isNotEmpty) _lastSeenId = data.first.notificationId;
-        _hasUnread = false;
-      });
+      final unread = data.where((n) => !n.isRead).length;
+      if (unread != _unread) setState(() => _unread = unread);
     } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Icon(Icons.notifications_none_rounded, color: ColorManager.redDark),
-        if (_hasUnread)
-          Positioned(
-            top: -2,
-            right: 0,
-            child: Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: ColorManager.redDark,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1),
+    return Tooltip(
+      message: _unread == 0 ? 'Notifications' : '$_unread unread notification${_unread == 1 ? '' : 's'}',
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Icon(Icons.notifications_none_rounded, color: ColorManager.redDark),
+          if (_unread > 0)
+            Positioned(
+              top: -6,
+              right: -8,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 16),
+                height: 16,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: ColorManager.redDark,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.white, width: 1),
+                ),
+                child: Text(
+                  _unread > 99 ? '99+' : '$_unread',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                  ),
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -705,7 +704,7 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
       _notifPanelKey.value++;
     }
     _showNotification.value = opening;
-    if (opening) _badgeKey.currentState?.markSeen();
+    if (opening) _badgeKey.currentState?.refresh();
   }
 
   // ── Hamburger menu ──────────────────────────────────────────────────────
@@ -999,6 +998,10 @@ class _EMRDesktopScreenState extends State<EMRDesktopScreen> {
                                         child: KeyedSubtree(
                                           key: ValueKey(panelKey),
                                           child: EMRNotificationPanel(
+                                            onUnreadChanged: () =>
+                                                _badgeKey.currentState?.refresh(),
+                                            onAcceptRequest: acceptVisitRequestFromNotification,
+                                            onDeclineRequest: declineVisitRequestFromNotification,
                                             onClose: () =>
                                                 _showNotification.value = false,
                                           ),
