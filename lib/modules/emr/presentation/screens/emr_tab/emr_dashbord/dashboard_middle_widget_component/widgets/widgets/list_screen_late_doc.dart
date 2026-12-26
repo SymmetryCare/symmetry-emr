@@ -107,14 +107,15 @@ class _LateList extends StatelessWidget {
                             final visit = row.visit;
                             return FutureBuilder<
                                 Map<int, PendingVisitItemData>>(
-                              key: ValueKey('$_kindKey-row-${visit.visitId}'),
+                              key: ValueKey('$_kindKey-row-${visit.rowKey}'),
                               future: details(visit),
                               builder: (_, snapshot) {
                                 final detail = row.matchDetails(snapshot.data);
                                 final due = dueLabel(visit.dueAt);
-                                final date = _text(visit.from == null
+                                final date = _text(visit.documentDate == null
                                     ? ''
-                                    : _dateFormat.format(visit.from!));
+                                    : _dateFormat
+                                        .format(visit.documentDate!));
                                 // The patient cell opens the chart; the
                                 // rest of the row opens the visit note.
                                 final patient = EmrPatientLink(

@@ -164,4 +164,66 @@ void main() {
     expect(find.text('37%').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('discharge forms without a visit are listed and open (task 2.5)',
+      (tester) async {
+    tester.view.physicalSize = const Size(1100, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // The test font is wider than the app's: the calendar's cells overflow.
+    final onError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (details.exceptionAsString().contains('overflowed')) return;
+      onError?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = onError);
+    SummaryVisit form(int id, String name) => SummaryVisit.fromJson({
+          'visitId': null,
+          'patientId': 1,
+          'patientName': 'Patient One',
+          'visitType': name,
+          'patientFormId': id,
+          'formDate': '2027-01-14T00:00:00Z',
+          'completionPercentage': 0,
+        });
+    final opened = <int?>[];
+    final requested = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 810,
+          height: 555,
+          child: LateDocumentationView.pending(
+            visits: [
+              form(91, 'OASIS RN Discharge (Non-Visit)'),
+              form(92, 'Skilled Nursing Discharge Summary (Non-Visit)'),
+            ],
+            patients: const [],
+            loadPendingVisits: (date) async {
+              requested.add(date);
+              return null;
+            },
+            dueLabel: (_) => null,
+            onOpenForm: (v) => opened.add(v.patientFormId),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('01/14/2027'), findsNWidgets(2));
+    await tester
+        .tap(find.text('Skilled Nursing Discharge Summary (Non-Visit)'));
+    await tester.pumpAndSettle();
+    expect(opened, [92]);
+
+    // The calendar puts them on that day, with no visit time.
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('No visit'), findsNWidgets(2));
+    await tester.tap(find.text('No visit').first);
+    await tester.pumpAndSettle();
+    expect(opened, [92, 91]);
+    expect(requested, isEmpty);
+  });
 }
