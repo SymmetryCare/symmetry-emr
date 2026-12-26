@@ -2,6 +2,7 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_rules.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -521,8 +522,7 @@ class _CalendarHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final f30 = lupaData?.first30;
-    final s30 = lupaData?.second30;
+    final lupa = lupaData;
 
     return Container(
       height: 44,
@@ -539,12 +539,9 @@ class _CalendarHeader extends StatelessWidget {
           ),
           Expanded(
             child: Center(
-              child: lupaData == null
+              child: lupa == null
                   ? const SizedBox()
-                  : _LupaLine(
-                      first30: f30?.completedVisits ?? 0,
-                      second30: s30?.completedVisits ?? 0,
-                    ),
+                  : LupaLine(first30: lupa.first30, second30: lupa.second30),
             ),
           ),
           // Balances the dropdown, so the LUPA line sits in the middle.
@@ -555,29 +552,59 @@ class _CalendarHeader extends StatelessWidget {
   }
 }
 
-/// "LUPA: 1st 30 - 6, 2nd 30 - 2", as in the design: bold, the first 30
-/// days green and the second red.
-class _LupaLine extends StatelessWidget {
-  final int first30;
-  final int second30;
-  const _LupaLine({required this.first30, required this.second30});
+/// "LUPA: 1st 30: 3 of 5, 2nd 30: 0 of 3": visits done of the visits the
+/// period needs. Green when enough are done or still planned, red when not.
+/// A period without a threshold (Medicare not primary, OASIS not finished)
+/// shows its count alone, "1st 30 - 6", as in the design: the first 30 days
+/// green and the second red.
+class LupaLine extends StatelessWidget {
+  final LupaPeriodData first30;
+  final LupaPeriodData second30;
+  const LupaLine({super.key, required this.first30, required this.second30});
+
+  static const _green = Color(0xFF008000);
+  static const _red = Color(0xFFD32F2F);
+  static const _ink = Color(0xFF333333);
+
+  static String _text(String name, LupaPeriodData p) => p.threshold == null
+      ? '$name - ${p.completedVisits}'
+      : '$name: ${p.completedVisits} of ${p.threshold}';
+
+  static Color _color(LupaPeriodData p, Color noThreshold) {
+    final threshold = p.threshold;
+    if (threshold == null) return noThreshold;
+    if (isLupa(p.totalVisits, threshold)) return _red;
+    return p.totalVisits == 0 ? _ink : _green;
+  }
+
+  static String? _hint(String name, LupaPeriodData p) => p.threshold == null
+      ? null
+      : '$name days: ${p.completedVisits} done, ${p.totalVisits} planned in '
+          'all, ${p.threshold} needed for full payment';
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF008000);
-    const red = Color(0xFFD32F2F);
+    final hints = [
+      _hint('1st 30', first30),
+      _hint('2nd 30', second30),
+    ].nonNulls.join('\n');
+    final line = Text.rich(
+      TextSpan(
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        children: [
+          const TextSpan(text: 'LUPA: ', style: TextStyle(color: _ink)),
+          TextSpan(
+              text: '${_text('1st 30', first30)}, ',
+              style: TextStyle(color: _color(first30, _green))),
+          TextSpan(
+              text: _text('2nd 30', second30),
+              style: TextStyle(color: _color(second30, _red))),
+        ],
+      ),
+    );
     return FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text.rich(
-        TextSpan(
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          children: [
-            const TextSpan(text: 'LUPA: ', style: TextStyle(color: Color(0xFF333333))),
-            TextSpan(text: '1st 30 - $first30, ', style: const TextStyle(color: green)),
-            TextSpan(text: '2nd 30 - $second30', style: const TextStyle(color: red)),
-          ],
-        ),
-      ),
+      child: hints.isEmpty ? line : Tooltip(message: hints, child: line),
     );
   }
 }

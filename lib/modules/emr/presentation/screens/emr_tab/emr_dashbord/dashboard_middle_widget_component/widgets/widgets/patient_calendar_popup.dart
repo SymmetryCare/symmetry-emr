@@ -6,6 +6,9 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_e
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_visit_calendar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_rules.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_warning.dart';
+
 import '../recert_window.dart';
 import 'patient_visit_move.dart';
 
@@ -47,6 +50,7 @@ class PatientCalendarPopup extends StatefulWidget {
     this.loadReasons,
     this.assignToMe,
     this.recert,
+    this.loadLupa,
   });
 
   final int patientId;
@@ -94,6 +98,11 @@ class PatientCalendarPopup extends StatefulWidget {
 
   /// The recert window to move a visit into, see the class comment.
   final RecertMoveTarget? recert;
+
+  /// The patient's episode with its LUPA thresholds (task 2.6): while its
+  /// visits leave a 30-day period under one, a warning shows; moving a visit
+  /// so the count is fine again removes it. Null, or null loaded: no warning.
+  final Future<LupaEpisode?> Function(BuildContext context)? loadLupa;
 
   @override
   State<PatientCalendarPopup> createState() => _PatientCalendarPopupState();
@@ -151,16 +160,47 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
       final last = _today.isBefore(_due) ? _due : _today;
       _load(_gridOf(DateTime(first.year, first.month - 1)).from,
           _gridOf(DateTime(last.year, last.month + 1)).to);
+      _loadLupa();
     });
+  }
+
+  LupaEpisode? _lupa;
+
+  Future<void> _loadLupa() async {
+    final lupa = await widget.loadLupa?.call(context);
+    if (lupa == null || !mounted) return;
+    setState(() => _lupa = lupa);
+    // The count needs every visit of the episode.
+    if (!_covered(lupa.start, lupa.lastDay(2))) {
+      await _load(lupa.start, lupa.lastDay(2));
+    }
+  }
+
+  bool _covered(DateTime from, DateTime to) =>
+      _loaded.any((r) => !r.from.isAfter(from) && !r.to.isBefore(to));
+
+  /// The 30-day periods under their LUPA threshold; none until the whole
+  /// episode is loaded.
+  List<LupaRisk> get _lupaRisks {
+    final lupa = _lupa;
+    if (lupa == null || !_covered(_dayOnly(lupa.start), lupa.lastDay(2))) {
+      return const [];
+    }
+    return lupaRisks(
+      lupa,
+      [
+        for (final v in _visits)
+          if (_startOf(v) case final s? when v.isVisitMissed != true) s,
+      ],
+      today: _today,
+    );
   }
 
   /// Loads the month [day] is in, with its grid's days of the months before
   /// and after, unless they are all loaded already.
   void _ensureMonth(DateTime day) {
     final grid = _gridOf(day);
-    final covered = _loaded.any(
-        (r) => !r.from.isAfter(grid.from) && !r.to.isBefore(grid.to));
-    if (!covered) _load(grid.from, grid.to);
+    if (!_covered(grid.from, grid.to)) _load(grid.from, grid.to);
   }
 
   Future<void> _load(DateTime from, DateTime to) async {
@@ -368,6 +408,11 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                 alignment: Alignment.centerLeft,
                 child: _patientBar(),
               ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: LupaWarning(_lupaRisks,
+                  margin: const EdgeInsets.fromLTRB(20, 0, 20, 12)),
             ),
             if (widget.recert case final recert?)
               Padding(

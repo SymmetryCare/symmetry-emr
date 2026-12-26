@@ -8,6 +8,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/patient_calendar_popup.dart';
 
 import 'frequency_calendar_rules.dart';
+import 'lupa_load.dart';
 
 /// The patient form a form screen shows, for options that need its patient
 /// (a Physician Order's "Edit Frequencies" opens the patient's calendar).
@@ -85,6 +86,7 @@ Future<bool> openFrequencyCalendar(BuildContext context,
       // Opens on the new visit's day; no due / closest-visit tiles (7.3.6).
       dueDate: scheduledDateIn(detail) ?? ClinicTime.today(),
       showDueTiles: false,
+      loadLupa: (context) => loadPatientLupa(context, patientId),
       loadVisits: (context, from, to) => getPatientCalendarVisits(
         context: context,
         patientId: patientId,

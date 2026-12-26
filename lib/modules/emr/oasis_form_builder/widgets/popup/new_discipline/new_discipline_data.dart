@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_text.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_rules.dart';
 
 /// Whether a checkbox option is the Physician Order's "Add a New Discipline":
 /// ticking it opens the Add Discipline popup instead of a text box.
@@ -219,11 +220,15 @@ class NewDisciplineSetup {
   final List<ExistingDiscipline> careTeam;
   final List<DisciplineOption> options;
   final OrderEpisode episode;
+
+  /// The episode's LUPA thresholds; null when there are none to warn about.
+  final LupaEpisode? lupa;
   const NewDisciplineSetup({
     required this.patientId,
     required this.careTeam,
     required this.options,
     required this.episode,
+    this.lupa,
   });
 
   String nameOf(String code) =>

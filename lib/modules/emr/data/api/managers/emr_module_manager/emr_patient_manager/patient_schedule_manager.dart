@@ -55,29 +55,7 @@ Future<LupaData?> getLupa(
       ),
     );
     if (response.statusCode == 200 || response.statusCode == 201) {
-      final ep  = response.data['episode'];
-      final f30 = response.data['first30'];
-      final s30 = response.data['second30'];
-      print("Response:::::${response}");
-      return LupaData(
-        episode: LupaEpisodeData(
-          ptEpisodeId: ep['pt_episodeId'],
-          episodeFrom: ep['episodeFrom'],
-          episodeTo:   ep['episodeTo'],
-        ),
-        first30: LupaPeriodData(
-          dateFrom:        f30['dateFrom'],
-          dateTo:          f30['dateTo'],
-          completedVisits: f30['completedVisits'],
-          totalVisits:     f30['totalVisits'],
-        ),
-        second30: LupaPeriodData(
-          dateFrom:        s30['dateFrom'],
-          dateTo:          s30['dateTo'],
-          completedVisits: s30['completedVisits'],
-          totalVisits:     s30['totalVisits'],
-        ),
-      );
+      return LupaData.fromJson(response.data);
     } else {
       print('Api Error');
       return null;

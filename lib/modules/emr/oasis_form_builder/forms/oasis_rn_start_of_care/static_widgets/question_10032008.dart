@@ -1,7 +1,9 @@
 import 'package:animated_custom_dropdown/custom_dropdown.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:intl/intl.dart';
+import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +19,8 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/freque
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_setup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_day_visits.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_rules.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_warning.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/new_discipline_data.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/plan_of_care_disciplines.dart';
@@ -352,6 +356,10 @@ class CalenderPopup extends StatefulWidget {
   /// pass their own.
   final Future<FrequencyCalendarSetup> Function(
       BuildContext context, int patientFormId) loadSetup;
+
+  /// The picked days replace the disciplines' open visits (a Physician
+  /// Order's Edit Frequencies) instead of adding to them.
+  final bool replacesOpenVisits;
   const CalenderPopup({
     super.key,
     required this.questionWrapper,
@@ -360,6 +368,7 @@ class CalenderPopup extends StatefulWidget {
     this.patientFormId,
     this.requireMinVisits = false,
     this.loadSetup = loadFrequencyCalendarSetup,
+    this.replacesOpenVisits = false,
   });
 
   @override
@@ -381,6 +390,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
 
   @override
   void initState() {
+    _openedWith; // before anything is clicked
     days = generate70Days(DateTime.now());
     _selected = _groups.firstWhere((g) => g.discipline == widget.discipline,
         orElse: () => _groups.first);
@@ -429,6 +439,44 @@ class _CalenderPopupState extends State<CalenderPopup> {
     return !(n == 1 &&
         frequencyDaysValid(widget.questionWrapper.question.id,
             _selected.discipline, n));
+  }
+
+  Map<String, List<DateTime>> _picks() =>
+      {for (final g in _groups) g.discipline: List.of(g.visits)};
+
+  /// The days picked when the calendar opened: closing it unchanged asks
+  /// nothing about a LUPA.
+  late final Map<String, List<DateTime>> _openedWith = _picks();
+
+  bool get _picksChanged => _picks().entries.any((e) => !setEquals(
+      e.value.toSet(), (_openedWith[e.key] ?? const <DateTime>[]).toSet()));
+
+  /// The 30-day periods the picked days leave under their LUPA threshold
+  /// (task 2.6). None before a day is picked.
+  List<LupaRisk> get _lupaRisks {
+    if (_setup.lupa == null) return const [];
+    final picks = _picks();
+    if (!_picksChanged && picks.values.every((days) => days.isEmpty)) {
+      return const [];
+    }
+    final today = ClinicTime.today();
+    return lupaRisks(
+      _setup.lupa,
+      plannedVisitDays(_setup.visits, picks,
+          replacesOpen: widget.replacesOpenVisits, today: today),
+      today: today,
+    );
+  }
+
+  /// Save / Back: asks about too few visits, then about a LUPA (which may be
+  /// kept), and closes.
+  Future<void> _close() async {
+    if (_tooFewVisits) {
+      setState(() => _showValidationError = true);
+      return;
+    }
+    if (_picksChanged && !await confirmLupa(context, _lupaRisks)) return;
+    if (mounted) Navigator.pop(context);
   }
 
   void _click(FrequencyGroup group, DateTime day) {
@@ -557,15 +605,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
                 : _leftSection(
                     context,
                     back: IconButton(
-                      onPressed: () {
-                        if (_tooFewVisits) {
-                          setState(() {
-                            _showValidationError = true;
-                          });
-                          return;
-                        }
-                        Navigator.pop(context);
-                      },
+                      onPressed: _close,
                       icon: const Icon(Icons.arrow_back),
                     ),
                   ),
@@ -712,7 +752,18 @@ class _CalenderPopupState extends State<CalenderPopup> {
                             )
                           ],
                         ),
-                  sbh(40),
+                  // The LUPA warning goes in the gap above the weekdays, so
+                  // the days stay put under the mouse when it comes or goes.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: 40.h),
+                    child: Center(
+                      heightFactor: 1,
+                      child: ListenableBuilder(
+                        listenable: _selected.changes,
+                        builder: (_, __) => LupaWarning(_lupaRisks),
+                      ),
+                    ),
+                  ),
                   Padding(
                     padding: EdgeInsets.symmetric(
                         horizontal: Responsive.isMobile(context) ? 5 : 20),
@@ -942,15 +993,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                 ),
                               ),
                               PrimaryButton(
-                                onTap: () {
-                                  if (_tooFewVisits) {
-                                    setState(() {
-                                      _showValidationError = true;
-                                    });
-                                    return;
-                                  }
-                                  Navigator.pop(context);
-                                },
+                                onTap: _close,
                                 label: 'Save',
                                 borderRadius: 10,
                                 // height: 35.h,
