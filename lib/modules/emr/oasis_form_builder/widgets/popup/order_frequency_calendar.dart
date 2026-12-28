@@ -69,6 +69,7 @@ Future<String?> openOrderFrequencyCalendar(BuildContext context,
         discipline: shown.keys.first,
         patientFormId: patientFormId,
         loadSetup: (_, __) async => setup,
+        replacesOpenVisits: true,
       ),
     ),
   );

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_load.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/calender_map_tab_manager/calender_map_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/emr_miss_visit_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/schedule_visit_manager.dart';
@@ -285,6 +286,8 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
             followUpDueDate(lastAssessment, dueInDays, row.visit?.from),
         dueLabel: dueLabel,
         recert: recert,
+        loadLupa: (context) =>
+            loadPatientLupa(context, row.patientRecord.patientId),
         loadVisits: (context, from, to) => getPatientCalendarVisits(
           context: context,
           patientId: row.patientRecord.patientId,

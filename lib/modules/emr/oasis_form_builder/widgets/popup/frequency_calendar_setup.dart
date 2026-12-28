@@ -8,6 +8,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_t
 
 import 'frequency_calendar_plan.dart';
 import 'frequency_text.dart';
+import 'lupa_load.dart';
 import 'new_discipline/new_discipline_data.dart';
 
 /// Manage Frequency's view of the form's patient: the episode in effect (else
@@ -31,6 +32,7 @@ Future<FrequencyCalendarSetup> loadFrequencyCalendarSetup(
       return FrequencyCalendarSetup(clinicianCode: clinician);
     }
 
+    final lupaLoad = loadLupaOf(context, patientId, current);
     final rows = await getPatientCalendarVisits(
       context: context,
       patientId: patientId,
@@ -64,6 +66,7 @@ Future<FrequencyCalendarSetup> loadFrequencyCalendarSetup(
       episodeEnd: end,
       visits: visits,
       clinicianCode: clinician,
+      lupa: await lupaLoad,
     );
   } catch (e) {
     debugPrint('loadFrequencyCalendarSetup error: $e');

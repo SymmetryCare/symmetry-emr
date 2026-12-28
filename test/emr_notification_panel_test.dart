@@ -4,17 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/dashboard_notification_tab.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_notification_panel.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/new_visit_request_data.dart';
 
-NotificationData _n(int id, String type, String body, String at, {Map<String, dynamic>? data, String color = ''}) =>
+NotificationData _n(int id, String type, String body, String at,
+        {Map<String, dynamic>? data, String color = '', bool isRead = false, String title = ''}) =>
     NotificationData(
       notificationId: id,
       userId: 1,
       type: type,
-      title: '',
+      title: title,
       body: body,
       data: data,
       color: color,
-      isRead: false,
+      isRead: isRead,
       callId: 0,
       createdAt: at,
       updatedAt: at,
@@ -40,10 +42,36 @@ final _sample = [
       '2022-04-25T14:05:00', data: {'patientName': 'Richard Miller'}),
   _n(1, 'visit_request_received',
       'Sarah Grey RN has sent you a visit request for patient Wendy Adams for **all future visits.** Please accept or decline.',
-      '2022-04-25T14:05:00', data: {'patientName': 'Wendy Adams'}),
+      '2022-04-25T14:05:00', data: {'patientName': 'Wendy Adams', 'visitId': '501'}),
 ];
 
-Future<void> _pump(WidgetTester tester, {VoidCallback? onClose}) async {
+/// Wendy Adams's request (visit 501), still waiting for an answer.
+final _pendingWendy = RequestVisitData(
+  visitId: 501,
+  ptId: 9,
+  mrn: 1001,
+  patientName: 'Wendy Adams',
+  patientImage: '',
+  patientGenderId: 2,
+  genderName: 'Female',
+  patientAge: 80,
+  primaryDiagnosisId: 1,
+  primaryDiagnosisName: 'Hypertension',
+  visitType: 'Skilled Nursing Visit',
+  visitTimeframeFrom: '09:00',
+  visitTimeframeTo: '10:00',
+  isZone: 'true',
+  zoneId: 1,
+  zoneName: 'Zone 1',
+  patientAddress: '1 Main St',
+  distance: 1,
+  visitNote: '',
+  visitCharge: 0,
+  visitList: const [],
+);
+
+Future<void> _pump(WidgetTester tester,
+    {VoidCallback? onClose, List<NotificationData>? notifications, List<RequestVisitData>? pending}) async {
   tester.view.physicalSize = const Size(700, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -61,7 +89,11 @@ Future<void> _pump(WidgetTester tester, {VoidCallback? onClose}) async {
               height: 2300,
               child: Align(
                 alignment: Alignment.topCenter,
-                child: EMRNotificationPanel(onClose: onClose ?? () {}, debugNotifications: _sample),
+                child: EMRNotificationPanel(
+                  onClose: onClose ?? () {},
+                  debugNotifications: notifications ?? _sample,
+                  debugPendingRequests: pending ?? [_pendingWendy],
+                ),
               ),
             ),
           ),
@@ -97,6 +129,36 @@ void main() {
     expect(spans.firstWhere((s) => s.text == 'Lucas Garcia').style?.fontWeight, FontWeight.w700);
     expect(spans.firstWhere((s) => s.text == 'all future visits.').style?.fontWeight, FontWeight.w700);
     expect(spans.any((s) => s.text!.contains('**')), isFalse);
+  });
+
+  testWidgets('Accept and Decline show only on a request still waiting for an answer', (tester) async {
+    await _pump(tester, pending: const []);
+    expect(find.text('Accept'), findsNothing);
+    expect(find.text('Decline'), findsNothing);
+  });
+
+  testWidgets('a "Visit Assigned" notice (already accepted) has no Accept or Decline', (tester) async {
+    await _pump(tester, notifications: [
+      _n(1, 'VISIT_REQUEST_RECEIVED', 'You have been assigned 1 visit for patient Scott White.', '2026-12-26T12:17:00',
+          title: 'Visit Assigned', data: {'patientId': '7'}),
+    ]);
+    expect(find.text('Accept'), findsNothing);
+    expect(find.text('Decline'), findsNothing);
+  });
+
+  testWidgets('unread rows offer Mark as read; the header offers Mark all as read', (tester) async {
+    await _pump(tester, notifications: [
+      _n(2, 'approval', 'Unread one.', '2022-04-25T12:24:00'),
+      _n(1, 'approval', 'Read one.', '2022-04-25T12:20:00', isRead: true),
+    ]);
+    expect(find.text('Mark as read'), findsOneWidget);
+    expect(find.text('Mark all as read'), findsOneWidget);
+  });
+
+  testWidgets('nothing unread: no read links', (tester) async {
+    await _pump(tester, notifications: [_n(1, 'approval', 'Read one.', '2022-04-25T12:20:00', isRead: true)]);
+    expect(find.text('Mark as read'), findsNothing);
+    expect(find.text('Mark all as read'), findsNothing);
   });
 
   testWidgets('row X removes it; header X closes', (tester) async {

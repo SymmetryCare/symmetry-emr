@@ -74,7 +74,26 @@ class LupaData {
     required this.first30,
     required this.second30,
   });
+
+  /// GET /patient-visits/lupa/{ptId}/{episodeId}. Null without an episode.
+  /// Thresholds are dropped when the backend says Medicare is not primary.
+  static LupaData? fromJson(Object? json) {
+    if (json is! Map || json['episode'] is! Map) return null;
+    final ep = json['episode'] as Map;
+    final medicare = json['isMedicare'] != false;
+    return LupaData(
+      episode: LupaEpisodeData(
+        ptEpisodeId: _lupaInt(ep['pt_episodeId']) ?? 0,
+        episodeFrom: '${ep['episodeFrom'] ?? ''}',
+        episodeTo: '${ep['episodeTo'] ?? ''}',
+      ),
+      first30: LupaPeriodData.fromJson(json['first30'], medicare: medicare),
+      second30: LupaPeriodData.fromJson(json['second30'], medicare: medicare),
+    );
+  }
 }
+
+int? _lupaInt(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
 
 class LupaEpisodeData {
   final int ptEpisodeId;
@@ -94,12 +113,29 @@ class LupaPeriodData {
   final int completedVisits;
   final int totalVisits;
 
+  /// The visits this period needs for full Medicare payment; null when the
+  /// backend sends none (then no threshold and no warning are shown).
+  final int? threshold;
+
   LupaPeriodData({
     required this.dateFrom,
     required this.dateTo,
     required this.completedVisits,
     required this.totalVisits,
+    this.threshold,
   });
+
+  factory LupaPeriodData.fromJson(Object? json, {bool medicare = true}) {
+    final j = json is Map ? json : const {};
+    final threshold = _lupaInt(j['threshold']);
+    return LupaPeriodData(
+      dateFrom: '${j['dateFrom'] ?? ''}',
+      dateTo: '${j['dateTo'] ?? ''}',
+      completedVisits: _lupaInt(j['completedVisits']) ?? 0,
+      totalVisits: _lupaInt(j['totalVisits']) ?? 0,
+      threshold: medicare && threshold != null && threshold > 0 ? threshold : null,
+    );
+  }
 }
 
 // ── Patient Daily Visit ───────────────────────────────────────────────────────

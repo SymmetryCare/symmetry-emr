@@ -132,7 +132,7 @@ class _LateDocumentationViewState extends State<LateDocumentationView> {
       case 1:
         return row.visit.visitType;
       case 2:
-        return row.visit.from;
+        return row.visit.documentDate;
       case 3:
         return row.insurance;
       default:

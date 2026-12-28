@@ -3,6 +3,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/timesheet_
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/hover_tap_card.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -969,7 +970,7 @@ class _TimesheetCalendarCell extends StatelessWidget {
         // ── Event chip (per-day, independent of visit content) ────
         if (_showTimesheetEvents && data.events.isNotEmpty) ...[
           const SizedBox(height: 4),
-          _EventChip(events: data.events),
+          TimesheetEventChip(events: data.events),
         ],
       ],
     );
@@ -979,7 +980,8 @@ class _TimesheetCalendarCell extends StatelessWidget {
 // ── Flat list of this month's events, shown below the whole grid ─────────────
 // Flattens every event across all days into one row of chips (like the
 // Holiday/Leave/Celebration legend row in the reference design). Each chip
-// reuses _EventChip so hovering still shows that event's detail card.
+// reuses TimesheetEventChip so hovering (or tapping, on a tablet or phone)
+// still shows that event's detail card.
 
 class _MonthEventsLegend extends StatelessWidget {
   final Map<int, List<ClinicianEventItemData>> eventsData;
@@ -1001,31 +1003,24 @@ class _MonthEventsLegend extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: allEvents
-          .map((e) => _EventChip(events: [e]))
+          .map((e) => TimesheetEventChip(events: [e]))
           .toList(),
     );
   }
 }
 
-// ── Event Chip + hover card ────────────────────────────────────────────────
+// ── Event Chip + details card ──────────────────────────────────────────────
 // Chip shows the event title (or "N Events" when passed several — used for
 // the per-day chip; the month legend above always passes one event each).
-// Hovering opens a small card listing each event: title, time range, and who
-// added it — sourced from getClinicianEventListByClinician via
-// TimesheetScreen._fetchMonthEvents.
+// Hovering, or tapping on a tablet or phone, opens a small card listing each
+// event: title, time range, and who added it — sourced from
+// getClinicianEventListByClinician via TimesheetScreen._fetchMonthEvents.
 
-class _EventChip extends StatefulWidget {
+@visibleForTesting
+class TimesheetEventChip extends StatelessWidget {
   final List<ClinicianEventItemData> events;
 
-  const _EventChip({required this.events});
-
-  @override
-  State<_EventChip> createState() => _EventChipState();
-}
-
-class _EventChipState extends State<_EventChip> {
-  final LayerLink _layerLink = LayerLink();
-  OverlayEntry? _overlayEntry;
+  const TimesheetEventChip({super.key, required this.events});
 
   // Converts a 24-hour "HH:mm" string (e.g. "10:48") to 12-hour "h:mm AM/PM".
   // Falls back to the original string if it can't be parsed.
@@ -1044,107 +1039,83 @@ class _EventChipState extends State<_EventChip> {
     return '$hour12:$minuteStr $period';
   }
 
-  void _showOverlay() {
-    if (_overlayEntry != null) return;
-    _overlayEntry = OverlayEntry(
-      builder: (_) => Positioned(
-        width: 220,
-        child: CompositedTransformFollower(
-          link: _layerLink,
-          showWhenUnlinked: false,
-          offset: const Offset(0, 22),
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color:        Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: [
-                  BoxShadow(
-                    color:      Colors.black.withOpacity(0.15),
-                    blurRadius: 8,
-                    offset:     const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: widget.events
-                    .map((e) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        e.eventTitle!,
-                        style: const TextStyle(
-                          fontSize:   12,
-                          fontWeight: FontWeight.w700,
-                          color:      Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${_formatTime12hr(e.startTime)}–${_formatTime12hr(e.endTime)}',
-                        style: TextStyle(
-                            fontSize: 11, color: Colors.grey.shade600),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Added by ${e.supervisorName}',
-                        style: TextStyle(
-                            fontSize: 11, color: Colors.grey.shade500),
-                      ),
-                    ],
-                  ),
-                ))
-                    .toList(),
-              ),
+  Widget _buildCard(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color:        Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: [
+            BoxShadow(
+              color:      Colors.black.withOpacity(0.15),
+              blurRadius: 8,
+              offset:     const Offset(0, 2),
             ),
-          ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: events
+              .map((e) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  e.eventTitle!,
+                  style: const TextStyle(
+                    fontSize:   12,
+                    fontWeight: FontWeight.w700,
+                    color:      Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_formatTime12hr(e.startTime)}–${_formatTime12hr(e.endTime)}',
+                  style: TextStyle(
+                      fontSize: 11, color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Added by ${e.supervisorName}',
+                  style: TextStyle(
+                      fontSize: 11, color: Colors.grey.shade500),
+                ),
+              ],
+            ),
+          ))
+              .toList(),
         ),
       ),
     );
-    Overlay.of(context).insert(_overlayEntry!);
-  }
-
-  void _hideOverlay() {
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-  }
-
-  @override
-  void dispose() {
-    _hideOverlay();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: MouseRegion(
-        onEnter: (_) => _showOverlay(),
-        onExit:  (_) => _hideOverlay(),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color:        const Color(0xFFE3F2FD),
-            borderRadius: BorderRadius.circular(6),
+    return HoverTapCard(
+      width: 220,
+      offset: const Offset(0, 22),
+      semanticLabel: 'Show event details',
+      card: _buildCard,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color:        const Color(0xFFE3F2FD),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          events.length == 1
+              ? events.first.eventTitle!
+              : '${events.length} Events',
+          style: const TextStyle(
+            fontSize:   10,
+            fontWeight: FontWeight.w600,
+            color:      Color(0xFF2196F3),
           ),
-          child: Text(
-            widget.events.length == 1
-                ? widget.events.first.eventTitle!
-                : '${widget.events.length} Events',
-            style: const TextStyle(
-              fontSize:   10,
-              fontWeight: FontWeight.w600,
-              color:      Color(0xFF2196F3),
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
+          overflow: TextOverflow.ellipsis,
         ),
       ),
     );

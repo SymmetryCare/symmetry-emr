@@ -47,7 +47,7 @@ class _LateCalendarState extends State<_LateCalendar>
     if (picked != null) return picked;
     DateTime? latest;
     for (final visit in widget.allVisits) {
-      final date = visit.from;
+      final date = visit.documentDate;
       if (date != null && (latest == null || date.isAfter(latest))) {
         latest = date;
       }
@@ -67,7 +67,7 @@ class _LateCalendarState extends State<_LateCalendar>
     final month = DateTime(_selected.year, _selected.month + delta);
     DateTime? first;
     for (final row in widget.rows) {
-      final date = row.visit.from;
+      final date = row.visit.documentDate;
       if (date != null &&
           DateUtils.isSameMonth(date, month) &&
           (first == null || date.isBefore(first))) {
@@ -95,7 +95,7 @@ class _LateCalendarState extends State<_LateCalendar>
     final today = ClinicTime.today();
     final byDate = <DateTime, List<_LateRow>>{};
     for (final row in widget.rows) {
-      final date = row.visit.from;
+      final date = row.visit.documentDate;
       if (date != null) {
         byDate.putIfAbsent(DateUtils.dateOnly(date), () => []).add(row);
       }
@@ -330,7 +330,8 @@ class _LateCalendarState extends State<_LateCalendar>
                       ),
                     ),
                     if (count > 0) ...[
-                      SizedBox(height: 9 * scale),
+                      // What room is left: a fixed gap overflowed the cell.
+                      const Spacer(),
                       if (widget.pending && !current)
                         Text('‹ +$count more',
                             maxLines: 1,
@@ -371,7 +372,10 @@ class _LateCalendarState extends State<_LateCalendar>
   /// else the visit's own type from the dashboard summary.
   Widget _dayBreakdown(List<_LateRow> rows) {
     return FutureBuilder<Map<int, PendingVisitItemData>>(
-      future: widget.details(rows.first.visit),
+      // Rows without a visit have no day details.
+      future: widget.details(rows
+          .firstWhere((r) => !r.visit.isNonVisit, orElse: () => rows.first)
+          .visit),
       builder: (_, snapshot) {
         final counts = <String, int>{};
         for (final row in rows) {
@@ -428,11 +432,11 @@ class _LateCalendarState extends State<_LateCalendar>
     final from = visit.from;
     final to = visit.to;
     final time = from == null
-        ? '—'
+        ? (visit.isNonVisit ? 'No visit' : '—')
         : '${ClinicTime.time12(from)}${to == null ? '' : '–${ClinicTime.time12(to)}'}';
     final due = widget.dueLabel(visit.dueAt);
     return FutureBuilder<Map<int, PendingVisitItemData>>(
-      key: ValueKey('${widget.pending ? 'pending' : 'late'}-tile-${visit.visitId}'),
+      key: ValueKey('${widget.pending ? 'pending' : 'late'}-tile-${visit.rowKey}'),
       future: widget.details(visit),
       builder: (_, snapshot) {
         final detail = row.matchDetails(snapshot.data);

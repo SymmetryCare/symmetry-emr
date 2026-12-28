@@ -5,6 +5,7 @@
 import 'package:symmetry_emr/modules/emr/clinician_master/clinician_master.dart';
 
 import 'frequency_text.dart';
+import 'lupa_rules.dart';
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -68,6 +69,7 @@ class FrequencyCalendarSetup {
     this.episodeEnd,
     this.visits = const [],
     this.clinicianCode = '',
+    this.lupa,
   });
 
   static const none = FrequencyCalendarSetup();
@@ -82,6 +84,9 @@ class FrequencyCalendarSetup {
 
   /// The form clinician's employee type (RN, PT, LVN...); '' when unknown.
   final String clinicianCode;
+
+  /// The episode's LUPA thresholds; null when there are none to warn about.
+  final LupaEpisode? lupa;
 }
 
 /// The calendar's days, whole weeks from Sunday. With an episode: from the

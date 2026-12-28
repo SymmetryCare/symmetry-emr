@@ -4,6 +4,9 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/app/services/token/token_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_dashboard_tab_manager/new_visit_request_manager.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/emr_dash_data/new_visit_request_data.dart';
 
 // The red bell's popup. Its look follows the design screenshot: a white card
 // under the bell, one row per notification with a tinted round icon, the
@@ -170,14 +173,32 @@ List<TextSpan> _messageSpans(String message, List<String> bold) {
 class EMRNotificationPanel extends StatefulWidget {
   final VoidCallback onClose;
 
+  /// Called when notifications were marked read or a request was answered,
+  /// so the bell's count can refresh.
+  final VoidCallback? onUnreadChanged;
+
+  /// Accept / Decline on a visit request: open the New Visit Request card's
+  /// Approve / Reject popup, then call `answered`. Passed in so this panel
+  /// does not pull those (web-only) screens into its tests.
+  final void Function(BuildContext context, RequestVisitData request, VoidCallback answered)? onAcceptRequest;
+  final void Function(BuildContext context, RequestVisitData request, VoidCallback answered)? onDeclineRequest;
+
   /// Shows these instead of calling the API (tests and design checks).
   @visibleForTesting
   final List<NotificationData>? debugNotifications;
 
+  /// With [debugNotifications]: the visit requests still waiting for an answer.
+  @visibleForTesting
+  final List<RequestVisitData>? debugPendingRequests;
+
   const EMRNotificationPanel({
     super.key,
     required this.onClose,
+    this.onUnreadChanged,
+    this.onAcceptRequest,
+    this.onDeclineRequest,
     this.debugNotifications,
+    this.debugPendingRequests,
   });
 
   @override
@@ -193,6 +214,13 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
   int _page = 1;
   int _totalPages = 1;
 
+  /// Marked read in this panel (the list's isRead is what the server sent).
+  final Set<int> _readIds = {};
+
+  /// The clinician's visit requests still waiting for an answer, by visit:
+  /// Accept / Decline show only on a request that is still one.
+  Map<int, RequestVisitData> _pending = {};
+
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -202,6 +230,7 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
     final debug = widget.debugNotifications;
     if (debug != null) {
       _notifications = List.of(debug);
+      _pending = {for (final v in widget.debugPendingRequests ?? const <RequestVisitData>[]) v.visitId: v};
       _isLoading = false;
     } else {
       _loadNotifications();
@@ -234,6 +263,8 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
 
     try {
       final data = await getNotificationData(context);
+      if (!mounted) return;
+      await _loadPending(data);
       if (!mounted) return;
       setState(() {
         _notifications = data;
@@ -271,6 +302,83 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
 
   void _dismiss(int index) => setState(() => _notifications.removeAt(index));
 
+  bool _isUnread(NotificationData n) => !n.isRead && !_readIds.contains(n.notificationId);
+
+  int? _visitIdOf(NotificationData n) => int.tryParse('${n.data?['visitId'] ?? ''}');
+
+  /// A visit request this clinician can still accept or decline. A "Visit
+  /// Assigned" one (already accepted for them) never is.
+  RequestVisitData? _openRequest(NotificationData n) {
+    if (_typeFromString(n.type) != _NotifType.visitRequest) return null;
+    final visitId = _visitIdOf(n);
+    return visitId == null ? null : _pending[visitId];
+  }
+
+  /// Which of [notifications]' visit requests still wait for an answer:
+  /// today's from the New Visit Request list, later days' one by one (that
+  /// list is today's only).
+  Future<void> _loadPending(List<NotificationData> notifications) async {
+    try {
+      final clinicianId = await TokenManager.getEmployeeId();
+      if (!mounted || clinicianId == 0) return;
+      final today = await getRequestVisitList(
+        context,
+        clinicianId: clinicianId,
+        visitStatus: 'pending',
+        patientName: 'all',
+      );
+      if (!mounted) return;
+      final pending = {for (final v in today.visits) v.visitId: v};
+      final others = {
+        for (final n in notifications)
+          if (_typeFromString(n.type) == _NotifType.visitRequest)
+            if (_visitIdOf(n) case final id? when !pending.containsKey(id)) id,
+      };
+      final found = await Future.wait([
+        for (final id in others) getPendingVisitRequest(context, clinicianId: clinicianId, visitId: id),
+      ]);
+      if (!mounted) return;
+      for (final v in found) {
+        if (v != null) pending[v.visitId] = v;
+      }
+      setState(() => _pending = pending);
+    } catch (e) {
+      debugPrint('Pending visit requests for notifications failed: $e');
+    }
+  }
+
+  Future<void> _markRead(NotificationData n) async {
+    if (!_isUnread(n)) return;
+    setState(() => _readIds.add(n.notificationId));
+    final saved = await markNotificationRead(context, n.notificationId);
+    if (!mounted) return;
+    if (!saved) setState(() => _readIds.remove(n.notificationId));
+    widget.onUnreadChanged?.call();
+  }
+
+  Future<void> _markAllRead() async {
+    final unread = _notifications.where(_isUnread).map((n) => n.notificationId).toList();
+    if (unread.isEmpty) return;
+    setState(() => _readIds.addAll(unread));
+    final saved = await markAllNotificationsRead(context);
+    if (!mounted) return;
+    if (!saved) setState(() => _readIds.removeAll(unread));
+    widget.onUnreadChanged?.call();
+  }
+
+  /// After Accept or Decline: the request is answered, so it is read and its
+  /// buttons go.
+  Future<void> _answered(NotificationData n) async {
+    await _markRead(n);
+    await _loadPending(_notifications);
+  }
+
+  void _accept(NotificationData n, RequestVisitData v) =>
+      widget.onAcceptRequest?.call(context, v, () => _answered(n));
+
+  void _decline(NotificationData n, RequestVisitData v) =>
+      widget.onDeclineRequest?.call(context, v, () => _answered(n));
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -306,6 +414,19 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
                     ),
                   ),
                 ),
+                if (_notifications.any(_isUnread))
+                  TextButton(
+                    onPressed: _markAllRead,
+                    style: TextButton.styleFrom(
+                      foregroundColor: _NotifPalette.button,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text(
+                      'Mark all as read',
+                      style: TextStyle(fontFamily: AppFont.family, fontSize: FontSize.s12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                const SizedBox(width: 6),
                 InkWell(
                   splashColor: Colors.transparent,
                   hoverColor: Colors.transparent,
@@ -378,6 +499,7 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
                               }
                               final notif = _notifications[index];
                               final notifType = _typeFromString(notif.type);
+                              final request = _openRequest(notif);
                               return _NotifTile(
                                 notifType: notifType,
                                 tone: _toneFor(notifType, notif.color),
@@ -385,7 +507,11 @@ class _EMRNotificationPanelState extends State<EMRNotificationPanel> {
                                 boldWords: _boldWords(notif.data),
                                 createdAt: _formatNotifDate(notif.createdAt),
                                 actionLabel: _actionLabelFromType(notifType),
-                                showAcceptDecline: _showAcceptDecline(notifType),
+                                showAcceptDecline: _showAcceptDecline(notifType) && request != null,
+                                unread: _isUnread(notif),
+                                onMarkRead: () => _markRead(notif),
+                                onAccept: request == null ? null : () => _accept(notif, request),
+                                onDecline: request == null ? null : () => _decline(notif, request),
                                 onDismiss: () => _dismiss(index),
                               );
                             },
@@ -421,6 +547,12 @@ class _NotifTile extends StatelessWidget {
   final bool showAcceptDecline;
   final VoidCallback onDismiss;
 
+  /// Not read yet: a blue dot and "Mark as read".
+  final bool unread;
+  final VoidCallback? onMarkRead;
+  final VoidCallback? onAccept;
+  final VoidCallback? onDecline;
+
   const _NotifTile({
     required this.notifType,
     required this.tone,
@@ -430,6 +562,10 @@ class _NotifTile extends StatelessWidget {
     required this.onDismiss,
     this.actionLabel,
     this.showAcceptDecline = false,
+    this.unread = false,
+    this.onMarkRead,
+    this.onAccept,
+    this.onDecline,
   });
 
   @override
@@ -442,13 +578,32 @@ class _NotifTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ── Round icon ──────────────────────────────────────────
+            // ── Round icon, with a blue dot while unread ────────────
             Center(
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
-                child: Icon(_iconFor(notifType), size: 22, color: tone.text),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: tone.bg, shape: BoxShape.circle),
+                    child: Icon(_iconFor(notifType), size: 22, color: tone.text),
+                  ),
+                  if (unread)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: _NotifPalette.button,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(width: 14),
@@ -470,14 +625,40 @@ class _NotifTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    createdAt,
-                    style: TextStyle(
-                      fontFamily: AppFont.family,
-                      fontSize: FontSize.s11,
-                      fontWeight: FontWeight.w500,
-                      color: tone.text,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          createdAt,
+                          style: TextStyle(
+                            fontFamily: AppFont.family,
+                            fontSize: FontSize.s11,
+                            fontWeight: FontWeight.w500,
+                            color: tone.text,
+                          ),
+                        ),
+                      ),
+                      if (unread && onMarkRead != null) ...[
+                        const SizedBox(width: 10),
+                        InkWell(
+                          onTap: onMarkRead,
+                          borderRadius: BorderRadius.circular(4),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                            child: Text(
+                              'Mark as read',
+                              style: TextStyle(
+                                fontFamily: AppFont.family,
+                                fontSize: FontSize.s11,
+                                fontWeight: FontWeight.w600,
+                                color: _NotifPalette.button,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),
@@ -503,10 +684,9 @@ class _NotifTile extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // TODO(backend): accept / decline a visit request.
-                        _NotifButton(label: 'Accept', width: 52, onPressed: () {}),
+                        _NotifButton(label: 'Accept', width: 52, onPressed: onAccept ?? () {}),
                         const SizedBox(width: 6),
-                        _NotifButton(label: 'Decline', width: 52, onPressed: () {}),
+                        _NotifButton(label: 'Decline', width: 52, onPressed: onDecline ?? () {}),
                       ],
                     )
                   else

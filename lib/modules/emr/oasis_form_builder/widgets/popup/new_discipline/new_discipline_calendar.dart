@@ -24,6 +24,8 @@ import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/app_bar/app_bar.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
+import '../lupa_rules.dart';
+import '../lupa_warning.dart';
 import 'new_discipline_data.dart';
 import 'new_discipline_widgets.dart';
 
@@ -203,6 +205,22 @@ class _NewDisciplineCalendarScreenState
     });
   }
 
+  /// The 30-day periods the visits on the calendar leave under their LUPA
+  /// threshold (task 2.6). None until something is planned or changed.
+  List<LupaRisk> get _lupaRisks => !_changed
+      ? const []
+      : lupaRisks(
+          widget.setup.lupa,
+          [
+            for (final v in _visits)
+              if (v.status != 'Missed') v.date,
+          ],
+          today: ClinicTime.today(),
+        );
+
+  /// The LUPA the user chose to keep.
+  String _lupaKept = '';
+
   // ── Save / Cancel ──────────────────────────────────────────────────────────
 
   Future<void> _save() async {
@@ -220,6 +238,13 @@ class _NewDisciplineCalendarScreenState
         ),
       );
       return;
+    }
+    // Asked once: not again when the same plan's Save is retried.
+    final risks = _lupaRisks;
+    final asked = risks.map((r) => r.text).join();
+    if (asked != _lupaKept) {
+      if (!await confirmLupa(context, risks) || !mounted) return;
+      _lupaKept = asked;
     }
 
     setState(() => _saving = true);
@@ -372,6 +397,11 @@ class _NewDisciplineCalendarScreenState
                   padding: EdgeInsets.fromLTRB(side, 8, side, 0),
                   child: _errorBanner(),
                 ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: LupaWarning(_lupaRisks,
+                    margin: EdgeInsets.fromLTRB(side, 8, side, 0)),
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(side, 12, side, 24),

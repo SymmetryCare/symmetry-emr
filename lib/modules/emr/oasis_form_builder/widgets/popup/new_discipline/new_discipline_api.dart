@@ -32,6 +32,7 @@ import 'package:symmetry_emr/modules/emr/data/api/repository/refferals/patient_r
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_schedule_data.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
 
+import '../lupa_load.dart';
 import 'new_discipline_data.dart';
 
 class ApiNewDisciplineSource implements NewDisciplineSource {
@@ -85,6 +86,9 @@ class ApiNewDisciplineSource implements NewDisciplineSource {
     if (from == null) throw 'This patient has no episode to schedule in.';
     final to = parseServerDate(current?.episodeTo);
 
+    if (!context.mounted) throw 'Closed.';
+    final lupa = await loadLupaOf(context, patientId, current);
+
     return NewDisciplineSetup(
       patientId: patientId,
       careTeam: [
@@ -95,6 +99,7 @@ class ApiNewDisciplineSource implements NewDisciplineSource {
       ],
       options: options,
       episode: OrderEpisode(from, to),
+      lupa: lupa,
     );
   }
 

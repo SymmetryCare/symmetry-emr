@@ -130,19 +130,19 @@ List<OutstandingDoc> needCorrectionDocs(
 /// whose form is in [exclude] (already in Need Correction) are left out.
 List<OutstandingDoc> lateDocs(List<SummaryVisit> visits, int patientId,
     {Set<int> exclude = const {}}) {
-  final seenVisits = <int>{};
+  final seen = <String>{};
   return [
     for (final v in visits)
       if (v.patientId == patientId &&
           !exclude.contains(v.patientFormId ?? 0) &&
-          (v.visitId <= 0 || seenVisits.add(v.visitId)))
+          ((v.isNonVisit && v.patientFormId == null) || seen.add(v.rowKey)))
         OutstandingDoc(
           visitId: v.visitId > 0 ? v.visitId : null,
           patientFormId: v.patientFormId,
           formName: v.visitType.trim().isEmpty ? 'Visit' : v.visitType.trim(),
-          date: v.from == null
+          date: v.documentDate == null
               ? null
-              : DateTime(v.from!.year, v.from!.month, v.from!.day),
+              : DateUtils.dateOnly(v.documentDate!),
           status: OutstandingDocStatus.late,
         ),
   ];

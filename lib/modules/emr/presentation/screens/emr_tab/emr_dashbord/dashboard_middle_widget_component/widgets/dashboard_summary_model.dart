@@ -37,6 +37,10 @@ class SummaryVisit {
   /// % column opens; null when none was started.
   final int? patientFormId;
 
+  /// Late / Pending Documentation rows without a visit (a non-visit discharge
+  /// form, task 2.5): the day the form was given to the clinician.
+  final DateTime? formDate;
+
   /// Late / Pending Documentation rows: how near the agency's billing
   /// deadline for the visit's insurance is (red, yellow or none), the
   /// deadline itself and that insurance.
@@ -62,6 +66,7 @@ class SummaryVisit {
     this.completionPercentage,
     this.visitNote = '',
     this.patientFormId,
+    this.formDate,
     this.billingUrgency,
     this.billingDeadline,
     this.billingInsurance = '',
@@ -69,6 +74,17 @@ class SummaryVisit {
     this.recertWindowFrom,
     this.recertWindowTo,
   });
+
+  /// A form with no visit: visitId is null or 0 (non-visit discharge OASIS
+  /// or discharge summary).
+  bool get isNonVisit => visitId <= 0;
+
+  /// The day the row is listed on: the visit's, else the form's own.
+  DateTime? get documentDate => from ?? formDate;
+
+  /// Tells rows apart. Rows without a visit all have visitId 0, so they go
+  /// by their form.
+  String get rowKey => isNonVisit ? 'form-${patientFormId ?? 0}' : '$visitId';
 
   factory SummaryVisit.fromJson(Map<String, dynamic> j) => SummaryVisit(
         visitId: (j['visitId'] as num?)?.toInt() ?? 0,
@@ -90,6 +106,7 @@ class SummaryVisit {
           final num id when id > 0 => id.toInt(),
           _ => null,
         },
+        formDate: ClinicTime.parse(j['formDate'] as String?),
         billingUrgency: BillingUrgency.parse(j['billingUrgency']),
         billingDeadline: ClinicTime.parse(j['billingDeadline'] as String?),
         billingInsurance: '${j['billingInsurance'] ?? ''}'.trim(),

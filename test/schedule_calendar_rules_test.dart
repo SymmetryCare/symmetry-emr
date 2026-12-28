@@ -5,6 +5,10 @@ void main() {
   test('visits get short names, as in the design', () {
     expect(scheduleVisitLabel('OT', 'Occupational Therapy Visit Note', 'pending'), 'OT Revisit');
     expect(scheduleVisitLabel('PT', 'SOC', 'completed'), 'PT SOC');
+    expect(scheduleVisitLabel('RN', 'OASIS RN Resumption Of Care', 'pending'), 'RN ROC');
+    expect(scheduleVisitLabel('RN', 'OASIS RN Recert', 'pending'), 'RN Recert');
+    expect(scheduleVisitLabel('RN', 'OASIS RN ROC/Recert', 'pending'), 'RN ROC/Recert');
+    expect(scheduleVisitLabel('OT', 'OASIS OT ROC/RECERT', 'pending'), 'OT ROC/Recert');
     expect(scheduleVisitLabel('OT', 'Occupational Therapy Evaluation', 'completed'), 'OT Eval');
     expect(scheduleVisitLabel('PTA', 'Physical Therapy Visit Note', 'missed'), 'PTA Missed Visit');
     expect(scheduleVisitLabel('PT', 'Physical Therapy Discharge Visit Note', 'pending'), 'PT Discipline DC');

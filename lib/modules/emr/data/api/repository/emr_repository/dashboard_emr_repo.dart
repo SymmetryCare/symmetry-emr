@@ -30,6 +30,8 @@ class EMRDashboardRepo{
   static String getNotification({required int userId}){
     return "$notification/$userId";
   }
+  static String markNotificationRead({required int notificationId}) => "$notification/$notificationId/read";
+  static String markAllNotificationsRead({required int userId}) => "$notification/$userId/read-all";
   static String getPatientFormReview({required int patientId}){
     return "$pendingReviewForm/$patientId";
   }
@@ -131,6 +133,10 @@ class RequestVisitRepository {
   }) {
     return '$_base$_requestVisit/$clinicianId/$visitStatus/$patientName';
   }
+
+  /// One visit request still waiting for [clinicianId], on any date.
+  static String getPendingVisitRequest({required int clinicianId, required int visitId}) =>
+      '$_base/pending-request/$clinicianId/$visitId';
 
   static String approveAll = '/rejected-visits/approve-all';
 

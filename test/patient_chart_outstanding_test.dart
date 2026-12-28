@@ -51,6 +51,27 @@ void main() {
       expect(docs.last.patientFormId, isNull);
       expect(docs.every((d) => d.status == OutstandingDocStatus.late), isTrue);
     });
+
+    test('discharge forms without a visit are each listed (task 2.5)', () {
+      SummaryVisit form(int id, String name) => SummaryVisit.fromJson({
+            'visitId': null,
+            'patientId': 7,
+            'visitType': name,
+            'patientFormId': id,
+            'formDate': '2027-01-14T00:00:00Z',
+          });
+      final docs = lateDocs([
+        form(91, 'OASIS RN Discharge (Non-Visit)'),
+        form(92, 'Physical Therapy Discharge Summary (Non-Visit)'),
+        form(92, 'Physical Therapy Discharge Summary (Non-Visit)'),
+      ], 7);
+      expect(docs.map((d) => d.label), [
+        'OASIS RN Discharge (Non-Visit) (01/14/2027)',
+        'Physical Therapy Discharge Summary (Non-Visit) (01/14/2027)',
+      ]);
+      expect(docs.map((d) => d.patientFormId), [91, 92]);
+      expect(docs.every((d) => d.visitId == null), isTrue);
+    });
   });
 
   group('needCorrectionDocs', () {
