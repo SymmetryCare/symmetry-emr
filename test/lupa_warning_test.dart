@@ -36,9 +36,9 @@ const _ask = 'Heads up, this creates a LUPA';
 
 Future<void> _settle(WidgetTester tester) async {
   // The (refused) request for the clinician rules answers in real time.
-  await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)));
   for (var i = 0; i < 10; i++) {
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)));
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
@@ -126,6 +126,7 @@ void main() {
           loadSetup: (_, __) async => FrequencyCalendarSetup(
             episodeStart: start,
             episodeEnd: n(60),
+            nextEpisode: true,
             visits: [PatientDayVisit(n(1), 'PT', completed: true)],
             clinicianCode: 'RN',
             lupa: lupa,

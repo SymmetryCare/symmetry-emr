@@ -73,3 +73,11 @@ String _plain(String s) => s.replaceAll(RegExp(r'<[^>]*>'), '').trim();
 
 /// "<b>Verbal Order received by:</b>" -> "verbal order received by".
 String _key(String s) => _plain(s).toLowerCase().replaceAll(RegExp(r'[:.]+$'), '').trim();
+
+/// Physician Order (form 73): its Verbal / Non-Verbal section.
+const int physicianOrderVerbalQuestionId = 731136005;
+
+/// Whether "Verbal Order" is picked in the section's first row (the radio).
+/// Its fields show only then.
+bool verbalOrderPicked(SubQuestionWrapper radio) =>
+    radio.subQuestion.options.any((o) => o.selected && _key(o.label) == 'verbal order');

@@ -70,12 +70,15 @@ class FrequencyCalendarSetup {
     this.visits = const [],
     this.clinicianCode = '',
     this.lupa,
+    this.nextEpisode = false,
+    this.earlierVisits = const [],
   });
 
   static const none = FrequencyCalendarSetup();
 
-  /// The episode in effect; null when the patient has none yet (a SOC
-  /// evaluation before it is completed).
+  /// The episode in effect, or on a recert form the one after it
+  /// ([nextEpisode]); null when the patient has none yet (a SOC evaluation
+  /// before it is completed).
   final DateTime? episodeStart;
   final DateTime? episodeEnd;
 
@@ -87,7 +90,29 @@ class FrequencyCalendarSetup {
 
   /// The episode's LUPA thresholds; null when there are none to warn about.
   final LupaEpisode? lupa;
+
+  /// The form is a recert: the episode is the one it starts, and only its days
+  /// can be picked.
+  final bool nextEpisode;
+
+  /// With [nextEpisode]: the patient's visits in the episode before it. They
+  /// say which disciplines are on the case, and are not counted.
+  final List<PatientDayVisit> earlierVisits;
 }
+
+/// The recert forms: ROC/Recert (RN, PT, OT, ST) and Recert (the same). The
+/// visits plotted on them are the next episode's.
+const Set<int> recertFormIds = {10, 11, 12, 13, 47, 48, 49, 50};
+
+/// The Manage Frequency questions of [recertFormIds].
+const Set<int> recertFrequencyQuestions = {
+  100313008, 110348008, 120383008, 130416008, // ROC / Recert
+  470773008, 480808008, 490843008, 500876008, // Recert
+};
+
+/// Whether [day] is one of the days from [start] to [end].
+bool dayWithin(DateTime day, DateTime start, DateTime end) =>
+    !_day(day).isBefore(_day(start)) && !_day(day).isAfter(_day(end));
 
 /// The calendar's days, whole weeks from Sunday. With an episode: from the
 /// Sunday on or before its first day to the Saturday on or after its last

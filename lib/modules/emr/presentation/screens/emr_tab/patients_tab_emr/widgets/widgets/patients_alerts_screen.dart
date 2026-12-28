@@ -170,6 +170,7 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          PatientBackButtonEMR(onTap: nav.closeAlerts),
           PatientBreadcrumbEMR(
             patientName: nav.selectedPatient?.name ?? '',
             current: 'Alerts',
@@ -205,6 +206,9 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
 
     final alerts = _alerts[tab] ?? const <ClinicianAlertData>[];
     final failed = _failed.contains(tab);
+    // Every alert here is about this patient; the API sends no name.
+    final patientName =
+        context.read<EMRNavigationController>().selectedPatient?.name ?? '';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: AppPadding.p20),
@@ -229,12 +233,14 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
                   tab == PatientAlertTab.visit
                       ? _VisitAlertRow(
                           alert: alerts[i],
+                          patientName: patientName,
                           onEdit: () => _editAlert(alerts[i]),
                           onDelete: () => _deleteAlert(alerts[i]),
                         )
                       : _AlertCard(
                           index: i + 1,
                           alert: alerts[i],
+                          patientName: patientName,
                           showDisciplineBadge: tab == PatientAlertTab.discipline,
                           onEdit: () => _editAlert(alerts[i]),
                           onDelete: () => _deleteAlert(alerts[i]),
@@ -303,6 +309,7 @@ class _AlertTabs extends StatelessWidget {
 class _AlertCard extends StatelessWidget {
   final int index;
   final ClinicianAlertData alert;
+  final String patientName;
   final bool showDisciplineBadge;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -310,6 +317,7 @@ class _AlertCard extends StatelessWidget {
   const _AlertCard({
     required this.index,
     required this.alert,
+    required this.patientName,
     required this.showDisciplineBadge,
     required this.onEdit,
     required this.onDelete,
@@ -345,9 +353,18 @@ class _AlertCard extends StatelessWidget {
               ),
               Expanded(
                 flex: 4,
-                child: clinician == null
-                    ? const SizedBox()
-                    : _ClinicianChip(clinician: clinician, badge: badge),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _PatientName(patientName),
+                    // A new alert has no clinician yet: only the patient.
+                    if (clinician != null) ...[
+                      const SizedBox(height: 2),
+                      _ClinicianChip(clinician: clinician, badge: badge),
+                    ],
+                  ],
+                ),
               ),
               Expanded(
                 flex: 5,
@@ -373,11 +390,13 @@ class _AlertCard extends StatelessWidget {
 // ── Visit alert row ───────────────────────────────────────────────────────────
 class _VisitAlertRow extends StatelessWidget {
   final ClinicianAlertData alert;
+  final String patientName;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _VisitAlertRow({
     required this.alert,
+    required this.patientName,
     required this.onEdit,
     required this.onDelete,
   });
@@ -429,6 +448,7 @@ class _VisitAlertRow extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          _PatientName(patientName),
                           if (alert.visitNumber?.isNotEmpty == true)
                             Text(
                               'Visit# ${alert.visitNumber}',
@@ -437,16 +457,17 @@ class _VisitAlertRow extends StatelessWidget {
                                 color: ColorManager.darkgrey,
                               ),
                             ),
-                          Text(
-                            clinician?.fullName ?? '',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: FontSize.s12,
-                              fontWeight: FontWeight.w600,
-                              color: ColorManager.darkgrey,
+                          if (clinician != null)
+                            Text(
+                              clinician.fullName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: FontSize.s12,
+                                fontWeight: FontWeight.w600,
+                                color: ColorManager.darkgrey,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -557,6 +578,27 @@ class _AlertText extends StatelessWidget {
           fontSize: FontSize.s11,
           color: ColorManager.darkgrey,
         ),
+      ),
+    );
+  }
+}
+
+/// The patient the alert is about, first line of the name column.
+class _PatientName extends StatelessWidget {
+  final String name;
+  const _PatientName(this.name);
+
+  @override
+  Widget build(BuildContext context) {
+    if (name.trim().isEmpty) return const SizedBox.shrink();
+    return Text(
+      name,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: FontSize.s12,
+        fontWeight: FontWeight.w700,
+        color: ColorManager.textBlack,
       ),
     );
   }

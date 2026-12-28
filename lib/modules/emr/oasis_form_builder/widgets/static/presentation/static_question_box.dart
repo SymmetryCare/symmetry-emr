@@ -10,6 +10,8 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wa
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/full_static_question_repo.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/static_question_renderer.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/title_description.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/presentation/widgets/verbal_order_section.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/verbal_order_required.dart';
 import 'package:provider/provider.dart';
 
 
@@ -296,6 +298,9 @@ class StaticQuestionBox extends StatelessWidget {
                         DisciplineDischargeInstructions(
                           questionWrapper: questionWrapper,
                         )
+                      else if (question.id == physicianOrderVerbalQuestionId &&
+                          questionWrapper.subQuestionWrappers.isNotEmpty)
+                        VerbalOrderSection(questionWrapper: questionWrapper)
                       else if (question.answerType == AnswerType.static)
                         FullyStaticQuestionRepo.getQuestion(
                             questionWrapper, templetName)

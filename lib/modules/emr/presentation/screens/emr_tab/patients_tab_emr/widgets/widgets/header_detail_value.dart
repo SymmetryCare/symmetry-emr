@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 
-/// A one-line value in the patient header ("Special Precautions : Oxygen in
-/// use: no smok…"). When the text is cut off, hovering shows the whole text
+/// A one-line value in the patient header ("Primary Diagnosis : Essential
+/// hyperten…"). When the text is cut off, hovering shows the whole text
 /// in a tooltip and clicking opens it in a small popup. When it fits, it is
 /// plain text with no hover or click.
 class HeaderDetailValue extends StatelessWidget {

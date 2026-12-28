@@ -204,67 +204,76 @@ class PatientConstantHeader extends StatelessWidget {
                 ),
               ),
 
-              /// MIDDLE: Patient Details
+              /// MIDDLE: Patient Details. Both columns start level, also when
+              /// a long value on the right takes several lines.
               Expanded(
-                flex: 3,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12,),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _detailRow("Primary Physician",
-                          orEmpty(header?.primaryPhysician)),
-                      const SizedBox(height: AppSize.s20),
-                      _detailRow(
-                          "Physician Phone", orEmpty(header?.physicianPhone)),
-                      const SizedBox(height: AppSize.s20),
-                      _detailRow("Primary Diagnosis",
-                          orEmpty(header?.primaryDiagnosis)),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 3,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppPadding.p12,),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _detailRow(
-                        "Special Precautions",
-                        orEmpty(header?.specialPrecautions),
-                      ),
-                      const SizedBox(height: AppSize.s20),
-                      _detailRow("Insurance", orEmpty(header?.insurance)),
-                      const SizedBox(height: AppSize.s20),
-                      InkWell(
-                        splashColor: Colors.transparent,
-                        hoverColor: Colors.transparent,
-                        highlightColor: Colors.transparent,
-                        focusColor: Colors.transparent,
-                        onTap: () => showDialog(
-                          context: context,
-                          builder: (_) => RehospitalizationRiskPopup(
-                            ptId: patient.patientId,
-                            patientName: header?.patientName ?? patient.name,
-                          ),
-                        ),
-                        borderRadius: BorderRadius.circular(4),
-                        child: _detailRowHighlight(
-                          "Rehospitalization Risk",
-                          header?.rehospitalizationRisk.isNotEmpty == true
-                              ? header!.rehospitalizationRisk
-                              : kEmptyValue,
-                          header?.rehospitalizationRisk.isNotEmpty == true ? Colors.orange : ColorManager.blackfaint,
+                flex: 6,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12,),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            _detailRow("Primary Physician",
+                                orEmpty(header?.primaryPhysician)),
+                            const SizedBox(height: AppSize.s20),
+                            _detailRow(
+                                "Physician Phone", orEmpty(header?.physicianPhone)),
+                            const SizedBox(height: AppSize.s20),
+                            _detailRow("Primary Diagnosis",
+                                orEmpty(header?.primaryDiagnosis)),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppPadding.p12,),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            _detailRowFull(
+                              "Special Precautions",
+                              orEmpty(header?.specialPrecautions),
+                            ),
+                            const SizedBox(height: AppSize.s20),
+                            _detailRowFull("Insurance", orEmpty(header?.insurance)),
+                            const SizedBox(height: AppSize.s20),
+                            InkWell(
+                              splashColor: Colors.transparent,
+                              hoverColor: Colors.transparent,
+                              highlightColor: Colors.transparent,
+                              focusColor: Colors.transparent,
+                              onTap: () => showDialog(
+                                context: context,
+                                builder: (_) => RehospitalizationRiskPopup(
+                                  ptId: patient.patientId,
+                                  patientName: header?.patientName ?? patient.name,
+                                ),
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                              child: _detailRowHighlight(
+                                "Rehospitalization Risk",
+                                header?.rehospitalizationRisk.isNotEmpty == true
+                                    ? header!.rehospitalizationRisk
+                                    : kEmptyValue,
+                                header?.rehospitalizationRisk.isNotEmpty == true ? Colors.orange : ColorManager.blackfaint,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -437,6 +446,31 @@ class PatientConstantHeader extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  /// Like [_detailRow], but a long value goes on to the next line instead of
+  /// being cut off.
+  Widget _detailRowFull(String label, String value) {
+    return SizedBox(
+      width: double.infinity,
+      child: Text.rich(
+        TextSpan(
+          text: "$label : ",
+          style: TextStyle(
+              fontSize: FontSize.s12,
+              color: ColorManager.blackfaint,
+              fontWeight: FontWeight.w500),
+          children: [
+            TextSpan(
+              text: value,
+              style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: ColorManager.textBlack),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

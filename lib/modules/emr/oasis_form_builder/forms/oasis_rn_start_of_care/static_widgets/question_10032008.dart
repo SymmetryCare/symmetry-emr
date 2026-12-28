@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/app/services/time/us_date.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:provider/provider.dart';
@@ -419,8 +420,10 @@ class _CalenderPopupState extends State<CalenderPopup> {
     if (!mounted) return;
     setState(() {
       _setup = setup;
-      _scheduledByDay = disciplinesByDay(setup.visits);
-      _scheduledVisitsByDay = visitsByDay(setup.visits);
+      _setupLoaded = true;
+      final shown = [...setup.earlierVisits, ...setup.visits];
+      _scheduledByDay = disciplinesByDay(shown);
+      _scheduledVisitsByDay = visitsByDay(shown);
       if (setup.episodeStart != null) {
         days = [
           for (final d in frequencyCalendarDays(DateTime.now(),
@@ -431,9 +434,46 @@ class _CalenderPopupState extends State<CalenderPopup> {
     });
   }
 
+  bool _setupLoaded = false;
+
+  /// A recert form's calendar (not a Physician Order's, which borrows its
+  /// question): the visits picked are the next episode's.
+  late final bool _forNextEpisode = widget.patientFormId != null &&
+      !widget.replacesOpenVisits &&
+      recertFrequencyQuestions.contains(widget.questionWrapper.question.id);
+
+  /// The next episode is known, so its days can be picked.
+  bool get _nextEpisodeKnown =>
+      _setup.nextEpisode &&
+      _setup.episodeStart != null &&
+      _setup.episodeEnd != null;
+
+  /// Whether a visit may be on [day]: on a recert, only in the next episode.
+  bool _allowed(DateTime day) =>
+      !_forNextEpisode ||
+      (_nextEpisodeKnown &&
+          dayWithin(day, _setup.episodeStart!, _setup.episodeEnd!));
+
+  /// Days picked outside the next episode, before the calendar opened on it.
+  bool get _hasMisplacedPicks =>
+      _forNextEpisode &&
+      _nextEpisodeKnown &&
+      _groups.any((g) => g.visits.any((d) => !_allowed(d)));
+
+  void _removeMisplacedPicks() {
+    for (final g in _groups) {
+      final kept = g.visits.where(_allowed).toList();
+      if (kept.length != g.visits.length) g.visits = kept;
+    }
+    setState(() => _showMisplacedError = false);
+  }
+
+  bool _showMisplacedError = false;
+
   /// Whether the patient already has a visit of [group]'s discipline.
-  bool _ordered(FrequencyGroup group) =>
-      _setup.visits.any((v) => v.discipline == group.discipline);
+  bool _ordered(FrequencyGroup group) => _setup.visits
+      .followedBy(_setup.earlierVisits)
+      .any((v) => v.discipline == group.discipline);
 
   /// What the form's clinician may plot for [group] (7.4.1-7.4.3).
   PlotRule _rule(FrequencyGroup group) => plotRule(
@@ -481,6 +521,10 @@ class _CalenderPopupState extends State<CalenderPopup> {
   /// Save / Back: asks about too few visits, then about a LUPA (which may be
   /// kept), and closes.
   Future<void> _close() async {
+    if (_hasMisplacedPicks) {
+      setState(() => _showMisplacedError = true);
+      return;
+    }
     if (_tooFewVisits) {
       setState(() => _showValidationError = true);
       return;
@@ -490,6 +534,11 @@ class _CalenderPopupState extends State<CalenderPopup> {
   }
 
   void _click(FrequencyGroup group, DateTime day) {
+    // A day picked before may still be taken off.
+    if (!_allowed(day) &&
+        !(_nextEpisodeKnown && group.visits.contains(day))) {
+      return;
+    }
     final rule = _rule(group);
     if (rule == PlotRule.none) return;
     if (rule == PlotRule.frequency) {
@@ -830,6 +879,17 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                     ),
                                 ],
                               ),
+                              if (_forNextEpisode)
+                                _NextEpisodeNote(
+                                  loading: !_setupLoaded,
+                                  start: _nextEpisodeKnown
+                                      ? _setup.episodeStart
+                                      : null,
+                                  end: _setup.episodeEnd,
+                                  misplaced: _hasMisplacedPicks,
+                                  highlight: _showMisplacedError,
+                                  onRemove: _removeMisplacedPicks,
+                                ),
                               if (plotRuleNote(_rule(group),
                                       _setup.clinicianCode, group.discipline,
                                       ordered: _ordered(group))
@@ -878,7 +938,9 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                       day: day.date,
                                       visits: dayVisits,
                                       child: InkWell(
-                                      onTap: () => _click(group, day.date),
+                                      onTap: _allowed(day.date) || isSelected
+                                          ? () => _click(group, day.date)
+                                          : null,
                                       child: Container(
                                         padding: EdgeInsets.all(
                                             Responsive.isMobile(context)
@@ -908,7 +970,11 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                                             .copyWith(
                                                                 fontSize: 8)
                                                         : FormBuilderTextStyle
-                                                            .normal10style,
+                                                            .normal10style
+                                                            .copyWith(
+                                                                color: _allowed(day.date)
+                                                                    ? null
+                                                                    : AppColors.greyColor),
                                                   ),
                                                 ),
                                                 // Wider screens list the
@@ -1063,6 +1129,83 @@ class _PeriodLegend extends StatelessWidget {
         item(_firstPeriodColor, 'First 30 days'),
         item(_secondPeriodColor, 'Second 30 days'),
       ],
+    );
+  }
+}
+
+/// On a recert, above the days: which episode they are, or why none can be
+/// picked, and the days picked outside it before.
+class _NextEpisodeNote extends StatelessWidget {
+  const _NextEpisodeNote({
+    required this.loading,
+    required this.start,
+    required this.end,
+    required this.misplaced,
+    required this.highlight,
+    required this.onRemove,
+  });
+
+  final bool loading;
+
+  /// Null when the next episode is not known.
+  final DateTime? start;
+  final DateTime? end;
+  final bool misplaced;
+
+  /// Leaving was refused because of the [misplaced] days.
+  final bool highlight;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final from = start;
+    final to = end;
+    final known = from != null && to != null;
+    final warning = FormBuilderTextStyle.normal10style.copyWith(
+        color: highlight ? Colors.red : Colors.orange.shade800);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (known)
+              Text(
+                'Next episode: ${usDate(from)} to ${usDate(to)}. '
+                'Only these days can be picked.',
+                style: FormBuilderTextStyle.normal10style,
+              )
+            else
+              Text(
+                loading
+                    ? 'Loading the next episode...'
+                    : "The patient's next episode could not be loaded. "
+                        'Close the calendar and open it again.',
+                style: loading ? FormBuilderTextStyle.normal10style : warning,
+              ),
+            if (known && misplaced)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'Some picked visits are outside the next episode. '
+                    'Remove them to continue.',
+                    style: warning,
+                  ),
+                  TextButton(
+                    onPressed: onRemove,
+                    child: Text(
+                      'Remove them',
+                      style: FormBuilderTextStyle.bold10Style
+                          .copyWith(color: AppColors.primaryAppLightColor),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
