@@ -114,6 +114,24 @@ void main() {
     expect(find.text('page 1'), findsOneWidget);
   });
 
+  testWidgets('narrow footer keeps actions and page navigation visible',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(3, _loaded()));
+
+    final actions = tester.getRect(find.text('Cancel  Save  Submit'));
+    final next = tester.getRect(find.text(FormPageButton.nextLabel));
+    expect(actions.top, greaterThan(next.bottom));
+    expect(actions.left, greaterThanOrEqualTo(0));
+    expect(actions.right, lessThanOrEqualTo(320));
+
+    await tester.tap(find.text(FormPageButton.nextLabel));
+    await tester.pumpAndSettle();
+    expect(find.text('page 2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('unsaved answers: asks before changing page; Stay keeps it',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(1400, 900));

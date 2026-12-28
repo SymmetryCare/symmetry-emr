@@ -83,86 +83,66 @@ class _WoundScreenState extends State<WoundScreen> {
             skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 8),
             builder: (context) {
           if (snap.hasData) {
+            final scrollHeader = MediaQuery.sizeOf(context).height < 480;
+            final header = <Widget>[
+              // Previous page, above the section title.
+              Padding(
+                padding: EdgeInsets.only(left: 10.w, top: 10.h),
+                child: const FormPageButton(next: false),
+              ),
+              Padding(
+                padding:
+                    EdgeInsets.symmetric(vertical: 15.h, horizontal: 10.w),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10.h,
+                  children: [
+                    Text(
+                      templateName,
+                      style: FormBuilderTextStyle.bold14style.copyWith(
+                          fontSize: 20, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      title,
+                      style: FormBuilderTextStyle.bold14style
+                          .copyWith(fontSize: 16),
+                    ),
+                  ],
+                ),
+              ),
+            ];
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Previous page, above the section title.
-                Padding(
-                  padding: EdgeInsets.only(left: 10.w, top: 10.h),
-                  child: const FormPageButton(next: false),
-                ),
-                Padding(
-                  padding:
-                      EdgeInsets.symmetric(vertical: 15.h, horizontal: 10.w),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 10.h,
-                    children: [
-                      Text(
-                        templateName,
-                        style: FormBuilderTextStyle.bold14style.copyWith(
-                            fontSize: 20, fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        title,
-                        style: FormBuilderTextStyle.bold14style
-                            .copyWith(fontSize: 16),
-                      ),
-                    ],
-                  ),
-                ),
+                if (!scrollHeader) ...header,
                 Expanded(
                   child: ListView(
                     children: [
+                      if (scrollHeader) ...header,
                       ...lockedForView(context, [
-                      Responsive(
-                        tablet: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                        FormQuestionColumns(
+                          leading: [
                             ...comprehensiveQtn,
                             ...wounds,
                             Padding(
-                              padding: EdgeInsets.all(12.w),
+                              padding: Responsive.isDesktop(context)
+                                    ? EdgeInsets.zero
+                                    : EdgeInsets.all(12.w),
                               child: _getActionButton(
                                   "Add New Wound", _addNewWound),
                             ),
-                            ...nonComprehensiveQtn,
                           ],
+                          trailing: nonComprehensiveQtn,
                         ),
-                        desktop: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            comprehensiveQtn.isNotEmpty
-                                ? Expanded(
-                                    child: Column(
-                                    children: [
-                                      ...comprehensiveQtn,
-                                      ...wounds,
-                                      _getActionButton(
-                                          "Add New Wound", _addNewWound),
-                                    ],
-                                  ))
-                                : const SizedBox(
-                                    width: 1,
-                                  ),
-                            nonComprehensiveQtn.isNotEmpty
-                                ? Expanded(
-                                    child: Column(
-                                    children: nonComprehensiveQtn,
-                                  ))
-                                : const SizedBox(
-                                    width: 1,
-                                  )
-                          ],
-                        ),
-                      ),
                       ]),
                       // Under the section, outside the view-only lock: Previous page /
                       // Next page, and Cancel / Save between them when it can be edited.
                       FormPageNavRow(
                         child: FormReadOnly.of(context) ? null :
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                            spacing: 50,
+                            runSpacing: 16,
                           children: [
                             InkWell(
                               onTap: () async {
@@ -191,9 +171,6 @@ class _WoundScreenState extends State<WoundScreen> {
                                       fontWeight: FontWeight.bold),
                                 ),
                               ),
-                            ),
-                            const SizedBox(
-                              width: 50,
                             ),
                             InkWell(
                               onTap: () async {
@@ -449,7 +426,8 @@ class _WoundScreenState extends State<WoundScreen> {
                   questionWrapper.subQuestionWrappers[i]));
             }
           }
-          return AppCardWidget(
+          Widget woundCard({EdgeInsets? padding}) => AppCardWidget(
+            padding: padding,
             childrenSpacing: 10,
             backgroundColor: questionWrapper.isAnswered?AppColors.cardBackGColor:Colors.white,
             children: [
@@ -466,6 +444,14 @@ class _WoundScreenState extends State<WoundScreen> {
                 },
               ),
             ],
+          );
+          if (widget.formId != 47) return woundCard();
+          return LayoutBuilder(
+            builder: (context, constraints) => woundCard(
+              padding: constraints.maxWidth < 420
+                  ? const EdgeInsets.symmetric(horizontal: 12, vertical: 16)
+                  : null,
+            ),
           );
         },
       ),

@@ -13,6 +13,8 @@ class Question10034002 extends StatelessWidget {
 
   const Question10034002({super.key, required this.questionWrapper});
 
+  bool get _isRecert => questionWrapper.question.id == 470775002;
+
   @override
   Widget build(BuildContext context) {
     final subQuestionWrappers = questionWrapper.subQuestionWrappers;
@@ -104,7 +106,7 @@ class Question10034002 extends StatelessWidget {
   Widget _getRadioRow(
       BuildContext context, String title, SubQuestionWrapper wrapper) {
     return Row(
-      spacing: 50,
+      spacing: _isRecert ? 12 : 50,
       children: [
         Expanded(
           child: _getCodeAndTitle(context, title,
@@ -131,7 +133,7 @@ class Question10034002 extends StatelessWidget {
       MainAxisAlignment alignment1 = MainAxisAlignment.center,
       MainAxisAlignment alignment2 = MainAxisAlignment.center}) {
     return Row(
-      spacing: 50,
+      spacing: _isRecert ? 12 : 50,
       children: [
         Expanded(
             child: _getCodeAndTitle(context, text1,
@@ -145,7 +147,7 @@ class Question10034002 extends StatelessWidget {
 
   Widget _getCodeAndTitle(BuildContext context, String title,
       {String? code, MainAxisAlignment alignment = MainAxisAlignment.center}) {
-    return Row(
+    final inline = Row(
       mainAxisAlignment: alignment,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -158,6 +160,12 @@ class Question10034002 extends StatelessWidget {
           ),
         ),
       ],
+    );
+    if (!_isRecert || code == null || code.isEmpty) return inline;
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < 170
+          ? TitleDescription(code: code, title: title)
+          : inline,
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/overlays/anchored_form_dropdown.dart';
@@ -25,6 +26,7 @@ class StaticDropdownWidget extends StatelessWidget {
   /// Set this when the caller draws its own label beside the dropdown.
   final bool hideEmptyTitle;
   final bool openBelowField;
+  final double? minInlineWidth;
 
   const StaticDropdownWidget({
     super.key,
@@ -32,17 +34,35 @@ class StaticDropdownWidget extends StatelessWidget {
     this.forceScrollAxis = false,
     this.hideEmptyTitle = false,
     this.openBelowField = false,
+    this.minInlineWidth,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
+    final inline = !Responsive.isMobile(context) || forceScrollAxis;
+    final questionId = context.read<QuestionWrapper?>()?.question.id ?? 0;
+    if (inline &&
+        !forceScrollAxis &&
+        (minInlineWidth != null ||
+            const {43, 47, 55}.contains(questionId ~/ 10000000)) &&
+        subQuestionWrapper.subQuestion.scrollAxisAlignment ==
+            OptionsAlignment.horizontal) {
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _build(inline: constraints.maxWidth >= (minInlineWidth ?? 330)),
+      );
+    }
+    return _build(inline: inline);
+  }
+
+  Widget _build({required bool inline}) {
     return ChangeNotifierProvider<SubQuestionWrapper>.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
         builder: (BuildContext context, subQuestionWrapper, Widget? child) {
           final subQuestion = subQuestionWrapper.subQuestion;
-          return subQuestion.scrollAxisAlignment == OptionsAlignment.horizontal && (!isMobile || forceScrollAxis==true)
+          return subQuestion.scrollAxisAlignment == OptionsAlignment.horizontal &&
+                  inline
               ? Row(
                   children: [
                     if (!(hideEmptyTitle && subQuestion.title.isEmpty))

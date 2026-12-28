@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/form_key_string.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_start_of_care/static_widgets/question_10002001.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
@@ -44,15 +45,29 @@ class StaticTextFieldWidget extends StatelessWidget {
   /// it, "Certification" gets ~70 px and breaks inside the word.
   static const double _minInlineWidth = 330;
 
+  bool _stacksNarrowLabels(BuildContext context) {
+    final questionId = context.read<QuestionWrapper?>()?.question.id ?? 0;
+    return const {30, 43, 47, 55}.contains(questionId ~/ 10000000) ||
+        questionId == 601096002;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final code = subQuestionWrapper.subQuestion.code;
-    if (!showTitle || titleWidth != null || code == null || code.isEmpty) {
+    final question = subQuestionWrapper.subQuestion;
+    final hasCode = question.code?.isNotEmpty ?? false;
+    if (!showTitle ||
+        titleWidth != null ||
+        (!hasCode &&
+            (question.title.isEmpty || !_stacksNarrowLabels(context)))) {
       return _build(context, false);
     }
+    final inlineWidth =
+        context.read<QuestionWrapper?>()?.question.id == 601096002
+            ? _minInlineWidth * MediaQuery.textScalerOf(context).scale(14) / 14
+            : _minInlineWidth;
     return LayoutBuilder(
       builder: (context, constraints) =>
-          _build(context, constraints.maxWidth < _minInlineWidth),
+          _build(context, constraints.maxWidth < inlineWidth),
     );
   }
 
@@ -176,7 +191,7 @@ class StaticTextFieldWidget extends StatelessWidget {
       StaticQuestionModel subQuestion,
       SubQuestionWrapper subQuestionWrapper,
       bool isScrollAxisHorizontal) {
-    return Row(
+    final row = Row(
       children: [
         if (option.label.isNotEmpty)
           Expanded(
@@ -207,6 +222,12 @@ class StaticTextFieldWidget extends StatelessWidget {
           ),
         ),
       ],
+    );
+    if (!_stacksNarrowLabels(context) || option.label.isEmpty) return row;
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < _minInlineWidth
+          ? _getMobileView(context, option, subQuestion, subQuestionWrapper)
+          : row,
     );
   }
 

@@ -216,7 +216,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
       key: _scaffoldKey,
       drawer: Container(
         padding: const EdgeInsets.all(15),
-        width: 350,
+        width: (width - 32).clamp(0.0, 350.0).toDouble(),
         color: ColorManager.blueprime,
         child: CustomSideDrawer(
           key: ObjectKey(sideDrawerItems),
@@ -332,14 +332,16 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
             )
           : Responsive(
               tablet: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
                     child: Consumer<SideDrawerProvider>(
-                      builder: (BuildContext context, sideDrawerProvider,
-                          Widget? child) {
-                        return _openSection(sideDrawerProvider);
-                      },
+                      builder: (context, provider, _) => _openSection(provider),
                     ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _getNonAttemptedWidget(context, compact: true),
                   ),
                 ],
               ),
@@ -510,7 +512,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
     }
   }
 
-  Widget _getNonAttemptedWidget(BuildContext context) {
+  Widget _getNonAttemptedWidget(BuildContext context, {bool compact = false}) {
     return InkWell(
       borderRadius: const BorderRadius.only(
         topLeft: Radius.circular(20),
@@ -520,8 +522,13 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
         _scaffoldKey.currentState!.openEndDrawer();
       },
       child: Container(
-        margin: EdgeInsets.only(top: 20.h),
-        padding: const EdgeInsets.only(top: 56, bottom: 56, right: 8, left: 8),
+        margin: compact ? EdgeInsets.zero : EdgeInsets.only(top: 20.h),
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 8)
+            : EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: MediaQuery.sizeOf(context).height < 460 ? 12 : 56,
+              ),
         // alignment: Alignment.center,
         decoration: const BoxDecoration(
           color: AppColors.primaryAppLightColor,
@@ -531,7 +538,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
           ),
         ),
         child: RotatedBox(
-          quarterTurns: 1, // Rotates 90 degrees clockwise
+          quarterTurns: compact ? 0 : 1,
           child: Text(
             'Not Attempted Questions',
             style:

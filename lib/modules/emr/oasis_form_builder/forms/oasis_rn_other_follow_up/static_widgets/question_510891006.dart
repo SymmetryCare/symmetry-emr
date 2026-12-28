@@ -18,6 +18,30 @@ class Question510891006 extends StatelessWidget {
       value: queWrapper,
       child: Consumer<QuestionWrapper>(
           builder: (BuildContext context, que, Widget? child) {
+        if (const {470759006, 550997007}.contains(que.question.id)) {
+          final field =
+              StaticTextFieldWidget(subQuestionWrapper: que.subQuestionWrappers[0]);
+          final notApplicable = StaticCheckBoxWidget(
+            subQuestionWrapper: que.subQuestionWrappers[1],
+          );
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 335) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [field, notApplicable],
+                );
+              }
+              return Row(
+                spacing: 12,
+                children: [
+                  Expanded(child: field),
+                  SizedBox(width: 72, child: notApplicable),
+                ],
+              );
+            },
+          );
+        }
         return Column(
           children: [
            if(!isMobile) Row(

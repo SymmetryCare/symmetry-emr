@@ -251,8 +251,6 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
                       children: [
                         Text(
                           _fullName.isNotEmpty ? _fullName : '--',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 15,
@@ -260,8 +258,6 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
                         ),
                         const SizedBox(height: 4),
                         Text(_dob,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontSize: 12, color: Colors.black54)),
                         const SizedBox(height: 4),
@@ -271,8 +267,6 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
                             _patient.ptSummary.isNotEmpty
                                 ? _patient.ptSummary
                                 : '--',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontSize: 12, color: Colors.black54),
                           ),
@@ -414,70 +408,47 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
               const SizedBox(height: 20),
 
               // ── Buttons ───────────────────────────────────────────────
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Cancel
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _isStartingVisit
-                            ? null
-                            : () => Navigator.of(context).pop(),
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: ColorManager.blueprime),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                        ),
-                        child: Text(
-                          'Cancel',
-                          style: TextStyle(
-                            color: ColorManager.blueprime,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Yes — calls patchStartVisit
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: _isStartingVisit ? null : _handleStartVisit,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: ColorManager.blueprime,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                        ),
-                        child: _isStartingVisit
-                            ? const SizedBox(
-                                height: 16,
-                                width: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text(
-                                'Yes',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                ),
-                              ),
-                      ),
-                    ),
-                    if (widget.allowChangeVisitType) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final stack = constraints.maxWidth <
+                      (widget.allowChangeVisitType ? 330 : 180);
+                  final buttons = Flex(
+                    direction: stack ? Axis.vertical : Axis.horizontal,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      // Cancel
+                      Flexible(
+                        flex: stack ? 0 : 1,
+                        fit: FlexFit.tight,
+                        child: OutlinedButton(
                           onPressed: _isStartingVisit
                               ? null
-                              : _showChangeVisitTypeConfirm,
+                              : () => Navigator.of(context).pop(),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: ColorManager.blueprime),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                          child: Text(
+                            'Cancel',
+                            style: TextStyle(
+                              color: ColorManager.blueprime,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // Yes — calls patchStartVisit
+                      Flexible(
+                        flex: stack ? 0 : 1,
+                        fit: FlexFit.tight,
+                        child: ElevatedButton(
+                          onPressed:
+                              _isStartingVisit ? null : _handleStartVisit,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: ColorManager.blueprime,
                             shape: RoundedRectangleBorder(
@@ -485,17 +456,51 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
                             ),
                             padding: const EdgeInsets.symmetric(vertical: 10),
                           ),
-                          child: const Text(
-                            'Change Visit Type',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.white, fontSize: 12),
-                          ),
+                          child: _isStartingVisit
+                              ? const SizedBox(
+                                  height: 16,
+                                  width: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text(
+                                  'Yes',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                  ),
+                                ),
                         ),
                       ),
-                    ] else
-                      const SizedBox(width: 8),
-                  ],
-                ),
+                      if (widget.allowChangeVisitType)
+                        Flexible(
+                          flex: stack ? 0 : 1,
+                          fit: FlexFit.tight,
+                          child: ElevatedButton(
+                            onPressed: _isStartingVisit
+                                ? null
+                                : _showChangeVisitTypeConfirm,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: ColorManager.blueprime,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                            child: const Text(
+                              'Change Visit Type',
+                              textAlign: TextAlign.center,
+                              style:
+                                  TextStyle(color: Colors.white, fontSize: 12),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                  return stack ? buttons : IntrinsicHeight(child: buttons);
+                },
               ),
             ],
           ),
@@ -849,7 +854,6 @@ class _VisitTypeDropdownState extends State<VisitTypeDropdown> {
                             fontSize: 12,
                             color: Colors.black87,
                           ),
-                          overflow: TextOverflow.ellipsis,
                         ),
                         onTap: () => Navigator.of(context).pop(item),
                       );
@@ -871,8 +875,8 @@ class _VisitTypeDropdownState extends State<VisitTypeDropdown> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: widget.height ?? AppSize.s31,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: widget.height ?? AppSize.s31),
       child: GestureDetector(
         onTap: widget.items.isEmpty ? null : _showDropdownDialog,
         child: Container(
@@ -893,7 +897,6 @@ class _VisitTypeDropdownState extends State<VisitTypeDropdown> {
                 child: Text(
                   _selectedLabel ?? widget.hintText,
                   style: const TextStyle(fontSize: 12, color: Colors.black87),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               Icon(Icons.arrow_drop_down, color: ColorManager.blueprime),

@@ -43,7 +43,11 @@ class Question360604003 extends StatelessWidget {
 
   Widget _measureRow(String label, String unit, SubQuestionWrapper sub) {
     final isSkilledNursingVisitNote = queWrapper.question.id == 360604003;
-    final textStyle = isSkilledNursingVisitNote
+    final isDischargeVisitNote = queWrapper.question.id == 430694003;
+    final usesVitalsLabelStyle = isSkilledNursingVisitNote ||
+        queWrapper.question.id == 300530003 ||
+        isDischargeVisitNote;
+    final textStyle = usesVitalsLabelStyle
         ? FormBuilderTextStyle.normal10style
         : FormBuilderTextStyle.regular10style;
     // The field sits below a 5 px gap after the empty title row.
@@ -51,7 +55,11 @@ class Question360604003 extends StatelessWidget {
         ? const EdgeInsets.only(top: 5)
         : EdgeInsets.zero;
 
-    return Row(
+    final field = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _fieldMaxWidth),
+      child: StaticTextFieldWidget(subQuestionWrapper: sub),
+    );
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         SizedBox(
@@ -61,18 +69,34 @@ class Question360604003 extends StatelessWidget {
             child: Text(label, style: textStyle),
           ),
         ),
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _fieldMaxWidth),
-            child: StaticTextFieldWidget(subQuestionWrapper: sub),
-          ),
-        ),
+        Flexible(child: field),
         const SizedBox(width: 10),
         Padding(
           padding: textPadding,
           child: Text(unit, style: textStyle),
         ),
       ],
+    );
+    if (!isDischargeVisitNote) return row;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        if (constraints.maxWidth >= 215 * scale && scale <= 1.25) return row;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text(label, style: textStyle),
+            Row(
+              spacing: 10,
+              children: [
+                Flexible(child: field),
+                Text(unit, style: textStyle),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

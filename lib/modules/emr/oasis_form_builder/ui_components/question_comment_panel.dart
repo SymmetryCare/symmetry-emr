@@ -23,6 +23,7 @@ class QuestionCommentPanel extends StatefulWidget {
   // apart from an unrelated parent rebuild, so it only drops its optimistic
   // local echo when the server data has actually changed.
   final int reloadToken;
+  final bool reflowContent;
 
   const QuestionCommentPanel({
     super.key,
@@ -36,6 +37,7 @@ class QuestionCommentPanel extends StatefulWidget {
     this.onCommentDeleted,
     this.commentUsers = const {},
     this.reloadToken = 0,
+    this.reflowContent = false,
   });
 
   @override
@@ -174,45 +176,79 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeader(),
-          if (_showInput) _buildInputArea(),
-          Expanded(
-            child: Stack(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final minPanelHeight = widget.reflowContent && _showInput ? 280 : 250;
+          if (constraints.maxHeight < minPanelHeight) {
+            return ListView(
               children: [
-                _buildCommentList(),
-                Positioned(
-                  bottom: 8,
-                  right: 8,
-                  child: Column(
-                    children: [
-                      _scrollButton(
-                        icon: Icons.keyboard_arrow_up,
-                        onTap: () => _scrollController.animateTo(
-                          0,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOut,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      _scrollButton(
-                        icon: Icons.keyboard_arrow_down,
-                        onTap: () => _scrollController.animateTo(
-                          _scrollController.position.maxScrollExtent,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOut,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                _buildHeader(),
+                if (_showInput) _buildInputArea(),
+                SizedBox(height: 170, child: _commentListWithControls()),
               ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(),
+              if (_showInput) _buildInputArea(),
+              Expanded(child: _commentListWithControls()),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _commentListWithControls() {
+    if (widget.reflowContent) {
+      return Column(
+        children: [
+          Expanded(child: _buildCommentList()),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              spacing: 6,
+              children: _scrollButtons(),
             ),
           ),
         ],
-      ),
+      );
+    }
+    return Stack(
+      children: [
+        _buildCommentList(),
+        Positioned(
+          bottom: 8,
+          right: 8,
+          child: Column(
+            spacing: 6,
+            children: _scrollButtons(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _scrollButtons() => [
+        _scrollButton(
+          icon: Icons.keyboard_arrow_up,
+          onTap: () => _scrollComments(toEnd: false),
+        ),
+        _scrollButton(
+          icon: Icons.keyboard_arrow_down,
+          onTap: () => _scrollComments(toEnd: true),
+        ),
+      ];
+
+  void _scrollComments({required bool toEnd}) {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      toEnd ? _scrollController.position.maxScrollExtent : 0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
     );
   }
 
@@ -392,7 +428,7 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
     }
     return ListView(
       controller: _scrollController,
-      padding: const EdgeInsets.only(bottom: 80),
+      padding: EdgeInsets.only(bottom: widget.reflowContent ? 0 : 80),
       children: [
         ...widget.initialComments.asMap().entries.map(
               (e) => _buildInitialComment(e.key, e.value),
@@ -478,6 +514,17 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
     VoidCallback? onResolve,
     VoidCallback? onDelete,
   }) {
+    final author = Text(
+      authorName,
+      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+      overflow: widget.reflowContent ? null : TextOverflow.ellipsis,
+    );
+    final date = createdAt.isEmpty
+        ? null
+        : Text(
+            _formatDate(createdAt),
+            style: TextStyle(fontSize: 9, color: Colors.grey.shade500),
+          );
     return Column(
       children: [
         Padding(
@@ -506,21 +553,15 @@ class _QuestionCommentPanelState extends State<QuestionCommentPanel> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      authorName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: widget.reflowContent && date != null
+                        ? Wrap(
+                            spacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [author, date],
+                          )
+                        : author,
                   ),
-                  if (createdAt.isNotEmpty)
-                    Text(
-                      _formatDate(createdAt),
-                      style: TextStyle(
-                          fontSize: 9, color: Colors.grey.shade500),
-                    ),
+                  if (!widget.reflowContent && date != null) date,
                 ],
               ),
               const SizedBox(height: 6),

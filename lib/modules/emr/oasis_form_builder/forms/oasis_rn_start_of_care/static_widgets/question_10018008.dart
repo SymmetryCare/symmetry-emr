@@ -68,14 +68,36 @@ class Question10018008 extends StatelessWidget {
                   'Not always physically able to shop, cook, and/or feed self',
                   '<b>Score of 6-8 = high risk.</b> Potential referral to dietician, MSW,Physician.'
                 ];
+                final score = Html(
+                  data: list[index],
+                  style: FormBuilderTextStyle.htmlTextStyle(false),
+                );
+                if (index == 10 && que.question.id == 470759004) {
+                  final total = StaticTextFieldWidget(
+                    subQuestionWrapper: que.subQuestionWrappers[index],
+                  );
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 345) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [score, total],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: score),
+                          Expanded(child: total),
+                        ],
+                      );
+                    },
+                  );
+                }
                 return Row(
                   children: [
                     Expanded(
                       flex: 5,
-                      child: Html(
-                        data: list[index],
-                        style: FormBuilderTextStyle.htmlTextStyle(false),
-                      ),
+                      child: score,
                     ),
                     Expanded(
                         flex: index == 10 ? 5 : 1,

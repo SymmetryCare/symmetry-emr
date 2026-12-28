@@ -29,6 +29,17 @@ class StaticDateFieldWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
+    final questionId = context.read<QuestionWrapper?>()?.question.id ?? 0;
+    if (!isMobile && const {30, 43, 47, 55}.contains(questionId ~/ 10000000)) {
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _build(stacked: constraints.maxWidth < 330),
+      );
+    }
+    return _build(stacked: isMobile);
+  }
+
+  Widget _build({required bool stacked}) {
     return ChangeNotifierProvider<SubQuestionWrapper>.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
@@ -36,7 +47,7 @@ class StaticDateFieldWidget extends StatelessWidget {
           final subQuestion = subQuestionWrapper.subQuestion;
           return subQuestion.scrollAxisAlignment ==
                       OptionsAlignment.horizontal &&
-                  !isMobile
+                  !stacked
               ? Row(
                   children: [
                     Expanded(
@@ -53,7 +64,7 @@ class StaticDateFieldWidget extends StatelessWidget {
                                 ...getOptionsWidgets(
                                   context,
                                   subQuestionWrapper,
-                                  isMobile,
+                                  stacked,
                                 ),
                               ],
                             ),
@@ -94,7 +105,7 @@ class StaticDateFieldWidget extends StatelessWidget {
                           ...getOptionsWidgets(
                             context,
                             subQuestionWrapper,
-                            isMobile,
+                            stacked,
                           ),
                         ],
                       )
@@ -102,7 +113,7 @@ class StaticDateFieldWidget extends StatelessWidget {
                       ...getOptionsWidgets(
                         context,
                         subQuestionWrapper,
-                        isMobile,
+                        stacked,
                       ),
                   ],
                 );

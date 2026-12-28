@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/app_hover_tooltip.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
@@ -23,6 +24,17 @@ class StaticTimePickerWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
+    final questionId = context.read<QuestionWrapper?>()?.question.id ?? 0;
+    if (!isMobile && const {43, 47, 55}.contains(questionId ~/ 10000000)) {
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _build(stacked: constraints.maxWidth < 330),
+      );
+    }
+    return _build(stacked: isMobile);
+  }
+
+  Widget _build({required bool stacked}) {
     return ChangeNotifierProvider<SubQuestionWrapper>.value(
       value: subQuestionWrapper,
       child: Consumer<SubQuestionWrapper>(
@@ -30,7 +42,7 @@ class StaticTimePickerWidget extends StatelessWidget {
           final subQuestion = subQuestionWrapper.subQuestion;
           return subQuestion.scrollAxisAlignment ==
                       OptionsAlignment.horizontal &&
-                  !isMobile
+                  !stacked
               ? Row(
                   children: [
                     Expanded(
@@ -45,7 +57,7 @@ class StaticTimePickerWidget extends StatelessWidget {
                             child: Column(
                               children: [
                                 ...getOptionsWidgets(
-                                    context, subQuestionWrapper, isMobile),
+                                    context, subQuestionWrapper, stacked),
                               ],
                             ),
                           ),
@@ -75,13 +87,13 @@ class StaticTimePickerWidget extends StatelessWidget {
                             spacing: 20,
                             children: [
                               ...getOptionsWidgets(
-                                  context, subQuestionWrapper, isMobile),
+                                  context, subQuestionWrapper, stacked),
                             ],
                           ),
                         )
                       else
                         ...getOptionsWidgets(
-                            context, subQuestionWrapper, isMobile),
+                            context, subQuestionWrapper, stacked),
                     ],
                   ),
               );

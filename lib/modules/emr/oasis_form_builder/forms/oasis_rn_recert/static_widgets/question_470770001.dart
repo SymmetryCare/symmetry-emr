@@ -155,6 +155,15 @@ class Question470770001 extends StatelessWidget {
             borderRadius: _isSkilledNursingVisitNote ? 16 : 12,
             shadow: shadow,
           );
+          final standardRow = Row(
+            children: [
+              Expanded(flex: 10, child: title),
+              if (isMobile) const SizedBox(width: 10) else const Spacer(),
+              Expanded(flex: isMobile ? 4 : 3, child: firstButton),
+              SizedBox(width: isMobile ? 10 : 25),
+              Expanded(flex: isMobile ? 5 : 3, child: secondButton),
+            ],
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -166,31 +175,27 @@ class Question470770001 extends StatelessWidget {
                   minHeight: minHeight,
                   compact: compact,
                 )
+              else if (const {430705001, 470770001}
+                  .contains(questionWrapper.question.id))
+                LayoutBuilder(builder: (context, constraints) {
+                  if (constraints.maxWidth >= 450) return standardRow;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: [
+                      title,
+                      Row(
+                        spacing: 10,
+                        children: [
+                          Expanded(child: firstButton),
+                          Expanded(child: secondButton),
+                        ],
+                      ),
+                    ],
+                  );
+                })
               else
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 10,
-                      child: title,
-                    ),
-                    isMobile
-                        ? const SizedBox(
-                            width: 10,
-                          )
-                        : const Spacer(),
-                    Expanded(
-                      flex: isMobile ? 4 : 3,
-                      child: firstButton,
-                    ),
-                    SizedBox(
-                      width: isMobile ? 10 : 25,
-                    ),
-                    Expanded(
-                      flex: isMobile ? 5 : 3,
-                      child: secondButton,
-                    ),
-                  ],
-                ),
+                standardRow,
               if (option1.popupCode != null && option1.selected)
                 Padding(
                   padding: usesTherapyLayout

@@ -7,6 +7,7 @@ import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/signature_upload_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/data/static_question_model.dart';
@@ -30,6 +31,9 @@ class StaticUploadWidget extends StatelessWidget {
   final SubQuestionWrapper subQuestionWrapper;
   final bool compact;
 
+  bool _isRecertSignature(BuildContext context) =>
+      context.read<QuestionWrapper?>()?.question.id == 470744001;
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<SubQuestionWrapper>.value(
@@ -37,6 +41,14 @@ class StaticUploadWidget extends StatelessWidget {
       child: Consumer<SubQuestionWrapper>(
           builder: (BuildContext context, subQuestionWrapper, Widget? child) {
         final subQuestion = subQuestionWrapper.subQuestion;
+        if (_isRecertSignature(context) &&
+            subQuestion.title.isEmpty &&
+            (subQuestion.code?.isEmpty ?? true)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: getWidget(context, subQuestionWrapper),
+          );
+        }
         if (compact) {
           final titleStyle = FormBuilderTextStyle.htmlTextStyle(false);
           titleStyle['body']!.margin = Margins.zero;
@@ -150,6 +162,20 @@ class StaticUploadWidget extends StatelessWidget {
   List<Widget> getWidget(
       BuildContext context, SubQuestionWrapper subQuestionWrapper) {
     final subQuestion = subQuestionWrapper.subQuestion;
+    if (_isRecertSignature(context)) {
+      return [
+        for (final option in subQuestion.options)
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _getUploadButton(context, subQuestionWrapper, option),
+              _getFileStatusButton(context, subQuestionWrapper, option),
+            ],
+          ),
+      ];
+    }
     return subQuestion.options
         .map(
           (option) => compact
@@ -204,13 +230,15 @@ class StaticUploadWidget extends StatelessWidget {
 
   Widget _getUploadButton(BuildContext context,
       SubQuestionWrapper subQuestionWrapper, StaticOptionModel option) {
+    final isRecertSignature = _isRecertSignature(context);
     return PrimaryButton(
         width: 137.w,
+        centerLabel: !isRecertSignature,
         padding: compact
             ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
             : null,
         borderRadius: compact ? 15 : null,
-        iconSpacing: compact ? 10 : null,
+        iconSpacing: compact && !isRecertSignature ? 10 : 8,
         icon: SvgPicture.asset(
           AppAsset.uploadSvgIcon,
           width: compact ? 22 : null,
@@ -220,6 +248,7 @@ class StaticUploadWidget extends StatelessWidget {
           showDialog(
             context: context,
             builder: (context) => SignatureUploadPopup(
+              wrapActions: isRecertSignature,
               onTakePhotoTap: () => onTakePhotoButtonAction(
                   context: context,
                   index: option.index,

@@ -114,7 +114,7 @@ class PatientProfileWidget extends StatelessWidget {
               ),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 5.h,
                   children: [
                     Text(
@@ -122,13 +122,11 @@ class PatientProfileWidget extends StatelessWidget {
                       style: FormBuilderTextStyle.bold10Style
                           .copyWith(color: Colors.black),
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      spacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'DOB',
-                          style: FormBuilderTextStyle.normal10style,
-                        ),
+                        Text('DOB', style: FormBuilderTextStyle.normal10style),
                         Text(
                           "${DateFormat('MM/dd/yyyy').format(dob)} (${calculateAge(dob)})",
                           style: FormBuilderTextStyle.normal10style
@@ -136,8 +134,9 @@ class PatientProfileWidget extends StatelessWidget {
                         ),
                       ],
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      spacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
                       children: [
                         Text(
                           visitDate != null ? 'Visit Date' : 'Chart Number',
@@ -153,7 +152,7 @@ class PatientProfileWidget extends StatelessWidget {
                               .copyWith(color: Colors.black),
                         ),
                       ],
-                    )
+                    ),
                   ],
                 ),
               )

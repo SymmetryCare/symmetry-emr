@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/hover_tap_card.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_emergency_contact_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_physician_popup.dart';
@@ -498,8 +499,8 @@ Widget _imageButtonSVG(
   );
 }
 
-// ── Hoverable avatar ──────────────────────────────────────────────────────────
-class _HoverableAvatar extends StatefulWidget {
+// ── Patient photo: details card on hover (mouse) or tap (tablet, phone) ──
+class _HoverableAvatar extends StatelessWidget {
   final PatientDemographicsRequest demographicsRequest;
   final String imgUrl;
   const _HoverableAvatar({
@@ -507,14 +508,6 @@ class _HoverableAvatar extends StatefulWidget {
     required this.demographicsRequest,
     required this.imgUrl,
   });
-
-  @override
-  State<_HoverableAvatar> createState() => _HoverableAvatarState();
-}
-
-class _HoverableAvatarState extends State<_HoverableAvatar> {
-  OverlayEntry? _overlay;
-  final LayerLink _layerLink = LayerLink();
 
   List<String> _popupValues(Map data) {
     String field(String section, String key) {
@@ -540,7 +533,7 @@ class _HoverableAvatarState extends State<_HoverableAvatar> {
     ].map((value) => orEmpty(value)).toList();
   }
 
-  void _showOverlay() {
+  Widget _buildCard(BuildContext context) {
     const labels = [
       'Address',
       'Phone',
@@ -549,178 +542,155 @@ class _HoverableAvatarState extends State<_HoverableAvatar> {
       'Office',
       'Preferred Language',
     ];
-    final request = widget.demographicsRequest;
+    final request = demographicsRequest;
 
-    _overlay = OverlayEntry(
-      builder: (_) => Positioned(
-        width: 280,
-        child: CompositedTransformFollower(
-          link: _layerLink,
-          showWhenUnlinked: false,
-          offset: const Offset(80, 110),
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.15),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: labels
-                            .map((l) => Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Text(l,
-                              style: TextStyle(
-                                  fontSize: FontSize.s11,
-                                  color: ColorManager.grey)),
-                        ))
-                            .toList(),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ValueListenableBuilder(
-                          valueListenable: request,
-                          builder: (_, snapshot, __) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return const Align(
-                                alignment: Alignment.centerLeft,
-                                child: SizedBox.square(
-                                  dimension: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    semanticsLabel: 'Loading patient details',
-                                  ),
-                                ),
-                              );
-                            }
-
-                            final data = snapshot.data?.data;
-                            final status = snapshot.data?.statusCode;
-                            if ((status != 200 && status != 201) ||
-                                data is! Map ||
-                                (data['fk_pt_id'] != null &&
-                                    data['fk_pt_id'].toString() !=
-                                        request.patientId.toString())) {
-                              return Text(
-                                'Could not load patient details',
-                                style: TextStyle(
-                                  fontSize: FontSize.s11,
-                                  color: ColorManager.darkgrey,
-                                ),
-                              );
-                            }
-
-                            final fields = _popupValues(data);
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: fields.map((value) {
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 5),
-                                  child: Text(
-                                    value,
-                                    style: TextStyle(
-                                      fontSize: FontSize.s11,
-                                      fontWeight: FontWeight.w600,
-                                      color: ColorManager.darkgrey,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                );
-                              }).toList(),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.15),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
-          ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: labels
+                      .map((l) => Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Text(l,
+                        style: TextStyle(
+                            fontSize: FontSize.s11,
+                            color: ColorManager.grey)),
+                  ))
+                      .toList(),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ValueListenableBuilder(
+                    valueListenable: request,
+                    builder: (_, snapshot, __) {
+                      if (snapshot.connectionState ==
+                          ConnectionState.waiting) {
+                        return const Align(
+                          alignment: Alignment.centerLeft,
+                          child: SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              semanticsLabel: 'Loading patient details',
+                            ),
+                          ),
+                        );
+                      }
+
+                      final data = snapshot.data?.data;
+                      final status = snapshot.data?.statusCode;
+                      if ((status != 200 && status != 201) ||
+                          data is! Map ||
+                          (data['fk_pt_id'] != null &&
+                              data['fk_pt_id'].toString() !=
+                                  request.patientId.toString())) {
+                        return Text(
+                          'Could not load patient details',
+                          style: TextStyle(
+                            fontSize: FontSize.s11,
+                            color: ColorManager.darkgrey,
+                          ),
+                        );
+                      }
+
+                      final fields = _popupValues(data);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: fields.map((value) {
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 5),
+                            child: Text(
+                              value,
+                              style: TextStyle(
+                                fontSize: FontSize.s11,
+                                fontWeight: FontWeight.w600,
+                                color: ColorManager.darkgrey,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
-    Overlay.of(context).insert(_overlay!);
-  }
-
-  void _removeOverlay() {
-    _overlay?.remove();
-    _overlay = null;
-  }
-
-  @override
-  void dispose() {
-    _removeOverlay();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => _showOverlay(),
-        onExit: (_) => _removeOverlay(),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: Colors.transparent,
-              child: ClipOval(
-                child: widget.imgUrl.isNotEmpty
-                    ? EmrFadeInImage(
-                  url: widget.imgUrl,
-                  size: 56,
-                  error: Image.asset(
-                    "images/profilepic.png",
-                    width: 56,
-                    height: 56,
-                    fit: BoxFit.cover,
-                  ),
-                )
-                    : Image.asset(
+    return HoverTapCard(
+      width: 280,
+      offset: const Offset(80, 110),
+      cursor: SystemMouseCursors.click,
+      semanticLabel: 'Show patient details',
+      card: _buildCard,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: Colors.transparent,
+            child: ClipOval(
+              child: imgUrl.isNotEmpty
+                  ? EmrFadeInImage(
+                url: imgUrl,
+                size: 56,
+                error: Image.asset(
                   "images/profilepic.png",
                   width: 56,
                   height: 56,
                   fit: BoxFit.cover,
                 ),
+              )
+                  : Image.asset(
+                "images/profilepic.png",
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
               ),
             ),
-            Positioned(
-              bottom: 0,
-              right: 0,
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: Colors.green,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.5),
-                ),
+          ),
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: Colors.green,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.5),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

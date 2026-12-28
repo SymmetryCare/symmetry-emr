@@ -20,76 +20,75 @@ class NonAttemptedQuestions extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 350),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 25),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Not Attempted Questions',
-              style:
-                  FormBuilderTextStyle.bold14style.copyWith(color: Colors.red),
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Not Attempted Questions',
+                    style: FormBuilderTextStyle.bold14style
+                        .copyWith(color: Colors.red),
+                  ),
+                  customHeight(20),
+                ],
+              ),
             ),
-            customHeight(20),
-            Expanded(
-              child: Selector<FormBuilderProvider, List<QuestionWrapper>>(
-                selector: (_, form) => form.notAttempted,
-                builder: (_, unansweredQuestions, __) {
-                  bool showQuestionCodeBubble = unansweredQuestions
-                      .where((unansweredQuestion) =>
-                          unansweredQuestion.question.code != null &&
-                          unansweredQuestion.question.code!.isNotEmpty)
-                      .toList()
-                      .isNotEmpty;
-                  return ListView(
-                    children: unansweredQuestions.map((unansweredQuestion) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          spacing: 10,
-                          children: [
-                            if (showQuestionCodeBubble)
-                              (unansweredQuestion.question.code != null &&
-                                      unansweredQuestion
-                                          .question.code!.isNotEmpty)
-                                  ? Container(
-                                      width: 70,
-                                      height: 35,
-                                      decoration: BoxDecoration(
-                                        borderRadius:
-                                            BorderRadius.circular(100),
-                                        color:
-                                            AppColors.questionCodeBubbleColor,
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          unansweredQuestion.question.code ??
-                                              "",
-                                          style: FormBuilderTextStyle
-                                              .bold10Style
-                                              .copyWith(
-                                            color: AppColors
-                                                .questionCodeBubbleTextColor,
-                                          ),
+            Selector<FormBuilderProvider, List<QuestionWrapper>>(
+              selector: (_, form) => form.notAttempted,
+              builder: (_, unansweredQuestions, __) {
+                bool showQuestionCodeBubble = unansweredQuestions
+                    .where((unansweredQuestion) =>
+                        unansweredQuestion.question.code != null &&
+                        unansweredQuestion.question.code!.isNotEmpty)
+                    .toList()
+                    .isNotEmpty;
+                return SliverList.list(
+                  children: unansweredQuestions.map((unansweredQuestion) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        spacing: 10,
+                        children: [
+                          if (showQuestionCodeBubble)
+                            (unansweredQuestion.question.code != null &&
+                                    unansweredQuestion
+                                        .question.code!.isNotEmpty)
+                                ? Container(
+                                    width: 70,
+                                    height: 35,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(100),
+                                      color: AppColors.questionCodeBubbleColor,
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        unansweredQuestion.question.code ?? "",
+                                        style: FormBuilderTextStyle.bold10Style
+                                            .copyWith(
+                                          color: AppColors
+                                              .questionCodeBubbleTextColor,
                                         ),
                                       ),
-                                    )
-                                  : const SizedBox(
-                                      width: 70,
                                     ),
-                            Expanded(
-                              child: Html(
-                                data: unansweredQuestion.resolvedTitle,
-                                style:
-                                    FormBuilderTextStyle.htmlTextStyle(false),
-                              ),
+                                  )
+                                : const SizedBox(
+                                    width: 70,
+                                  ),
+                          Expanded(
+                            child: Html(
+                              data: unansweredQuestion.resolvedTitle,
+                              style: FormBuilderTextStyle.htmlTextStyle(false),
                             ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  );
-                },
-              ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
             ),
           ],
         ),

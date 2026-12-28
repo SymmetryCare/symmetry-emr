@@ -30,6 +30,20 @@ class StaticQuestionBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final id = questionWrapper.question.id;
+    if (const {47, 55}.contains(id ~/ 10000000) ||
+        const {601096002, 601096003}.contains(id)) {
+      return LayoutBuilder(
+        builder: (context, constraints) => _buildCard(
+          context,
+          narrowCard: constraints.maxWidth < 420,
+        ),
+      );
+    }
+    return _buildCard(context);
+  }
+
+  Widget _buildCard(BuildContext context, {bool narrowCard = false}) {
     final question = questionWrapper.question;
     final isCompactFlowsheet =
         Question530953006.usesCompactLayout(context, question.id);
@@ -132,11 +146,17 @@ class StaticQuestionBox extends StatelessWidget {
         const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       10024002 || 10024003 =>
         const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      601096002 || 601096003 =>
+        EdgeInsets.symmetric(horizontal: narrowCard ? 12 : 20, vertical: 14),
+      _ when narrowCard =>
+        const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       _ => EdgeInsets.symmetric(
           horizontal: 10.w, vertical: isDesktop ? 10.h : 20.h),
     };
     final questionBox = Padding(
       padding: switch (question.id) {
+        _ when narrowCard =>
+          const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         _ when isCompactFlowsheet => EdgeInsets.fromLTRB(
             10.w + 18, isDesktop ? 10.h : 12, 10.w + 18, 10),
         390648002 || 390648003 || 390648011 when isDesktop =>

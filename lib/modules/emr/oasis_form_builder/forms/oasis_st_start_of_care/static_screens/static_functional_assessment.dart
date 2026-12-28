@@ -82,62 +82,50 @@ class _StaticFunctionalAssessmentState
               skeleton: const EmrPanelShimmer(kind: EmrSkeleton.lines, count: 8),
               builder: (context) {
             if (snap.hasData) {
+              final scrollHeader = MediaQuery.sizeOf(context).height < 480;
+              final header = <Widget>[
+                // Previous page, above the section title.
+                Padding(
+                  padding: EdgeInsets.only(left: 10.w, top: 10.h),
+                  child: const FormPageButton(next: false),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                      vertical: 15.h, horizontal: 10.w),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 10.h,
+                    children: [
+                      Text(
+                        widget.templateName,
+                        style: FormBuilderTextStyle.bold14style.copyWith(
+                            fontSize: 20, fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        widget.formTitle,
+                        style: FormBuilderTextStyle.bold14style
+                            .copyWith(fontSize: 16),
+                      ),
+                    ],
+                  ),
+                ),
+              ];
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 10.h,
                 children: [
-                  // Previous page, above the section title.
-                  Padding(
-                    padding: EdgeInsets.only(left: 10.w, top: 10.h),
-                    child: const FormPageButton(next: false),
-                  ),
-                  Padding(
-                    padding:
-                    EdgeInsets.symmetric(vertical: 15.h, horizontal: 10.w),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 10.h,
-                      children: [
-                        Text(
-                          widget.templateName,
-                          style: FormBuilderTextStyle.bold14style.copyWith(
-                              fontSize: 20, fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          widget.formTitle,
-                          style: FormBuilderTextStyle.bold14style
-                              .copyWith(fontSize: 16),
-                        ),
-                      ],
-                    ),
-                  ),
+                  if (!scrollHeader) ...header,
                   Expanded(
                     child: ListView(
                       children: [
-                      ...lockedForView(context, [
-                        ...wideWidgets,
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            comprehensiveQtn.isNotEmpty
-                                ? Expanded(
-                                child: Column(
-                                  children: comprehensiveQtn,
-                                ))
-                                : const SizedBox(
-                              width: 1,
-                            ),
-                            nonComprehensiveQtn.isNotEmpty
-                                ? Expanded(
-                                child: Column(
-                                  children: nonComprehensiveQtn,
-                                ))
-                                : const SizedBox(
-                              width: 1,
-                            )
-                          ],
-                        ),
-
+                        if (scrollHeader) ...header,
+                        ...lockedForView(context, [
+                          ...wideWidgets,
+                          FormQuestionColumns(
+                            leading: comprehensiveQtn,
+                            trailing: nonComprehensiveQtn,
+                            allowTabletColumns: true,
+                          ),
                         ]),
 
                         // Under the section, outside the view-only lock: Previous page /
@@ -148,9 +136,11 @@ class _StaticFunctionalAssessmentState
 
                           child: FormReadOnly.of(context) ? null :
 
-                          Row(
+                          Wrap(
 
-                            mainAxisSize: MainAxisSize.min,
+                            alignment: WrapAlignment.center,
+                            spacing: 50,
+                            runSpacing: 16,
                             children: [
                               InkWell(
                                 onTap: () async {
@@ -179,9 +169,6 @@ class _StaticFunctionalAssessmentState
                                         fontWeight: FontWeight.bold),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(
-                                width: 50,
                               ),
                               InkWell(
                                 onTap: () async {

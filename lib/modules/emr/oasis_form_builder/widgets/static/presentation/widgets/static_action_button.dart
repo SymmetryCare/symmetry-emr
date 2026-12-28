@@ -32,7 +32,7 @@ class StaticActionButton extends StatelessWidget {
                   color: Colors.black.withAlpha(25))
             ]),
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
-        child: Row(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -53,26 +53,30 @@ class CommonButton extends StatelessWidget {
   final String label;
   final Color buttonColor;
   final Color textColor;
+  final bool dense;
 
-  const CommonButton(
-      {super.key,
-      required this.onTap,
-      required this.label,
-       this.buttonColor=AppColors.primaryAppLightColor,
-       this.textColor=Colors.white});
+  const CommonButton({
+    super.key,
+    required this.onTap,
+    required this.label,
+    this.dense = false,
+    this.buttonColor = AppColors.primaryAppLightColor,
+    this.textColor = Colors.white,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(dense ? 10 : 12.r);
     return InkWell(
       onTap: () {
         onTap();
       },
-      borderRadius: BorderRadius.circular(12.r),
+      borderRadius: radius,
       child: Container(
         constraints: BoxConstraints(minWidth: 150.w),
         decoration: BoxDecoration(
             color: buttonColor,
-            borderRadius: BorderRadius.circular(12.r),
+            borderRadius: radius,
             boxShadow: [
               BoxShadow(
                   offset: const Offset(0, 4),
@@ -80,15 +84,18 @@ class CommonButton extends StatelessWidget {
                   spreadRadius: 0,
                   color: Colors.black.withAlpha(25))
             ]),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
-        child: Row(
+        padding: dense
+            ? const EdgeInsets.symmetric(vertical: 7, horizontal: 8)
+            : const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
               label,
               style: FormBuilderTextStyle.bold14style
-                  .copyWith(color: textColor, fontSize: 14),
+                  .copyWith(color: textColor, fontSize: dense ? 12 : 14),
+              textAlign: dense ? TextAlign.center : null,
             ),
           ],
         ),
