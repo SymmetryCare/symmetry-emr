@@ -29,7 +29,7 @@ void main() {
     expect(physicianOrderBadge(PhysicianOrderState.notSent), isNull);
     expect(physicianOrderBadge(null), isNull);
     expect(pendingOrderTooltip(PhysicianOrderState.notSent), 'Not sent for signature yet.');
-    expect(pendingOrderTooltip(PhysicianOrderState.submitted), contains('can no longer be deleted'));
+    expect(pendingOrderTooltip(PhysicianOrderState.submitted), contains('can be deleted until QA approves it'));
     expect(pendingOrderTooltip(null), isNull);
   });
 

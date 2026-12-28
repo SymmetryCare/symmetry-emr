@@ -83,7 +83,7 @@ enum OrderBadgeTone { waiting, done, rejected }
 ({String label, String tooltip}) unfinishedOrderBadge(PhysicianOrderState? state) => switch (state) {
       PhysicianOrderState.submitted => (
           label: 'Submitted',
-          tooltip: 'Submitted. It can no longer be deleted.',
+          tooltip: kSubmittedOrderTooltip,
         ),
       _ => (
           label: 'Draft',
@@ -94,6 +94,9 @@ enum OrderBadgeTone { waiting, done, rejected }
 /// The tooltip on an order's Pending badge, saying whether it was sent.
 String? pendingOrderTooltip(PhysicianOrderState? state) => switch (state) {
       PhysicianOrderState.notSent => 'Not sent for signature yet.',
-      PhysicianOrderState.submitted => 'Submitted. It can no longer be deleted.',
+      PhysicianOrderState.submitted => kSubmittedOrderTooltip,
       _ => null,
     };
+
+/// A submitted order waits for QA; it can be deleted until QA approves it.
+const String kSubmittedOrderTooltip = 'Submitted, waiting for QA. It can be deleted until QA approves it.';

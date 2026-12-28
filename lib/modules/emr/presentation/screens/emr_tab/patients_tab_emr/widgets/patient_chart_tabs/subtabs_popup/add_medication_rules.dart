@@ -396,7 +396,8 @@ String savedMedicationMessage({
 const String kDeleteOrderQuestion =
     'Delete this Physician Order? Everything it added is deleted too '
     '(medications, allergies, diagnoses, interventions) and what it changed '
-    'is put back, whichever screen it was done on.';
+    'is put back, whichever screen it was done on. Visits still waiting for '
+    'its signature are cancelled, and visits it cancelled come back.';
 
 /// After deleting a Physician Order: what it took back, from the
 /// backend's { medications, allergies, diagnoses, interventions } counts.
