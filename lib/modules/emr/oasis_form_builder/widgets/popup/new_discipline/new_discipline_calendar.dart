@@ -281,6 +281,7 @@ class _NewDisciplineCalendarScreenState
     // 3. New disciplines + their planned visits: POST .../add-with-visits.
     var scheduled = _addedOnServer;
     var notAvailable = false;
+    var waiting = 0;
     if (!_addedOnServer) {
       final planned = _visits.where((v) => v.isNew).toList();
       final r = await widget.source.addDisciplinesWithVisits(
@@ -288,6 +289,7 @@ class _NewDisciplineCalendarScreenState
       if (!mounted) return;
       if (r.ok) {
         _addedOnServer = scheduled = true;
+        waiting = r.waitingForSignature;
       } else if (r.notAvailable) {
         notAvailable = true;
       } else {
@@ -328,6 +330,17 @@ class _NewDisciplineCalendarScreenState
           title: 'Kept in the order',
           message: "The server can't schedule these visits yet, so they are "
               'kept in this Physician Order until it can.',
+        ),
+      );
+      if (!mounted) return;
+    }
+    if (waiting > 0) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => StatusPopup(
+          kind: StatusKind.info,
+          title: 'Waiting for signature',
+          message: waitingForSignatureMessage(waiting),
         ),
       );
       if (!mounted) return;

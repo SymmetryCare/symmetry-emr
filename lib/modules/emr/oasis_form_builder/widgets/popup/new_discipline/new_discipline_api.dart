@@ -190,7 +190,9 @@ class ApiNewDisciplineSource implements NewDisciplineSource {
       );
       final code = r.statusCode ?? 0;
       debugPrint('[NEW-DISCIPLINE] add-with-visits $code');
-      if (code >= 200 && code < 300) return const AddWithVisitsResult.ok();
+      if (code >= 200 && code < 300) {
+        return AddWithVisitsResult.ok(waitingForSignature: waitingForSignatureCount(r.data));
+      }
       if (isMissingRoute(code, r.data)) {
         return const AddWithVisitsResult.notAvailable(
             "The server can't schedule these visits yet.");

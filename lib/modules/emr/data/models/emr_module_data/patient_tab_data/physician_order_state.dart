@@ -16,9 +16,13 @@ PhysicianOrderState? physicianOrderStateFrom(Object? raw) => switch ('$raw') {
 
 /// The orders the signed-in user can delete, and where each order is.
 class PhysicianOrdersAccess {
-  const PhysicianOrdersAccess({this.deletable = const {}, this.states = const {}});
+  const PhysicianOrdersAccess({this.deletable = const {}, this.states = const {}, this.verbal = const {}});
 
   final Set<int> deletable;
+
+  /// The verbal orders (patientFormIds), shown with a "VO ✓" tag: they count
+  /// as signed (task 3.2). Empty from an older backend.
+  final Set<int> verbal;
 
   /// By patientFormId. Empty from a backend that does not send states yet.
   final Map<int, PhysicianOrderState> states;
@@ -27,7 +31,13 @@ class PhysicianOrdersAccess {
     if (data is! Map) return const PhysicianOrdersAccess();
     final ids = data['patientFormIds'];
     final raw = data['states'];
+    final verbal = data['verbalOrders'];
     return PhysicianOrdersAccess(
+      verbal: {
+        if (verbal is List)
+          for (final e in verbal)
+            if (e is num) e.toInt(),
+      },
       deletable: {
         if (ids is List)
           for (final e in ids)

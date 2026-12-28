@@ -161,6 +161,7 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
                     itemBuilder: (context, index) =>
                         _OasisNoteRow(note: _emrData!.data[index],
                           state: _access.states[_emrData!.data[index].patientFormId],
+                          verbal: _access.verbal.contains(_emrData!.data[index].patientFormId),
                           onDelete: _access.deletable.contains(_emrData!.data[index].patientFormId)
                               ? () => _deleteOrder(_emrData!.data[index].patientFormId)
                               : null,
@@ -193,7 +194,10 @@ class _OasisNoteRow extends StatelessWidget {
 
   /// Where the order is with the physician (null: not known).
   final PhysicianOrderState? state;
-  const _OasisNoteRow({required this.note, required this.onTapForm, this.onDelete, this.state});
+
+  /// A verbal order: "VO ✓" next to Signed and QA (task 3.2).
+  final bool verbal;
+  const _OasisNoteRow({required this.note, required this.onTapForm, this.onDelete, this.state, this.verbal = false});
 
   /// Sent for signature / Signed / Rejected in place of Pending, or before
   /// Completed; a Pending order says whether it was sent.
@@ -241,6 +245,14 @@ class _OasisNoteRow extends StatelessWidget {
               ],
               if (_qaState != QaState.none) ...[
                 QaStateBadgeEMR(state: _qaState),
+                const SizedBox(width: AppSize.s6),
+              ],
+              if (verbal) ...[
+                const PhysicianOrderBadgeEMR(
+                  label: 'VO',
+                  tooltip: 'Verbal order: it counts as signed while it waits for the physician\'s signature.',
+                  tone: OrderBadgeTone.done,
+                ),
                 const SizedBox(width: AppSize.s6),
               ],
             ],
