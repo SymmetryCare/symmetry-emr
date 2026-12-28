@@ -77,4 +77,14 @@ void main() {
       ]);
     });
   });
+
+  test('the verbal order fields show only once Verbal Order is picked', () {
+    final q = section(FormDataPhysicianOrder.physicianOrder, physicianOrderVerbalQuestionId);
+    final radio = q.subQuestionWrappers.first;
+    expect(verbalOrderPicked(radio), isFalse, reason: 'nothing picked');
+    radio.setOption(1); // Non-Verbal Order
+    expect(verbalOrderPicked(radio), isFalse);
+    radio.setOption(0); // Verbal Order
+    expect(verbalOrderPicked(radio), isTrue);
+  });
 }
