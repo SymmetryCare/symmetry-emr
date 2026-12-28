@@ -14,6 +14,9 @@ class PatientByPtIdFormModel {
   final List<SubFormList> subForms;
   final PatientFormReferralData  referralData;
 
+  /// The date of the form's visit, as the server sends it; '' without one.
+  final String visitDate;
+
   PatientByPtIdFormModel({
     required this.patientFormId,
     required this.formId,
@@ -29,6 +32,7 @@ class PatientByPtIdFormModel {
     required this.statusHistory,
     required this.subForms,
     required this.referralData,
+    this.visitDate = '',
   });
 }
 

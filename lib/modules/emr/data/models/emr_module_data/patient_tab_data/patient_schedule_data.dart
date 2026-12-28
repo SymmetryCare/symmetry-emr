@@ -63,6 +63,62 @@ EpisodeChartDropdownData? episodeInEffect(
   return started ?? episodes.last;
 }
 
+/// The episode a recert form closes: the one its visit is in (the visit may be
+/// documented later, when the next episode already runs), else the form's own,
+/// else the one in effect. Only episodes of the form's chart are looked at.
+EpisodeChartDropdownData? recertEpisode(
+    List<EpisodeChartDropdownData> episodes,
+    {int chartId = 0, int episodeId = 0, DateTime? visitDate, DateTime? today}) {
+  final ofChart = episodes.where((e) => e.chartId == chartId).toList();
+  final chart = ofChart.isEmpty ? episodes : ofChart;
+  if (visitDate != null) {
+    final day = DateTime(visitDate.year, visitDate.month, visitDate.day);
+    EpisodeChartDropdownData? covering, started;
+    DateTime? coveringFrom, startedOn;
+    for (final e in chart) {
+      final from = _dayOf(e.episodeFrom);
+      if (from == null || from.isAfter(day)) continue;
+      final to = _dayOf(e.episodeTo);
+      if (to != null &&
+          !to.isBefore(day) &&
+          (coveringFrom == null || from.isBefore(coveringFrom))) {
+        covering = e;
+        coveringFrom = from;
+      }
+      if (startedOn == null || from.isAfter(startedOn)) {
+        started = e;
+        startedOn = from;
+      }
+    }
+    final found = covering ?? started;
+    if (found != null) return found;
+  }
+  for (final e in chart) {
+    if (episodeId > 0 && e.episodeId == episodeId) return e;
+  }
+  return episodeInEffect(chart, today: today);
+}
+
+/// The 60 days after [episode]: the episode its recert starts. Worked out, as
+/// the server creates it only once the recert visit is completed. Null when
+/// [episode] has no dates.
+({DateTime start, DateTime end})? episodeAfter(
+    EpisodeChartDropdownData? episode) {
+  final from = _dayOf(episode?.episodeFrom ?? '');
+  final to = _dayOf(episode?.episodeTo ?? '') ??
+      (from == null ? null : DateTime(from.year, from.month, from.day + 59));
+  if (to == null) return null;
+  return (
+    start: DateTime(to.year, to.month, to.day + 1),
+    end: DateTime(to.year, to.month, to.day + 60),
+  );
+}
+
+DateTime? _dayOf(String raw) {
+  final d = ClinicTime.parse(raw);
+  return d == null ? null : DateTime(d.year, d.month, d.day);
+}
+
 // ── LUPA ──────────────────────────────────────────────────────────────────────
 class LupaData {
   final LupaEpisodeData episode;
