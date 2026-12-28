@@ -22,18 +22,19 @@ void main() {
     }
   });
 
-  group("todayVisitStripCode: SOC, RECERT, PRN (booked as PRN), SUPERVISORY or REVISIT on Today's Visits", () {
+  group("todayVisitStripCode: the visit type's own code on Today's Visits", () {
     for (final (name, code) in [
       ('OASIS RN Start Of Care', 'SOC'),
-      ('Resumption of Care', 'SOC'),
-      ('Physical Therapy Evaluation', 'SOC'),
+      ('Resumption of Care', 'ROC'),
+      ('Physical Therapy Evaluation', 'EVAL'),
+      ('Skilled Nursing Evaluation', 'EVAL'),
       ('OASIS RN Recert', 'RECERT'),
-      ('Speech Therapy Reassessment', 'RECERT'),
+      ('Speech Therapy Reassessment', 'REEVAL'),
       ('PRN Visit', 'PRN'),
       ('Skilled Nursing Visit Note', 'REVISIT'),
       ('Supervisory Notes', 'SUPERVISORY'),
       ('Supervisory Visit', 'SUPERVISORY'),
-      ('Discharge (Non-Visit)', 'REVISIT'),
+      ('Discharge (Non-Visit)', 'DC'),
       ('Home Safety Check', 'REVISIT'),
       ('', 'REVISIT'),
     ]) {

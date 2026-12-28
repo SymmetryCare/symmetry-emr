@@ -82,9 +82,16 @@ class _EMRCalendarScreenState extends State<EMRCalendarScreen> with EmrTabShown 
     _mapNav.date = today;
     _ensureRange(today, today);
     EmrDataVersion.notifier.addListener(_onDataChanged);
+    // Visits assigned or moved elsewhere (RIS Scheduler, the office) show
+    // without a page reload: the months on screen are fetched again quietly
+    // while the calendar is the tab showing.
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && EmrActiveTab.notifier.value == tabIndex) _refreshVisible();
+    });
   }
 
   Timer? _changeDebounce;
+  Timer? _pollTimer;
 
   /// Something was saved, e.g. a form submitted from a visit opened here
   /// (task list 1.4: its visits are created and assigned on Submit): reload
@@ -99,6 +106,7 @@ class _EMRCalendarScreenState extends State<EMRCalendarScreen> with EmrTabShown 
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _changeDebounce?.cancel();
     EmrDataVersion.notifier.removeListener(_onDataChanged);
     super.dispose();

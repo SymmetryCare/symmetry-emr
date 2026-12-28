@@ -1,6 +1,7 @@
 // Pure rules of the Add Medications popup (no widgets, no API), so they can be
 // tested on the VM. Backend: POST /patient-medications (Existing / New) and
 // PATCH /patient-medications/:id (Changed).
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/dose_types.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 
 enum MedicationStatusType { existing, new_, changed, discontinued }
@@ -25,7 +26,15 @@ class MedicationForm {
   final String name;
   final String startDate; // MM/DD/YYYY
   final String endDate; // MM/DD/YYYY
+
+  /// The Dose box: an amount ("1", "1-2") or an instruction ("per sliding scale").
   final String dose;
+
+  /// Picked in the dropdown next to it.
+  final DoseType? doseType;
+
+  /// The dose types the dropdown offers (empty: any).
+  final List<DoseType> doseTypes;
   final String frequency;
   final String indication;
   final String specialInstructions;
@@ -38,6 +47,8 @@ class MedicationForm {
     required this.startDate,
     required this.endDate,
     required this.dose,
+    this.doseType,
+    this.doseTypes = const [],
     required this.frequency,
     required this.indication,
     this.specialInstructions = '',
@@ -64,12 +75,57 @@ String usFromIsoDate(String iso) {
   return '${m.group(2)}/${m.group(3)}/${m.group(1)}';
 }
 
+/// The dose [f] stands for: its text ("2 tablets") and, unless it is only text,
+/// the amount and type it is made of. The amount box also takes "10 mg" typed
+/// in full. A dose equal to [savedDose] keeps that text, so re-writing "1 Tablet"
+/// as "1 tablet" is never a change.
+({String text, String? amount, DoseType? type}) medicationDose(MedicationForm f,
+    {String? savedDose}) {
+  final typed = f.dose.trim();
+  final written = parseDose(typed);
+  final amount = doseAmountOf(typed) ?? written?.amount;
+  final type = amount == null ? null : f.doseType ?? written?.type;
+  final text = amount == null || type == null ? typed : doseText(amount, type);
+  final same = savedDose != null && sameDose(text, savedDose);
+  return (
+    text: same ? savedDose.trim() : text,
+    amount: type == null ? null : amount,
+    type: type,
+  );
+}
+
+/// The problem with the dose, or null. A changed medication may keep the dose
+/// it was saved with ([savedDose]), whatever it looks like.
+String? doseProblem(MedicationForm f, {String? savedDose}) {
+  final typed = f.dose.trim();
+  if (typed.isEmpty) return null; // listed with the missing fields
+  if (savedDose != null && medicationDose(f).text == savedDose.trim()) return null;
+  final written = parseDose(typed);
+  final amount = doseAmountOf(typed) ?? written?.amount;
+  if (amount == null) {
+    // An instruction. With a type picked, "1 tab" is a number written wrong.
+    return f.doseType != null && typed.contains(RegExp(r'\d'))
+        ? 'Enter the dose as a number, for example 1, 0.5 or 1-2.'
+        : null;
+  }
+  if (!doseAmountIsPositive(amount)) return 'The dose must be more than 0.';
+  if (written != null) {
+    final offered = f.doseTypes.isEmpty || f.doseTypes.contains(written.type);
+    if (!offered || (f.doseType != null && f.doseType != written.type)) {
+      return 'Enter only the number in Dose and choose its type from the list.';
+    }
+    return null;
+  }
+  return f.doseType == null ? 'Choose the dose type.' : null;
+}
+
 /// The problem with the form, or null when it can be saved. A new medication
 /// needs every starred field; a change keeps the dates it has when left blank.
 /// End Date is optional (long-term medications have none).
 /// TODO: require End Date when the medication is an antibiotic, once the form
 /// can tell (no antibiotic flag or drug class yet).
-String? medicationFormError(MedicationForm f, MedicationStatusType status, {int? changingId}) {
+String? medicationFormError(MedicationForm f, MedicationStatusType status,
+    {int? changingId, String? savedDose}) {
   if (status == MedicationStatusType.discontinued) {
     if (changingId == null) return 'Tick the one current medication you are discontinuing.';
     if (f.endDate.trim().isEmpty) return 'Enter End Date (the day it stops).';
@@ -87,6 +143,8 @@ String? medicationFormError(MedicationForm f, MedicationStatusType status, {int?
     if (f.indication.trim().isEmpty) 'Indication',
   ];
   if (missing.isNotEmpty) return 'Enter ${missing.join(', ')}.';
+  final dose = doseProblem(f, savedDose: savedDose);
+  if (dose != null) return dose;
   final start = f.startDate.trim().isEmpty ? null : isoFromUsDate(f.startDate);
   final end = f.endDate.trim().isEmpty ? null : isoFromUsDate(f.endDate);
   if (f.startDate.trim().isNotEmpty && start == null) return 'Start Date must be MM/DD/YYYY.';
@@ -99,7 +157,14 @@ String? medicationFormError(MedicationForm f, MedicationStatusType status, {int?
 
 /// The request body. Medication Understanding boxes that are ticked are
 /// recorded as reviewed with the patient; unticked ones are left out.
-Map<String, dynamic> medicationBody(MedicationForm f, MedicationStatusType status, {required int ptId}) {
+/// - [savedDose]: the dose of the medication being changed.
+/// - [doseFields]: the backend knows dose types, so the amount, the type and
+///   the medication's id ([rxcui], only when adding) are sent too. `dose` is
+///   always sent as text.
+Map<String, dynamic> medicationBody(MedicationForm f, MedicationStatusType status,
+    {required int ptId, String? savedDose, bool doseFields = false, String? rxcui}) {
+  final dose = medicationDose(f, savedDose: savedDose);
+  final type = dose.type;
   const reviewed = 'Reviewed with patient';
   final start = f.startDate.trim().isEmpty ? null : isoFromUsDate(f.startDate);
   final end = f.endDate.trim().isEmpty ? null : isoFromUsDate(f.endDate);
@@ -108,7 +173,10 @@ Map<String, dynamic> medicationBody(MedicationForm f, MedicationStatusType statu
     if (status != MedicationStatusType.changed)
       'pocStatus': status == MedicationStatusType.existing ? 'existing' : 'new',
     'name': f.name.trim(),
-    'dose': f.dose.trim(),
+    'dose': dose.text,
+    if (doseFields && type != null) 'doseAmount': dose.amount,
+    if (doseFields && type != null) 'doseType': type.code,
+    if (doseFields && rxcui != null && status != MedicationStatusType.changed) 'rxcui': rxcui,
     'frequency': f.frequency.trim(),
     'indication': f.indication.trim(),
     if (start != null) 'startDate': start,
@@ -190,7 +258,7 @@ MedicationOrderInfo? orderCovering(PocMedicationData m, Map<int, MedicationOrder
 /// understanding do not need a new order.
 bool changeNeedsOrder(PocMedicationData m, MedicationForm f) =>
     f.name.trim() != m.name.trim() ||
-    f.dose.trim() != m.dose.trim() ||
+    !sameDose(medicationDose(f).text, m.dose) ||
     f.frequency.trim() != m.frequency.trim();
 
 /// Trash (5.1.5): a New or Existing medication with no order (added by

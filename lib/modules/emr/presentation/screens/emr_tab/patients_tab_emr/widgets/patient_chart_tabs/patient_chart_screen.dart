@@ -9,6 +9,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/open_visit_form.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/outstanding_docs.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/patient_chart_view_old_auth_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/authorization_requests.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_authorization_card.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_authorizations_api.dart';
 
@@ -38,6 +39,9 @@ class PatientChartScreen extends StatefulWidget {
   /// Replaces the authorizations API loader (tests).
   final ChartAuthorizationsLoader? loadAuths;
 
+  /// Fixed authorization requests instead of loading (tests, previews).
+  final List<AuthorizationRequestRow>? authRequests;
+
   const PatientChartScreen({
     super.key,
     this.patientId,
@@ -48,6 +52,7 @@ class PatientChartScreen extends StatefulWidget {
     this.openDoc,
     this.authorizations,
     this.loadAuths,
+    this.authRequests,
   });
 
   @override
@@ -246,9 +251,22 @@ class _PatientChartScreenState extends State<PatientChartScreen> {
             color: Colors.grey.shade300,
           ),
           Expanded(
-            child: _ActiveAuthorization(
-              auths: widget.authorizations ?? _auths,
-              loading: widget.authorizations == null && _authsLoading,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _ActiveAuthorization(
+                  auths: widget.authorizations ?? _auths,
+                  loading: widget.authorizations == null && _authsLoading,
+                ),
+                // Task 3.4: extra visits an order asked for, waiting for Billing.
+                ChartAuthorizationRequests(
+                  patientId: widget.patientId ?? 0,
+                  // Fixed authorizations (tests, previews): no requests loaded.
+                  rows: widget.authRequests ??
+                      (widget.authorizations != null || widget.loadAuths != null ? const [] : null),
+                  onApproved: _loadAuths,
+                ),
+              ],
             ),
           ),
         ],

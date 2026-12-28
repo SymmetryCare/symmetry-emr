@@ -166,10 +166,13 @@ ClinicianCalendarVisitData patientCalendarVisitFromJson(
       .map((s) => s.trim())
       .where((s) => s.isNotEmpty)
       .join(' ');
+  // Task 3.3: held until the Physician Order is signed (no clinician yet).
+  final held = isHeldForSignature(v);
   return ClinicianCalendarVisitData(
     visitId: (v['visitId'] as num?)?.toInt() ?? 0,
     patientId: (v['pt_id'] as num?)?.toInt() ?? 0,
-    patientName: name.isEmpty ? 'Unassigned' : name,
+    patientName: held ? kWaitingForSignature : (name.isEmpty ? 'Unassigned' : name),
+    waitingForSignature: held,
     patientImgUrl: '${employee['imgurl'] ?? ''}',
     primaryDiagnosis: '${type['employeeType'] ?? ''}',
     visitTypeName: '${v['typeOfVisitName'] ?? ''}',

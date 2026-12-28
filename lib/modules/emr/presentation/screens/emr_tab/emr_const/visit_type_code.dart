@@ -30,15 +30,20 @@ String visitTypeCode(String? typeOfVisit) {
   return t.split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).map((w) => w[0]).join().toUpperCase();
 }
 
-/// The code on the Today's Visits strip: SOC (start or resumption of care, a
-/// discipline's first evaluation), RECERT (recertification and reassessments
-/// / re-evaluations), PRN only for a visit booked as PRN (they are rare),
+/// The code on the Today's Visits strip: SOC, ROC, EVAL (a discipline's
+/// evaluation), RECERT, REEVAL (reassessments / re-evaluations), DC
+/// (discharge), PRN only for a visit booked as PRN (they are rare),
 /// SUPERVISORY for a supervisory visit (its own note, not a revisit), and
-/// REVISIT for every other (routine) visit. The full visit type stays in the
-/// tooltip.
+/// REVISIT for every other (routine) visit. Each says which form Start Visit
+/// opens: an evaluation is not labelled SOC, since it opens the evaluation
+/// note, not the SOC OASIS. The full visit type stays in the tooltip.
 String todayVisitStripCode(String? typeOfVisit) => switch (visitTypeCode(typeOfVisit)) {
-      'SOC' || 'ROC' || 'EVAL' => 'SOC',
-      'RECERT' || 'REEVAL' => 'RECERT',
+      'SOC' => 'SOC',
+      'ROC' => 'ROC',
+      'EVAL' => 'EVAL',
+      'RECERT' => 'RECERT',
+      'REEVAL' => 'REEVAL',
+      'DC' => 'DC',
       'PRN' => 'PRN',
       'SUP' => 'SUPERVISORY',
       _ => 'REVISIT',

@@ -52,6 +52,7 @@ class PocRepository {
       '/patient-medications/$medicationId';
   static String drugSearch({required String q, int limit = 20}) =>
       '/drugs/search${_q({'q': q, 'limit': '$limit'})}';
+  static String doseTypes() => '/drugs/dose-types';
   static String ordersRoot() => '/physician-orders';
   static String orders({required int ptId}) =>
       '/physician-orders${_q({'patientId': '$ptId'})}';

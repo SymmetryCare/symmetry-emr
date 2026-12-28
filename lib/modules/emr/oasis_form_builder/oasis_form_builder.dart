@@ -2,6 +2,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/freque
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_plan.dart' show frequencyDaysValid;
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/submit_warnings_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/verbal_order_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/saved_comments.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_leave_guard.dart';
@@ -312,6 +313,15 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             }
                             if (supervisoryMissing.isNotEmpty) {
                               await showNotAttemptedPopup(outerContext, supervisoryMissing);
+                              return;
+                            }
+                            // A verbal order counts as signed (task 3.2): once
+                            // chosen, all its fields are needed to Submit.
+                            final verbalMissing = _isLocalForm
+                                ? const <String>[]
+                                : verbalOrderMissing(formProvider.wrapperQuestions);
+                            if (verbalMissing.isNotEmpty) {
+                              await showNotAttemptedPopup(outerContext, verbalMissing);
                               return;
                             }
                             final notAttempted = formProvider.notAttempted;

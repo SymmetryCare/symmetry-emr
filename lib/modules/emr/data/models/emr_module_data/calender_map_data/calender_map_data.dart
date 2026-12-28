@@ -1,3 +1,10 @@
+/// What a visit held by a Physician Order shows in place of its clinician.
+const String kWaitingForSignature = 'Waiting for signature';
+
+/// A `calendar-by-patient` row held until its Physician Order is signed
+/// (task 3.3): it has no clinician until then.
+bool isHeldForSignature(Map<String, dynamic> row) => row['heldForOrderFormId'] != null;
+
 class ClinicianCalendarVisitData {
   final int? visitId;
   final int? patientId;
@@ -31,6 +38,9 @@ class ClinicianCalendarVisitData {
   /// Locked: Map > Optimize Routes keeps its time (e.g. a patient seen only
   /// at 9 AM).
   final bool timeLocked;
+  /// Held by a Physician Order until the physician signs it (task 3.3): no
+  /// clinician yet, shown as "Waiting for signature".
+  final bool waitingForSignature;
 
   ClinicianCalendarVisitData({
     this.visitId,
@@ -57,6 +67,7 @@ class ClinicianCalendarVisitData {
     this.teamVisit = false,
     this.clinicianName,
     this.timeLocked = false,
+    this.waitingForSignature = false,
   });
 
   /// A copy with the fields Edit Details can change, used to show the edit
@@ -91,6 +102,7 @@ class ClinicianCalendarVisitData {
       teamVisit: teamVisit,
       clinicianName: clinicianName,
       timeLocked: timeLocked,
+      waitingForSignature: waitingForSignature,
     );
   }
 }

@@ -290,18 +290,37 @@ class ServerCallResult {
 class AddWithVisitsResult extends ServerCallResult {
   final Map<int, String> visitErrors;
   final List<String> otherErrors;
-  const AddWithVisitsResult.ok()
+
+  /// Visits added but held until the order is signed (task 3.3).
+  final int waitingForSignature;
+  const AddWithVisitsResult.ok({this.waitingForSignature = 0})
       : visitErrors = const {},
         otherErrors = const [],
         super.ok();
   const AddWithVisitsResult.notAvailable(super.message)
       : visitErrors = const {},
         otherErrors = const [],
+        waitingForSignature = 0,
         super.notAvailable();
   const AddWithVisitsResult.failed(super.message,
       {this.visitErrors = const {}, this.otherErrors = const []})
-      : super.failed();
+      : waitingForSignature = 0,
+        super.failed();
 }
+
+/// How many visits of an add-with-visits answer wait for the order's
+/// signature (`visits[].waitingForSignature`, task 3.3).
+int waitingForSignatureCount(Object? body) {
+  final visits = body is Map ? body['visits'] : null;
+  if (visits is! List) return 0;
+  return visits.where((v) => v is Map && v['waitingForSignature'] == true).length;
+}
+
+/// The notice for [count] visits held until the order is signed.
+String waitingForSignatureMessage(int count) =>
+    '$count ${count == 1 ? 'visit waits' : 'visits wait'} for the physician\'s signature. '
+    '${count == 1 ? 'It gets' : 'They get'} a clinician once the order is signed, '
+    'or at once when the order has a verbal order.';
 
 /// Whether a 404 means the route itself is missing (NestJS: "Cannot POST
 /// /discipline/..."), not a missing patient or visit.

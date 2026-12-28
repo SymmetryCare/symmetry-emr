@@ -229,16 +229,64 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
   bool _loadingEpisodes = true;
   bool _loadingSchedules = false;
 
+  // Visits assigned, moved or added elsewhere (RIS Scheduler, another
+  // clinician) show without a page reload: fetched again quietly.
+  static const _refreshEvery = Duration(seconds: 30);
+  Timer? _refreshTimer;
+  bool _refreshing = false;
+
   @override
   void initState() {
     super.initState();
     _loadEpisodes();
+    _refreshTimer = Timer.periodic(_refreshEvery, (_) => _refreshQuietly());
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _dailyStream.close();
     super.dispose();
+  }
+
+  // ── Quiet refresh: the same episodes and schedules again, keeping the
+  // picked episode and day; no loading shimmer. A failed call keeps what is
+  // shown. ─────────────────────────────────────────────────────────────────────
+  Future<void> _refreshQuietly() async {
+    if (_refreshing || _loadingEpisodes || _loadingSchedules || !mounted) return;
+    _refreshing = true;
+    try {
+      final data = await getEpisodeChartDropdown(context, widget.ptId);
+      if (!mounted || data.isEmpty) return;
+      final results = await Future.wait(
+        data.map((ep) => getPatientSchedule(context, widget.ptId, ep.ptEpisodeId)),
+      );
+      if (!mounted) return;
+      final schedules = <PatientScheduleData>[];
+      for (var i = 0; i < data.length; i++) {
+        final fresh = results[i];
+        if (fresh != null) {
+          schedules.add(fresh);
+        } else {
+          for (final old in _schedules) {
+            if (old.episode.ptEpisodeId == data[i].ptEpisodeId) schedules.add(old);
+          }
+        }
+      }
+      final keep = _selectedEpisode?.ptEpisodeId;
+      EpisodeChartDropdownData? picked;
+      for (final e in data) {
+        if (e.ptEpisodeId == keep) picked = e;
+      }
+      setState(() {
+        _episodeList = data;
+        _selectedEpisode = picked ?? episodeInEffect(data);
+        _schedules = schedules;
+      });
+      if (_selected != null) await _loadDailyVisits(_selected!);
+    } finally {
+      _refreshing = false;
+    }
   }
 
   // ── Load episode dropdown ───────────────────────────────────────────────────

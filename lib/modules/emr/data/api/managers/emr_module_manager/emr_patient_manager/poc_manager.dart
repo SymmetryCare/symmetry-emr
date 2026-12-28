@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/modules/emr/data/api/repository/emr_repository/emr_patient_repo/poc_repo.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/dose_types.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/physician_order_state.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/allergy_order_status.dart';
@@ -347,14 +348,18 @@ Future<Map<String, int>> deletePhysicianOrderForm(BuildContext context, int pati
       };
     });
 
-/// Medication names already used in this agency (there is no drug database).
-Future<List<String>> searchPocDrugs(BuildContext context, String q) => _guard(() async {
+/// The medication list, with each one's dose types. Until the backend has that
+/// list, only the names already used in this agency, without dose types.
+Future<List<DrugOption>> searchPocDrugs(BuildContext context, String q) => _guard(() async {
       final r = await Api(context).get(path: PocRepository.drugSearch(q: q));
-      final list = r.data is List ? r.data as List : const [];
-      return [
-        for (final e in list)
-          if (e is Map && (e['name'] ?? '').toString().isNotEmpty) e['name'].toString(),
-      ];
+      return DrugOption.listFrom(r.data);
+    });
+
+/// GET /drugs/dose-types: every dose type. It fails on a backend that does not
+/// have dose types yet, which then takes a dose as text only.
+Future<List<DoseType>> getPocDoseTypes(BuildContext context) => _guard(() async {
+      final r = await Api(context).get(path: PocRepository.doseTypes());
+      return DoseType.listFrom(r.data);
     });
 
 /// The patient's Plan of Care physician order rows (GET /physician-orders),
