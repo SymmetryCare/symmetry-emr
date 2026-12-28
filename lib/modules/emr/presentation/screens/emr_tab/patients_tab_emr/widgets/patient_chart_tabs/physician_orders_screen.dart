@@ -39,8 +39,9 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
   PatientFormEmrData? _emrData;
   bool _isLoading = true;
 
-  /// The orders the signed-in user can delete (not sent for signature yet,
-  /// and they are a manager or the clinician who made it), and where each
+  /// The orders the signed-in user can delete (saved, or submitted and still
+  /// QA Pending, not sent for signature, and they are a manager or the
+  /// clinician who made it), and where each
   /// order is with the physician.
   PhysicianOrdersAccess _access = const PhysicianOrdersAccess();
 
@@ -189,7 +190,8 @@ class _PhysicianOrdersScreenState extends State<PhysicianOrdersScreen> {
 class _OasisNoteRow extends StatelessWidget {
   final FormEMRData note;
   final VoidCallback onTapForm;
-  /// Set only on an order the user may delete (not sent for signature).
+  /// Set only on an order the user may delete (not QA approved, not sent for
+  /// signature): the backend decides, so a submitted QA Pending order has one.
   final VoidCallback? onDelete;
 
   /// Where the order is with the physician (null: not known).
@@ -258,7 +260,7 @@ class _OasisNoteRow extends StatelessWidget {
             ],
             badgeBodyGap: AppSize.s6,
             statusBadge: _statusBadge,
-            deleteButton: onDelete != null && !_isCompleted
+            deleteButton: onDelete != null
                 ? DeleteButtonEMR(
                     onTap: onDelete,
                     title: 'Delete Physician Order',
