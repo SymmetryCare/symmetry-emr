@@ -32,4 +32,10 @@ void main() {
     expect(pendingOrderTooltip(PhysicianOrderState.submitted), contains('can no longer be deleted'));
     expect(pendingOrderTooltip(null), isNull);
   });
+
+  test('an order not completed is a Draft (Submitted once submitted), never Pending', () {
+    expect(unfinishedOrderBadge(null).label, 'Draft');
+    expect(unfinishedOrderBadge(PhysicianOrderState.notSent).label, 'Draft');
+    expect(unfinishedOrderBadge(PhysicianOrderState.submitted).label, 'Submitted');
+  });
 }

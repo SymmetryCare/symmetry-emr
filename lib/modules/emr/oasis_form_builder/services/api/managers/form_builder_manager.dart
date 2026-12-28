@@ -315,6 +315,32 @@ class FormBuilderManager {
     }
   }
 
+  /// Autosave (task 4.1): saves one section's answers as a draft. Required
+  /// answers may be empty; the form's status does not change and nothing is
+  /// sent anywhere. Null once saved, else a message to show.
+  Future<String?> saveDraft(
+    BuildContext context, {
+    required int patientFormID,
+    required int subFormDataId,
+    required List<Map<String, dynamic>> questions,
+  }) async {
+    try {
+      final response = await Api(context).post(
+        path: FormBuilderRepository.getPatientFormByPatientFormID(patientFormID: patientFormID),
+        data: {
+          'subFormDataId': subFormDataId,
+          'draft': true,
+          'data': {'questions': questions},
+        },
+      );
+      final code = response.statusCode ?? 0;
+      if (code >= 200 && code < 300) return null;
+      return friendlyStatusError(code, response.data, fallback: 'The form could not be saved.');
+    } catch (e) {
+      return friendlyApiError(e, fallback: 'The form could not be saved. Check your connection.');
+    }
+  }
+
   /// What to warn about before Submit (GET /patient-form/:id/submit-warnings).
   /// None when there is nothing, or when the server can't be asked (Submit
   /// itself still answers 409 for what the agency blocks).

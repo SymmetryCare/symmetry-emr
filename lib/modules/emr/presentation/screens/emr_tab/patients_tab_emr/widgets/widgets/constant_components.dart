@@ -13,23 +13,36 @@ enum NoteStatus { completed, pending }
 // ── Status Badge ─────────────────────────────────────────────────────────────
 class StatusBadgeEMR extends StatelessWidget {
   final NoteStatus status;
-  const StatusBadgeEMR({super.key, required this.status});
+
+  /// Replaces "Pending" with a grey badge of this text (a Physician Order's
+  /// "Draft" / "Submitted").
+  final String? label;
+  const StatusBadgeEMR({super.key, required this.status, this.label});
 
   @override
   Widget build(BuildContext context) {
     final bool isCompleted = status == NoteStatus.completed;
+    final custom = !isCompleted && label != null;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppPadding.p8, vertical: 4),
       decoration: BoxDecoration(
-        color: isCompleted ? ColorManager.greenbg : ColorManager.redbgd,
+        color: custom
+            ? const Color(0xFFEDEDED)
+            : isCompleted
+                ? ColorManager.greenbg
+                : ColorManager.redbgd,
         borderRadius: BorderRadius.circular(AppSize.s4),
       ),
       child: Text(
-        isCompleted ? 'Completed' : 'Pending',
+        custom ? label! : (isCompleted ? 'Completed' : 'Pending'),
         style: TextStyle(
           fontSize: FontSize.s11,
           fontWeight: FontWeight.w600,
-          color: isCompleted ? ColorManager.greenDark : ColorManager.redDark,
+          color: custom
+              ? const Color(0xFF555555)
+              : isCompleted
+                  ? ColorManager.greenDark
+                  : ColorManager.redDark,
         ),
       ),
     );

@@ -51,11 +51,27 @@ class FormBuilderProvider with ChangeNotifier {
   }
 
   /// True when the open section has answers that were changed and not saved.
-  bool get hasUnsavedChanges {
+  bool get hasUnsavedChanges => unsavedAnswers != null;
+
+  /// The open section's answers as text when some were changed and not
+  /// saved, else null (autosave, task 4.1).
+  String? get unsavedAnswers {
     final snapshot = _cleanSnapshot;
-    if (snapshot == null || !snapshot._isFor(wrapperQuestions)) return false;
-    return toJson().toString() != snapshot._answers;
+    if (snapshot == null || !snapshot._isFor(wrapperQuestions)) return null;
+    final answers = toJson().toString();
+    return answers == snapshot._answers ? null : answers;
   }
+
+  /// [markClean] with [snapshot] only while its section is still the open
+  /// one: a save that ends after another section opened changes nothing.
+  void markCleanIfCurrent(FormAnswersSnapshot snapshot) {
+    if (snapshot._isFor(wrapperQuestions)) _cleanSnapshot = snapshot;
+  }
+
+  /// Set by the open form: saves its unsaved answers at once (autosave,
+  /// task 4.1), so Back and another page keep the last edits. True when
+  /// nothing is left unsaved.
+  Future<bool> Function()? flushPending;
 
    List<QuestionDataModel> questions = [];
 

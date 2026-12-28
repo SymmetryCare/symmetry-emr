@@ -12,6 +12,9 @@ import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 /// that they will be lost. A view-only form leaves at once.
 Future<bool> confirmLeaveForm(BuildContext context) async {
   if (FormReadOnly.of(context)) return true;
+  // Task 4.1: the last edits are saved first; the popup still asks.
+  await flushUnsavedAnswers(context);
+  if (!context.mounted) return false;
   final bool? leave = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => ConfirmPopup(
@@ -34,6 +37,9 @@ Future<bool> confirmLeaveForm(BuildContext context) async {
 /// changed and not saved; otherwise moves at once.
 Future<bool> confirmLeavePage(BuildContext context) async {
   if (FormReadOnly.of(context) || !_hasUnsavedAnswers(context)) return true;
+  // Task 4.1: saved first, so the page is left without asking.
+  if (await flushUnsavedAnswers(context)) return true;
+  if (!context.mounted) return false;
   final bool? leave = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => ConfirmPopup(
@@ -46,6 +52,25 @@ Future<bool> confirmLeavePage(BuildContext context) async {
     ),
   );
   return leave ?? false;
+}
+
+/// Saves the open form's unsaved answers now (autosave); true when nothing
+/// is left unsaved. False when there is no form, or the save failed.
+Future<bool> flushUnsavedAnswers(BuildContext context) async {
+  FormBuilderProvider provider;
+  try {
+    provider = Provider.of<FormBuilderProvider>(context, listen: false);
+  } catch (_) {
+    return false;
+  }
+  if (!provider.hasUnsavedChanges) return true;
+  final flush = provider.flushPending;
+  if (flush == null) return false;
+  try {
+    return await flush();
+  } catch (_) {
+    return false;
+  }
 }
 
 bool _hasUnsavedAnswers(BuildContext context) {

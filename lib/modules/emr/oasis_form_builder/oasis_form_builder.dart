@@ -6,6 +6,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/verbal_order
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/saved_comments.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_only.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_leave_guard.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_autosave.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_page_nav.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/not_attempted_message.dart';
 import 'package:dio/dio.dart';
@@ -114,8 +115,71 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   /// back) at once, without a reload.
   final ValueNotifier<int> _commentsChanged = ValueNotifier<int>(0);
 
+  // AUTOSAVE (task 4.1)
+  //
+  // The section is saved as a draft 2 seconds after the user stops changing
+  // it; nothing reloads, so the cursor stays. Back / another page save the
+  // last edits first (FormBuilderProvider.flushPending, form_leave_guard).
+  late final FormBuilderProvider _answers;
+  late final FormAutosave _autosave;
+
+  /// Set in build: the form may be changed here (not view-only, not a local
+  /// form, a role that has Save).
+  bool _editable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _answers = Provider.of<FormBuilderProvider>(context, listen: false);
+    _autosave = FormAutosave(
+      unsavedAnswers: () => mounted && _editable ? _answers.unsavedAnswers : null,
+      save: () => _saveDraft(),
+    )..start();
+    _answers.flushPending = _flushAutosave;
+  }
+
+  Future<bool> _flushAutosave() => _editable ? _autosave.flush() : Future.value(false);
+
+  /// Saves the open section's answers as a draft (no popup, no reload, the
+  /// form's status unchanged). [subFormDataId] / [patientFormId]: the
+  /// section being left, when another one is opening. Null once saved.
+  Future<String?> _saveDraft({int? subFormDataId, int? patientFormId, bool uploadImages = true}) async {
+    if (_isLocalForm) return null;
+    final subFormId = subFormDataId ?? widget.subFormId;
+    final formId = patientFormId ?? widget.patientFormID;
+    final wrappers = List<QuestionWrapper>.of(_answers.wrapperQuestions);
+    final snapshot = _answers.takeSnapshot();
+    var questions = _buildQuestionsWithComments([for (final w in wrappers) w.toJson()]);
+    final uploads = List<QuestionWrapper>.of(_answers.uploadTypeQuestions);
+    if (uploadImages && mounted && _hasImagesToUpload(uploads)) {
+      await uploadAllImages(context, uploads, deletedImageUrls: _answers.consumeDeletedImageUrlsQueue());
+      if (!mounted) return null;
+      // The signatures' new links; the next autosave sees them as a change.
+      questions = _buildQuestionsWithComments([for (final w in wrappers) w.toJson()]);
+    }
+    final error = await FormBuilderManager().saveDraft(
+      context,
+      patientFormID: formId,
+      subFormDataId: subFormId,
+      questions: questions,
+    );
+    if (error == null) _answers.markCleanIfCurrent(snapshot);
+    return error;
+  }
+
+  static bool _hasImagesToUpload(List<QuestionWrapper> uploads) => uploads.any((q) =>
+      (q.question.options ?? const []).any((o) => o.image != null) ||
+      q.subQuestionWrappers.any((s) => s.subQuestion.options.any((o) => o.image != null)));
+
   @override
   void dispose() {
+    _autosave.dispose();
+    // Opening a page that is not this form (e.g. the wound screen): its
+    // last edits are saved, without waiting.
+    if (_editable && _answers.hasUnsavedChanges) {
+      _saveDraft(uploadImages: false).catchError((Object _) => null);
+    }
+    if (identical(_answers.flushPending, _flushAutosave)) _answers.flushPending = null;
     _commentsChanged.dispose();
     super.dispose();
   }
@@ -208,6 +272,15 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     if (oldWidget.subFormId != widget.subFormId ||
         oldWidget.patientFormID != widget.patientFormID ||
         oldWidget.formId != widget.formId) {
+      // Another section opens (side menu): the one being left keeps its last
+      // edits. Its answers and comments are read now, before they reset.
+      if (_editable && _answers.hasUnsavedChanges) {
+        _saveDraft(
+          subFormDataId: oldWidget.subFormId,
+          patientFormId: oldWidget.patientFormID,
+          uploadImages: false,
+        ).catchError((Object _) => null);
+      }
       _formFuture = null;
       _formLoadGeneration++;
       _selectedQuestionId = null;
@@ -762,6 +835,10 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
   @override
   Widget build(BuildContext context) {
     ScreenUtil.init(context);
+    _editable = !_isLocalForm &&
+        widget.userRole != "DME" &&
+        widget.userRole != "Clinical Manager" &&
+        !FormReadOnly.of(context);
     if (_formFuture == null) {
       final generation = _formLoadGeneration;
       _formFuture = widget.patientFormID == -1
@@ -1318,6 +1395,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                         // ),
                         // Every form has Save and Submit at the top and
                         // under the form.
+                        if (_editable) _AutosaveLine(autosave: _autosave),
                         _topActionButton(_saveLabel, _saveAction),
                         _topActionButton(_submitLabel, _onSubmitTap),
                         // const SizedBox(
@@ -1900,4 +1978,50 @@ Future<void> _uploadOptions(
     }
   }
 
+}
+
+/// Next to Save: "Saving…", "Saved 10:42 AM", or why the autosave failed
+/// (task 4.1). Rebuilds on its own, so the form never does.
+class _AutosaveLine extends StatelessWidget {
+  const _AutosaveLine({required this.autosave});
+
+  final FormAutosave autosave;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: autosave,
+        builder: (context, _) {
+          final text = autosaveLabel(autosave.status, savedAt: autosave.savedAt, error: autosave.error);
+          if (text.isEmpty) return const SizedBox.shrink();
+          final failed = autosave.status == AutosaveStatus.failed;
+          return ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Tooltip(
+              message: failed ? 'Your answers are kept on this screen. It tries again on the next change, or press Save.' : '',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    failed ? Icons.error_outline : Icons.cloud_done_outlined,
+                    size: 16,
+                    color: failed ? const Color(0xFFD32F2F) : const Color(0xFF686464),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      text,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: failed ? const Color(0xFFD32F2F) : const Color(0xFF686464),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
 }

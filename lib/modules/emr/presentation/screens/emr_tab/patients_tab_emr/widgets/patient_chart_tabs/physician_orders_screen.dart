@@ -199,16 +199,16 @@ class _OasisNoteRow extends StatelessWidget {
   final bool verbal;
   const _OasisNoteRow({required this.note, required this.onTapForm, this.onDelete, this.state, this.verbal = false});
 
-  /// Sent for signature / Signed / Rejected in place of Pending, or before
-  /// Completed; a Pending order says whether it was sent.
+  /// Sent for signature / Signed / Rejected, or before Completed; an order
+  /// not completed yet is a "Draft" (or "Submitted"), never "Pending".
   Widget? get _statusBadge {
     final badge = physicianOrderBadge(state);
     if (badge != null && !_isCompleted) {
       return PhysicianOrderBadgeEMR(label: badge.label, tooltip: badge.tooltip, tone: badge.tone);
     }
-    final pending = _isCompleted ? null : pendingOrderTooltip(state);
-    if (pending == null) return null;
-    return Tooltip(message: pending, child: const StatusBadgeEMR(status: NoteStatus.pending));
+    if (_isCompleted) return null;
+    final draft = unfinishedOrderBadge(state);
+    return Tooltip(message: draft.tooltip, child: StatusBadgeEMR(status: NoteStatus.pending, label: draft.label));
   }
 
   bool get _isCompleted => isFormStatusCompleted(note.status);

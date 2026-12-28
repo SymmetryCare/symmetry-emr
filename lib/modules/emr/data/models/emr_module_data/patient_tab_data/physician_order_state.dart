@@ -77,6 +77,20 @@ enum OrderBadgeTone { waiting, done, rejected }
       _ => null,
     };
 
+/// The badge of an order not completed yet: "Draft" while it is only saved
+/// (autosave or Save, task 4.1), "Submitted" once submitted. Orders no longer
+/// show "Pending".
+({String label, String tooltip}) unfinishedOrderBadge(PhysicianOrderState? state) => switch (state) {
+      PhysicianOrderState.submitted => (
+          label: 'Submitted',
+          tooltip: 'Submitted. It can no longer be deleted.',
+        ),
+      _ => (
+          label: 'Draft',
+          tooltip: 'Saved, not submitted yet. Not sent for signature.',
+        ),
+    };
+
 /// The tooltip on an order's Pending badge, saying whether it was sent.
 String? pendingOrderTooltip(PhysicianOrderState? state) => switch (state) {
       PhysicianOrderState.notSent => 'Not sent for signature yet.',
