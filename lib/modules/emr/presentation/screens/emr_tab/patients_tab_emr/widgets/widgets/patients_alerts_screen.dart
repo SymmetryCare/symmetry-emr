@@ -12,7 +12,6 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/alert_data/
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/todays_visit_alert_flip.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_details_alerts_section.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
-import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets/add_alert_popup.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 
 /// The three tabs on the Alerts screen, in display order.
@@ -133,15 +132,16 @@ class _PatientsAlertsScreenState extends State<PatientsAlertsScreen> {
 
   Future<void> _editAlert(ClinicianAlertData alert) async {
     if (_override != null) return; // sample/test data: nothing to save to
-    final saved = await showDialog<bool>(
+    final tab = _tab;
+    final saved = await showDialog<VisitAlertKind>(
       context: context,
-      builder: (_) => AddAlertPopup(
-        ptId: widget.ptId,
-        alertType: _tab.apiType,
+      builder: (_) => AddVisitAlertDialog(
+        patientId: widget.ptId,
+        initialKind: tab.kind,
         alert: alert,
       ),
     );
-    if (saved == true && mounted) _fetch(_tab, force: true);
+    if (saved != null && mounted) _fetch(tab, force: true);
   }
 
   Future<void> _addAlert() async {

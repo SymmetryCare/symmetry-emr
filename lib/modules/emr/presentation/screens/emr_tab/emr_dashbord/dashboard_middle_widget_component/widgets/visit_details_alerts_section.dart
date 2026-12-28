@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:symmetry_emr/app/services/text/empty_value.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/alert_manager/alert_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/alert_data/alart_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
@@ -299,6 +300,7 @@ Color _priorityColor(String priority) => switch (priority.toLowerCase()) {
 /// Shared Add Alert form: only the alert type and the alert text (plus the
 /// visit or discipline a visit / discipline alert is about). A visit passed by Visit Details is fixed. From
 /// Patient Chart, the user can pick a visit and start on the active alert kind.
+/// With [alert], only the existing alert text can be edited.
 /// Returns the saved alert kind.
 class AddVisitAlertDialog extends StatefulWidget {
   final int patientId;
@@ -306,6 +308,7 @@ class AddVisitAlertDialog extends StatefulWidget {
   final int? episodeId;
   final List<int> disciplineIds;
   final VisitAlertKind? initialKind;
+  final ClinicianAlertData? alert;
 
   const AddVisitAlertDialog({
     super.key,
@@ -314,6 +317,7 @@ class AddVisitAlertDialog extends StatefulWidget {
     this.episodeId,
     this.disciplineIds = const [],
     this.initialKind,
+    this.alert,
   });
 
   @override
@@ -331,6 +335,7 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
   bool _saving = false;
   String? _error;
 
+  bool get _isEdit => widget.alert != null;
   bool get _canPickVisit => widget.initialKind != null && widget.visitId == null;
 
   @override
@@ -338,7 +343,14 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
     super.initState();
     _kind = widget.initialKind ??
         (widget.visitId == null ? VisitAlertKind.patient : VisitAlertKind.visit);
-    _loadOptions();
+    final alert = widget.alert;
+    if (alert == null) {
+      _loadOptions();
+    } else {
+      _text.text = alert.alertBody.trim().isNotEmpty
+          ? alert.alertBody
+          : alert.alertHeading;
+    }
   }
 
   @override
@@ -361,11 +373,11 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
   }
 
   String? _validate() {
-    if (_kind == VisitAlertKind.visit &&
+    if (!_isEdit && _kind == VisitAlertKind.visit &&
         (widget.visitId ?? _selectedVisitId) == null) {
       return 'Pick the visit this alert is about';
     }
-    if (_kind == VisitAlertKind.discipline && _disciplineId == null) {
+    if (!_isEdit && _kind == VisitAlertKind.discipline && _disciplineId == null) {
       return 'Pick the discipline this alert is about';
     }
     final text = _text.text.trim();
@@ -386,16 +398,26 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
       _error = null;
     });
     final kind = _kind;
-    final result = await createAlert(
-      context: context,
-      patientId: widget.patientId,
-      alertType: kind.apiType,
-      alertBody: _text.text.trim(),
-      episodeId: widget.episodeId,
-      visitId:
-          kind == VisitAlertKind.visit ? widget.visitId ?? _selectedVisitId : null,
-      disciplineId: kind == VisitAlertKind.discipline ? _disciplineId : null,
-    );
+    final alert = widget.alert;
+    final text = _text.text.trim();
+    final result = alert == null
+        ? await createAlert(
+            context: context,
+            patientId: widget.patientId,
+            alertType: kind.apiType,
+            alertBody: text,
+            episodeId: widget.episodeId,
+            visitId: kind == VisitAlertKind.visit
+                ? widget.visitId ?? _selectedVisitId
+                : null,
+            disciplineId: kind == VisitAlertKind.discipline ? _disciplineId : null,
+          )
+        : await patchAlert(
+            context: context,
+            alertId: alert.alertId,
+            updatedAt: alert.updatedAt,
+            alertBody: text != alert.alertBody ? text : null,
+          );
     if (!mounted) return;
     if (!result.success) {
       setState(() {
@@ -404,8 +426,17 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
       });
       return;
     }
-    // A new alert: its dot on Today's Visits shows again.
-    if (widget.initialKind == null) VisitAlertsCleared.reopen(kind);
+    if (alert != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Alert updated'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else if (widget.initialKind == null) {
+      // A new alert: its dot on Today's Visits shows again.
+      VisitAlertsCleared.reopen(kind);
+    }
     Navigator.of(context).pop(kind);
   }
 
@@ -430,16 +461,17 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
         child: Text(text, style: emrT(12, FontWeight.w600, EmrC.ink2)),
       );
 
-  Widget _chip({required String label, required bool selected, required VoidCallback onTap, Color? dot}) =>
+  Widget _chip({required String label, required bool selected, VoidCallback? onTap, Color? dot}) =>
       ChoiceChip(
         selected: selected,
-        onSelected: (_) => onTap(),
+        onSelected: onTap == null ? null : (_) => onTap(),
         showCheckmark: false,
         avatar: dot == null ? null : Icon(Icons.circle, size: 9, color: dot),
         label: Text(label),
         labelStyle: emrT(12, FontWeight.w500, selected ? EmrC.brand : EmrC.ink2),
         backgroundColor: Colors.white,
         selectedColor: EmrC.brand.withValues(alpha: 0.08),
+        disabledColor: selected ? EmrC.brand.withValues(alpha: 0.08) : Colors.white,
         side: BorderSide(color: selected ? EmrC.brand : EmrC.cardBorder),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       );
@@ -477,11 +509,33 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
     );
   }
 
+  Widget _readOnlyTarget(ClinicianAlertData alert) {
+    final isVisit = _kind == VisitAlertKind.visit;
+    final nameParts = isVisit
+        ? [alert.visitType, alert.visitTypeName]
+        : [alert.discipline, alert.disciplineAbbreviation];
+    final name = nameParts
+        .whereType<String>()
+        .where((part) => !isBlankValue(part))
+        .map((part) => part.trim())
+        .toSet()
+        .join(' · ');
+    final id = isVisit ? alert.visitId : alert.disciplineId;
+    final fallback = isVisit
+        ? orEmpty(alert.visitNumber, fallback: orEmpty(id?.toString()))
+        : orEmpty(id?.toString());
+    return InputDecorator(
+      decoration: _decoration(''),
+      child: Text(orEmpty(name, fallback: fallback), style: emrT(12.5)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final alert = widget.alert;
     final kinds = [
       for (final k in VisitAlertKind.values)
-        if (k != VisitAlertKind.visit || widget.visitId != null || _canPickVisit)
+        if (_isEdit || k != VisitAlertKind.visit || widget.visitId != null || _canPickVisit)
           k,
     ];
     return Dialog(
@@ -496,7 +550,7 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
             color: EmrC.brand,
             padding: const EdgeInsets.fromLTRB(20, 10, 8, 10),
             child: Row(children: [
-              Text('Add Alert', style: emrT(14, FontWeight.w600, Colors.white)),
+              Text(_isEdit ? 'Edit Alert' : 'Add Alert', style: emrT(14, FontWeight.w600, Colors.white)),
               const Spacer(),
               IconButton(
                 tooltip: 'Close',
@@ -512,17 +566,20 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
                 _label('Alert Type'),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final k in kinds)
-                    _chip(label: k.label, dot: k.color, selected: _kind == k, onTap: () => setState(() => _kind = k)),
+                    _chip(label: k.label, dot: k.color, selected: _kind == k,
+                        onTap: _isEdit ? null : () => setState(() => _kind = k)),
                 ]),
-                if (_kind == VisitAlertKind.visit && _canPickVisit) ...[
+                if (_kind == VisitAlertKind.visit && (_isEdit || _canPickVisit)) ...[
                   const SizedBox(height: 16),
                   _label('Visit'),
-                  _visitPicker(),
+                  if (alert == null) _visitPicker() else _readOnlyTarget(alert),
                 ],
                 if (_kind == VisitAlertKind.discipline) ...[
                   const SizedBox(height: 16),
                   _label('Discipline'),
-                  if (_loadingTargets)
+                  if (alert != null)
+                    _readOnlyTarget(alert)
+                  else if (_loadingTargets)
                     Text('Loading…', style: emrT(12, FontWeight.w400, EmrC.ink3))
                   else if (_disciplines.isEmpty)
                     Text('No discipline on this patient\'s care team.', style: emrT(12, FontWeight.w400, EmrC.ink3))
@@ -548,6 +605,7 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
                 _label('Alert'),
                 TextField(
                   controller: _text,
+                  enabled: !_isEdit || !_saving,
                   autofocus: true,
                   minLines: 4,
                   maxLines: 8,
@@ -590,7 +648,7 @@ class _AddVisitAlertDialogState extends State<AddVisitAlertDialog> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
-                    : Text('Add', style: emrT(12.5, FontWeight.w600, Colors.white)),
+                    : Text(_isEdit ? 'Save' : 'Add', style: emrT(12.5, FontWeight.w600, Colors.white)),
               ),
             ]),
           ),

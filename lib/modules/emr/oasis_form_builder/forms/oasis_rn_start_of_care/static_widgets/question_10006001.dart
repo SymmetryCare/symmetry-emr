@@ -1,4 +1,3 @@
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/option_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -25,6 +24,8 @@ class Question10006001 extends StatelessWidget {
     'Non-agency caregiver(s) need training/supportive services to provide assistance',
     'Assistance needed, but non-agency caregiver(s) available',
   ];
+  static const _compactTableMinWidth = 480.0;
+  static const _standardTableMinWidth = 540.0;
 
   @override
   Widget build(BuildContext context) {
@@ -84,56 +85,94 @@ class Question10006001 extends StatelessWidget {
   Widget _buildRnTable(SubQuestionWrapper wrapper) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final scaledWidth = constraints.maxWidth /
+            (MediaQuery.textScalerOf(context).scale(14) / 14)
+                .clamp(1.0, double.infinity);
+        if (scaledWidth < _compactTableMinWidth) {
+          return _buildStackedTable(wrapper);
+        }
+
+        final compact = scaledWidth < _standardTableMinWidth;
+        final cellPadding = compact ? 3.0 : 5.0;
         final divider = BorderSide(
           color: Theme.of(context).dividerColor,
           width: 0.5,
         );
-        return MinWidthScroll(
-          minWidth: 540,
-          child: Table(
-            columnWidths: const {
-              0: FlexColumnWidth(0.95),
-              1: FlexColumnWidth(1.1),
-              3: FlexColumnWidth(1.1),
-            },
-            border: TableBorder(horizontalInside: divider, bottom: divider),
-            children: [
-              TableRow(
-                children: [
-                  _tableText('<b>$_type</b>'),
-                  for (final heading in _assistance)
-                    _tableText('<b>$heading</b>'),
-                ],
-              ),
-              TableRow(
-                children: [
-                  _tableText(_activity),
-                  for (var index = 0; index < _assistance.length; index++)
-                    TableCell(
-                      verticalAlignment: TableCellVerticalAlignment.middle,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 5),
-                        child: StaticRadioElement(
-                          subQueWrapper: wrapper,
-                          optionIndex: index,
-                          compact: true,
-                        ),
+        return Table(
+          columnWidths: compact
+              // Logical column widths at the compact table's minimum width.
+              ? const {
+                  0: FlexColumnWidth(93),
+                  1: FlexColumnWidth(109),
+                  2: FlexColumnWidth(86),
+                  3: FlexColumnWidth(101),
+                  4: FlexColumnWidth(91),
+                }
+              : const {
+                  0: FlexColumnWidth(0.95),
+                  1: FlexColumnWidth(1.1),
+                  3: FlexColumnWidth(1.1),
+                },
+          border: TableBorder(horizontalInside: divider, bottom: divider),
+          children: [
+            TableRow(
+              children: [
+                _tableText('<b>$_type</b>', horizontalPadding: cellPadding),
+                for (final heading in _assistance)
+                  _tableText('<b>$heading</b>', horizontalPadding: cellPadding),
+              ],
+            ),
+            TableRow(
+              children: [
+                _tableText(_activity, horizontalPadding: cellPadding),
+                for (var index = 0; index < _assistance.length; index++)
+                  TableCell(
+                    verticalAlignment: TableCellVerticalAlignment.middle,
+                    child: Padding(
+                      padding: EdgeInsets.only(left: cellPadding),
+                      child: StaticRadioElement(
+                        subQueWrapper: wrapper,
+                        optionIndex: index,
+                        compact: true,
                       ),
                     ),
-                ],
-              ),
-            ],
-          ),
+                  ),
+              ],
+            ),
+          ],
         );
       },
     );
   }
 
-  Widget _tableText(String text) {
+  Widget _buildStackedTable(SubQuestionWrapper wrapper) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _tableText('<b>$_type</b>'),
+        _tableText(_activity),
+        const Divider(thickness: 0.5, height: 1),
+        for (var index = 0; index < _assistance.length; index++)
+          Row(
+            children: [
+              StaticRadioElement(
+                subQueWrapper: wrapper,
+                optionIndex: index,
+                compact: true,
+              ),
+              Expanded(child: _tableText('<b>${_assistance[index]}</b>')),
+            ],
+          ),
+        const Divider(thickness: 0.5, height: 1),
+      ],
+    );
+  }
+
+  Widget _tableText(String text, {double horizontalPadding = 5}) {
     final style = FormBuilderTextStyle.htmlTextStyle(false);
     style['body']!.margin = Margins.zero;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 8),
       child: Html(
         data:
             text.replaceAll('training/supportive', 'training/\u200Bsupportive'),

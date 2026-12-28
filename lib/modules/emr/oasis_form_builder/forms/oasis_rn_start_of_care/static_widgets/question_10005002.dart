@@ -11,6 +11,10 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/reusable_widgets/wrapper_checkbox.dart';
 
 class Question10005002 extends StatelessWidget {
+  // Widths in logical pixels at the compact table's minimum width.
+  static const _compactColumnWidths = <double>[132, 77, 57, 67, 83, 73];
+  static const rnStartOfCareTableMinWidth = 489.0;
+
   final QuestionWrapper questionWrapper;
 
   const Question10005002({super.key, required this.questionWrapper});
@@ -167,54 +171,68 @@ class Question10005002 extends StatelessWidget {
       'b. Patient lives with other person(s) in the home',
       'c. Patient lives in congregate situation (for example, assisted living, residential care home',
     ];
-    const arrangementFlex = 1.65;
-    const occasionalFlex = 1.2;
-    const totalFlex = arrangementFlex + occasionalFlex + 4;
+    const standardMinWidth = 580.0;
+    final minWidth =
+        showDescription ? rnStartOfCareTableMinWidth : standardMinWidth;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth < 580 ? 580.0 : constraints.maxWidth;
+        final tableWidth = constraints.maxWidth < minWidth
+            ? minWidth
+            : constraints.maxWidth;
+        final compact = tableWidth < standardMinWidth;
+        final columnWidths = compact
+            ? _compactColumnWidths
+            : const <double>[1.65, 1, 1, 1, 1.2, 1];
+        final totalWidth = columnWidths.fold(0.0, (sum, width) => sum + width);
+        final cellPadding = compact ? 2.0 : 5.0;
         final rowBorder = Border(
           bottom: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
         );
         return MinWidthScroll(
-          minWidth: 580,
+          minWidth: minWidth,
           child: Column(
             children: [
               // The other forms show it above, in the question box.
               if (showDescription)
                 Padding(
                   padding: EdgeInsets.only(
-                      left: width * arrangementFlex / totalFlex),
+                      left: tableWidth * columnWidths.first / totalWidth),
                   child: _tableText(
                     questionWrapper.question.description ?? '',
                     centered: true,
                   ),
                 ),
               Table(
-                columnWidths: const {
-                  0: FlexColumnWidth(arrangementFlex),
-                  4: FlexColumnWidth(occasionalFlex),
+                columnWidths: {
+                  for (var column = 0; column < columnWidths.length; column++)
+                    column: FlexColumnWidth(columnWidths[column]),
                 },
                 defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                 children: [
                   TableRow(
                     children: [
                       for (var column = 0; column < headings.length; column++)
-                        _tableText(headings[column], centered: column != 0),
+                        _tableText(
+                          headings[column],
+                          centered: column != 0,
+                          horizontalPadding: cellPadding,
+                        ),
                     ],
                   ),
                   for (var row = 0; row < arrangements.length; row++)
                     TableRow(
                       decoration: BoxDecoration(border: rowBorder),
                       children: [
-                        _tableText(arrangements[row]),
+                        _tableText(arrangements[row],
+                            horizontalPadding: cellPadding),
                         for (var column = 0; column < 5; column++)
                           Align(
                             alignment: Alignment.center,
                             child: SubQuestionCheckbox(
                               subQuestionWrapper: wrapper,
                               optionIndex: row * 5 + column,
+                              labelSpacing: compact ? 0 : 4,
                             ),
                           ),
                       ],
@@ -228,13 +246,14 @@ class Question10005002 extends StatelessWidget {
     );
   }
 
-  Widget _tableText(String text, {bool centered = false}) {
+  Widget _tableText(String text,
+      {bool centered = false, double horizontalPadding = 5}) {
     final style = FormBuilderTextStyle.htmlTextStyle(false);
     style['body']!
       ..margin = Margins.zero
       ..textAlign = centered ? TextAlign.center : TextAlign.start;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 8),
       child: Html(data: text, style: style),
     );
   }

@@ -8,6 +8,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_read_on
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_leave_guard.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_autosave.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/form_page_nav.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_start_of_care/static_widgets/question_10005002.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/not_attempted_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -1509,6 +1510,18 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                   );
                   final scrollHeader =
                       compact || constraints.maxHeight < 400;
+                  final isRnLivingArrangements =
+                      widget.formId == 1 && widget.subFormId == 5;
+                  // Include the question gutter and card padding around M1100.
+                  final livingSituationColumnWidth =
+                      Question10005002.rnStartOfCareTableMinWidth + 20.w + 48;
+                  final minTwoColumnWidth = isRnLivingArrangements
+                      ? 2 * livingSituationColumnWidth
+                      : 960.0;
+                  // Leave room for the 350-pixel comment panel and its inset.
+                  final minSideBySideCommentWidth = isRnLivingArrangements
+                      ? livingSituationColumnWidth + 365
+                      : 760.0;
                   final formList = ListView(
                     // One list (and scroll position) per section:
                     // a page opened by Previous / Next page or Save
@@ -1526,6 +1539,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                         FormQuestionColumns(
                           leading: comprehensiveQtn,
                           trailing: nonComprehensiveQtn,
+                          minTwoColumnWidth: minTwoColumnWidth,
                         ),
                       ]),
                       // Under the form, outside the view-only lock:
@@ -1589,7 +1603,7 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                             : reflowComments
                                 ? _responsiveCommentsLayout(
                                     formList, comments, constraints.maxWidth)
-                            : constraints.maxWidth < 760
+                            : constraints.maxWidth < minSideBySideCommentWidth
                                 ? Column(
                                     children: [
                                       Expanded(child: formList),

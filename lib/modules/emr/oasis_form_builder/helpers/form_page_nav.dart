@@ -163,11 +163,13 @@ class FormQuestionColumns extends StatelessWidget {
     required this.leading,
     required this.trailing,
     this.allowTabletColumns = false,
+    this.minTwoColumnWidth = 960,
   });
 
   final List<Widget> leading;
   final List<Widget> trailing;
   final bool allowTabletColumns;
+  final double minTwoColumnWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +178,7 @@ class FormQuestionColumns extends StatelessWidget {
         final canUseColumns =
             allowTabletColumns || MediaQuery.sizeOf(context).width >= 1280;
         if (!canUseColumns ||
-            constraints.maxWidth < 960 ||
+            constraints.maxWidth < minTwoColumnWidth ||
             leading.isEmpty ||
             trailing.isEmpty) {
           return Column(children: [...leading, ...trailing]);
