@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/constant_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets/upload_protocol_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_icon_button_constant.dart';
 import 'package:provider/provider.dart';
@@ -70,6 +71,9 @@ class _PatientsProtocolScreenState extends State<PatientsProtocolScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          PatientBackButtonEMR(
+            onTap: () => context.read<EMRNavigationController>().closeProtocol(),
+          ),
           // ── Breadcrumb header ────────────────────────────────────────
           Container(
             padding: const EdgeInsets.symmetric(vertical: AppPadding.p12),

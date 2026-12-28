@@ -453,6 +453,43 @@ class PatientBreadcrumbEMR extends StatelessWidget {
   }
 }
 
+/// "← Back" at the top of a screen opened from the patient header (Alerts,
+/// Protocols): returns to the patient, looks like the patient screen's Back.
+class PatientBackButtonEMR extends StatelessWidget {
+  final VoidCallback onTap;
+  const PatientBackButtonEMR({super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppPadding.p8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.arrow_back,
+                  size: IconSize.I22, color: ColorManager.mediumgrey),
+              const SizedBox(width: AppSize.s15),
+              Text(
+                'Back',
+                style: TextStyle(
+                  fontSize: FontSize.s12,
+                  fontWeight: FontWeight.w600,
+                  color: ColorManager.mediumgrey,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── Care-team discipline tag (RN / PT / OT …) ────────────────────────────────
 Color careTeamColorEMR(String tag) {
   switch (tag.toUpperCase()) {

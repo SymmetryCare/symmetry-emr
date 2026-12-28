@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/alert_data/alart_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_details_alerts_section.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/patients_alerts_screen.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
@@ -112,6 +113,44 @@ void main() {
     expect(typeChip('Discipline Alert').selected, isTrue);
   });
 
+  testWidgets('a new alert with no clinician still shows the patient name',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    ClinicianAlertData fresh(String type) => ClinicianAlertData(
+          alertId: 1, alertHeading: '', alertBody: 'New $type alert',
+          alertType: type, alertResolve: false, createdAt: '',
+          clinicians: const [],
+        );
+    final nav = EMRNavigationController()
+      ..openPatientDetail(const EMRSelectedPatient(
+        patientId: 1, name: 'John Scott', initials: 'JS', avatarBgValue: 0,
+        avatarTextValue: 0, mrn: '', episode: '', physician: '',
+        diagnosis: '', insurance: '', authorization: '', status: '',
+        chartId: 0, episodeId: 0,
+      ))
+      ..openAlerts();
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: nav,
+      child: MaterialApp(
+        home: Scaffold(
+          body: PatientsAlertsScreen(ptId: 1, alertsOverride: {
+            for (final t in PatientAlertTab.values) t: [fresh(t.apiType)],
+          }),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    for (final tab in PatientAlertTab.values) {
+      await tester.tap(find.text(tab.label));
+      await tester.pumpAndSettle();
+      expect(find.text('New ${tab.apiType} alert'), findsOneWidget);
+      // Breadcrumb + the alert.
+      expect(find.text('John Scott'), findsNWidgets(2), reason: tab.label);
+    }
+  });
+
   for (final w in [1000.0, 1600.0]) {
     testWidgets('alerts screen tabs render at $w', (tester) async {
       tester.view.physicalSize = Size(w, 600);
@@ -152,9 +191,13 @@ void main() {
       expect(find.text('ET'), findsNWidgets(2));
       expect(find.text('Add Alert'), findsOneWidget);
 
+      // The patient's name: breadcrumb + each alert, on all three tabs.
+      expect(find.text('John Scott'), findsNWidgets(3));
+
       // Visit tab
       await tester.tap(find.text('Visit Alerts'));
       await tester.pumpAndSettle();
+      expect(find.text('John Scott'), findsNWidgets(3));
       expect(find.text('SOC'), findsOneWidget);
       expect(find.text('RECERT'), findsOneWidget);
       expect(find.text('Visit# 2'), findsNWidgets(2));
@@ -165,6 +208,7 @@ void main() {
       // Discipline tab
       await tester.tap(find.text('Discipline Alerts'));
       await tester.pumpAndSettle();
+      expect(find.text('John Scott'), findsNWidgets(3));
       expect(find.text('Kia Smith'), findsOneWidget);
       expect(find.text('PT'), findsOneWidget);
       expect(find.text('Measure blood glucose every visit'), findsOneWidget);
@@ -174,11 +218,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete').last);
       await tester.pumpAndSettle();
-      expect(find.text('Kia Smith'), findsNothing);
+      expect(find.text('Alert #1:'), findsOneWidget);
+      expect(find.text('Alert #2:'), findsNothing);
 
       // Breadcrumb "John Scott" closes the alerts screen
-      await tester.tap(find.text('John Scott'));
+      await tester.tap(find.text('John Scott').first);
       expect(nav.isViewingAlerts, isFalse);
+
+      // So does Back, and it stays on the patient.
+      nav.openAlerts();
+      await tester.tap(find.text('Back'));
+      expect(nav.isViewingAlerts, isFalse);
+      expect(nav.isViewingPatientDetail, isTrue);
     });
   }
 }
