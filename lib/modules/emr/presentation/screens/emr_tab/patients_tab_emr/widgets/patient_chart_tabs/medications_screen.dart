@@ -7,6 +7,8 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_data_cache.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/medication_information_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/medication_tablet_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/widget/chart_records_common.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/profile_bar/widget/pagination_widget.dart';
 import 'package:symmetry_emr/app/services/text/empty_value.dart';
@@ -135,6 +137,7 @@ class _MedicationsScreenState extends State<MedicationsScreen> {
           Expanded(flex: 2, child: Text('Started', style: EmrTableBar.titleStyle)),
           Expanded(flex: 2, child: Text(_showActive ? 'Prescriber' : 'Stopped', style: EmrTableBar.titleStyle)),
           Expanded(flex: 2, child: Text(_showActive ? 'Status' : 'Prescriber', style: EmrTableBar.titleStyle)),
+          const SizedBox(width: MedicationRow.infoWidth),
         ]),
       ),
       if (shown.isEmpty)
@@ -146,7 +149,7 @@ class _MedicationsScreenState extends State<MedicationsScreen> {
           ),
         )
       else
-        for (final m in shown) MedicationRow(item: m),
+        for (final m in shown) MedicationRow(item: m, ptId: widget.patientId),
       const SizedBox(height: 10),
       PaginationControlsWidget(
         alwaysShow: true,
@@ -169,9 +172,14 @@ class _MedicationsScreenState extends State<MedicationsScreen> {
 
 String _day(DateTime? t) => t == null ? kEmptyValue : DateFormat('MMM d, y').format(t);
 
+/// A tap opens the medication's details, view only: medications are changed in
+/// the Plan of Care. The "i" opens its information sheet.
 class MedicationRow extends StatelessWidget {
-  const MedicationRow({super.key, required this.item});
+  const MedicationRow({super.key, required this.item, required this.ptId});
   final MedicationRecord item;
+  final int ptId;
+
+  static const double infoWidth = 40;
 
   @override
   Widget build(BuildContext context) {
@@ -181,7 +189,8 @@ class MedicationRow extends StatelessWidget {
       if (item.indication != null) item.indication!,
       if (item.notes != null) item.notes!,
     ].join(' - ');
-    return Opacity(
+    final details = item.details;
+    final row = Opacity(
       opacity: grey ? .7 : 1,
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
@@ -219,7 +228,23 @@ class MedicationRow extends StatelessWidget {
                 ? Text(orEmpty(item.prescriber), style: emrT(12, FontWeight.w400, c(EmrC.ink2)), overflow: TextOverflow.ellipsis)
                 : const Align(alignment: Alignment.centerLeft, child: EmrChip('Active', EmrC.completed)),
           ),
+          SizedBox(
+            width: infoWidth,
+            child: Center(child: MedicationInfoButton(medicationId: item.id, name: item.name)),
+          ),
         ]),
+      ),
+    );
+    if (details == null) return row;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (_) => MedicationTabletPopup(med: details, ptId: ptId, readOnly: true),
+        ),
+        child: row,
       ),
     );
   }

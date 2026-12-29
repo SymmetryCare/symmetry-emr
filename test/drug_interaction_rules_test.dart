@@ -20,19 +20,88 @@ void main() {
     'detail': 'The patient has a recorded allergy to Penicillin.',
   });
 
-  test('cards name the finding and the medications', () {
-    expect(interactionHeading(duplicate), 'Duplicate Therapy:');
+  PocInteraction drugDrug(String severity, [String a = 'Drug A']) => PocInteraction.fromJson({
+        'type': 'drug_drug',
+        'severity': severity,
+        'drugA': a,
+        'drugB': 'Drug B',
+        'label': 'Bleeding risk',
+        'mechanism': 'Both slow clotting.',
+        'effects': 'Bleeding.',
+        'management': 'Watch for bruising.',
+      });
+
+  test('the medications of a finding', () {
     expect(interactionDrugs(duplicate), 'Lisinopril 10 mg with Enalapril 5 mg');
-    expect(interactionHeading(allergy), 'Allergy:');
     expect(interactionDrugs(allergy), 'Amoxicillin 500 mg');
   });
 
-  test('Copy Interactions copies what was found, or that nothing was', () {
-    expect(interactionsText([]), kNoInteractions);
+  test('groups go from the most serious to the least; nothing is lost', () {
+    final all = [
+      drugDrug('minor'), drugDrug('moderate'), drugDrug('unheard of'), drugDrug(''),
+      duplicate, allergy, drugDrug('major'), drugDrug('Severe'), drugDrug('contraindicated'),
+    ];
+    final groups = groupInteractions(all);
+    expect(groups.keys, InteractionGroup.values);
+    expect(groups.values.expand((l) => l).toSet(), all.toSet());
+    expect(groups[InteractionGroup.severe], hasLength(2));
+    expect(groups[InteractionGroup.other], hasLength(2));
+  });
+
+  test("today's plain list: the scope note says it is not a drug-drug check", () {
+    final none = PocInteractionCheck.fromJson([]);
+    expect(none.status, InteractionCheckStatus.complete);
+    expect(noInteractionsText(none), kNoInteractions);
+    expect(interactionNote(none), kInteractionScope);
+    expect(interactionsText(none), '$kNoInteractions\n\n$kInteractionScope');
+  });
+
+  test('an unfinished check never reads as "no interactions"', () {
+    for (final j in [
+      {'status': 'incomplete', 'interactions': []},
+      {'status': 'unavailable', 'interactions': []},
+      {'status': 'something new', 'interactions': []},
+      {'interactions': []},
+      {'status': 'complete'},
+      {'status': 'complete', 'interactions': [], 'notChecked': ['Fish oil']},
+    ]) {
+      final c = PocInteractionCheck.fromJson(j);
+      expect(c.status, isNot(InteractionCheckStatus.complete), reason: '$j');
+      expect(interactionWarning(c), isNotEmpty, reason: '$j');
+      expect(interactionsText(c), isNot(contains('No interactions found')), reason: '$j');
+    }
+    for (final broken in [null, 'text', {'status': 'complete', 'interactions': 'x'}, ['x']]) {
+      expect(() => PocInteractionCheck.fromJson(broken), throwsFormatException);
+    }
+    final c = PocInteractionCheck.fromJson({
+      'status': 'incomplete', 'interactions': [], 'notChecked': [{'name': 'Fish oil', 'reason': 'no match'}],
+    });
+    expect(interactionWarning(c), 'This check is not complete. Not checked: Fish oil.');
+  });
+
+  test('a check that did not run shows no source or time', () {
+    final c = PocInteractionCheck.fromJson({
+      'status': 'unavailable', 'checkedAt': '2026-12-29T14:05:00.000Z', 'source': {'name': 'Drug database'},
+    });
+    expect(interactionNote(c), kInteractionCaution);
+  });
+
+  test('Copy Interactions has the full text, opened or not', () {
+    final c = PocInteractionCheck.fromJson({
+      'status': 'complete',
+      'checkedAt': '2026-12-29T14:05:00.000Z',
+      'source': {'name': 'Drug database'},
+      'interactions': [
+        {'type': 'drug_drug', 'severity': 'moderate', 'drugA': 'A', 'drugB': 'B', 'label': 'Bleeding risk',
+         'mechanism': 'Why.', 'effects': 'Risk.', 'management': 'Do.'},
+        {'type': 'allergy', 'severity': 'severe', 'drugA': 'C', 'detail': 'Allergic.'},
+      ],
+    });
     expect(
-      interactionsText([duplicate, allergy]),
-      'Duplicate Therapy:\nLisinopril 10 mg with Enalapril 5 mg\nSame drug class: ACE Inhibitor - Both medications belong to the same drug class.\n\n'
-      'Allergy:\nAmoxicillin 500 mg\nAllergy: Penicillin - The patient has a recorded allergy to Penicillin.',
+      interactionsText(c),
+      'Allergy: C\nSeverity: Severe\nAllergic.\n\n'
+      'Moderate: A with B\nBleeding risk\nHow and why they interact: Why.\nRisks: Risk.\nHow to manage: Do.\n\n'
+      'Source: Drug database. Checked 12/29/2026 2:05 PM. $kInteractionCaution',
     );
   });
 

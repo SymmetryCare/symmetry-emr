@@ -45,11 +45,19 @@ class PocRepository {
       '/patient-allergies${_q({'patientId': '$ptId'})}';
   static String discontinued({required int ptId}) =>
       '/patient-medications/discontinued${_q({'patientId': '$ptId'})}';
-  static String interactions({required int ptId}) =>
-      '/patient-medications/interactions${_q({'patientId': '$ptId', 'includeAllergies': 'true'})}';
+  /// [details]: ask for severity, full text and how far the check got. A
+  /// backend without them answers its plain list.
+  static String interactions({required int ptId, bool details = true}) =>
+      '/patient-medications/interactions${_q({
+            'patientId': '$ptId',
+            'includeAllergies': 'true',
+            if (details) 'details': 'true',
+          })}';
   static String medicationsRoot() => '/patient-medications';
   static String medication({required int medicationId}) =>
       '/patient-medications/$medicationId';
+  static String medicationInformation({required int medicationId}) =>
+      '/patient-medications/$medicationId/information';
   static String drugSearch({required String q, int limit = 20}) =>
       '/drugs/search${_q({'q': q, 'limit': '$limit'})}';
   static String doseTypes() => '/drugs/dose-types';

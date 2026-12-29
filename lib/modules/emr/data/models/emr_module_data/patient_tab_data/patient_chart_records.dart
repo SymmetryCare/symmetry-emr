@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
@@ -86,6 +87,9 @@ class MedicationRecord {
   final String status;
   final String? notes;
 
+  /// The same row as the Plan of Care reads it, for the medication's popup.
+  final PocMedicationData? details;
+
   const MedicationRecord({
     required this.id,
     required this.name,
@@ -98,6 +102,7 @@ class MedicationRecord {
     this.prescriber,
     required this.status,
     this.notes,
+    this.details,
   });
 
   bool get isActive => status != 'discontinued';
@@ -114,6 +119,12 @@ class MedicationRecord {
         prescriber: _text(j['prescriber']),
         status: (_text(j['status']) ?? 'active').toLowerCase(),
         notes: _text(j['notes']),
+        // The chart's list calls the day it stopped endDate.
+        details: PocMedicationData.fromJson({
+          ...j,
+          'status': _text(j['status'])?.toLowerCase(),
+          if (_text(j['discontinuedDate']) == null) 'discontinuedDate': j['endDate'],
+        }),
       );
 }
 

@@ -17,6 +17,18 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 const _kCardBorder = Color(0xFFE4E4E4);
 const _kDuplicate = Color(0xFF2E6DA4);
 const _kAllergy = Color(0xFFD32F2F);
+const _kModerate = Color(0xFFB45F06);
+const _kMinor = Color(0xFF575757);
+
+Color _colorOf(InteractionGroup g) => switch (g) {
+      InteractionGroup.contraindicated ||
+      InteractionGroup.severe ||
+      InteractionGroup.allergy =>
+        _kAllergy,
+      InteractionGroup.duplicate => _kDuplicate,
+      InteractionGroup.moderate || InteractionGroup.other => _kModerate,
+      InteractionGroup.minor => _kMinor,
+    };
 
 // Text styles shared with the other medication popups (details, Hold,
 // Discontinue): 12 px, labels w600 dark grey, values grey.
@@ -27,8 +39,10 @@ TextStyle get _kLabelStyle => TextStyle(
 TextStyle get _kValueStyle =>
     TextStyle(fontSize: FontSize.s12, color: ColorManager.grey);
 
-/// Medications → "Check for Drug Interactions": the patient's duplicate
-/// therapy and allergy matches (GET /patient-medications/interactions).
+/// Medications → "Check for Drug Interactions": what the check found
+/// (GET /patient-medications/interactions), grouped by how serious it is. A
+/// group's heading closes it; an interaction opens its full text, with Create
+/// Order to the Physician Order screen.
 class DrugInteractionPopup extends StatefulWidget {
   const DrugInteractionPopup({super.key, required this.ptId});
 
@@ -39,66 +53,133 @@ class DrugInteractionPopup extends StatefulWidget {
 }
 
 class _DrugInteractionPopupState extends State<DrugInteractionPopup> {
-  late Future<List<PocInteraction>> _found;
+  late Future<PocInteractionCheck> _check;
+
+  /// The groups the user closed; every group starts open.
+  final _closed = <InteractionGroup>{};
+
+  /// The interactions whose full text is open.
+  final _open = <PocInteraction>{};
 
   @override
   void initState() {
     super.initState();
-    _found = getPocInteractions(context, widget.ptId);
+    _check = getPocInteractions(context, widget.ptId);
+  }
+
+  void _toggle<T>(Set<T> set, T value) =>
+      setState(() => set.contains(value) ? set.remove(value) : set.add(value));
+
+  Widget _groups(List<PocInteraction> found) {
+    final groups = groupInteractions(found);
+    final allClosed = groups.keys.every(_closed.contains);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            style: TextButton.styleFrom(foregroundColor: ColorManager.blueprime),
+            onPressed: () => setState(() =>
+                allClosed ? _closed.clear() : _closed.addAll(groups.keys)),
+            child: Text(allClosed ? 'Expand all' : 'Collapse all'),
+          ),
+        ),
+        for (final MapEntry(key: g, value: list) in groups.entries) ...[
+          _GroupHeading(
+            group: g,
+            count: list.length,
+            open: !_closed.contains(g),
+            onTap: () => _toggle(_closed, g),
+          ),
+          if (!_closed.contains(g))
+            for (final i in list) ...[
+              const SizedBox(height: AppSize.s8),
+              _InteractionCard(
+                item: i,
+                open: _open.contains(i),
+                onTap: () => _toggle(_open, i),
+              ),
+            ],
+          const SizedBox(height: AppSize.s12),
+        ],
+      ],
+    );
+  }
+
+  Widget _warning(PocInteractionCheck check) {
+    final color = check.status == InteractionCheckStatus.unavailable ? _kAllergy : _kModerate;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: AppSize.s12),
+      padding: const EdgeInsets.all(AppPadding.p12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.warning_amber_rounded, size: IconSize.I18, color: color),
+        const SizedBox(width: AppSize.s8),
+        Expanded(child: Text(interactionWarning(check), style: _kLabelStyle)),
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final width = (size.width - 32).clamp(320.0, 830.0);
-    final height = (size.height - 32).clamp(300.0, 436.0);
+    final height = (size.height - 32).clamp(300.0, 600.0);
     final note = TextStyle(fontSize: FontSize.s11, color: ColorManager.grey);
 
-    return FutureBuilder<List<PocInteraction>>(
-      future: _found,
+    return FutureBuilder<PocInteractionCheck>(
+      future: _check,
       builder: (context, snap) {
-        final found = snap.data ?? const <PocInteraction>[];
-        final Widget content;
-        if (snap.connectionState != ConnectionState.done) {
-          content = const Padding(
-            padding: EdgeInsets.all(AppPadding.p20),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        } else if (snap.hasError) {
-          content = Column(children: [
+        final loaded = snap.connectionState == ConnectionState.done;
+        final check = loaded ? snap.data : null;
+        final List<Widget> content;
+        if (!loaded) {
+          content = const [
+            Padding(
+              padding: EdgeInsets.all(AppPadding.p20),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ];
+        } else if (check == null) {
+          content = [
             Text('${snap.error}', style: TextStyle(fontSize: FontSize.s12, color: ColorManager.red)),
             TextButton(
-              onPressed: () => setState(() => _found = getPocInteractions(context, widget.ptId)),
+              onPressed: () => setState(() {
+                _check = getPocInteractions(context, widget.ptId);
+              }),
               child: const Text('Try again'),
             ),
-          ]);
-        } else if (found.isEmpty) {
-          content = Padding(
-            padding: const EdgeInsets.all(AppPadding.p20),
-            child: Center(child: Text(kNoInteractions, style: _kValueStyle)),
-          );
+          ];
         } else {
-          content = Column(children: [
-            for (int i = 0; i < found.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSize.s12),
-              _InteractionCard(item: found[i]),
-            ],
-          ]);
+          final none = noInteractionsText(check);
+          content = [
+            if (check.status != InteractionCheckStatus.complete) _warning(check),
+            if (check.interactions.isNotEmpty)
+              _groups(check.interactions)
+            else if (none.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.all(AppPadding.p20),
+                child: Center(child: Text(none, style: _kValueStyle)),
+              ),
+            // Left-aligned with the cards (the template centres its body).
+            SizedBox(
+              width: double.infinity,
+              child: Text(interactionNote(check), style: note),
+            ),
+          ];
         }
         return DialogueTemplate(
           width: width,
           height: height,
           title: 'Drug Interactions',
           isScrollable: true,
-          body: [
-            content,
-            const SizedBox(height: AppSize.s12),
-            // Left-aligned with the cards (the template centres its body).
-            SizedBox(
-              width: double.infinity,
-              child: Text(kInteractionScope, style: note),
-            ),
-          ],
+          body: content,
           bottomButtons: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -109,8 +190,8 @@ class _DrugInteractionPopupState extends State<DrugInteractionPopup> {
                 width: 160,
                 height: AppSize.s35,
                 onPressed: () {
-                  if (snap.connectionState != ConnectionState.done || snap.hasError) return;
-                  Clipboard.setData(ClipboardData(text: interactionsText(found)));
+                  if (check == null) return;
+                  Clipboard.setData(ClipboardData(text: interactionsText(check)));
                   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                     const SnackBar(content: Text('Interactions copied')),
                   );
@@ -135,82 +216,109 @@ class _DrugInteractionPopupState extends State<DrugInteractionPopup> {
   }
 }
 
-class _InteractionCard extends StatelessWidget {
-  final PocInteraction item;
-  const _InteractionCard({required this.item});
+/// "Moderate (2)" with an arrow; a tap closes or opens the group.
+class _GroupHeading extends StatelessWidget {
+  const _GroupHeading(
+      {required this.group, required this.count, required this.open, required this.onTap});
+  final InteractionGroup group;
+  final int count;
+  final bool open;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final accent = item.type == 'allergy' ? _kAllergy : _kDuplicate;
-    // One left edge for every line: heading, drugs, reason.
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppPadding.p16, vertical: AppPadding.p14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _kCardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Heading and the "Label - detail" line open the Physician Order
-          // screen, like the medication name in Discontinued Medications.
-          _OpensPhysicianOrder(
-            child: Text(interactionHeading(item),
-                style: TextStyle(
-                    fontSize: FontSize.s13,
-                    fontWeight: FontWeight.w700,
-                    color: accent)),
-          ),
-          const SizedBox(height: AppSize.s10),
-          Text.rich(
-            TextSpan(
-              style: _kValueStyle,
-              children: [
-                TextSpan(text: item.drugA, style: _kLabelStyle),
-                if (item.drugB.trim().isNotEmpty) ...[
-                  const TextSpan(text: ' with '),
-                  TextSpan(text: item.drugB, style: _kLabelStyle),
-                ],
-              ],
+    final color = _colorOf(group);
+    return Material(
+      color: color.withValues(alpha: .08),
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppPadding.p12, vertical: AppPadding.p8),
+          child: Row(children: [
+            Expanded(
+              child: Text('${group.label} ($count)',
+                  style: TextStyle(
+                      fontSize: FontSize.s13, fontWeight: FontWeight.w700, color: color)),
             ),
-          ),
-          const SizedBox(height: AppSize.s6),
-          _OpensPhysicianOrder(
-            child: SizedBox(
-              width: double.infinity,
-              child: Text.rich(
-                TextSpan(
-                  style: _kValueStyle,
-                  children: [
-                    TextSpan(text: item.label, style: _kLabelStyle),
-                    TextSpan(text: ' - ${item.detail}'),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+            Icon(open ? Icons.expand_less : Icons.expand_more, size: IconSize.I22, color: color),
+          ]),
+        ),
       ),
     );
   }
 }
 
-/// Clickable area (hand cursor) that opens the Physician Order screen.
-class _OpensPhysicianOrder extends StatelessWidget {
-  final Widget child;
-  const _OpensPhysicianOrder({required this.child});
+/// The two drugs and what is wrong; a tap opens the full text and Create Order.
+class _InteractionCard extends StatelessWidget {
+  final PocInteraction item;
+  final bool open;
+  final VoidCallback onTap;
+  const _InteractionCard({required this.item, required this.open, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => openPhysicianOrderForm(context),
-        child: child,
+    final summary = interactionSummary(item);
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: const BorderSide(color: _kCardBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppPadding.p16, vertical: AppPadding.p12),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text.rich(TextSpan(style: _kValueStyle, children: [
+                      TextSpan(text: item.drugA, style: _kLabelStyle),
+                      if (item.drugB.trim().isNotEmpty) ...[
+                        const TextSpan(text: ' with '),
+                        TextSpan(text: item.drugB, style: _kLabelStyle),
+                      ],
+                    ])),
+                    if (summary.isNotEmpty) ...[
+                      const SizedBox(height: AppSize.s4),
+                      Text(summary, style: _kValueStyle),
+                    ],
+                  ]),
+                ),
+                Icon(open ? Icons.expand_less : Icons.expand_more,
+                    size: IconSize.I22, color: ColorManager.grey),
+              ]),
+            ),
+          ),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppPadding.p16, AppPadding.p8, AppPadding.p16, AppPadding.p8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final d in interactionDetails(item)) ...[
+                  // Selectable: clinicians quote it in their notes.
+                  SelectableText.rich(TextSpan(style: _kValueStyle, children: [
+                    if (d.title.isNotEmpty) TextSpan(text: '${d.title}: ', style: _kLabelStyle),
+                    TextSpan(text: d.text),
+                  ])),
+                  const SizedBox(height: AppSize.s8),
+                ],
+                TextButton(
+                  style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero, foregroundColor: ColorManager.blueprime),
+                  onPressed: () => openPhysicianOrderForm(context),
+                  child: const Text('Create Order'),
+                ),
+              ]),
+            ),
+        ],
       ),
     );
   }

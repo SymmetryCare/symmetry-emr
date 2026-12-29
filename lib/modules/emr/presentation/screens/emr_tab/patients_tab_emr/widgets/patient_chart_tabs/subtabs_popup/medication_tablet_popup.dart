@@ -9,10 +9,12 @@ import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/hr/manage/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_scrollbar.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_rules.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/discontinue_madication_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/hold_medication_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/hold_medication_rules.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/medication_information_rules.dart';
 
 
 /// What the medication popup closed with: Change (open Add Medications on
@@ -34,14 +36,19 @@ class MedicationPopupResult {
 /// (or Resume when on hold) / Change / Discontinue. Hold saves the hold and
 /// starts ONE Physician Order for it, like Discontinue
 /// (POST /patient-medications/:id/hold, /resume).
-/// Discontinue Discontinue stops it on the date picked and starts
+/// Discontinue stops it on the date picked and starts
 /// ONE Physician Order for it (POST /patient-medications/:id/discontinue,
 /// POST /physician-orders/medications).
+/// Its classification and teaching come from the drug database
+/// (GET /patient-medications/:id/information).
 class MedicationTabletPopup extends StatefulWidget {
-  const MedicationTabletPopup({super.key, required this.med, required this.ptId});
+  const MedicationTabletPopup({super.key, required this.med, required this.ptId, this.readOnly = false});
 
   final PocMedicationData med;
   final int ptId;
+
+  /// The chart's Medications tab: details only, no Hold / Change / Discontinue.
+  final bool readOnly;
 
   @override
   State<MedicationTabletPopup> createState() => _MedicationTabletPopupState();
@@ -50,6 +57,50 @@ class MedicationTabletPopup extends StatefulWidget {
 class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
   bool _busy = false;
   String? _error;
+  final _scroll = ScrollController();
+  late Future<MedicationInformation> _info;
+
+  @override
+  void initState() {
+    super.initState();
+    _info = getMedicationInformation(context, widget.med.id);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Classification and Teaching. They load after the rest, which never waits.
+  Widget _information() => FutureBuilder<MedicationInformation>(
+        future: _info,
+        builder: (context, snap) {
+          final done = snap.connectionState == ConnectionState.done;
+          final info = snap.data;
+          String value(String Function(MedicationInformation) of) => !done
+              ? 'Loading...'
+              : info == null
+                  ? 'Could not be loaded'
+                  : medicationInfoValue(info, of(info));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _DetailRow(label: 'Classification:', value: value((i) => i.classification)),
+              const SizedBox(height: AppSize.s12),
+              _DetailRow(label: 'Teaching:', value: value((i) => i.teaching)),
+              if (done && snap.hasError)
+                TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () => setState(() {
+                _info = getMedicationInformation(context, widget.med.id);
+              }),
+                  child: const Text('Try again'),
+                ),
+            ],
+          );
+        },
+      );
 
   String _or(String v) => v.trim().isEmpty ? 'N/A' : v.trim();
 
@@ -232,7 +283,12 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
             ),
 
             // ── Body ─────────────────────────────────────────────────
-            Padding(
+            // Scrolls when a long teaching text does not fit.
+            Flexible(
+              child: EmrScrollbar(
+                controller: _scroll,
+                child: SingleChildScrollView(
+              controller: _scroll,
               // Same 20 px side inset as the header title and the buttons.
               padding: const EdgeInsets.fromLTRB(
                   AppPadding.p20, AppPadding.p20, AppPadding.p20, AppPadding.p24),
@@ -240,6 +296,15 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _DetailRow(label: 'Start Date:', value: _or(usFromIsoDate(m.startDate))),
+                  if (m.status == 'discontinued') ...[
+                    const SizedBox(height: AppSize.s12),
+                    _DetailRow(
+                        label: 'Discontinued:',
+                        value: [
+                          _or(usFromIsoDate(m.discontinuedDate)),
+                          if (m.discontinuedReason.trim().isNotEmpty) m.discontinuedReason.trim(),
+                        ].join(' - ')),
+                  ],
                   if (onHold) ...[
                     const SizedBox(height: AppSize.s12),
                     _DetailRow(label: 'On Hold:', value: _or(holdSummary(m))),
@@ -264,12 +329,16 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
                         label: 'Flags:',
                         value: [if (m.isHighRisk) 'High Risk', if (m.isPrn) 'PRN'].join(', ')),
                   ],
+                  const SizedBox(height: AppSize.s12),
+                  _information(),
                   if (_error != null) ...[
                     const SizedBox(height: AppSize.s16),
                     Text(_error!,
                         style: TextStyle(fontSize: FontSize.s11, color: ColorManager.red)),
                   ],
                 ],
+              ),
+            ),
               ),
             ),
 
@@ -279,7 +348,14 @@ class _MedicationTabletPopupState extends State<MedicationTabletPopup> {
                   right: AppPadding.p20, bottom: AppPadding.p20),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
-                children: [
+                children: widget.readOnly
+                    ? [
+                        CustomElevatedButton(
+                          onPressed: () => Navigator.pop(context),
+                          text: "Close",
+                        ),
+                      ]
+                    : [
                   CustomElevatedButton(
                     onPressed: () => onHold ? _resume() : _hold(),
                     text: onHold ? "Resume" : "Hold",

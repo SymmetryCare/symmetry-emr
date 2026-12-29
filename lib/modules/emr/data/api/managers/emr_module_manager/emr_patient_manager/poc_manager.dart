@@ -462,16 +462,37 @@ Future<void> removePocAllergy(BuildContext context, int allergyId, {int? patient
       await Api(context).delete(path: '${PocRepository.allergy(allergyId: allergyId)}$form');
     });
 
-/// Duplicate-therapy and allergy checks on the active medications.
-Future<List<PocInteraction>> getPocInteractions(BuildContext context, int ptId) =>
+/// The interaction check on the active medications and the allergies. Until the
+/// backend has a drug database: duplicate therapy and allergies only.
+Future<PocInteractionCheck> getPocInteractions(BuildContext context, int ptId) =>
     _guard(() async {
       final r = await Api(context).get(path: PocRepository.interactions(ptId: ptId));
-      final list = r.data is List ? r.data as List : const [];
-      return [
-        for (final e in list)
-          if (e is Map) PocInteraction.fromJson(Map<String, dynamic>.from(e)),
-      ];
+      try {
+        return PocInteractionCheck.fromJson(r.data);
+      } on FormatException {
+        throw const PocApiError(
+            'The interaction check could not be read. The medications were not checked.');
+      }
     });
+
+/// GET /patient-medications/:id/information: the "i" sheet, and the details
+/// popup's classification and teaching. A 404 is a backend that does not have
+/// it yet: unavailable.
+Future<MedicationInformation> getMedicationInformation(
+    BuildContext context, int medicationId) async {
+  try {
+    return await _guard(() async {
+      final r = await Api(context)
+          .get(path: PocRepository.medicationInformation(medicationId: medicationId));
+      return MedicationInformation.fromJson(r.data);
+    });
+  } on PocApiError catch (e) {
+    if (e.statusCode == 404) {
+      return const MedicationInformation(status: MedicationInfoStatus.unavailable);
+    }
+    rethrow;
+  }
+}
 
 // ── History and document ────────────────────────────────────────────────────
 Future<List<PocHistoryEntry>> getPocItemHistory(BuildContext context, int itemId) =>

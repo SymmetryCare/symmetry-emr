@@ -515,12 +515,24 @@ class PocAllergyData {
 
 /// One finding of GET /patient-medications/interactions.
 class PocInteraction {
+  /// duplicate | allergy | drug_drug | drug_food | drug_alcohol | drug_disease ...
   final String type;
   final String title;
   final String drugA;
   final String drugB;
   final String label;
   final String detail;
+
+  /// contraindicated | severe | moderate | minor ('' when not sent).
+  final String severity;
+
+  /// How and why they interact, the risks, and how to manage them ('' when
+  /// not sent: the check without a drug database has only [detail]).
+  final String mechanism;
+  final String effects;
+  final String management;
+  final String evidence;
+  final String source;
   const PocInteraction({
     required this.type,
     required this.title,
@@ -528,6 +540,12 @@ class PocInteraction {
     required this.drugB,
     required this.label,
     required this.detail,
+    this.severity = '',
+    this.mechanism = '',
+    this.effects = '',
+    this.management = '',
+    this.evidence = '',
+    this.source = '',
   });
 
   factory PocInteraction.fromJson(Map<String, dynamic> m) => PocInteraction(
@@ -537,7 +555,157 @@ class PocInteraction {
         drugB: _s(m['drugB']),
         label: _s(m['label']),
         detail: _s(m['detail']),
+        severity: _s(m['severity']),
+        mechanism: _s(m['mechanism']),
+        effects: _s(m['effects']),
+        management: _s(m['management']),
+        evidence: _s(m['evidence']),
+        source: _s(m['source']),
       );
+}
+
+/// How far an interaction check got. Nothing found means something only when
+/// it is [complete].
+enum InteractionCheckStatus { complete, incomplete, unavailable }
+
+/// GET /patient-medications/interactions?details=true.
+class PocInteractionCheck {
+  final InteractionCheckStatus status;
+  final List<PocInteraction> interactions;
+
+  /// The medications and allergies that could not be checked.
+  final List<String> notChecked;
+
+  /// What was not checked, in the backend's words ('' when not sent).
+  final String message;
+  final String source;
+  final String checkedAt;
+
+  /// The answer of a backend without a drug database: a plain list, only
+  /// duplicate therapy and allergies.
+  final bool basic;
+  const PocInteractionCheck({
+    required this.status,
+    required this.interactions,
+    this.notChecked = const [],
+    this.message = '',
+    this.source = '',
+    this.checkedAt = '',
+    this.basic = false,
+  });
+
+  /// Throws a [FormatException] on anything else than a list or the new
+  /// answer, so a broken one is never read as "nothing found".
+  factory PocInteractionCheck.fromJson(dynamic j) {
+    List<PocInteraction> read(List list) => [
+          for (final e in list)
+            if (e is Map)
+              PocInteraction.fromJson(Map<String, dynamic>.from(e))
+            else
+              throw const FormatException('Not an interaction'),
+        ];
+    if (j is List) {
+      return PocInteractionCheck(
+          status: InteractionCheckStatus.complete, interactions: read(j), basic: true);
+    }
+    if (j is! Map) throw const FormatException('Not an interaction check');
+    final list = j['interactions'];
+    if (list != null && list is! List) throw const FormatException('Not a list of interactions');
+    final names = j['notChecked'];
+    final notChecked = [
+      if (names is List)
+        for (final e in names)
+          if ((e is Map ? _s(e['name']) : _s(e)).isNotEmpty) e is Map ? _s(e['name']) : _s(e),
+    ];
+    return PocInteractionCheck(
+      status: switch (_s(j['status'])) {
+        // "complete" with something left out, or with no list, is not complete.
+        'complete' when list is List && notChecked.isEmpty => InteractionCheckStatus.complete,
+        'unavailable' => InteractionCheckStatus.unavailable,
+        _ => InteractionCheckStatus.incomplete,
+      },
+      interactions: read(list is List ? list : const []),
+      notChecked: notChecked,
+      message: _s(j['message']),
+      source: _s(_m(j['source'])['name']),
+      checkedAt: _s(j['checkedAt']),
+    );
+  }
+}
+
+enum MedicationInfoStatus {
+  available,
+
+  /// The drug database has nothing on this medication.
+  notFound,
+
+  /// No drug database is connected (yet), or it does not answer.
+  unavailable,
+}
+
+/// GET /patient-medications/:id/information: what the drug database says of a
+/// medication. The "i" shows the sheet; the details popup shows
+/// [classification] and [teaching].
+class MedicationInformation {
+  final MedicationInfoStatus status;
+  final List<String> brandNames;
+  final String classification;
+  final String teaching;
+  final String boxedWarning;
+
+  /// '' when the database has no picture.
+  final String imageUrl;
+  final List<({String title, String text})> sections;
+  final String sourceName;
+  final String sourceUpdatedAt;
+
+  /// The text the database asks to show with its content.
+  final String disclaimer;
+  const MedicationInformation({
+    required this.status,
+    this.brandNames = const [],
+    this.classification = '',
+    this.teaching = '',
+    this.boxedWarning = '',
+    this.imageUrl = '',
+    this.sections = const [],
+    this.sourceName = '',
+    this.sourceUpdatedAt = '',
+    this.disclaimer = '',
+  });
+
+  /// There is something to read on the sheet.
+  bool get hasSheet =>
+      status == MedicationInfoStatus.available && (sections.isNotEmpty || boxedWarning.isNotEmpty);
+
+  factory MedicationInformation.fromJson(dynamic j) {
+    final m = _m(j);
+    final source = _m(m['source']);
+    final brands = m['brandNames'];
+    return MedicationInformation(
+      status: switch (_s(m['status'])) {
+        'available' => MedicationInfoStatus.available,
+        'not_found' => MedicationInfoStatus.notFound,
+        _ => MedicationInfoStatus.unavailable,
+      },
+      brandNames: [
+        if (brands is List)
+          for (final b in brands)
+            if (_s(b).isNotEmpty) _s(b),
+      ],
+      classification: _s(m['classification']),
+      teaching: _s(m['teaching']),
+      boxedWarning: _s(m['boxedWarning']),
+      imageUrl: _s(m['imageUrl']),
+      sections: [
+        for (final e in _ml(m['sections']))
+          if (_s(e['text']).isNotEmpty) (title: _s(e['title']), text: _s(e['text'])),
+      ],
+      sourceName: _s(source['name']),
+      sourceUpdatedAt: _s(source['updatedAt']),
+      disclaimer: _s(source['disclaimer']),
+    );
+  }
 }
 
 // ── History and document ─────────────────────────────────────────────────────
