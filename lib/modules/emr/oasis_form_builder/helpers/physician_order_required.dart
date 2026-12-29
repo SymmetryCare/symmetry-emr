@@ -1,18 +1,18 @@
-/// Physician Order (form 73): only the Situation, Background, Assessment,
-/// Recommendation (S-BAR) text is required to Submit (client, Dec 18, 2026).
-/// The top section (filled from the chart), Order Type, Plan of Care and the
-/// Verbal / Non-Verbal Order section are optional, so they never block
-/// Submit and are not listed under Not Attempted Questions.
+/// The generic unanswered-question check requires the S-BAR text.
 const int physicianOrderSbarQuestionId = 731136002;
 
-/// The Physician Order's optional questions, by question_type_id.
+const int physicianOrderVerbalQuestionId = 731136005;
+const String physicianOrderChoiceRequiredMessage =
+    'Select Verbal Order or Non-Verbal Order before submitting.';
+
+/// Questions excluded from the generic unanswered-question check.
 const Set<int> physicianOrderOptionalQuestionIds = {
   731136001, // top section: order date, patient, location, physician
   731136003, // Order Type (select all that apply)
   731136004, // Plan of Care
-  731136005, // Verbal Order / Non-Verbal Order
+  physicianOrderVerbalQuestionId, // Validated separately on Submit.
 };
 
-/// True for a question that may stay empty when the form is submitted.
+/// True for a question skipped by the generic unanswered-question check.
 bool isOptionalQuestion(int questionId) =>
     physicianOrderOptionalQuestionIds.contains(questionId);

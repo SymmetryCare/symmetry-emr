@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/services/time/us_date.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/physician_order_required.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_top_menu.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/app_bar/app_bar.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
@@ -183,8 +184,10 @@ class _PhysicianOrderScreenState extends State<PhysicianOrderScreen> {
     if (missing.isNotEmpty) {
       await showDialog<void>(
         context: context,
-        builder: (_) => const StatusPopup.warning(
-          'Please fill in the fields outlined in red.',
+        builder: (_) => StatusPopup.warning(
+          missing.contains('kind')
+              ? physicianOrderChoiceRequiredMessage
+              : 'Please fill in the fields outlined in red.',
           title: 'Some details are missing',
         ),
       );

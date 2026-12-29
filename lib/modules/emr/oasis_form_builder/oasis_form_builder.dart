@@ -389,8 +389,8 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                               await showNotAttemptedPopup(outerContext, supervisoryMissing);
                               return;
                             }
-                            // A verbal order counts as signed (task 3.2): once
-                            // chosen, all its fields are needed to Submit.
+                            // Physician Orders require a choice on Submit.
+                            // Verbal Orders also require the receipt fields.
                             final verbalMissing = _isLocalForm
                                 ? const <String>[]
                                 : verbalOrderMissing(formProvider.wrapperQuestions);

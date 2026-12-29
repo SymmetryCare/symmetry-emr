@@ -15,7 +15,7 @@ void main() {
         [physicianOrderSbarQuestionId]);
   });
 
-  test('S-BAR filled in: nothing blocks Submit', () {
+  test('S-BAR filled in: no generic unanswered questions', () {
     final form = physicianOrder();
     final sbar = form.getQuestionById(physicianOrderSbarQuestionId)!;
     sbar.subQuestionWrappers.isNotEmpty
@@ -24,7 +24,7 @@ void main() {
     expect(form.notAttempted, isEmpty);
   });
 
-  test('Order Type, Plan of Care and Verbal Order are optional', () {
+  test('Order Type, Plan of Care and Verbal Order skip the generic check', () {
     for (final id in [731136003, 731136004, 731136005]) {
       expect(isOptionalQuestion(id), isTrue);
     }

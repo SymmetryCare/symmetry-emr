@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/physician_order/form_data_physician_order.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/oasis_rn_start_of_care/form_data_start_of_care.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/physician_order_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/verbal_order_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
@@ -19,10 +20,14 @@ void main() {
       (r) => r.subQuestion.title.replaceAll(RegExp(r'<[^>]*>'), '').toLowerCase().startsWith(startsWith.toLowerCase()));
 
   group('Physician Order', () {
-    QuestionWrapper order() => section(FormDataPhysicianOrder.physicianOrder, 731136005);
+    QuestionWrapper order() => section(
+        FormDataPhysicianOrder.physicianOrder, physicianOrderVerbalQuestionId);
 
-    test('nothing picked: nothing needed', () {
-      expect(verbalOrderMissing([order()]), isEmpty);
+    test('nothing picked by default: Submit requires an explicit choice', () {
+      final q = order();
+      expect(q.subQuestionWrappers.first.subQuestion.options
+          .where((option) => option.selected), isEmpty);
+      expect(verbalOrderMissing([q]), [physicianOrderChoiceRequiredMessage]);
     });
 
     test('Verbal Order picked: received by, from, date and time are needed', () {
@@ -49,11 +54,10 @@ void main() {
       expect(verbalOrderMissing([q]), isEmpty);
     });
 
-    test('nothing picked but who gave it typed: a verbal order, as the backend reads it', () {
+    test('a saved received-from value does not count as a choice', () {
       final q = order();
       row(q, 'Verbal Order received from').updateTextFieldValue(0, 'Dr. Lee');
-      expect(verbalOrderMissing([q]), contains('Verbal Order: Verbal Order received by'));
-      expect(verbalOrderMissing([q]), isNot(contains('Verbal Order: Verbal Order received from')));
+      expect(verbalOrderMissing([q]), [physicianOrderChoiceRequiredMessage]);
     });
   });
 

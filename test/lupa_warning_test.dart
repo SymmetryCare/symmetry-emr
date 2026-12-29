@@ -15,6 +15,9 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_r
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_warning.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/new_discipline_calendar.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/new_discipline/new_discipline_data.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/order_frequency_calendar.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/order_frequency_plan.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/plan_of_care_disciplines.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/widgets/patient_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patint_schedule_tab/patient_schedule_home.dart';
 
@@ -43,9 +46,17 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _open(WidgetTester tester, Widget screen) async {
+Future<void> _open(WidgetTester tester, Widget screen,
+    {Size size = const Size(1500, 1000)}) async {
+  await _openFrom(tester, (context) {
+    showDialog<Object?>(context: context, builder: (_) => screen);
+  }, size: size);
+}
+
+Future<void> _openFrom(WidgetTester tester, void Function(BuildContext) open,
+    {Size size = const Size(1500, 1000)}) async {
   SharedPreferences.setMockInitialValues({'role': 'Clinician'});
-  tester.view.physicalSize = const Size(1500, 1000);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final onError = FlutterError.onError;
@@ -62,8 +73,7 @@ Future<void> _open(WidgetTester tester, Widget screen) async {
         Api.dio.httpClientAdapter = _Offline();
         return Scaffold(
           body: TextButton(
-            onPressed: () => showDialog<void>(
-                context: context, builder: (_) => screen),
+            onPressed: () => open(context),
             child: const Text('Open'),
           ),
         );
@@ -148,18 +158,19 @@ void main() {
       await _settle(tester);
       expect(_banner, findsNothing);
       // Enough visits: closes without asking.
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.text('Save'));
       await _settle(tester);
       expect(find.byType(CalenderPopup), findsNothing);
       expect(find.text(_ask), findsNothing);
     });
 
-    testWidgets('leaving with a LUPA asks; Change stays, Keep it closes',
+    testWidgets('saving with a LUPA asks; Change stays, Keep it saves',
         (tester) async {
-      await open(tester, episode);
+      final question = await open(tester, episode);
+      final sn = frequencyGroups(question.subQuestionWrappers).first;
       await tester.tap(dayCell(n(2)).first);
       await _settle(tester);
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.text('Save'));
       await _settle(tester);
       expect(find.text(_ask), findsOneWidget);
       expect(find.textContaining('Change your frequency?'), findsOneWidget);
@@ -167,20 +178,22 @@ void main() {
       await tester.tap(find.text('Change'));
       await _settle(tester);
       expect(find.byType(CalenderPopup), findsOneWidget);
+      expect(sn.visits, isEmpty);
 
       // X on the question stays, too.
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.text('Save'));
       await _settle(tester);
       await tester.tap(find.byIcon(Icons.close_rounded));
       await _settle(tester);
       expect(find.text(_ask), findsNothing);
       expect(find.byType(CalenderPopup), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.text('Save'));
       await _settle(tester);
       await tester.tap(find.text('Keep it'));
       await _settle(tester);
       expect(find.byType(CalenderPopup), findsNothing);
+      expect(sn.visits, [n(2)]);
     });
 
     testWidgets('no threshold from the backend: nothing', (tester) async {
@@ -188,9 +201,110 @@ void main() {
       await tester.tap(dayCell(n(2)).first);
       await _settle(tester);
       expect(_banner, findsNothing);
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.text('Save'));
       await _settle(tester);
       expect(find.byType(CalenderPopup), findsNothing);
+    });
+
+    for (final (label, size) in [
+      ('phone', const Size(390, 844)),
+      ('tablet', const Size(1024, 800)),
+      ('desktop', const Size(1500, 1000)),
+    ]) {
+      testWidgets('Cancel discards and Save commits on $label', (tester) async {
+        final question = _question({'SN': '', 'PT': ''});
+        final sn = frequencyGroups(question.subQuestionWrappers).first;
+        await _open(
+          tester,
+          CalenderPopup(
+            questionWrapper: question,
+            templeteName: 'Manage Frequency',
+            discipline: 'SN',
+            patientFormId: 5,
+            requireMinVisits: true,
+            loadSetup: (_, __) async => FrequencyCalendarSetup(
+              episodeStart: start,
+              episodeEnd: n(60),
+              clinicianCode: 'RN',
+            ),
+          ),
+          size: size,
+        );
+        final secondDay = dayCell(n(2)).first;
+        final thirdDay = dayCell(n(3)).first;
+        expect(find.text('Cancel').hitTestable(), findsOneWidget);
+        expect(find.text('Save').hitTestable(), findsOneWidget);
+        final cancel =
+            tester.getRect(find.widgetWithText(FilledButton, 'Cancel'));
+        final save = tester.getRect(find.widgetWithText(FilledButton, 'Save'));
+        expect(cancel.center.dy, closeTo(save.center.dy, 1));
+        expect(cancel.right, lessThan(save.left));
+        expect(cancel.size, save.size);
+        expect(save.width, lessThanOrEqualTo(104));
+
+        await tester.tap(secondDay);
+        await tester.pump();
+        expect(sn.visits, isEmpty);
+        await tester.tap(find.text('Save'));
+        await _settle(tester);
+        expect(find.textContaining('A frequency needs at least two visits'),
+            findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await _settle(tester);
+        expect(find.byType(CalenderPopup), findsNothing);
+        expect(sn.visits, isEmpty);
+
+        await tester.tap(find.text('Open'));
+        await _settle(tester);
+        await tester.tap(secondDay);
+        await tester.pump();
+        await tester.tap(thirdDay);
+        await tester.pump();
+        await tester.tap(find.text('Save'));
+        await _settle(tester);
+        expect(find.byType(CalenderPopup), findsNothing);
+        expect(sn.visits, [n(2), n(3)]);
+      });
+    }
+
+    testWidgets('desktop back discards a draft', (tester) async {
+      final question = await open(tester, episode);
+      await tester.tap(dayCell(n(2)).first);
+      await _settle(tester);
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await _settle(tester);
+      expect(find.text(_ask), findsNothing);
+      expect(find.byType(CalenderPopup), findsNothing);
+      expect(frequencyGroups(question.subQuestionWrappers).first.visits, isEmpty);
+    });
+
+    testWidgets('Physician Order only gets a frequency on Save, even with no open visits',
+        (tester) async {
+      String? result = 'not closed';
+      await _openFrom(tester, (context) async {
+        result = await openOrderFrequencyCalendar(
+          context,
+          patientFormId: 5,
+          loadSetup: (_, __) async => FrequencyCalendarSetup(
+            episodeStart: start,
+            episodeEnd: n(60),
+            clinicianCode: 'RN',
+          ),
+        );
+      });
+      await tester.tap(dayCell(n(2)).first);
+      await tester.pump();
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+      expect(result, isNull);
+
+      await tester.tap(find.text('Open'));
+      await _settle(tester);
+      await tester.tap(dayCell(n(3)).first);
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await _settle(tester);
+      expect(parseOrderFrequencyDetail(result!), {'SN': [n(3)]});
     });
   });
 

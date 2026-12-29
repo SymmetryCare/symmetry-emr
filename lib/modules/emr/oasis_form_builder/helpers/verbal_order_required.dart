@@ -1,4 +1,5 @@
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/physician_order_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 
@@ -6,19 +7,18 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_questio
 /// of its fields is needed to Submit: who received it, who gave it, and the
 /// date and time.
 ///
-/// - Physician Order: "Verbal Order" picked (or, nothing picked, who it was
-///   received from filled in, as the backend reads it). "Non-Verbal Order"
-///   picked needs nothing.
+/// - Physician Order: an explicit choice is required. "Verbal Order" also
+///   requires the receipt fields. "Non-Verbal Order" needs no receipt fields.
 /// - SOC, ROC, Recert and the evaluations ("Verbal Order Received"): once
 ///   any of it is filled in, unless "Not Received" is ticked.
 ///
-/// Returns "Verbal Order: <field>" for each field still empty.
+/// Returns the missing choice or a message for each missing receipt field.
 List<String> verbalOrderMissing(Iterable<QuestionWrapper> questions) => [
-      for (final question in questions) ..._missingIn(question.subQuestionWrappers),
+      for (final question in questions) ..._missingIn(question),
     ];
 
-List<String> _missingIn(List<SubQuestionWrapper> rows) {
-  if (rows.isEmpty) return const [];
+List<String> _missingIn(QuestionWrapper question) {
+  final rows = question.subQuestionWrappers;
   final picked = {
     for (final row in rows)
       if (row.subQuestion.type == AnswerType.radio || row.subQuestion.type == AnswerType.checkbox)
@@ -26,16 +26,14 @@ List<String> _missingIn(List<SubQuestionWrapper> rows) {
           if (o.selected) _key(o.label),
   };
 
-  // Physician Order (form 73).
-  final receivedBy = _row(rows, 'verbal order received by');
-  if (receivedBy != null) {
+  if (question.question.id == physicianOrderVerbalQuestionId) {
     if (picked.contains('non-verbal order')) return const [];
-    final receivedFrom = _row(rows, 'verbal order received from');
-    final chosen = picked.contains('verbal order') || (receivedFrom != null && _filled(receivedFrom));
-    if (!chosen) return const [];
+    if (!picked.contains('verbal order')) {
+      return const [physicianOrderChoiceRequiredMessage];
+    }
     return _empty([
-      receivedBy,
-      receivedFrom,
+      _row(rows, 'verbal order received by'),
+      _row(rows, 'verbal order received from'),
       _row(rows, 'date order received'),
       _row(rows, 'time order received'),
     ]);
