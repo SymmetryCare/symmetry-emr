@@ -78,29 +78,10 @@ Future<List<PatientDailyVisitData>> getPatientDailyVisitList(
       path: PatientScheduleModuleRepository.dailyList(ptId: ptId, date: date),
     );
     if (response.statusCode == 200 || response.statusCode == 201) {
-      for (var item in response.data) {
-        final d = item['discipline'];
-        final c = item['clinician'];
-        itemsList.add(
-          PatientDailyVisitData(
-            visitId:       item['visitId'],
-            timeFrom:      item['timeFrom'],
-            timeTo:        item['timeTo'],
-            status:        item['status'],
-            visitTypeName: item['visitTypeName'],
-            discipline: DailyVisitDisciplineData(
-              employeeTypeId: d['employeeTypeId'],
-              name:           d['name'],
-              abbreviation:   d['abbreviation'],
-              color:          d['color'],
-            ),
-            clinician: DailyVisitClinicianData(
-              employeeId: c['employeeId'],
-              name:       c['name'],
-              imgUrl:     c['imgUrl'],
-            ),
-          ),
-        );
+      for (final item in response.data) {
+        if (item is Map) {
+          itemsList.add(PatientDailyVisitData.fromJson(item.cast<String, dynamic>()));
+        }
       }
     } else {
       print('Api Error');
@@ -130,32 +111,11 @@ Future<PatientScheduleData?> getPatientSchedule(
       final ep = response.data['episode'];
 
       List<PatientScheduleVisitData> visitsList = [];
-      for (var item in response.data['visits']) {
-        final d = item['discipline'];
-        final c = item['clinician'];
-        visitsList.add(
-          PatientScheduleVisitData(
-            visitId:        item['visitId'],
-            visitDate:      item['visitDate'],
-            timeFrom:       item['timeFrom'],
-            timeTo:         item['timeTo'],
-            status:         item['status'],
-            visitTypeName:  item['visitTypeName'],
-            discipline: PatientScheduleDisciplineData(
-              employeeTypeId: d['employeeTypeId'],
-              name:           d['name'],
-              abbreviation:   d['abbreviation'],
-              color:          d['color'],
-            ),
-            clinician: PatientScheduleClinicianData(
-              employeeId: c['employeeId'],
-              name:       c['name'],
-              imgUrl:     c['imgUrl'],
-            ),
-            isEpisodeStart:  item['isEpisodeStart'],
-            is2nd30DayStart: item['is2nd30DayStart'],
-          ),
-        );
+      for (final item in response.data['visits']) {
+        // No date: it has no day to show on.
+        if (item is Map && item['visitDate'] != null) {
+          visitsList.add(PatientScheduleVisitData.fromJson(item.cast<String, dynamic>()));
+        }
       }
 
       print("Response:::::${response}");

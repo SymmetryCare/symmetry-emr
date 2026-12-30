@@ -72,6 +72,9 @@ class VisitCalenderDetailsData {
   final String? requestType;
   final double visitCharge;
 
+  /// Held until its Physician Order is signed (task 3.3): no clinician yet.
+  final bool waitingForSignature;
+
   VisitCalenderDetailsData({
     required this.visitId,
     required this.visitTypeId,
@@ -86,6 +89,7 @@ class VisitCalenderDetailsData {
     this.recordTypeId,
     this.requestType,
     required this.visitCharge,
+    this.waitingForSignature = false,
   });
 }
 

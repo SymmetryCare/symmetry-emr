@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/caledner_details_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart' show isHeldForSignature;
 import 'package:symmetry_emr/app/services/api/api.dart';
 // NOTE: keep your existing Api import path here, e.g.:
 // import '../../../../api.dart';
@@ -65,6 +66,7 @@ Future<PatientVisitCalenderDetailsData?> getPatientVisitCalenderDetails(
           recordTypeId: visit['recordTypeId'],
           requestType: visit['requestType'],
           visitCharge: (visit['visit_charge'] as num?)?.toDouble() ?? 0.0,
+          waitingForSignature: isHeldForSignature((visit as Map).cast<String, dynamic>()),
         ),
         episode: EpisodeCalenderDetailsData(
           episodeId: episode['episodeId'] ?? 0,

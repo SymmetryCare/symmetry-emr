@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/lupa_rules.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_shimmer.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/waiting_for_signature.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 
 import 'package:symmetry_emr/app/resources/common_resources/common_theme_const.dart';
@@ -179,8 +180,13 @@ class CalEvent {
   final Color color;
   final bool hasCheck;
   final bool isMilestone;
+
+  /// Held until its Physician Order is signed (task 3.3): shows an hourglass.
+  final bool waitingForSignature;
   const CalEvent(this.label, this.color,
-      {this.hasCheck = false, this.isMilestone = false});
+      {this.hasCheck = false,
+      this.isMilestone = false,
+      this.waitingForSignature = false});
 }
 
 // ─── Episode range model ──────────────────────────────────────────────────────
@@ -410,8 +416,10 @@ class _PatientSchedulePageState extends State<PatientSchedulePage> {
           scheduleVisitLabel(
               discipline.abbreviation, visit.visitTypeName, visit.status),
           scheduleDisciplineColors[discipline.abbreviation.toUpperCase()] ??
-              Color(int.parse(discipline.color.replaceFirst('#', '0xFF'))),
+              Color(int.tryParse(discipline.color.replaceFirst('#', '0xFF')) ??
+                  0xFF757575),
           hasCheck: visit.status.toLowerCase() == 'completed',
+          waitingForSignature: visit.waitingForSignature,
         ),
       );
     }
@@ -945,7 +953,9 @@ class _DayCell extends StatelessWidget {
                         child: Tooltip(
                           message: visits
                               .skip(visibleVisitCount)
-                              .map((visit) => visit.label)
+                              .map((visit) => visit.waitingForSignature
+                                  ? '${visit.label} (waiting for signature)'
+                                  : visit.label)
                               .join('\n'),
                           child: const Text(
                             'More',
@@ -996,6 +1006,14 @@ class _EvtLabel extends StatelessWidget {
           if (e.hasCheck) ...[
             const SizedBox(width: 4),
             const Icon(Icons.check, size: 10, color: _calendarCheck),
+          ],
+          if (e.waitingForSignature) ...[
+            const SizedBox(width: 3),
+            const Tooltip(
+              message: waitingForSignatureHelp,
+              child: Icon(Icons.hourglass_top,
+                  size: 10, color: waitingForSignatureColor),
+            ),
           ],
         ],
       ),
@@ -1061,10 +1079,12 @@ class ScheduleVisitCard extends StatelessWidget {
     } catch (_) {}
 
     // initials from clinician name
-    final parts = visit.clinician.name.trim().split(' ');
+    final parts = visit.clinician.name.trim().split(RegExp(r'\s+'));
     final initials = parts.length >= 2
         ? '${parts.first[0]}${parts.last[0]}'.toUpperCase()
-        : visit.clinician.name.substring(0, 1).toUpperCase();
+        : parts.first.isEmpty
+            ? '-'
+            : parts.first[0].toUpperCase();
 
     // Tap → Visit Details over the chart; Back returns here.
     return Material(
@@ -1088,7 +1108,9 @@ class ScheduleVisitCard extends StatelessWidget {
       child: Row(
         children: [
           // Avatar
-          visit.clinician.imgUrl != null
+          visit.waitingForSignature
+              ? const WaitingForSignatureIcon(radius: 22)
+              : visit.clinician.imgUrl != null
               ? CircleAvatar(
             radius: 22,
             backgroundColor: Colors.transparent,
@@ -1120,14 +1142,18 @@ class ScheduleVisitCard extends StatelessWidget {
               children: [
                 Text(
                   visit.clinician.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF212121),
+                    color: visit.waitingForSignature
+                        ? waitingForSignatureColor
+                        : const Color(0xFF212121),
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
-                Image.asset("images/sm/contact_icon.png", height: 30, width: 30,)
+                // Nobody to contact yet.
+                if (!visit.waitingForSignature)
+                  Image.asset("images/sm/contact_icon.png", height: 30, width: 30,)
               ],
             ),
           ),

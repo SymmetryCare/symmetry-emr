@@ -1,3 +1,4 @@
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/waiting_for_signature.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/request_clinician_dialog.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/missed_visit_summary.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_details_alerts_section.dart';
@@ -399,6 +400,10 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   // Drives the disabled state of Start Visit / Reschedule / Miss Visit below
   // the map — once a visit is completed, none of those actions apply anymore.
   bool get _isVisitCompleted => _visit?.isCompleted == true;
+
+  // Held until its Physician Order is signed (task 3.3): no clinician and no
+  // Start Visit until then.
+  bool get _isWaitingForSignature => _visit?.waitingForSignature == true;
 
   // ── Selected clinician (driven by the discipline tab) ───────────────────
   // NOTE: The `visit` object from the API is not per-clinician — date/time,
@@ -852,13 +857,18 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                                 ))
                               else
                                 Expanded(
-                                    child: Text('No clinician assigned',
+                                    child: _isWaitingForSignature
+                                        ? const WaitingForSignatureNote()
+                                        : Text('No clinician assigned',
                                     style: AllNoDataAvailable.customTextStyle(context))),
-                              const SizedBox(width: 12),
-                              RequestClinicianButton(
-                                visitId: widget.visitId,
-                                discipline: _selectedClinician?.employeeTypeAbbreviation,
-                              ),
+                              // Nobody is asked before the signature.
+                              if (!_isWaitingForSignature) ...[
+                                const SizedBox(width: 12),
+                                RequestClinicianButton(
+                                  visitId: widget.visitId,
+                                  discipline: _selectedClinician?.employeeTypeAbbreviation,
+                                ),
+                              ],
                             ]),
 
                             const SizedBox(height: 16),
@@ -977,7 +987,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                                 highlightColor: Colors.transparent,
                                 hoverColor: Colors.transparent,
                                 splashColor: Colors.transparent,
-                                onTap: _isVisitCompleted
+                                onTap: _isVisitCompleted || _isWaitingForSignature
                                     ? null
                                     : () => _showStartVisit(
                                     _visitData!.visit.visitId),
@@ -985,7 +995,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                                   Icons.play_arrow_outlined,
                                   "Start Visit",
                                   ColorManager.blueprime,
-                                  disabled: _isVisitCompleted,
+                                  disabled: _isVisitCompleted || _isWaitingForSignature,
                                 ),
                               ),
 

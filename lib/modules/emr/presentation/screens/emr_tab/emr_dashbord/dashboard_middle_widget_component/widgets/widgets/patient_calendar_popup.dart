@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/waiting_for_signature.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/calender_emr_tab/emr_month_list_card.dart';
@@ -349,7 +350,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
 
   /// "Jackie PTA": the clinician's first name and discipline.
   static String _short(ClinicianCalendarVisitData v) => [
-        (v.patientName ?? '').split(' ').first,
+        if (!v.waitingForSignature) (v.patientName ?? '').split(' ').first,
         v.discipline ?? '',
       ].where((s) => s.isNotEmpty).join(' ');
 
@@ -966,7 +967,9 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
       child: SizedBox(
         height: 22,
         child: Row(children: [
-          EmrAvatar(url: v.patientImgUrl, name: name, radius: 9),
+          v.waitingForSignature
+              ? const WaitingForSignatureIcon(radius: 9)
+              : EmrAvatar(url: v.patientImgUrl, name: name, radius: 9),
           const SizedBox(width: 4),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -980,7 +983,7 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
           const SizedBox(width: 4),
           Expanded(
             child: Text(
-              '${name.split(' ').first} · ${DateFormat('h:mm a').format(start)}',
+              '${v.waitingForSignature ? name : name.split(' ').first} · ${DateFormat('h:mm a').format(start)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: emrT(10.5, FontWeight.w500, EmrC.ink2),
@@ -1062,7 +1065,10 @@ class _PatientCalendarPopupState extends State<PatientCalendarPopup> {
                             ? () => _reschedule(v, _startOf(v)!)
                             : null,
                       ),
-                      if (widget.assignToMe != null && v.canAssignToMe == true)
+                      if (widget.assignToMe != null &&
+                          v.canAssignToMe == true &&
+                          // Held: nobody takes it before the signature.
+                          !v.waitingForSignature)
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(

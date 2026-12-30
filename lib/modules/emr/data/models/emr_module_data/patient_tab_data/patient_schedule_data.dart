@@ -1,5 +1,6 @@
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/app/services/time/us_date.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
 
 // ── Episode Chart Dropdown ────────────────────────────────────────────────────
 class EpisodeChartDropdownData {
@@ -194,6 +195,21 @@ class LupaPeriodData {
   }
 }
 
+int _int(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+
+String _text(Object? v) => v == null ? '' : '$v';
+
+Map<String, dynamic> _map(Object? v) =>
+    v is Map ? v.cast<String, dynamic>() : const <String, dynamic>{};
+
+/// Who does a visit: "Waiting for signature" while its Physician Order holds
+/// it (task 3.3), "Unassigned" when it has no clinician for another reason.
+String _clinicianName(Map<String, dynamic> visit) {
+  if (isHeldForSignature(visit)) return kWaitingForSignature;
+  final name = _text(_map(visit['clinician'])['name']).trim();
+  return name.isEmpty ? 'Unassigned' : name;
+}
+
 // ── Patient Daily Visit ───────────────────────────────────────────────────────
 class PatientDailyVisitData {
   final int visitId;
@@ -204,6 +220,9 @@ class PatientDailyVisitData {
   final DailyVisitDisciplineData discipline;
   final DailyVisitClinicianData clinician;
 
+  /// Held until its Physician Order is signed (task 3.3): no clinician yet.
+  final bool waitingForSignature;
+
   PatientDailyVisitData({
     required this.visitId,
     required this.timeFrom,
@@ -212,7 +231,34 @@ class PatientDailyVisitData {
     required this.visitTypeName,
     required this.discipline,
     required this.clinician,
+    this.waitingForSignature = false,
   });
+
+  /// A `daily-list` row. `clinician` is null when nobody has the visit yet.
+  factory PatientDailyVisitData.fromJson(Map<String, dynamic> json) {
+    final d = _map(json['discipline']);
+    final c = _map(json['clinician']);
+    final held = isHeldForSignature(json);
+    return PatientDailyVisitData(
+      visitId: _int(json['visitId']),
+      timeFrom: _text(json['timeFrom']),
+      timeTo: _text(json['timeTo']),
+      status: _text(json['status']),
+      visitTypeName: _text(json['visitTypeName']),
+      discipline: DailyVisitDisciplineData(
+        employeeTypeId: _int(d['employeeTypeId']),
+        name: _text(d['name']),
+        abbreviation: _text(d['abbreviation']),
+        color: _text(d['color']),
+      ),
+      clinician: DailyVisitClinicianData(
+        employeeId: held ? 0 : _int(c['employeeId']),
+        name: _clinicianName(json),
+        imgUrl: held ? null : c['imgUrl']?.toString(),
+      ),
+      waitingForSignature: held,
+    );
+  }
 }
 
 class DailyVisitDisciplineData {
@@ -284,6 +330,9 @@ class PatientScheduleVisitData {
   final bool isEpisodeStart;
   final bool is2nd30DayStart;
 
+  /// Held until its Physician Order is signed (task 3.3): no clinician yet.
+  final bool waitingForSignature;
+
   PatientScheduleVisitData({
     required this.visitId,
     required this.visitDate,
@@ -295,7 +344,38 @@ class PatientScheduleVisitData {
     required this.clinician,
     required this.isEpisodeStart,
     required this.is2nd30DayStart,
+    this.waitingForSignature = false,
   });
+
+  /// A `patient-schedule` visit. `clinician` is null when nobody has the
+  /// visit yet, so one such visit must not stop the whole calendar.
+  factory PatientScheduleVisitData.fromJson(Map<String, dynamic> json) {
+    final d = _map(json['discipline']);
+    final c = _map(json['clinician']);
+    final held = isHeldForSignature(json);
+    return PatientScheduleVisitData(
+      visitId: _int(json['visitId']),
+      visitDate: _text(json['visitDate']),
+      timeFrom: _text(json['timeFrom']),
+      timeTo: _text(json['timeTo']),
+      status: _text(json['status']),
+      visitTypeName: _text(json['visitTypeName']),
+      discipline: PatientScheduleDisciplineData(
+        employeeTypeId: _int(d['employeeTypeId']),
+        name: _text(d['name']),
+        abbreviation: _text(d['abbreviation']),
+        color: _text(d['color']),
+      ),
+      clinician: PatientScheduleClinicianData(
+        employeeId: held ? 0 : _int(c['employeeId']),
+        name: _clinicianName(json),
+        imgUrl: held ? null : c['imgUrl']?.toString(),
+      ),
+      isEpisodeStart: json['isEpisodeStart'] == true,
+      is2nd30DayStart: json['is2nd30DayStart'] == true,
+      waitingForSignature: held,
+    );
+  }
 }
 
 class PatientScheduleDisciplineData {

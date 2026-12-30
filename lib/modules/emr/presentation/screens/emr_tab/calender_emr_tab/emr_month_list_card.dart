@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/waiting_for_signature.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_map_data/calender_map_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
@@ -74,7 +75,9 @@ class _EmrMonthListCardState extends State<EmrMonthListCard> {
               Padding(
                 padding: EdgeInsets.all(compact ? 8 : 10),
                 child: Center(
-                    child: EmrAvatar(url: v.patientImgUrl, name: name, radius: compact ? 16 : 20, color: look.color)),
+                    child: v.waitingForSignature
+                        ? WaitingForSignatureIcon(radius: compact ? 16 : 20)
+                        : EmrAvatar(url: v.patientImgUrl, name: name, radius: compact ? 16 : 20, color: look.color)),
               ),
               Expanded(
                 child: Padding(
