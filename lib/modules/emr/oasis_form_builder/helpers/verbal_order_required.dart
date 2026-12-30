@@ -6,13 +6,13 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_questio
 /// of its fields is needed to Submit: who received it, who gave it, and the
 /// date and time.
 ///
-/// - Physician Order: "Verbal Order" picked (or, nothing picked, who it was
-///   received from filled in, as the backend reads it). "Non-Verbal Order"
-///   picked needs nothing.
+/// - Physician Order: "Verbal Order" or "Non-Verbal Order" must be picked
+///   (client, Dec 28, 2026). "Non-Verbal Order" needs nothing more.
 /// - SOC, ROC, Recert and the evaluations ("Verbal Order Received"): once
 ///   any of it is filled in, unless "Not Received" is ticked.
 ///
-/// Returns "Verbal Order: <field>" for each field still empty.
+/// Returns "Verbal Order: <field>" for each field still empty, or
+/// [verbalChoiceTitle] when neither kind of order is picked.
 List<String> verbalOrderMissing(Iterable<QuestionWrapper> questions) => [
       for (final question in questions) ..._missingIn(question.subQuestionWrappers),
     ];
@@ -30,12 +30,10 @@ List<String> _missingIn(List<SubQuestionWrapper> rows) {
   final receivedBy = _row(rows, 'verbal order received by');
   if (receivedBy != null) {
     if (picked.contains('non-verbal order')) return const [];
-    final receivedFrom = _row(rows, 'verbal order received from');
-    final chosen = picked.contains('verbal order') || (receivedFrom != null && _filled(receivedFrom));
-    if (!chosen) return const [];
+    if (!picked.contains('verbal order')) return const [verbalChoiceTitle];
     return _empty([
       receivedBy,
-      receivedFrom,
+      _row(rows, 'verbal order received from'),
       _row(rows, 'date order received'),
       _row(rows, 'time order received'),
     ]);
@@ -76,6 +74,13 @@ String _key(String s) => _plain(s).toLowerCase().replaceAll(RegExp(r'[:.]+$'), '
 
 /// Physician Order (form 73): its Verbal / Non-Verbal section.
 const int physicianOrderVerbalQuestionId = 731136005;
+
+/// The section's name in the Not Attempted Questions list and the Submit
+/// popup: it has no title of its own.
+const String verbalChoiceTitle = 'Verbal Order or Non-Verbal Order: choose one';
+
+/// Whether the section still needs its Verbal / Non-Verbal choice.
+bool verbalChoiceMissing(SubQuestionWrapper radio) => !radio.subQuestion.options.any((o) => o.selected);
 
 /// Whether "Verbal Order" is picked in the section's first row (the radio).
 /// Its fields show only then.

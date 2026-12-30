@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/constant_import.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/verbal_order_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
@@ -7,7 +8,8 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/static/prese
 /// The Physician Order's Verbal / Non-Verbal Order section: received by,
 /// received from, date, time and effective date show only once "Verbal
 /// Order" is picked. Picking another choice empties them, so a non-verbal
-/// order carries no verbal order details.
+/// order carries no verbal order details. After a Submit with neither picked
+/// it says in red to choose one, until one is.
 class VerbalOrderSection extends StatefulWidget {
   const VerbalOrderSection({super.key, required this.questionWrapper});
 
@@ -67,6 +69,18 @@ class _VerbalOrderSectionState extends State<VerbalOrderSection> {
       mainAxisSize: MainAxisSize.min,
       children: [
         StaticQuestionRenderer(subQuestionWrapper: _radio, questionId: id),
+        ListenableBuilder(
+          listenable: widget.questionWrapper,
+          builder: (context, _) => widget.questionWrapper.showRequired && verbalChoiceMissing(_radio)
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 10),
+                  child: Text(
+                    'Choose Verbal Order or Non-Verbal Order to submit.',
+                    style: FormBuilderTextStyle.normal10style.copyWith(color: Colors.red),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
         if (_verbal)
           for (final row in _rows.skip(1)) StaticQuestionRenderer(subQuestionWrapper: row, questionId: id),
       ],

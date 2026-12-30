@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/enums.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/physician_order_required.dart';
+import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/verbal_order_required.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/model/question_data_model.dart';
 
 class FormBuilderProvider with ChangeNotifier {
@@ -133,6 +134,9 @@ class FormBuilderProvider with ChangeNotifier {
   String titleOf(QuestionWrapper questionWrapper) => _resolveTitle(questionWrapper);
 
   String _resolveTitle(QuestionWrapper questionWrapper) {
+    if (questionWrapper.question.id == physicianOrderVerbalQuestionId) {
+      return verbalChoiceTitle;
+    }
     if ((questionWrapper.question.title ?? '').isNotEmpty) {
       return questionWrapper.question.title!;
     }

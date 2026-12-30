@@ -389,24 +389,26 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                               await showNotAttemptedPopup(outerContext, supervisoryMissing);
                               return;
                             }
-                            // A verbal order counts as signed (task 3.2): once
-                            // chosen, all its fields are needed to Submit.
+                            // A Physician Order needs Verbal or Non-Verbal
+                            // picked. A verbal order counts as signed (task
+                            // 3.2): once chosen, all its fields are needed.
                             final verbalMissing = _isLocalForm
                                 ? const <String>[]
                                 : verbalOrderMissing(formProvider.wrapperQuestions);
-                            if (verbalMissing.isNotEmpty) {
-                              await showNotAttemptedPopup(outerContext, verbalMissing);
-                              return;
-                            }
-                            final notAttempted = formProvider.notAttempted;
-                            if (!_isSupervisoryNote &&
-                                !_isLocalForm &&
-                                widget.lastFormFillByAssist != "assistant" &&
-                                notAttempted.isNotEmpty) {
-                              await showNotAttemptedPopup(
-                                outerContext,
-                                notAttempted.map(formProvider.titleOf).toList(),
-                              );
+                            // The section says so in red until one is picked.
+                            formProvider.getQuestionById(physicianOrderVerbalQuestionId)
+                                ?.showRequired = verbalMissing.contains(verbalChoiceTitle);
+                            // One list for everything missing. A set: the
+                            // choice is in both.
+                            final missing = <String>{
+                              if (!_isSupervisoryNote &&
+                                  !_isLocalForm &&
+                                  widget.lastFormFillByAssist != "assistant")
+                                ...formProvider.notAttempted.map(formProvider.titleOf),
+                              ...verbalMissing,
+                            };
+                            if (missing.isNotEmpty) {
+                              await showNotAttemptedPopup(outerContext, missing.toList());
                               return;
                             }
                             await showDialog(

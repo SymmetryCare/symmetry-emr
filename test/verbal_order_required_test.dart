@@ -21,8 +21,8 @@ void main() {
   group('Physician Order', () {
     QuestionWrapper order() => section(FormDataPhysicianOrder.physicianOrder, 731136005);
 
-    test('nothing picked: nothing needed', () {
-      expect(verbalOrderMissing([order()]), isEmpty);
+    test('nothing picked: one of the two is needed', () {
+      expect(verbalOrderMissing([order()]), [verbalChoiceTitle]);
     });
 
     test('Verbal Order picked: received by, from, date and time are needed', () {
@@ -49,11 +49,10 @@ void main() {
       expect(verbalOrderMissing([q]), isEmpty);
     });
 
-    test('nothing picked but who gave it typed: a verbal order, as the backend reads it', () {
+    test('nothing picked but who gave it typed (an old order): the choice is still needed', () {
       final q = order();
       row(q, 'Verbal Order received from').updateTextFieldValue(0, 'Dr. Lee');
-      expect(verbalOrderMissing([q]), contains('Verbal Order: Verbal Order received by'));
-      expect(verbalOrderMissing([q]), isNot(contains('Verbal Order: Verbal Order received from')));
+      expect(verbalOrderMissing([q]), [verbalChoiceTitle]);
     });
   });
 
