@@ -28,7 +28,16 @@ bool isRecertLabel(String visitType) =>
     UpcomingVisitKind.fromLabel(visitType) == null &&
     visitType.toLowerCase().replaceAll(RegExp('[^a-z]'), '').contains('recert');
 
-bool isRecertDecision(SummaryVisit visit) => isRecertLabel(visit.visitType);
+/// A discipline's discharge visit ("Physical Therapy Discharge Visit Note").
+bool isDischargeLabel(String visitType) =>
+    UpcomingVisitKind.fromLabel(visitType) == null &&
+    visitType.toLowerCase().contains('discharge');
+
+/// A Recert/DC Decisions row of the summary: the patient's last visit, which
+/// is a discharge until Recert is chosen (client call 28 Dec 2026), or an
+/// older recert visit.
+bool isRecertDecision(SummaryVisit visit) =>
+    isRecertLabel(visit.visitType) || isDischargeLabel(visit.visitType);
 
 /// How many each tab of the "Recerts, Reassessments, Supervisory Visits"
 /// popup lists in the next [kUpcomingWindowDays] days (Supervisory before it
@@ -77,10 +86,11 @@ class UpcomingDashboardVisits {
       final patientId = visit.patientId;
       final kind = UpcomingVisitKind.fromLabel(visit.visitTypeName ?? '');
       final date = ClinicTime.parse(visit.visiteDateTimeFrom);
-      // Recert visits: Recert/DC Decisions lists the dashboard summary's
-      // alone (14 days, decided ones left out). Kept only to look visits up.
-      if (kind == null &&
-          isRecertLabel(visit.visitTypeName ?? '') &&
+      // Recert and discharge visits: Recert/DC Decisions lists the dashboard
+      // summary's alone (14 days, decided ones left out). Kept only to look
+      // visits up.
+      if ((isRecertLabel(visit.visitTypeName ?? '') ||
+              isDischargeLabel(visit.visitTypeName ?? '')) &&
           id != null &&
           id > 0 &&
           patientId != null &&

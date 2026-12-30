@@ -31,6 +31,7 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/calender_ma
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/order_sbar_note.dart';
 import 'recert_window.dart';
 import 'upcoming_dashboard_visits.dart';
+import 'visit_type_change.dart';
 import 'widgets/patient_calendar_popup.dart';
 import 'widgets/patient_visit_move.dart';
 import 'widgets/recert_reassessment_popup.dart';
@@ -421,7 +422,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
     if (result.saved) {
       _recertDraftNeeds.remove(visit.visitId);
-      await _recertSaved(visit, name, window, plan, result.oasis);
+      await _recertSaved(visit, name, window, plan, result.oasis, result.changes);
       return;
     }
     _recertDraftNeeds[visit.visitId] = result.skilledNeed;
@@ -545,17 +546,19 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       return;
     }
     _recertDraftNeeds.remove(visit.visitId);
-    await _recertSaved(visit, name, window, plan, result.oasis);
+    await _recertSaved(visit, name, window, plan, result.oasis, result.changes);
   }
 
   /// Recert was saved: the patient leaves Recert/DC Decisions, and the
-  /// success popup says who does the Recert OASIS, on which visit.
+  /// success popup says who does the Recert OASIS, on which visit, and the new
+  /// type of the other visits the save changed.
   Future<void> _recertSaved(
     SummaryVisit visit,
     String name,
     RecertWindow? window,
     RecertPlan? plan,
     RecertOasisInfo? server,
+    List<VisitTypeChange> changes,
   ) async {
     _loadSummary();
     _loadCalendar();
@@ -563,28 +566,28 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       plan = planRecert(const [], window,
           discipline: plan?.discipline, server: server);
     }
-    final marked = '$name is marked for recertification.';
-    final on = plan?.date == null ? '' : ' on ${_dateFormat.format(plan!.date!)}';
-    final who = (plan?.discipline ?? '').isEmpty ? '' : '${plan!.discipline} ';
-    final message = switch (plan?.kind) {
-      // No date: the backend says that discipline does it but has no visit
-      // in the window yet.
-      RecertPlanKind.alreadyPlotted => plan!.date == null
-          ? '$marked ${plan.discipline} does the Recert OASIS, so none of '
-              'your visits change.'
-          : '$marked ${plan.discipline} already has the Recert OASIS$on, so '
-              'none of your visits change.',
-      RecertPlanKind.inWindow => plan!.confirmedByServer
-          ? '$marked Your ${who}visit$on is now the Recert OASIS.'
-          : '$marked Your ${who}visit$on is the last visit in the recert '
-              'window, so it is the recert visit.',
-      _ => marked,
-    };
+    final text = recertSavedText(
+      name: name,
+      plan: plan,
+      changes: changes,
+      recertVisitId: server?.visitId,
+    );
     await showEmrCardDialog<void>(
       context: context,
-      builder: (_) => StatusPopup.success(message, title: 'Marked As Recert'),
+      builder: (_) => _decisionSavedPopup('Marked As Recert', text),
     );
   }
+
+  /// The success popup of a decision. With visits listed it stays open until
+  /// closed, so the clinician has time to read them.
+  Widget _decisionSavedPopup(String title, DecisionSavedText text) =>
+      StatusPopup(
+        kind: StatusKind.success,
+        title: title,
+        message: text.message,
+        items: text.items,
+        autoClose: text.items.isEmpty ? null : Duration.zero,
+      );
 
   /// Who does the Recert OASIS for [visit], see [planRecert]: from the
   /// backend's [server] answer when it sent one, else from the patient's
@@ -675,8 +678,8 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
   }
 
   Future<void> _showDischarge(SummaryVisit visit) async {
-    // The popup closes with the discharge date once it is saved.
-    final dischargedOn = await showEmrCardDialog<DateTime>(
+    // The popup closes with the discharge date and the visits it changed.
+    final discharged = await showEmrCardDialog<DischargeSaved>(
       context: context,
       barrierColor: Colors.black26,
       builder: (_) => DischargePopup(
@@ -685,7 +688,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         visitId: visit.visitId,
       ),
     );
-    if (dischargedOn == null || !mounted) return;
+    if (discharged == null || !mounted) return;
     // The discharge is scheduled for a future date, not done yet. The
     // patient leaves Recert/DC Decisions once it is scheduled.
     _loadSummary();
@@ -693,10 +696,11 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
     final name = visit.patientName.trim().isEmpty ? 'The patient' : visit.patientName.trim();
     await showEmrCardDialog<void>(
       context: context,
-      builder: (_) => StatusPopup.success(
-        '$name will be discharged on ${_dateFormat.format(dischargedOn)}.',
-        title: 'Discharge Scheduled',
-      ),
+      builder: (_) => _decisionSavedPopup('Discharge Scheduled', (
+        message:
+            '$name will be discharged on ${_dateFormat.format(discharged.date)}.',
+        items: [for (final c in discharged.changes) c.label],
+      )),
     );
   }
 

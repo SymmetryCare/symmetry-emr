@@ -70,6 +70,27 @@ void main() {
       expect([for (final r in rows) r.visitId], [9]);
     });
 
+    test('a last visit that is a discharge until Recert is chosen is listed', () {
+      // Client call 28 Dec 2026: every last visit starts as a discharge.
+      final row = SummaryVisit.fromJson({
+        'visitId': 12,
+        'patientId': 400,
+        'patientName': 'Summary 400',
+        'visitType': 'Physical Therapy Discharge Visit Note',
+        'visitDateTimeFrom': '2026-12-26T09:00:00',
+      });
+      final calendar = UpcomingDashboardVisits([
+        visit(12, '2026-12-26',
+            patientId: 400,
+            type: 'Physical Therapy Discharge Visit Note',
+            discipline: 'PT'),
+      ], today);
+      expect([for (final r in calendar.recertRows([row])) r.visitId], [12]);
+      expect(calendar.discipline(row), 'PT');
+      // Only the summary lists it: a discharge on the calendar alone does not.
+      expect(calendar.recertRows(const []), isEmpty);
+    });
+
     test('a decided recert whose visit became the Recert OASIS stays out', () {
       // The summary left the patient out (decided); the converted visit is
       // still a recert on the calendar.

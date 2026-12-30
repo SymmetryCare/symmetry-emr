@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:symmetry_emr/app/services/api/api.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/recert_window.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_type_change.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/calender_popup_const.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_ris_style.dart';
 import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
@@ -18,8 +19,9 @@ List<String> dischargeWarningsOf(dynamic body) {
 /// Discharges the patient on [date] (YYYY-MM-DD). [error] is null when done,
 /// else the message to show (a 409 says why, e.g. the agency blocks leaving
 /// only MSW / RD / HHA on the case); [warnings] are what to tell the
-/// clinician after it is done.
-Future<({String? error, List<String> warnings})> dischargePatientOnDate(
+/// clinician after it is done; [changes] the visits whose type it changed.
+Future<({String? error, List<String> warnings, List<VisitTypeChange> changes})>
+    dischargePatientOnDate(
   BuildContext context, {
   required int patientId,
   required String date,
@@ -33,30 +35,37 @@ Future<({String? error, List<String> warnings})> dischargePatientOnDate(
       data: {'date': date, if (visitId != null) 'visitId': visitId},
     );
     final code = res.statusCode ?? 0;
-    if (code >= 200 && code < 300) return (error: null, warnings: dischargeWarningsOf(res.data));
+    if (code >= 200 && code < 300) {
+      return (
+        error: null,
+        warnings: dischargeWarningsOf(res.data),
+        changes: VisitTypeChange.listFrom(res.data),
+      );
+    }
     final data = res.data;
     return (
       error: data is Map && data['message'] is String
           ? data['message'] as String
           : 'Could not discharge the patient. Please try again.',
       warnings: const <String>[],
+      changes: const <VisitTypeChange>[],
     );
   } on DioException catch (e) {
     final data = e.response?.data;
     final m = data is Map ? data['message'] : null;
-    if (m is String && m.trim().isNotEmpty) return (error: m, warnings: const <String>[]);
-    if (m is List && m.isNotEmpty) return (error: m.join('\n'), warnings: const <String>[]);
-    return (error: 'Could not discharge the patient. Please try again.', warnings: const <String>[]);
+    if (m is String && m.trim().isNotEmpty) return (error: m, warnings: const <String>[], changes: const <VisitTypeChange>[]);
+    if (m is List && m.isNotEmpty) return (error: m.join('\n'), warnings: const <String>[], changes: const <VisitTypeChange>[]);
+    return (error: 'Could not discharge the patient. Please try again.', warnings: const <String>[], changes: const <VisitTypeChange>[]);
   } catch (_) {
-    return (error: 'Could not discharge the patient. Please try again.', warnings: const <String>[]);
+    return (error: 'Could not discharge the patient. Please try again.', warnings: const <String>[], changes: const <VisitTypeChange>[]);
   }
 }
 
 /// What Mark As Recert closes with: the skilled need, whether it was saved,
-/// and the backend's answer about the Recert OASIS (null until the backend
-/// sends it).
+/// the backend's answer about the Recert OASIS (null until the backend sends
+/// it), and the visits whose type the save changed.
 class RecertSaved {
-  const RecertSaved(this.skilledNeed, {this.saved = true, this.oasis});
+  const RecertSaved(this.skilledNeed, {this.saved = true, this.oasis, this.changes = const []});
 
   final String skilledNeed;
 
@@ -64,12 +73,24 @@ class RecertSaved {
   /// recert window): nothing was sent and the patient stays on the list.
   final bool saved;
   final RecertOasisInfo? oasis;
+  final List<VisitTypeChange> changes;
+}
+
+/// What Schedule Discharge closes with: the discharge date, and the visits
+/// whose type it changed.
+class DischargeSaved {
+  const DischargeSaved(this.date, {this.changes = const []});
+
+  final DateTime date;
+  final List<VisitTypeChange> changes;
 }
 
 /// Marks the recert [visitId] as decided: the patient is recertified for
 /// [skilledNeed]. [error] is null when saved, else the message to show;
-/// [oasis] is the backend's answer about the Recert OASIS, when it sends one.
-Future<({String? error, RecertOasisInfo? oasis})> markVisitAsRecert(
+/// [oasis] is the backend's answer about the Recert OASIS, when it sends one;
+/// [changes] the visits whose type the save changed.
+Future<({String? error, RecertOasisInfo? oasis, List<VisitTypeChange> changes})>
+    markVisitAsRecert(
   BuildContext context, {
   required int visitId,
   required String skilledNeed,
@@ -83,22 +104,27 @@ Future<({String? error, RecertOasisInfo? oasis})> markVisitAsRecert(
     final code = res.statusCode ?? 0;
     final data = res.data;
     if (code >= 200 && code < 300) {
-      return (error: null, oasis: RecertOasisInfo.fromResponse(data));
+      return (
+        error: null,
+        oasis: RecertOasisInfo.fromResponse(data),
+        changes: VisitTypeChange.listFrom(data),
+      );
     }
     return (
       error: data is Map && data['message'] is String
           ? data['message'] as String
           : failed,
       oasis: null,
+      changes: const <VisitTypeChange>[],
     );
   } on DioException catch (e) {
     final data = e.response?.data;
     final m = data is Map ? data['message'] : null;
-    if (m is String && m.trim().isNotEmpty) return (error: m, oasis: null);
-    if (m is List && m.isNotEmpty) return (error: m.join('\n'), oasis: null);
-    return (error: failed, oasis: null);
+    if (m is String && m.trim().isNotEmpty) return (error: m, oasis: null, changes: const <VisitTypeChange>[]);
+    if (m is List && m.isNotEmpty) return (error: m.join('\n'), oasis: null, changes: const <VisitTypeChange>[]);
+    return (error: failed, oasis: null, changes: const <VisitTypeChange>[]);
   } catch (_) {
-    return (error: failed, oasis: null);
+    return (error: failed, oasis: null, changes: const <VisitTypeChange>[]);
   }
 }
 
@@ -175,7 +201,7 @@ class _RecertPopupState extends State<RecertPopup> {
     final result = await markVisitAsRecert(context, visitId: widget.visitId, skilledNeed: need);
     if (!mounted) return;
     if (result.error == null) {
-      Navigator.of(context).pop(RecertSaved(need, oasis: result.oasis));
+      Navigator.of(context).pop(RecertSaved(need, oasis: result.oasis, changes: result.changes));
       return;
     }
     setState(() {
@@ -264,7 +290,7 @@ class _DischargePopupState extends State<DischargePopup> {
       _loading = true;
       _message = null;
     });
-    final (:error, :warnings) = await dischargePatientOnDate(
+    final (:error, :warnings, :changes) = await dischargePatientOnDate(
       context,
       patientId: widget.patientId,
       date: ClinicTime.ymd(date),
@@ -286,7 +312,7 @@ class _DischargePopupState extends State<DischargePopup> {
         );
         if (!mounted) return;
       }
-      Navigator.of(context).pop(date);
+      Navigator.of(context).pop(DischargeSaved(date, changes: changes));
       return;
     }
     setState(() {
