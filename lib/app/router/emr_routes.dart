@@ -53,7 +53,8 @@ enum EmrPage {
   cmCaseConference(EmrDesktop.clinicalManager, 'case-conference', 2),
   cmClinicianCalendar(EmrDesktop.clinicalManager, 'clinician-calendar', 3),
   cmMyClinicians(EmrDesktop.clinicalManager, 'my-clinicians', 4),
-  cmReports(EmrDesktop.clinicalManager, 'reports', 5);
+  cmReports(EmrDesktop.clinicalManager, 'reports', 5),
+  cmClinicianSettings(EmrDesktop.clinicalManager, 'clinician-settings', 6);
 
   const EmrPage(this.desktop, this.slug, this.slot);
 

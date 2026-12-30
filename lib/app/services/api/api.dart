@@ -274,6 +274,7 @@ class Api {
   Future<Response> post({required String path, required Map data})       => _dio.post(path, data: data);
   Future<Response> postList({required String path, required List data})  => _dio.post(path, data: data);
   Future<Response> patch({required String path, required Map data})      => _dio.patch(path, data: data);
+  Future<Response> put({required String path, required Map data})        => _dio.put(path, data: data);
   Future<Response> patchNoRequest({required String path, Map? data})     => _dio.patch(path, data: data);
   Future<Response> patchList({required String path, required List data}) => _dio.patch(path, data: data);
   Future<Response> delete({required String path})                        => _dio.delete(path);

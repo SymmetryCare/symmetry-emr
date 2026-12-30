@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_review_rules.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/theme_manager.dart';
@@ -156,7 +156,12 @@ class _CoderCoreListtileState extends State<CoderCoreListtile> {
         onTap: _isLoading ? null : _onTap,
         child: Container(
           decoration: BoxDecoration(
-            color:        Colors.white,
+            color:        queueUrgencyColor(widget.item?.queueUrgency) == null
+                ? Colors.white
+                : Color.alphaBlend(
+                    queueUrgencyColor(widget.item?.queueUrgency)!
+                        .withValues(alpha: 0.08),
+                    Colors.white),
             borderRadius: BorderRadius.circular(12),
             border: Border(
               bottom: BorderSide(color: Colors.grey.shade300, width: 3),
@@ -168,7 +173,10 @@ class _CoderCoreListtileState extends State<CoderCoreListtile> {
             width: 6,
             decoration: BoxDecoration(
               border: Border(
-                left: BorderSide(color: ColorManager.white, width: 6),
+                left: BorderSide(
+                    color: queueUrgencyColor(widget.item?.queueUrgency) ??
+                        Colors.grey.shade300,
+                    width: 6),
               ),
               borderRadius: const BorderRadius.only(
                 bottomLeft: Radius.circular(10),
@@ -278,6 +286,19 @@ class _CoderCoreListtileState extends State<CoderCoreListtile> {
                   const SizedBox(height: AppSize.s10),
 
 
+                  // ── Queue entry date ──────────────────────────────
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      widget.item?.queuedAt ?? '-',
+                      textAlign: TextAlign.center,
+                      style: CustomTextStylesCommon.commonStyle(
+                        fontSize:   FontSize.s12,
+                        fontWeight: FontWeight.w700,
+                        color:      ColorManager.mediumgrey,
+                      ),
+                    ),
+                  ),
                   // ── Clinician ─────────────────────────────────────
                   Expanded(
                     flex: 3,
@@ -307,7 +328,8 @@ class _CoderCoreListtileState extends State<CoderCoreListtile> {
                                   width:  23,
                                   height: 15,
                                   decoration: BoxDecoration(
-                                    color: Color(int.parse('0xFF${widget.item!.clinician.colorCode}')),
+                                    color: Color(int.tryParse('0xFF${widget.item!.clinician.colorCode}') ??
+                                      0xFF9E9E9E),
                                     borderRadius: BorderRadius.circular(2),
                                   ),
                                   child: Center(
@@ -381,15 +403,18 @@ class _CoderCoreListtileState extends State<CoderCoreListtile> {
                     ),
                   ),
                   const SizedBox(height: AppSize.s10),
-                  // ── Verified Icon ─────────────────────────────────
+                  // ── Face to face ──────────────────────────────────
                   Expanded(
                     flex: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 10),
-                      child: SvgPicture.asset(
-                        'images/coder/coder_verified.svg',
-                        height: 15,
-                        width:  10,
+                    child: Text(
+                      f2fLabel(widget.item?.f2fStatus),
+                      textAlign: TextAlign.center,
+                      style: CustomTextStylesCommon.commonStyle(
+                        fontSize:   FontSize.s12,
+                        fontWeight: FontWeight.w700,
+                        color: widget.item?.f2fStatus == 'missing'
+                            ? ColorManager.red
+                            : ColorManager.mediumgrey,
                       ),
                     ),
                   ),

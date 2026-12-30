@@ -18,6 +18,7 @@ import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_ma
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_my_clinicians/widgets/my_clinician_filter.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_my_tasks/widgets/widgets/slider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_report/clinical_report_home_screen.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_clinician_settings/clinician_settings_home_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_dashboard/outstanding_documentation_details_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_my_clinicians/clinician_details_screen.dart';
 
@@ -37,6 +38,7 @@ class _ClinicalDesktopScreenState extends State<ClinicalDesktopScreen> {
     'Clinician Calendar',
     'My Clinicians',
     'Reports',
+    'Clinician Settings',
   ];
 
   // Hamburger menu overlay
@@ -351,6 +353,7 @@ class _ClinicalDesktopScreenState extends State<ClinicalDesktopScreen> {
                           const ClinicalClinicianCalendarHomeScreen(),
                           const ClinicalMyCliniciansHomeScreen(),
                           const ClinicalReportHomeScreen(),
+                          const ClinicianSettingsHomeScreen(),
                         ],
                       ),
                       if (isViewingOutstandingDoc)

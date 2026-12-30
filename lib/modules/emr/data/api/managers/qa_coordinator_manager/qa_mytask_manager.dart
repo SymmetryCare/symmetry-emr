@@ -123,6 +123,11 @@ Future<PatientFormMyTaskResponse> getPatientFormMyTaskList({
           timelyFilingDeadline: item['timely_filing_deadline'] != null
               ? convertIsoToDayMonthYear(item['timely_filing_deadline'])
               : null,
+          queuedAt: item['queued_at'] != null
+              ? convertIsoToDayMonthYear(item['queued_at'])
+              : null,
+          queueUrgency: item['queue_urgency'] as String?,
+          f2fStatus:    item['f2f_status'] as String?,
           dateSentForCorrection: item['date_sent_for_correction'] != null
               ? convertIsoToDayMonthYear(item['date_sent_for_correction'])
               : null,

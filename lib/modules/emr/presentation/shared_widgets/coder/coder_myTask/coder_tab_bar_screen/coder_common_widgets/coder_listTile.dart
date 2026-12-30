@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_review_rules.dart';
 import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/theme_manager.dart';
@@ -36,15 +36,6 @@ class ListTileCoderWidget extends StatefulWidget {
 class _ListTileCoderWidgetState extends State<ListTileCoderWidget> {
   bool _isLoading = false;
 
-
-  // ── Left border color: null → red, true → blueprime, false → red ──────────
-  Color get _leftBorderColor {
-    final f2f = widget.item?.faceToFace;
-    if (f2f == null)  return ColorManager.red;
-    if (f2f == true)  return ColorManager.white;   // bool? comparison — safe after model fix
-    if (f2f == false)  return ColorManager.white;   // bool? comparison — safe after model fix
-    return ColorManager.red;
-  }
 
   Future<void> _onTap() async {
     if (widget.item == null) return;
@@ -158,34 +149,6 @@ class _ListTileCoderWidgetState extends State<ListTileCoderWidget> {
     );
   }
 
-  // ─── F2F Icon: null → "N/A", true → verified svg, false → red svg ─────────
-  Widget _buildF2FWidget() {
-    final bool? f2f = widget.item?.faceToFace;   // ← explicitly typed bool?
-    if (f2f == null) {
-      return Text(
-        'N/A',
-        textAlign: TextAlign.center,
-        style: CustomTextStylesCommon.commonStyle(
-          fontSize:   FontSize.s12,
-          fontWeight: FontWeight.w700,
-          color:      ColorManager.mediumgrey,
-        ),
-      );
-    }
-    if (f2f == true) {
-      return SvgPicture.asset(
-        'images/coder/coder_verified.svg',
-        height: 15,
-        width:  10,
-      );
-    }
-    return SvgPicture.asset(
-      'images/coder/coder_red.svg',
-      height: 15,
-      width:  10,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -197,7 +160,12 @@ class _ListTileCoderWidgetState extends State<ListTileCoderWidget> {
         onTap: _isLoading ? null : _onTap,
         child: Container(
           decoration: BoxDecoration(
-            color:        Colors.white,
+            color: queueUrgencyColor(widget.item?.queueUrgency) == null
+                ? Colors.white
+                : Color.alphaBlend(
+                    queueUrgencyColor(widget.item?.queueUrgency)!
+                        .withValues(alpha: 0.08),
+                    Colors.white),
             borderRadius: BorderRadius.circular(12),
             border: Border(
               bottom: BorderSide(color: Colors.grey.shade300, width: 3),
@@ -209,7 +177,10 @@ class _ListTileCoderWidgetState extends State<ListTileCoderWidget> {
             width: 6,
             decoration: BoxDecoration(
               border: Border(
-                left: BorderSide(color: _leftBorderColor, width: 6),
+                left: BorderSide(
+                    color: queueUrgencyColor(widget.item?.queueUrgency) ??
+                        Colors.grey.shade300,
+                    width: 6),
               ),
               borderRadius: const BorderRadius.only(
                 bottomLeft: Radius.circular(10),
@@ -302,6 +273,19 @@ class _ListTileCoderWidgetState extends State<ListTileCoderWidget> {
                     ),
                   ),
                   const SizedBox(height: AppSize.s10),
+                  // ── Queue entry date ──────────────────────────────
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      widget.item?.queuedAt ?? '-',
+                      textAlign: TextAlign.center,
+                      style: CustomTextStylesCommon.commonStyle(
+                        fontSize:   FontSize.s12,
+                        fontWeight: FontWeight.w700,
+                        color:      ColorManager.mediumgrey,
+                      ),
+                    ),
+                  ),
                   // ── Clinician ─────────────────────────────────────
                   Expanded(
                     flex: 3,
@@ -319,7 +303,8 @@ class _ListTileCoderWidgetState extends State<ListTileCoderWidget> {
                                 width:  23,
                                 height: 15,
                                 decoration: BoxDecoration(
-                                  color: Color(int.parse('0xFF${widget.item!.clinician.colorCode}')),
+                                  color: Color(int.tryParse('0xFF${widget.item!.clinician.colorCode}') ??
+                                      0xFF9E9E9E),
                                   borderRadius: BorderRadius.circular(2),
                                 ),
                                 child: Center(
@@ -402,7 +387,17 @@ class _ListTileCoderWidgetState extends State<ListTileCoderWidget> {
                   // ── F2F Icon (3-condition) ─────────────────────────
                   Expanded(
                     flex: 2,
-                    child: _buildF2FWidget(),
+                    child: Text(
+                      f2fLabel(widget.item?.f2fStatus),
+                      textAlign: TextAlign.center,
+                      style: CustomTextStylesCommon.commonStyle(
+                        fontSize:   FontSize.s12,
+                        fontWeight: FontWeight.w700,
+                        color: widget.item?.f2fStatus == 'missing'
+                            ? ColorManager.red
+                            : ColorManager.mediumgrey,
+                      ),
+                    ),
                   ),
 
                   // ── Date Sent For Correction (conditional) ────────

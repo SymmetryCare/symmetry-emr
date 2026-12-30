@@ -1,4 +1,6 @@
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_review_rules.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_send_back_dialog.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_plan.dart' show frequencyDaysValid;
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/submit_warnings_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/helpers/supervisory_note_required.dart';
@@ -52,6 +54,9 @@ class OasisFormBuilder extends StatefulWidget {
   String templateName;
   String userRole;
   String formStatus;
+
+  /// The form's status on the server; which coder actions apply depends on it.
+  final String documentStatus;
   String lastFormFillByAssist;
   int visitId;
   final ValueChanged<int>? onOrderAdded;
@@ -74,6 +79,7 @@ class OasisFormBuilder extends StatefulWidget {
     this.templateName = "",
     this.userRole = "",
     this.formStatus = "",
+    this.documentStatus = "",
     this.onOrderAdded,
     this.onFormChange,
     this.onGoToNextSection,
@@ -731,6 +737,62 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
     );
   }
 
+  /// Coder: saves the open section (with its comments) and returns the form
+  /// to the clinician with a note.
+  Future<void> _coderSendBack() async {
+    final formProvider =
+        Provider.of<FormBuilderProvider>(context, listen: false);
+    final note = await showCoderSendBackDialog(context);
+    if (note == null || !mounted) return;
+    await uploadAllImages(context, formProvider.uploadTypeQuestions,
+        deletedImageUrls: formProvider.consumeDeletedImageUrlsQueue());
+    if (!mounted) return;
+    await FormBuilderManager().savePatientForm(
+      context,
+      patientFormID: widget.patientFormID,
+      formData: {
+        "subFormDataId": widget.subFormId,
+        "data": {
+          "questions": _buildQuestionsWithComments(formProvider.toJson()),
+        }
+      },
+    );
+    if (!mounted) return;
+    await _coderSetStatus('CODER_SENT_FOR_CORRECTION',
+        done: 'Form sent back to the clinician.', note: note);
+  }
+
+  /// Coder: the server moves the form on to QA, or completes it when it was
+  /// not picked for QA.
+  Future<void> _coderMarkCoded() => showDialog(
+        context: context,
+        builder: (dialogContext) => DeletePopup(
+          title: "Mark as coded",
+          text: "Are you sure you want to mark this form as coded?",
+          btnText: "Mark as coded",
+          onCancel: () => Navigator.pop(dialogContext),
+          onDelete: () async {
+            Navigator.pop(dialogContext);
+            await _coderSetStatus('COMPLETED', done: 'Form marked as coded.');
+          },
+        ),
+      );
+
+  /// Changes the status and, on success, goes back to the task list.
+  Future<void> _coderSetStatus(String status,
+      {required String done, String? note}) async {
+    final response = await FormBuilderManager().patchPatientForm(context,
+        patientFormID: widget.patientFormID, formData: status, note: note);
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      builder: (_) => response.success
+          ? AddSuccessPopup(message: done)
+          : AddErrorPopup(message: response.message),
+    );
+    if (response.success && mounted) Navigator.pop(context, true);
+  }
+
   /// A pill under the form: filled blue, or white with a blue border.
   Widget _bottomActionButton(String label, VoidCallback onTap,
       {bool outlined = false}) {
@@ -1158,152 +1220,10 @@ class _OasisFormBuilderState extends State<OasisFormBuilder> {
                           ),
                         ),
                       ),
-//TODO  this feature is coming soon
-                      // InkWell(
-                      //   onTap: () async {
-                      //     await showDialog(
-                      //       context: context,
-                      //       builder: (context) =>
-                      //           StatefulBuilder(
-                      //             builder: (BuildContext context, void Function(void Function()) setState) {
-                      //               return
-                      //                 DeletePopup(
-                      //                     btnText: "Confirm",
-                      //                     text: "Are you sure you want to send this form for correction?",
-                      //                     title: "Confirmation",
-                      //                     onCancel: () {
-                      //                       Navigator.pop(context);
-                      //                     },
-                      //                     onDelete: () async {
-                      //                       final response = await FormBuilderManager().patchPatientForm(
-                      //                           context,
-                      //                           patientFormID: widget.patientFormID,
-                      //                           formData: 'CODER_SENT_FOR_CORRECTION'
-                      //                       );
-                      //                       if (response.statusCode == 200 || response.statusCode == 201) {
-                      //                         Navigator.pop(context, true);
-                      //                         showDialog(
-                      //                           context: context,
-                      //                           builder: (BuildContext context) {
-                      //                             return const AddSuccessPopup(
-                      //                               message: 'Form Status Updated Successfully.',
-                      //                             );
-                      //                           },
-                      //                         );
-                      //                         Future.delayed(const Duration(milliseconds: 600));
-                      //                         Navigator.pop(context);
-                      //                         // pass true so parent can refresh
-                      //                       } else {
-                      //                         showDialog(
-                      //                           context: context,
-                      //                           builder: (BuildContext context) {
-                      //                             return const AddErrorPopup(
-                      //                               message: 'Something went wrong!',
-                      //                             );
-                      //                           },
-                      //                         );
-                      //                       }
-                      //                     }
-                      //                 );
-                      //             },
-                      //           ),
-                      //     );
-                      //   },
-                      //   child: Container(
-                      //     decoration: BoxDecoration(
-                      //         color: ColorManager.blueprime,
-                      //         borderRadius: const BorderRadius.all(
-                      //             Radius.circular(20))),
-                      //     padding: EdgeInsets.symmetric(
-                      //         horizontal: Responsive.isMobile(context)
-                      //             ? 40
-                      //             : 30,
-                      //         vertical: Responsive.isMobile(context)
-                      //             ? 15
-                      //             : 10),
-                      //     child: Text(
-                      //       "Send For Correction",
-                      //       style: Theme.of(context)
-                      //           .textTheme
-                      //           .bodyMedium!
-                      //           .copyWith(
-                      //           color: Colors.white,
-                      //           fontWeight: FontWeight.bold),
-                      //     ),
-                      //   ),
-                      // ),
-                      InkWell(
-                        onTap: () async {
-                          await showDialog(
-                            context: context,
-                            builder: (context) =>
-                                StatefulBuilder(
-                                  builder: (BuildContext context, void Function(void Function()) setState) {
-                                    return
-                                      DeletePopup(
-                                          text: "Are you sure you want to approve this form?",
-                                          title: "Approve",
-                                          btnText: "Approve",
-                                          onCancel: () {
-                                            Navigator.pop(context);
-                                          },
-                                          onDelete: () async {
-                                            final response = await FormBuilderManager().patchPatientForm(
-                                                context,
-                                                patientFormID: widget.patientFormID,
-                                                formData: 'COMPLETED'
-                                            );
-                                            if (response.statusCode == 200 || response.statusCode == 201) {
-                                              Navigator.pop(context, true);
-                                              showDialog(
-                                                context: context,
-                                                builder: (BuildContext context) {
-                                                  return const AddSuccessPopup(
-                                                    message: 'Form Approved Successfully.',
-                                                  );
-                                                },
-                                              );
-                                              // pass true so parent can refresh
-                                            } else {
-                                              showDialog(
-                                                context: context,
-                                                builder: (BuildContext context) {
-                                                  return const AddErrorPopup(
-                                                    message: 'Something went wrong!',
-                                                  );
-                                                },
-                                              );
-                                            }
-                                          }
-                                      );
-                                  },
-                                ),
-                          );
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                              color: ColorManager.blueprime,
-                              borderRadius: const BorderRadius.all(
-                                  Radius.circular(20))),
-                          padding: EdgeInsets.symmetric(
-                              horizontal: Responsive.isMobile(context)
-                                  ? 40
-                                  : 30,
-                              vertical: Responsive.isMobile(context)
-                                  ? 15
-                                  : 10),
-                          child: Text(
-                            "Approve",
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium!
-                                .copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ),
-
+                      if (coderCanAct(widget.documentStatus)) ...[
+                        _topActionButton("Send back", _coderSendBack),
+                        _topActionButton("Mark as coded", _coderMarkCoded),
+                      ],
                     ],
                   ),
                 ): FormReadOnly.of(context) ? const FormViewOnlyBanner() : Padding(

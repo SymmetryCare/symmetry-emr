@@ -71,6 +71,20 @@ class CoderConstListHead extends StatelessWidget {
               ),
             ),
             Expanded(
+              flex: 2,
+              child: Text(
+                "Queue Date",
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: CustomTextStylesCommon.commonStyle(
+                  fontSize: FontSize.s12,
+                  fontWeight: FontWeight.w700,
+                  color: ColorManager.granitegray,
+                ),
+              ),
+            ),
+            Expanded(
               flex: 3,
               child: Text(
                 "Clinician Name",
@@ -132,6 +146,20 @@ class CoderConstListHead extends StatelessWidget {
                 ),
               ),
             ),
+            if (isDateCurrectionShown == true)
+              Expanded(
+                flex: 3,
+                child: Text(
+                  "Date Sent For Correction",
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  style: CustomTextStylesCommon.commonStyle(
+                    fontSize: FontSize.s12,
+                    fontWeight: FontWeight.w700,
+                    color: ColorManager.granitegray,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
