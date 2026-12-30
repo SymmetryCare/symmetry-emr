@@ -17,15 +17,34 @@ import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/t
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_provider/coder_myTask_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_myTask/coder_tab_bar_screen/coder_common_widgets/coder_listTile.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_myTask/coder_tab_bar_screen/coder_common_widgets/coder_list_head.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_myTask/coder_tab_bar_screen/coder_common_widgets/coder_core_listTile.dart';
 
-class CoderPendingReview extends StatefulWidget {
-  const CoderPendingReview({super.key});
+/// The coder's four lists. The names are the tab keys of
+/// GET /patient-form/my-tasks.
+enum CoderTab {
+  pending('pending', 'Pending Review', 'No pending review data available!'),
+  corrected('corrected', 'Corrected', 'No corrected data available!'),
+  sentForCorrection('sent_for_correction', 'Sent For Correction',
+      'No sent for correction data available!'),
+  completed('completed', 'Completed', 'No completed data available!');
 
-  @override
-  State<CoderPendingReview> createState() => _CoderPendingReviewState();
+  const CoderTab(this.apiKey, this.label, this.emptyText);
+
+  final String apiKey;
+  final String label;
+  final String emptyText;
 }
 
-class _CoderPendingReviewState extends State<CoderPendingReview> {
+class CoderTaskList extends StatefulWidget {
+  const CoderTaskList({super.key, required this.tab});
+
+  final CoderTab tab;
+
+  @override
+  State<CoderTaskList> createState() => _CoderTaskListState();
+}
+
+class _CoderTaskListState extends State<CoderTaskList> {
   final TextEditingController searchController = TextEditingController();
   final ScrollController _horizontalScrollController = ScrollController();
   bool _isLoading     = false;
@@ -66,6 +85,7 @@ class _CoderPendingReviewState extends State<CoderPendingReview> {
 
   Future<void> _loadAllForms() async {
     final forms = await FormBuilderManager().getAllFormsData(context);
+    if (!mounted) return;
     setState(() {
       _allForms  = forms;
       _formNames = forms.map((f) => f.formName ?? '').where((n) => n.isNotEmpty).toList();
@@ -91,11 +111,12 @@ class _CoderPendingReviewState extends State<CoderPendingReview> {
       context:      context,
       searchByText: searchController.text,
 
-      tab:          'pending',
+      tab:          widget.tab.apiKey,
       page:         1,
       limit:        99999,
       formId:       _selectedFormId,
     );
+    if (!mounted) return;
     setState(() {
       _patientFormList = result.data;   // ← no ?? [] needed, non-nullable
       _isLoading       = false;
@@ -192,6 +213,22 @@ class _CoderPendingReviewState extends State<CoderPendingReview> {
     return _filteredList.sublist(start, end);
   }
 
+  bool get _showDateSent => widget.tab == CoderTab.sentForCorrection;
+
+  Widget _buildRow(PatientFormTask item) => widget.tab == CoderTab.completed
+      ? CoderCoreListtile(
+          item:          item,
+          patientImgUrl: item.patient.ptImgUrl,
+          onCallClick:   () => _toggleQaChat(item),
+        )
+      : ListTileCoderWidget(
+          item:          item,
+          patientImgUrl: item.patient.ptImgUrl,
+          onCallClick:   () => _toggleQaChat(item),
+          onRefresh:     _getPatientFormMyTaskList,
+          isDateCurrectionShown: _showDateSent,
+        );
+
   @override
   Widget build(BuildContext context) {
     context.watch<CoderMyTaskProvider>();
@@ -202,7 +239,7 @@ class _CoderPendingReviewState extends State<CoderPendingReview> {
           Column(
             children: [
               Expanded(child: LayoutBuilder(builder: (context, constraints){
-                const double minContentWidth = 1200;
+                const double minContentWidth = 1350;
                 final double contentWidth = constraints.maxWidth > minContentWidth
                     ? constraints.maxWidth
                     : minContentWidth;
@@ -255,24 +292,22 @@ class _CoderPendingReviewState extends State<CoderPendingReview> {
                                 ],
                               ),
                               const SizedBox(height: AppSize.s10),
-                              CoderConstListHead(),
+                              CoderConstListHead(
+                                isDateCurrectionShown: _showDateSent,
+                              ),
                               // ── List body ──────────────────────────────────────────────
                               Expanded(
                                 child: _isLoading
                                     ? Center(child: CircularProgressIndicator(color: ColorManager.blueprime,))
                                     : _filteredList.isEmpty
-                                    ? Center(child: Text("No pending review data available!",
+                                    ? Center(child: Text(widget.tab.emptyText,
                                   style: AllNoDataAvailable.customTextStyle(context),))
                                     : ScrollConfiguration(
                                   behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                                   child: ListView.builder(
                                     itemCount: _paginatedList.length,
-                                    itemBuilder: (context, index) => ListTileCoderWidget(
-                                      item:          _paginatedList[index],
-                                      patientImgUrl: _paginatedList[index].patient.ptImgUrl,
-                                      onCallClick:   () => _toggleQaChat(_paginatedList[index]),
-                                      onRefresh:     _getPatientFormMyTaskList,
-                                    ),
+                                    itemBuilder: (context, index) =>
+                                        _buildRow(_paginatedList[index]),
                                   ),
                                 ),
                               ),

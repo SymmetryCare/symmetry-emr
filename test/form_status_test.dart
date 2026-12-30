@@ -6,7 +6,7 @@ void main() {
     for (final s in [
       'COMPLETED', 'completed', 'Completed', ' SUBMITTED ', 'submitted',
       'SUBMITTED_BY_CLINICIAN', 'Submitted by clinician', 'QA_APPROVED',
-      'ASSIGNED_TO_CODER',
+      'ASSIGNED_TO_CODER', 'UNDER_QA_REVIEW', 'CODER_CORRECTED',
     ]) {
       expect(isFormStatusCompleted(s), isTrue, reason: s);
     }

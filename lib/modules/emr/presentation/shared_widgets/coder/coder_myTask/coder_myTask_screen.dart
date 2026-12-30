@@ -12,8 +12,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/scheduler/sm_Intake/intake_main_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_provider/coder_myTask_provider.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_provider/coder_provider.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_myTask/coder_tab_bar_screen/coder_completed.dart';
-import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_myTask/coder_tab_bar_screen/coder_pending_review.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/coder/coder_myTask/coder_tab_bar_screen/coder_task_list.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/qa_coordinator_manager/qa_coader_filter_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/qa_coordinator_data/qa_coader_filter_data.dart';
 
@@ -107,38 +106,28 @@ class _CoderMytaskScreenState extends State<CoderMytaskScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SMTabbar(
-                      width: 100,
-                      onTap: (_) {
-                        context.read<CoderMyTaskProvider>().clearAll();
-                        context.read<CoderDashboardProvider>().selectButton(0);
-                      },
-                      index: 0,
-                      grpIndex: tabProvider.selectedIndex,
-                      heading: "Pending Review",
-                    ),
-                    SMTabbar(
-                      width: 100,
-                      onTap: (_) {
-                        context.read<CoderMyTaskProvider>().clearAll();
-                        context.read<CoderMyTaskProvider>().requestCompletedReload();
-                        context.read<CoderDashboardProvider>().selectButton(1);
-                      },
-                      index: 1,
-                      grpIndex: tabProvider.selectedIndex,
-                      heading: "Completed",
-                    ),
+                    for (final tab in CoderTab.values)
+                      SMTabbar(
+                        width: tab == CoderTab.sentForCorrection ? 150 : 110,
+                        onTap: (_) {
+                          context.read<CoderMyTaskProvider>().clearAll();
+                          context
+                              .read<CoderDashboardProvider>()
+                              .selectButton(tab.index);
+                        },
+                        index: tab.index,
+                        grpIndex: tabProvider.selectedIndex,
+                        heading: tab.label,
+                      ),
                   ],
                 ),
               ),
 
+              // Built when shown, so each tab loads its current list.
               Expanded(
-                child: IndexedStack(
-                  index: tabProvider.selectedIndex,
-                  children: const [
-                    CoderPendingReview(),
-                    CoderCompletion(),
-                  ],
+                child: CoderTaskList(
+                  key: ValueKey(tabProvider.selectedIndex),
+                  tab: CoderTab.values[tabProvider.selectedIndex],
                 ),
               ),
             ],

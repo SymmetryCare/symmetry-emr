@@ -28,6 +28,7 @@ void main() {
       'clinician-calendar',
       'my-clinicians',
       'reports',
+      'clinician-settings',
     ];
     for (int slot = 0; slot < slugs.length; slot++) {
       final EmrPage page = EmrPage.of(EmrDesktop.clinicalManager, slot);

@@ -149,6 +149,11 @@ class PatientFormTask {
   final String? orderId;    // ✅ added
   final String? taskType;   // ✅ added
 
+  // Review queue
+  final String? queuedAt;     // when the form entered its current queue
+  final String? queueUrgency; // 'yellow' | 'red' | null, from the agency's settings
+  final String? f2fStatus;    // 'received' | 'missing' | 'not_required'
+
   PatientFormTask({
     required this.patientFormId,
     required this.patient,
@@ -165,6 +170,9 @@ class PatientFormTask {
     this.supplyOrderId,
     this.orderId,
     this.taskType,
+    this.queuedAt,
+    this.queueUrgency,
+    this.f2fStatus,
   });
 }
 

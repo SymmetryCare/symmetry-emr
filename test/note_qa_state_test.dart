@@ -20,15 +20,17 @@ void main() {
       expect(formQaState('SUBMITTED_BY_CLINICIAN'), QaState.pending);
       expect(formQaState('UNDER_QA_REVIEW'), QaState.pending);
       expect(formQaState('CORRECTED'), QaState.pending);
+      // Coding comes before QA: a form the coder sent back and the clinician fixed is not QA'd yet.
+      expect(formQaState('CODER_CORRECTED'), QaState.pending);
     });
     test('QA approved and later stages are QA done', () {
-      for (final s in ['QA_APPROVED', 'ASSIGNED_TO_CODER', 'CODER_CORRECTED', 'COMPLETED']) {
+      for (final s in ['QA_APPROVED', 'ASSIGNED_TO_CODER', 'COMPLETED']) {
         expect(formQaState(s), QaState.approved, reason: s);
       }
       expect(formQaState('qa approved'), QaState.approved);
     });
     test('not submitted or back with the clinician shows no QA badge', () {
-      for (final s in ['PENDING', 'ASSIGNED_TO_CLINICIAN', 'SENT_FOR_CORRECTION', null, '']) {
+      for (final s in ['PENDING', 'ASSIGNED_TO_CLINICIAN', 'SENT_FOR_CORRECTION', 'CODER_SENT_FOR_CORRECTION', null, '']) {
         expect(formQaState(s), QaState.none, reason: '$s');
       }
     });

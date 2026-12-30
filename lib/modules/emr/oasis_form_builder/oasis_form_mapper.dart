@@ -489,6 +489,7 @@ class _OasisFormMapperState extends State<OasisFormMapper> {
             formTitle: sectionName,
             templateName: formName,
             userRole: widget.userRole,
+            documentStatus: form.fillStatus,
             onOrderAdded:(newFormId)=> _reloadFormMapper(newFormId),
             formStatus: widget.formStatus,
             lastFormFillByAssist: widget.lastFormFillByAssist,

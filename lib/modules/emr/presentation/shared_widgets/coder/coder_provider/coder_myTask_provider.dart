@@ -115,19 +115,6 @@ class CoderMyTaskProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ── Completed tab reload signal ───────────────────────────────────────────
-  bool _completedReloadRequested = false;
-  bool get completedReloadRequested => _completedReloadRequested;
-
-  void requestCompletedReload() {
-    _completedReloadRequested = true;
-    notifyListeners();
-  }
-
-  void consumeCompletedReload() {
-    _completedReloadRequested = false;
-  }
-
   // ── Clear all ────────────────────────────────────────────────────────────
   void clearAll() {
     selectedFormIds           = [];
@@ -160,7 +147,6 @@ class CoderMyTaskProvider extends ChangeNotifier {
     deadLineVisible           = false;
     codingStaffVisible        = false;
     _isFilterOpen             = false;
-    _completedReloadRequested = false;
     notifyListeners();
   }
 }

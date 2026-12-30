@@ -4,6 +4,8 @@
 /// tabs and the Patient Forms tab can't disagree.
 const Set<String> kCompletedFormStatuses = {
   'SUBMITTED_BY_CLINICIAN',
+  'UNDER_QA_REVIEW',
+  'CODER_CORRECTED',
   'QA_APPROVED',
   'ASSIGNED_TO_CODER',
   'COMPLETED',
@@ -22,23 +24,26 @@ bool isFormStatusCompleted(String? status) =>
 /// Where a submitted form is in QA, for the badge on the chart tabs.
 enum QaState { none, pending, approved }
 
-/// QA has approved the form (it may have moved on to the coder since).
+/// QA has approved the form. An OASIS that needs codes goes to the coder
+/// before QA, so a coder's correction (CODER_SENT_FOR_CORRECTION /
+/// CODER_CORRECTED) is not past QA. QA_APPROVED and ASSIGNED_TO_CODER are
+/// forms QA approved under the old order (QA, then coder).
 const Set<String> kQaApprovedFormStatuses = {
   'QA_APPROVED',
   'ASSIGNED_TO_CODER',
-  'CODER_SENT_FOR_CORRECTION',
-  'CODER_CORRECTED',
   'F2F_NEEDED',
   'ACCEPTABLE_PDX_NEEDED',
   'COMPLETED',
 };
 
-/// The clinician has submitted and the form is waiting on QA.
+/// The clinician has submitted and the form is waiting on the coder or QA
+/// (UNDER_QA_REVIEW: coded, with QA).
 const Set<String> kQaPendingFormStatuses = {
   'SUBMITTED_BY_CLINICIAN',
   'SUBMITTED',
   'UNDER_QA_REVIEW',
   'CORRECTED',
+  'CODER_CORRECTED',
 };
 
 /// QA state from the form status alone: having a QA Coordinator assigned

@@ -365,17 +365,17 @@ class FormBuilderManager {
         required int patientFormID,
        required String formData,
         bool? isFaceToFace,
+        String? note,
       }) async {
     try {
       print('Raw seleted form data: $formData');
       var response = await Api(context).patch(
         path: FormBuilderRepository.getPatientFormByPatientFormID(
             patientFormID: patientFormID),
-        data: isFaceToFace == true ? {
+        data: {
           "status" : formData,
-          "face_to_face": isFaceToFace
-        } : {
-          "status" : formData
+          if (isFaceToFace == true) "face_to_face": isFaceToFace,
+          if (note != null) "note": note,
         },
       );
       if (response.statusCode == 201 || response.statusCode == 200) {
