@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_order_status.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/physician_order/form_data_physician_order.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/forms/evaluation/physician_order/static_widgets/order_plan_of_care_dropdown.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wapper_provider.dart';
@@ -22,6 +23,9 @@ void main() {
     return QuestionWrapper(question: QuestionDataModel.fromJson(json));
   }
 
+  final sections = <String>[];
+  setUp(sections.clear);
+
   Future<List<int>> pump(WidgetTester tester, QuestionWrapper q) async {
     tester.view.physicalSize = const Size(900, 900);
     tester.view.devicePixelRatio = 1;
@@ -41,6 +45,7 @@ void main() {
               child: OrderPlanOfCareDropdown(
                 subQuestionWrapper: q.subQuestionWrappers.first,
                 openAllergies: (_, id) => opened.add(id),
+                openSection: (_, id, section) => sections.add('$id $section'),
               ),
             ),
           ),
@@ -95,13 +100,27 @@ void main() {
     expect(opened, [42, 42]);
   });
 
-  testWidgets('another Plan of Care item opens nothing', (tester) async {
+  testWidgets('another Plan of Care item opens its section; its chip opens it again',
+      (tester) async {
     final opened = await pump(tester, planOfCare());
     await openMenu(tester);
     await tester.tap(find.text('Diagnosis'));
     await tester.pumpAndSettle();
+    expect(sections, ['42 diagnosis']);
     expect(opened, isEmpty);
     expect(find.text('View Allergies'), findsNothing);
+    await tester.tap(find.text('Diagnosis')); // the chip
+    await tester.pumpAndSettle();
+    expect(sections, ['42 diagnosis', '42 diagnosis']);
+  });
+
+  test('every choice of the order form opens something', () {
+    final options = planOfCare().subQuestionWrappers.first.subQuestion.options;
+    expect(options, isNotEmpty);
+    for (final o in options) {
+      expect(isAllergiesOption(o.label) || pocSectionOfOrderOption(o.label) != null, isTrue,
+          reason: '${o.label} opens nothing');
+    }
   });
 
   List<String> chosen(QuestionWrapper q) => [

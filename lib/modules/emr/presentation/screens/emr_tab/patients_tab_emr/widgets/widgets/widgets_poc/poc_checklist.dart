@@ -4,6 +4,7 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_async.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_manage_dialog.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_orders.dart';
 
 /// How a checklist section lays out its categories.
 enum PocChecklistLayout {
@@ -20,7 +21,8 @@ enum PocChecklistLayout {
 /// A Plan of Care checklist section backed by
 /// `GET/PATCH /plan-of-care/patient/{id}/sections/{sectionKey}` and the option
 /// master `GET /plan-of-care/options/{sectionKey}`. The "+" opens the manage
-/// dialog; the choices are saved when it closes.
+/// dialog; the choices are saved when it closes, and what changed needs a
+/// Physician Order ([PocOrderBar]).
 class PocChecklist extends StatefulWidget {
   /// Backend key, e.g. `safety-measures`.
   final String sectionKey;
@@ -134,6 +136,7 @@ class _PocChecklistState extends State<PocChecklist> {
         [for (final d in changed) d.payload()],
       );
       ctl.set(saved);
+      if (mounted) PocOrderScope.read(context)?.saved(widget.sectionKey);
     } catch (e) {
       if (!mounted) return;
       showPocSnack(context, e.toString());
@@ -188,7 +191,10 @@ class _PocChecklistState extends State<PocChecklist> {
   }
 
   List<PocDateRow> _rows(Iterable<PocItem> items) => [
-        for (final i in items) PocDateRow(i.label, pocDate(i.startDate), data: i),
+        for (final i in items)
+          PocDateRow(i.label, pocDate(i.startDate),
+              data: i,
+              below: PocOrderLine(section: widget.sectionKey, itemKey: '${i.itemId}')),
       ];
 
   void _info(BuildContext context, PocDateRow row) {

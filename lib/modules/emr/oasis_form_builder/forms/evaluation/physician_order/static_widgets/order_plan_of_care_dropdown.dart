@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_order_status.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_colors.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/app_text_style.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive.dart';
@@ -17,12 +18,14 @@ const int orderPlanOfCareQuestionId = 731136004;
 /// Plan of Care, so the field adds items (allergies, DME, supplies,
 /// interventions, …) instead of holding one: each pick shows as a chip under
 /// the field, removed with its X, and leaves the menu. The menu has a search
-/// box. Adding "Allergies" opens the patient's Edit Allergies popup, like
-/// Edit Medications opens Add Medications; View Allergies opens it again.
+/// box. Adding an item opens it, like Edit Medications opens Add Medications:
+/// "Allergies" the patient's Edit Allergies popup, any other its section of the
+/// Plan of Care. What is changed there goes in this order. Clicking the chip
+/// (or View Allergies) opens it again.
 /// The choices are saved as the question's selected options.
 class OrderPlanOfCareDropdown extends StatelessWidget {
   const OrderPlanOfCareDropdown(
-      {super.key, required this.subQuestionWrapper, this.openAllergies});
+      {super.key, required this.subQuestionWrapper, this.openAllergies, this.openSection});
 
   final SubQuestionWrapper subQuestionWrapper;
 
@@ -30,9 +33,25 @@ class OrderPlanOfCareDropdown extends StatelessWidget {
   @visibleForTesting
   final void Function(BuildContext context, int patientFormId)? openAllergies;
 
+  /// Replaces [openOrderPlanOfCareSection] in tests.
+  @visibleForTesting
+  final void Function(BuildContext context, int patientFormId, String section)? openSection;
+
   void _open(BuildContext context, int patientFormId) => openAllergies != null
       ? openAllergies!(context, patientFormId)
       : openOrderAllergies(context, patientFormId: patientFormId);
+
+  /// What the item [label] opens; null when it opens nothing.
+  VoidCallback? _opener(BuildContext context, int? patientFormId, String label) {
+    if (patientFormId == null) return null;
+    if (isAllergiesOption(label)) return () => _open(context, patientFormId);
+    final section = pocSectionOfOrderOption(label);
+    if (section == null) return null;
+    return () => openSection != null
+        ? openSection!(context, patientFormId, section)
+        : openOrderPlanOfCareSection(context,
+            patientFormId: patientFormId, section: section);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,9 +72,7 @@ class OrderPlanOfCareDropdown extends StatelessWidget {
           labelFor: (option) => option.label,
           onChanged: (option) {
             subQuestionWrapper.setOptionSelected(options.indexOf(option), true);
-            if (patientFormId != null && isAllergiesOption(option.label)) {
-              _open(context, patientFormId);
-            }
+            _opener(context, patientFormId, option.label)?.call();
           },
           hint: chosen.isEmpty ? '(Select)' : 'Add another item',
           fieldPadding: EdgeInsets.symmetric(
@@ -99,10 +116,8 @@ class OrderPlanOfCareDropdown extends StatelessWidget {
                             label: option.label,
                             onRemove: () => subQuestionWrapper
                                 .setOptionSelected(options.indexOf(option), false),
-                            // Clicking Allergies opens the allergy popup (6.4).
-                            onTap: patientFormId != null && isAllergiesOption(option.label)
-                                ? () => _open(context, patientFormId)
-                                : null,
+                            // Clicking an item opens what it is about (6.4).
+                            onTap: _opener(context, patientFormId, option.label),
                           ),
                       ],
                     ),
@@ -133,7 +148,7 @@ class _ChosenItem extends StatelessWidget {
   final String label;
   final VoidCallback onRemove;
 
-  /// Opens what the item is about (Allergies: the allergy popup).
+  /// Opens what the item is about (its Plan of Care section).
   final VoidCallback? onTap;
 
   @override

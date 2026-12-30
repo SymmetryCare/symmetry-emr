@@ -6,6 +6,7 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/data/patient_form_da
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/patient_chart_tabs/subtabs_popup/add_medication_popup.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_allergies/poc_allergies_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_order_section_dialog.dart';
 
 /// Whether a checkbox option is the Physician Order's "Edit Medications":
 /// ticking it opens the patient's Add Medications popup.
@@ -80,6 +81,32 @@ Future<bool> openOrderAllergies(BuildContext context,
       patientFormId: patientFormId,
       onOrderNote: (note) {
         if (form != null) applyOrderAllergyNote(form, note);
+      },
+    ),
+  );
+  return true;
+}
+
+/// Plan of Care → any other item on a Physician Order: that section of the
+/// patient's Plan of Care. What is changed there is written in this order and
+/// its S-BAR gets the Plan of Care changes; closing it comes back to the order.
+/// Returns false when the patient can't be found.
+Future<bool> openOrderPlanOfCareSection(BuildContext context,
+    {required int patientFormId, required String section}) async {
+  FormBuilderProvider? form;
+  try {
+    form = Provider.of<FormBuilderProvider>(context, listen: false);
+  } catch (_) {}
+  final patientId = await _orderPatientId(context, patientFormId);
+  if (patientId == null || !context.mounted) return false;
+  await showDialog<void>(
+    context: context,
+    builder: (_) => PocOrderSectionDialog(
+      ptId: patientId,
+      section: section,
+      patientFormId: patientFormId,
+      onOrderNote: (note) {
+        if (form != null) applyOrderPlanOfCareNote(form, note);
       },
     ),
   );

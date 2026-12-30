@@ -38,6 +38,9 @@ class PocRepository {
   static String itemHistory({required int itemId}) => '$_poc/items/$itemId/history';
   static String document({required int ptId}) => '$_poc/patient/$ptId/document';
 
+  // ── Order status ───────────────────────────────────────────────────────────
+  static String orderStatus({required int ptId}) => '$_poc/patient/$ptId/order-status';
+
   // ── Medications and allergies ──────────────────────────────────────────────
   static String medications({required int ptId}) =>
       '/patient-medications${_q({'patientId': '$ptId'})}';

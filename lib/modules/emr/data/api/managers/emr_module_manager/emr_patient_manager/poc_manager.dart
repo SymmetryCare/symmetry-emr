@@ -6,6 +6,7 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/physician_order_state.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/allergy_order_status.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_order_status.dart';
 
 /// A failed Plan of Care call, with the message to show the clinician
 /// (the backend's 422 text such as "Enter a value for ...", or a generic one).
@@ -489,6 +490,64 @@ Future<MedicationInformation> getMedicationInformation(
   } on PocApiError catch (e) {
     if (e.statusCode == 404) {
       return const MedicationInformation(status: MedicationInfoStatus.unavailable);
+    }
+    rethrow;
+  }
+}
+
+// ── Orders for the other Plan of Care sections ──────────────────────────────
+/// GET /plan-of-care/patient/:id/order-status: the Plan of Care changes that
+/// need a Physician Order and each other item's latest order. Null on a
+/// backend that does not have it yet (404): the sections then work without
+/// orders, as before.
+Future<PocOrderStatus?> getPocOrderStatus(BuildContext context, int ptId) async {
+  try {
+    return await _guard(() async {
+      final r = await Api(context).get(path: PocRepository.orderStatus(ptId: ptId));
+      return PocOrderStatus.fromJson(r.data);
+    });
+  } on PocApiError catch (e) {
+    if (e.statusCode == 404) return null;
+    rethrow;
+  }
+}
+
+/// POST /physician-orders/plan-of-care: ONE Physician Order for the ticked
+/// Plan of Care changes. Returns the order form's patientFormId.
+/// [combineWith]: today's pending order to write them in instead (5.3.1).
+Future<int> createPocChangesOrderForm(BuildContext context,
+        {required int ptId, required List<int> changeIds, int? combineWith}) =>
+    _orderWrite(() async {
+      final r = await Api(context).post(
+        path: '${PocRepository.ordersRoot()}/plan-of-care',
+        data: {
+          'patientId': ptId,
+          'changeIds': changeIds,
+          if (combineWith != null) 'combineWith': combineWith,
+        },
+      );
+      final data = r.data;
+      return data is Map ? ((data['patientFormId'] as num?)?.toInt() ?? 0) : 0;
+    });
+
+/// POST /physician-orders/form/:patientFormId/plan-of-care: writes [section]'s
+/// changes that have no order in that open Physician Order, never a second
+/// one. Returns the order's Plan of Care note for its S-BAR ('' for none).
+Future<String> addPocChangesToPhysicianOrder(BuildContext context,
+    {required int patientFormId, required String section}) async {
+  try {
+    return await _orderWrite(() async {
+      final r = await Api(context).post(
+        path: '${PocRepository.ordersRoot()}/form/$patientFormId/plan-of-care',
+        data: {'section': section},
+      );
+      final data = r.data;
+      return data is Map ? (data['note'] as String? ?? '') : '';
+    });
+  } on PocApiError catch (e) {
+    if (e.statusCode == 404) {
+      throw const PocApiError(
+          'The server cannot add it to the order. Write the change in the order yourself.', 404);
     }
     rethrow;
   }

@@ -373,7 +373,10 @@ class PocDateRow {
   /// What the row stands for (a PocItem...), handed back to the table's
   /// onInfo so the ⓘ can show its history.
   final Object? data;
-  const PocDateRow(this.text, this.date, {this.data});
+
+  /// Under the text: the row's order line (PocOrderLine).
+  final Widget? below;
+  const PocDateRow(this.text, this.date, {this.data, this.below});
 }
 
 /// Card with a light-blue header ([title] | Start Effective Date) and one row
@@ -488,6 +491,7 @@ class PocDateTable extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(r.text, style: text),
+                      if (r.below != null) r.below!,
                       const SizedBox(height: AppSize.s6),
                       Text.rich(TextSpan(children: [
                         TextSpan(
@@ -508,8 +512,15 @@ class PocDateTable extends StatelessWidget {
               children: [
                 Expanded(
                     flex: _flexText,
-                    child: Text(r.text,
-                        style: text, textAlign: TextAlign.justify)),
+                    child: r.below == null
+                        ? Text(r.text, style: text, textAlign: TextAlign.justify)
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(r.text, style: text, textAlign: TextAlign.justify),
+                              r.below!,
+                            ],
+                          )),
                 Expanded(
                     flex: _flexDate,
                     child: Text(r.date,

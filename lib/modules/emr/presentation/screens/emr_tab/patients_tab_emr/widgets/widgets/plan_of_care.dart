@@ -7,15 +7,12 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/legacy/widgets/custom_icon_button_constant.dart';
 import 'package:symmetry_emr/modules/emr/providers/hh_emr/visit_details_provider.dart';
 import 'constant_components.dart';
-import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/poc_manager.dart';
-import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
-import 'widgets_poc/const_components.dart';
 import 'widgets_poc/poc_async.dart';
 import 'widgets_poc/poc_activities_permitted/poc_activities_permitted.dart';
 import 'widgets_poc/poc_advance_directives/poc_advance_directives.dart';
 import 'widgets_poc/poc_allergies/poc_allergies.dart';
 import 'widgets_poc/poc_current_view_dialog.dart';
-import 'widgets_poc/poc_diagnosis/poc_diagnosis_popup.dart';
+import 'widgets_poc/poc_diagnosis/poc_diagnosis.dart';
 import 'widgets_poc/poc_discharge_planning/poc_discharge_planning.dart';
 import 'widgets_poc/poc_dme_supplies/poc_dme_supplies.dart';
 import 'widgets_poc/poc_eligibility/poc_eligibility.dart';
@@ -25,10 +22,12 @@ import 'widgets_poc/poc_interventions_goals/poc_interventions_goals.dart';
 import 'widgets_poc/poc_medications/poc_medications.dart';
 import 'widgets_poc/poc_mental_status/poc_mental_status.dart';
 import 'widgets_poc/poc_nutritional_requirements/poc_nutritional_requirements.dart';
+import 'widgets_poc/poc_orders.dart';
 import 'widgets_poc/poc_prognosis/poc_prognosis.dart';
 import 'widgets_poc/poc_rehab_potential/poc_rehab_potential.dart';
 import 'widgets_poc/poc_safety_measures/poc_safety_measures.dart';
 import 'package:symmetry_emr/app/services/text/empty_value.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 /// Plan of Care — opened from the "Plan of Care" button on a patient's
 /// details header. Left: patient card + section list. Right: the section.
@@ -41,7 +40,11 @@ import 'package:symmetry_emr/app/services/text/empty_value.dart';
 /// tabs stack above the content.
 class PlanOfCareScreen extends StatefulWidget {
   final int ptId;
-  const PlanOfCareScreen({super.key, required this.ptId});
+  const PlanOfCareScreen({super.key, required this.ptId, this.orderApi});
+
+  /// Replaces the order APIs in tests.
+  @visibleForTesting
+  final PocOrderApi? orderApi;
 
   @override
   State<PlanOfCareScreen> createState() => _PlanOfCareScreenState();
@@ -67,13 +70,105 @@ class _PlanOfCareScreenState extends State<PlanOfCareScreen> {
     'Frequencies',
   ];
 
+  /// The order-status key of each tab; null for Medications and Allergies
+  /// (their popups make their own orders) and Frequencies.
+  static const List<String?> _tabSections = [
+    'eligibility',
+    'diagnosis',
+    null,
+    'dme-supplies',
+    'safety-measures',
+    'nutritional-requirements',
+    null,
+    'functional-limitations',
+    'activities-permitted',
+    'mental-status',
+    'prognosis',
+    'interventions-goals',
+    'advance-directives',
+    'rehab-potential',
+    'discharge-planning',
+    null,
+  ];
+
   // Opens on Diagnosis, as in the design.
   int _selectedTab = 1;
+
+  /// The changes that need a Physician Order, over all the sections, so one
+  /// order can hold changes made in several of them.
+  late PocOrderController _orders;
+
+  PocOrderController _newOrders() => PocOrderController(
+      widget.orderApi ?? PocOrderApi.of(context, widget.ptId))
+    ..load();
+
+  @override
+  void initState() {
+    super.initState();
+    _orders = _newOrders();
+  }
+
+  @override
+  void didUpdateWidget(PlanOfCareScreen old) {
+    super.didUpdateWidget(old);
+    if (old.ptId != widget.ptId) {
+      _orders.dispose();
+      _orders = _newOrders();
+    }
+  }
+
+  @override
+  void dispose() {
+    _orders.dispose();
+    super.dispose();
+  }
+
+  bool _needsOrder(int tab) {
+    final section = _tabSections[tab];
+    return section != null && _orders.status.inSection(section).isNotEmpty;
+  }
+
+  /// Back and the breadcrumbs: a change made here is ordered first (client,
+  /// Dec 18 2026: do not leave while something needs an order), as in Add
+  /// Medications.
+  Future<void> _leave(VoidCallback go) async {
+    final n = _orders.madeHere;
+    if (n == 0) return go();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => ConfirmPopup(
+        title: 'Physician Order needed',
+        message: '$n Plan of Care ${n == 1 ? 'change' : 'changes'} made here '
+            '${n == 1 ? 'needs' : 'need'} a Physician Order before you leave.',
+        cancelText: 'Stay Here',
+        confirmText: 'Create Order',
+        onConfirm: () {
+          Navigator.pop(ctx);
+          createPocOrder(context, _orders);
+        },
+      ),
+    );
+  }
+
+  /// The bar over the selected section.
+  Widget _section() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const PocOrderBar(),
+          Expanded(
+            child: KeyedSubtree(
+              // Back from an order the section loads again.
+              key: ValueKey((widget.ptId, _selectedTab, _orders.revision)),
+              child: _tabContent(_selectedTab),
+            ),
+          ),
+        ],
+      );
 
   Widget _tabContent(int index) {
     switch (index) {
       case 0:  return const PocEligibility();
-      case 1:  return _PocDiagnosisTable(ptId: widget.ptId);
+      case 1:  return const PocDiagnosis();
       case 2:  return const PocMedications();
       case 3:  return const PocDmeSupplies();
       case 4:  return const PocSafetyMeasures();
@@ -100,7 +195,11 @@ class _PlanOfCareScreenState extends State<PlanOfCareScreen> {
 
     return PocScope(
       ptId: widget.ptId,
-      child: Container(
+      child: PocOrderScope(
+      controller: _orders,
+      child: ListenableBuilder(
+      listenable: _orders,
+      builder: (context, _) => Container(
       color: Colors.white,
       child: LayoutBuilder(builder: (context, c) {
         final wide = c.maxWidth >= 1000;
@@ -109,11 +208,11 @@ class _PlanOfCareScreenState extends State<PlanOfCareScreen> {
         final breadcrumb = PatientBreadcrumbEMR(
           patientName: name,
           current: 'Plan of Care',
-          onPatients: () {
+          onPatients: () => _leave(() {
             nav.closePlanOfCare();
             nav.closePatientDetail();
-          },
-          onPatient: nav.closePlanOfCare,
+          }),
+          onPatient: () => _leave(nav.closePlanOfCare),
         );
         final viewPoc = CustomIconButtonConst(
           icon: Icons.visibility,
@@ -174,11 +273,12 @@ class _PlanOfCareScreenState extends State<PlanOfCareScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    _PocBackButton(onTap: nav.closePlanOfCare),
+                                    _PocBackButton(onTap: () => _leave(nav.closePlanOfCare)),
                                     for (int i = 0; i < _tabs.length; i++)
                                       _PocSideTab(
                                         label: _tabs[i],
                                         selected: i == _selectedTab,
+                                        needsOrder: _needsOrder(i),
                                         onTap: () => setState(() => _selectedTab = i),
                                       ),
                                     const SizedBox(height: AppSize.s40),
@@ -195,10 +295,7 @@ class _PlanOfCareScreenState extends State<PlanOfCareScreen> {
                     Expanded(
                       child: Padding(
                         padding: EdgeInsets.only(right: hPad - AppPadding.p20),
-                        child: KeyedSubtree(
-                          key: ValueKey(_selectedTab),
-                          child: _tabContent(_selectedTab),
-                        ),
+                        child: _section(),
                       ),
                     ),
                   ],
@@ -217,7 +314,7 @@ class _PlanOfCareScreenState extends State<PlanOfCareScreen> {
               padding: EdgeInsets.symmetric(horizontal: hPad),
               child: Row(
                 children: [
-                  _PocBackButton(onTap: nav.closePlanOfCare, compact: true),
+                  _PocBackButton(onTap: () => _leave(nav.closePlanOfCare), compact: true),
                   const SizedBox(width: AppSize.s12),
                   Expanded(child: card),
                 ],
@@ -234,20 +331,18 @@ class _PlanOfCareScreenState extends State<PlanOfCareScreen> {
                 itemBuilder: (_, i) => _PocChipTab(
                   label: _tabs[i],
                   selected: i == _selectedTab,
+                  needsOrder: _needsOrder(i),
                   onTap: () => setState(() => _selectedTab = i),
                 ),
               ),
             ),
             const Divider(height: 1, color: EmrC.line),
-            Expanded(
-              child: KeyedSubtree(
-                key: ValueKey(_selectedTab),
-                child: _tabContent(_selectedTab),
-              ),
-            ),
+            Expanded(child: _section()),
           ],
         );
       }),
+      ),
+      ),
       ),
     );
   }
@@ -396,12 +491,45 @@ class _PocBackButton extends StatelessWidget {
   }
 }
 
+/// A section's name, with a red dot while one of its changes needs an order.
+class _TabLabel extends StatelessWidget {
+  final String label;
+  final bool needsOrder;
+  final TextStyle style;
+  const _TabLabel(this.label, {required this.needsOrder, required this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(label, style: style);
+    if (!needsOrder) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: text),
+        const SizedBox(width: AppSize.s6),
+        Tooltip(
+          message: 'Needs Order',
+          child: Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: ColorManager.red, shape: BoxShape.circle),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _PocSideTab extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool needsOrder;
   const _PocSideTab(
-      {required this.label, required this.selected, required this.onTap});
+      {required this.label,
+      required this.selected,
+      required this.onTap,
+      this.needsOrder = false});
 
   @override
   Widget build(BuildContext context) {
@@ -420,8 +548,9 @@ class _PocSideTab extends StatelessWidget {
                 width: 3),
           ),
         ),
-        child: Text(
+        child: _TabLabel(
           label,
+          needsOrder: needsOrder,
           style: TextStyle(
             fontSize: FontSize.s14,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -437,8 +566,12 @@ class _PocChipTab extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool needsOrder;
   const _PocChipTab(
-      {required this.label, required this.selected, required this.onTap});
+      {required this.label,
+      required this.selected,
+      required this.onTap,
+      this.needsOrder = false});
 
   @override
   Widget build(BuildContext context) {
@@ -455,7 +588,8 @@ class _PocChipTab extends StatelessWidget {
                 width: 3),
           ),
         ),
-        child: Text(label,
+        child: _TabLabel(label,
+            needsOrder: needsOrder,
             style: TextStyle(
               fontSize: FontSize.s13,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -464,192 +598,6 @@ class _PocChipTab extends StatelessWidget {
       ),
     );
   }
-}
-
-// ── Diagnosis tab ─────────────────────────────────────────────────────────────
-// GET /plan-of-care/patient/{id}/diagnoses; "+" opens the Update Diagnosis
-// Codes dialog, which saves with PATCH on the same path.
-class _PocDiagnosisTable extends StatelessWidget {
-  final int ptId;
-  const _PocDiagnosisTable({required this.ptId});
-
-  static const _flexDiag = 50, _flexCode = 19, _flexDate = 21, _flexIcon = 10;
-
-  @override
-  Widget build(BuildContext context) {
-    return PocLoader<PocDiagnoses>(
-      load: (c) => getPocDiagnoses(c, ptId),
-      builder: (context, data, ctl) => _content(context, data, ctl),
-    );
-  }
-
-  Widget _content(
-      BuildContext context, PocDiagnoses data, PocLoaderController<PocDiagnoses> ctl) {
-    final rows = data.all;
-    return LayoutBuilder(builder: (context, c) {
-      final stacked = c.maxWidth < 640;
-      return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-            AppPadding.p16, AppPadding.p10, AppPadding.p16, AppPadding.p30),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionHeaderPOC(
-              label: 'UPDATE DIAGNOSIS CODES',
-              labelColor: ColorManager.red,
-              compact: true,
-              onAdd: () async {
-                final saved = await showDialog<PocDiagnoses>(
-                  context: context,
-                  builder: (_) => PocDiagnosisPopup(ptId: ptId, initial: data),
-                );
-                if (saved != null) ctl.set(saved);
-              },
-            ),
-            const SizedBox(height: AppSize.s20),
-            Container(
-              decoration: emrCardDecoration(),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  if (!stacked) _header(),
-                  if (rows.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(AppPadding.p16),
-                      child: Text('No diagnosis codes yet. Use + to add them.',
-                          style: _cellStyle),
-                    ),
-                  for (int i = 0; i < rows.length; i++)
-                    stacked
-                        ? _stackedRow(context, rows[i], i, i == rows.length - 1)
-                        : _row(context, rows[i], i, i == rows.length - 1),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    });
-  }
-
-  static final _headStyle = emrT(FontSize.s14, FontWeight.w600, EmrC.ink);
-  static final _cellStyle = emrT(FontSize.s14, FontWeight.w400, EmrC.ink2);
-
-  Widget _header() => Container(
-        color: kPocHeaderBg,
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppPadding.p16, vertical: AppPadding.p12),
-        child: Row(
-          children: [
-            Expanded(flex: _flexDiag, child: Text('Diagnosis', style: _headStyle)),
-            Expanded(flex: _flexCode, child: Text('ICD-10 Code', style: _headStyle)),
-            Expanded(
-                flex: _flexDate,
-                child: Text('Start Effective Date', style: _headStyle)),
-            const Spacer(flex: _flexIcon),
-          ],
-        ),
-      );
-
-  static String _letter(int i) => String.fromCharCode('a'.codeUnitAt(0) + (i % 26));
-
-  Widget _title(PocDiagnosisData r, int i) => Text.rich(
-        TextSpan(children: [
-          TextSpan(
-              text: '${_letter(i)}. ',
-              style: emrT(FontSize.s14, FontWeight.w700, EmrC.ink)),
-          TextSpan(text: r.description),
-        ]),
-        style: _cellStyle,
-      );
-
-  Widget _info(BuildContext context, PocDiagnosisData r, int i) => Tooltip(
-        message: 'Details',
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => showPocItemDetails(
-            context,
-            rows: [
-              MapEntry('Diagnosis', r.description),
-              MapEntry('ICD-10', r.code),
-              MapEntry('Symptom control rating', '${r.rating}'),
-              if (r.sourceDetail.isNotEmpty) MapEntry('Source', r.sourceDetail),
-              MapEntry('Start', pocDate(r.startDate)),
-            ],
-            history: r.diagnosisId == null
-                ? null
-                : () => getPocDiagnosisHistory(context, r.diagnosisId!),
-          ),
-          child: Icon(Icons.info_outline,
-              size: IconSize.I24, color: ColorManager.blueprime),
-        ),
-      );
-
-  BoxDecoration _rowBorder(bool last) => BoxDecoration(
-        border: last
-            ? null
-            : const Border(bottom: BorderSide(color: EmrC.line, width: 1.2)),
-      );
-
-  Widget _row(BuildContext context, PocDiagnosisData r, int i, bool last) => Container(
-        decoration: _rowBorder(last),
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppPadding.p16, vertical: AppPadding.p14),
-        child: Row(
-          children: [
-            Expanded(
-                flex: _flexDiag,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: AppPadding.p16),
-                  child: _title(r, i),
-                )),
-            Expanded(flex: _flexCode, child: Text(r.code, style: _cellStyle)),
-            Expanded(
-                flex: _flexDate,
-                child: Text(pocDate(r.startDate), style: _cellStyle)),
-            Expanded(
-                flex: _flexIcon,
-                child: Align(
-                    alignment: Alignment.centerRight, child: _info(context, r, i))),
-          ],
-        ),
-      );
-
-  Widget _stackedRow(BuildContext context, PocDiagnosisData r, int i, bool last) =>
-      Container(
-        decoration: _rowBorder(last),
-        padding: const EdgeInsets.fromLTRB(
-            AppPadding.p16, AppPadding.p14, AppPadding.p12, AppPadding.p14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _title(r, i),
-                  const SizedBox(height: AppSize.s8),
-                  Wrap(
-                    spacing: AppSize.s16,
-                    runSpacing: AppSize.s4,
-                    children: [
-                      _kv('ICD-10', r.code),
-                      _kv('Start', pocDate(r.startDate)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSize.s8),
-            _info(context, r, i),
-          ],
-        ),
-      );
-
-  Widget _kv(String k, String v) => Text.rich(TextSpan(children: [
-        TextSpan(text: '$k: ', style: emrT(FontSize.s12, FontWeight.w600, EmrC.ink)),
-        TextSpan(text: v, style: emrT(FontSize.s12, FontWeight.w400, EmrC.ink2)),
-      ]));
 }
 
 ////

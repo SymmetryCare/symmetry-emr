@@ -4,6 +4,7 @@ import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/em
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_data.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_async.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_orders.dart';
 
 /// Plan of Care → Interventions/Goals: interventions on the left, goals on
 /// the right (one column under 800 px), one table per discipline that has
@@ -52,7 +53,10 @@ class PocInterventionsGoals extends StatelessWidget {
               title: '${tables[i].discipline} $kind',
               rows: [
                 for (final e in (goals ? tables[i].goals : tables[i].interventions))
-                  PocDateRow(_text(e, goals), pocDate(e.startDate), data: e),
+                  PocDateRow(_text(e, goals), pocDate(e.startDate),
+                      data: e,
+                      below: PocOrderLine(
+                          section: 'interventions-goals', itemKey: '${e.itemId}')),
               ],
               onInfo: (row) => _info(context, row, kind),
               maxWidth: double.infinity,

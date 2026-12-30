@@ -136,6 +136,7 @@ class PocErrorView extends StatelessWidget {
 /// Red error toast used after a failed save.
 void showPocSnack(BuildContext context, String message, {bool error = true}) {
   final m = ScaffoldMessenger.maybeOf(context);
+  m?.removeCurrentSnackBar(); // The newest message now, not after the last one.
   m?.showSnackBar(SnackBar(
     content: Text(message),
     backgroundColor: error ? ColorManager.red : null,

@@ -17,17 +17,23 @@ const String kNewAllergyPrefix = 'New allergy:';
 /// asks for a visit in the recert window (client call 22 Dec 2026, 1.1.5).
 const String kRecertVisitNoteHeading = 'Recertification visit needed:';
 
+/// The part for the other Plan of Care changes: this heading, then a line for
+/// each change ("Safety Measures: added Fall precautions").
+const String kPlanOfCareNoteHeading =
+    'Plan of Care changes for physician review and signature:';
+
 const String _noInteractions = 'No drug interactions noted.';
 const String _interactionsHeading = 'Drug interactions noted:';
 
 /// The parts of the S-BAR an order writes.
-enum OrderNotePart { medication, allergy, recert }
+enum OrderNotePart { medication, allergy, recert, planOfCare }
 
 bool _startsPart(OrderNotePart part, String line) => switch (part) {
       OrderNotePart.medication => line == kMedicationNoteHeading,
       OrderNotePart.allergy =>
         line == kAllergyNoteHeading || line.startsWith(kNewAllergyPrefix),
       OrderNotePart.recert => line == kRecertVisitNoteHeading,
+      OrderNotePart.planOfCare => line == kPlanOfCareNoteHeading,
     };
 
 /// [sbar] with its [part] replaced by [note]. The brief and anything typed
@@ -97,6 +103,11 @@ bool applyOrderMedicationNote(FormBuilderProvider provider, String note) =>
 /// Writes [note] in the open Physician Order's S-BAR (Edit Allergies, 6.4).
 bool applyOrderAllergyNote(FormBuilderProvider provider, String note) =>
     applyOrderNote(provider, note, OrderNotePart.allergy);
+
+/// Writes [note] in the open Physician Order's S-BAR (a Plan of Care section
+/// changed from the order).
+bool applyOrderPlanOfCareNote(FormBuilderProvider provider, String note) =>
+    applyOrderNote(provider, note, OrderNotePart.planOfCare);
 
 /// Notes waiting for a Physician Order that was just started and is about to
 /// open, by its patientFormId (the recert prompt's "Physician Order").

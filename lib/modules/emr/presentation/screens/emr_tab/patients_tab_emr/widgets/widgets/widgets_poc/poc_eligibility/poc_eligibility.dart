@@ -6,6 +6,8 @@ import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/const_components.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_async.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_eligibility/poc_eligibility_popup.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/patients_tab_emr/widgets/widgets/widgets_poc/poc_orders.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/poc_order_status.dart';
 
 /// The eligibility data together with the option labels (criterion keys to text).
 class _EligibilityBundle {
@@ -78,7 +80,9 @@ class PocEligibility extends StatelessWidget {
                 builder: (_) =>
                     PocEligibilityPopup(ptId: ptId, initial: d, options: o),
               );
-              if (saved != null) ctl.set(_EligibilityBundle(saved, o));
+              if (saved == null) return;
+              ctl.set(_EligibilityBundle(saved, o));
+              if (context.mounted) PocOrderScope.read(context)?.saved('eligibility');
             },
           ),
           const SizedBox(height: AppSize.s12),
@@ -87,7 +91,9 @@ class PocEligibility extends StatelessWidget {
             emptyText: 'No homebound status documented yet.',
             rows: [
               if (d.narrative.isNotEmpty)
-                PocDateRow(d.narrative, pocDate(d.homeboundStart)),
+                PocDateRow(d.narrative, pocDate(d.homeboundStart),
+                    below: const PocOrderLine(
+                        section: 'eligibility', itemKey: kPocHomeboundKey)),
             ],
             footer: [
               if (level1.isNotEmpty)
@@ -109,7 +115,10 @@ class PocEligibility extends StatelessWidget {
             title: 'Face to Face Encounter',
             emptyText: 'No face-to-face encounter documented yet.',
             rows: [
-              if (f2fText.isNotEmpty) PocDateRow(f2fText, pocDate(d.f2fStart)),
+              if (f2fText.isNotEmpty)
+                PocDateRow(f2fText, pocDate(d.f2fStart),
+                    below: const PocOrderLine(
+                        section: 'eligibility', itemKey: kPocFaceToFaceKey)),
             ],
           ),
         ],
