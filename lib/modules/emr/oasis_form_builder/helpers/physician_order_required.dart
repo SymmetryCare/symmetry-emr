@@ -6,13 +6,16 @@
 /// Attempted Questions.
 const int physicianOrderSbarQuestionId = 731136002;
 
-/// The Physician Order's optional questions, by question_type_id.
+const String physicianOrderChoiceRequiredMessage =
+    'Select Verbal Order or Non-Verbal Order before submitting.';
+
+/// Questions excluded from the generic unanswered-question check.
 const Set<int> physicianOrderOptionalQuestionIds = {
   731136001, // top section: order date, patient, location, physician
   731136003, // Order Type (select all that apply)
   731136004, // Plan of Care
 };
 
-/// True for a question that may stay empty when the form is submitted.
+/// True for a question skipped by the generic unanswered-question check.
 bool isOptionalQuestion(int questionId) =>
     physicianOrderOptionalQuestionIds.contains(questionId);

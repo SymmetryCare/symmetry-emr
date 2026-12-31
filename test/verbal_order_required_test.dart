@@ -19,10 +19,14 @@ void main() {
       (r) => r.subQuestion.title.replaceAll(RegExp(r'<[^>]*>'), '').toLowerCase().startsWith(startsWith.toLowerCase()));
 
   group('Physician Order', () {
-    QuestionWrapper order() => section(FormDataPhysicianOrder.physicianOrder, 731136005);
+    QuestionWrapper order() => section(
+        FormDataPhysicianOrder.physicianOrder, physicianOrderVerbalQuestionId);
 
-    test('nothing picked: one of the two is needed', () {
-      expect(verbalOrderMissing([order()]), [verbalChoiceTitle]);
+    test('nothing picked by default: Submit requires an explicit choice', () {
+      final q = order();
+      expect(q.subQuestionWrappers.first.subQuestion.options
+          .where((option) => option.selected), isEmpty);
+      expect(verbalOrderMissing([q]), [verbalChoiceTitle]);
     });
 
     test('Verbal Order picked: received by, from, date and time are needed', () {

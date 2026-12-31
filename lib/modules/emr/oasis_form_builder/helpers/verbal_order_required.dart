@@ -14,11 +14,11 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_questio
 /// Returns "Verbal Order: <field>" for each field still empty, or
 /// [verbalChoiceTitle] when neither kind of order is picked.
 List<String> verbalOrderMissing(Iterable<QuestionWrapper> questions) => [
-      for (final question in questions) ..._missingIn(question.subQuestionWrappers),
+      for (final question in questions) ..._missingIn(question),
     ];
 
-List<String> _missingIn(List<SubQuestionWrapper> rows) {
-  if (rows.isEmpty) return const [];
+List<String> _missingIn(QuestionWrapper question) {
+  final rows = question.subQuestionWrappers;
   final picked = {
     for (final row in rows)
       if (row.subQuestion.type == AnswerType.radio || row.subQuestion.type == AnswerType.checkbox)
@@ -26,13 +26,11 @@ List<String> _missingIn(List<SubQuestionWrapper> rows) {
           if (o.selected) _key(o.label),
   };
 
-  // Physician Order (form 73).
-  final receivedBy = _row(rows, 'verbal order received by');
-  if (receivedBy != null) {
+  if (question.question.id == physicianOrderVerbalQuestionId) {
     if (picked.contains('non-verbal order')) return const [];
     if (!picked.contains('verbal order')) return const [verbalChoiceTitle];
     return _empty([
-      receivedBy,
+      _row(rows, 'verbal order received by'),
       _row(rows, 'verbal order received from'),
       _row(rows, 'date order received'),
       _row(rows, 'time order received'),

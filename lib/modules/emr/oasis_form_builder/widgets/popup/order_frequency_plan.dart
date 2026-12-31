@@ -9,6 +9,7 @@ import 'frequency_calendar_plan.dart';
 import 'frequency_text.dart';
 
 final _us = DateFormat('MM/dd/yyyy');
+const orderFrequencyDisciplines = {'SN', 'PT', 'OT', 'ST', 'HHA', 'MSW'};
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -34,7 +35,7 @@ Map<String, List<DateTime>> parseOrderFrequencyDetail(String detail) {
     final m = RegExp(r'^([A-Za-z]+)\b[^:]*:\s*(.*)$').firstMatch(segment.trim());
     if (m == null) continue;
     final discipline = m.group(1)!.toUpperCase();
-    if (!const {'SN', 'PT', 'OT', 'ST', 'HHA', 'MSW'}.contains(discipline)) {
+    if (!orderFrequencyDisciplines.contains(discipline)) {
       continue;
     }
     final rest = m.group(2)!;

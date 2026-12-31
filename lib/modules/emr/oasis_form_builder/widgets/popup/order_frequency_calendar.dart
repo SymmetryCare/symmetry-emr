@@ -11,7 +11,9 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/question_wa
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/dynamic/model/question_data_model.dart';
 
 import 'frequency_calendar_popup.dart';
+import 'frequency_calendar_plan.dart';
 import 'frequency_calendar_setup.dart';
+import 'frequency_text.dart';
 import 'order_frequency_plan.dart';
 import 'plan_of_care_disciplines.dart';
 
@@ -19,20 +21,26 @@ final _wire = DateFormat('MM-dd-yyyy');
 
 /// Opens the frequency calendar for the order's patient. [detail]: the
 /// order's detail, whose plan (if any) is shown instead of the visits.
-/// Returns null when the patient can't be found, else the new detail ('':
-/// nothing changed, the detail stays). A patient with no visit to plan opens the patient
-/// calendar, as before.
+/// Returns null on dismissal or if setup failed, the new detail on Save, or
+/// an empty string on Save when there are no changes to the order detail.
 Future<String?> openOrderFrequencyCalendar(BuildContext context,
-    {required int patientFormId, String detail = ''}) async {
-  final setup = await loadFrequencyCalendarSetup(context, patientFormId);
-  if (!context.mounted) return null;
+    {required int patientFormId,
+    String detail = '',
+    Future<FrequencyCalendarSetup> Function(BuildContext, int) loadSetup =
+        loadFrequencyCalendarSetup}) async {
+  final setup = await loadSetup(context, patientFormId);
+  if (!context.mounted || identical(setup, FrequencyCalendarSetup.none)) {
+    return null;
+  }
   final before = currentFrequencyPlan(setup.visits, ClinicTime.today());
   final saved = parseOrderFrequencyDetail(detail);
   final shown = {...before, ...saved};
   if (shown.isEmpty) {
-    final opened = await openFrequencyCalendar(context,
-        patientFormId: patientFormId, detail: detail);
-    return opened ? '' : null;
+    final own = frequencyDiscipline(setup.clinicianCode);
+    if (orderFrequencyDisciplines.contains(own)) shown[own] = [];
+    for (final discipline in orderFrequencyDisciplines) {
+      shown.putIfAbsent(discipline, () => []);
+    }
   }
 
   final question = QuestionWrapper(
@@ -59,7 +67,7 @@ Future<String?> openOrderFrequencyCalendar(BuildContext context,
         }
     ],
   }));
-  await showDialog<void>(
+  final didSave = await showDialog<bool>(
     context: context,
     builder: (_) => FormPatientScope(
       patientFormId: patientFormId,
@@ -73,10 +81,12 @@ Future<String?> openOrderFrequencyCalendar(BuildContext context,
       ),
     ),
   );
+  if (didSave != true) return null;
   final after = {
     for (final g in frequencyGroups(question.subQuestionWrappers))
       g.discipline: g.visits,
   };
+  if (orderFrequencyDetail(after, shown).isEmpty) return '';
   // Changes against the visits. Back to the visits as they are: an earlier
   // plan in the detail no longer holds.
   final changed = orderFrequencyDetail(after, before);

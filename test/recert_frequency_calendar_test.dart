@@ -359,7 +359,7 @@ void main() {
       await tester.tap(cell('3').first);
       await tester.tap(cell('6').first);
       await _settle(tester);
-      expect(_dates(q), '01-03-2027,01-06-2027');
+      expect(_dates(q), '');
 
       // The last week also shows 03/04 to 03/06: after the episode.
       final grid = find.byType(GridView);
@@ -368,10 +368,11 @@ void main() {
       await tester.tap(cell('4').last);
       await tester.tap(cell('3').last);
       await _settle(tester);
-      expect(_dates(q), '01-03-2027,01-06-2027,03-03-2027');
+      expect(_dates(q), '');
 
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.text('Save'));
       await _settle(tester);
+      expect(_dates(q), '01-03-2027,01-06-2027,03-03-2027');
       expect(find.byType(CalenderPopup), findsNothing);
     });
 
@@ -394,7 +395,7 @@ void main() {
         'HHA': '12-30-2026,01-05-2027,01-08-2027',
       });
       expect(find.textContaining('outside the next episode'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.text('Save'));
       await _settle(tester);
       expect(find.byType(CalenderPopup), findsOneWidget);
 
@@ -402,9 +403,10 @@ void main() {
       await _settle(tester);
       expect(find.textContaining('outside the next episode'), findsNothing);
       expect(_dates(q), '01-04-2027,01-07-2027');
-      expect(_dates(q, 2), '01-05-2027,01-08-2027');
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      expect(_dates(q, 2), '12-30-2026,01-05-2027,01-08-2027');
+      await tester.tap(find.text('Save'));
       await _settle(tester);
+      expect(_dates(q, 2), '01-05-2027,01-08-2027');
       expect(find.byType(CalenderPopup), findsNothing);
     });
 
@@ -431,6 +433,9 @@ void main() {
             replacesOpenVisits: order);
         expect(find.textContaining('Next episode'), findsNothing);
         await tester.tap(cell('5').first);
+        await _settle(tester);
+        expect(_dates(q), '');
+        await tester.tap(find.text('Save'));
         await _settle(tester);
         expect(_dates(q), '11-05-2026');
         await tester.pumpWidget(const SizedBox());

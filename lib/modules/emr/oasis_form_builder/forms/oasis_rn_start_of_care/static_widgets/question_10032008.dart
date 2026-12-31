@@ -1,5 +1,5 @@
 import 'package:animated_custom_dropdown/custom_dropdown.dart';
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:intl/intl.dart';
@@ -15,7 +15,6 @@ import 'package:symmetry_emr/modules/emr/oasis_form_builder/constants/responsive
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/provider/sub_question_wrapper_provider.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/form_builder_manager.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/services/api/managers/patient_form_manager.dart';
-import 'package:symmetry_emr/modules/emr/oasis_form_builder/ui_components/buttons/primary_button.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_plan.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_popup.dart';
 import 'package:symmetry_emr/modules/emr/oasis_form_builder/widgets/popup/frequency_calendar_setup.dart';
@@ -265,7 +264,7 @@ class _Question10032008State extends State<Question10032008> {
       QuestionWrapper questionWrapper, FrequencyGroup group) async {
     // The dialog is another route: read the form's patient here.
     final patientFormId = FormPatientScope.of(context);
-    await showDialog(
+    await showDialog<bool>(
         context: context,
         builder: (context) {
           return CalenderPopup(
@@ -393,7 +392,12 @@ class _CalenderPopupState extends State<CalenderPopup> {
   /// The disciplines offered; set once so none goes while days are clicked.
   late final List<FrequencyGroup> _groups =
       frequencyGroups(widget.questionWrapper.subQuestionWrappers);
+  late final Map<FrequencyGroup, List<DateTime>> _openedWith = {
+    for (final group in _groups) group: group.visits,
+  };
+  late final Map<FrequencyGroup, List<DateTime>> _draft = {..._openedWith};
   bool _showValidationError = false;
+  bool _saving = false;
 
   /// The patient's episode, visits and the clinician's discipline, once
   /// loaded; [FrequencyCalendarSetup.none] until then.
@@ -401,7 +405,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
 
   @override
   void initState() {
-    _openedWith; // before anything is clicked
+    _draft; // Capture the form's dates before the calendar can be edited.
     days = generate70Days(DateTime.now());
     _selected = _groups.firstWhere((g) => g.discipline == widget.discipline,
         orElse: () => _groups.first);
@@ -458,12 +462,11 @@ class _CalenderPopupState extends State<CalenderPopup> {
   bool get _hasMisplacedPicks =>
       _forNextEpisode &&
       _nextEpisodeKnown &&
-      _groups.any((g) => g.visits.any((d) => !_allowed(d)));
+      _groups.any((g) => _draft[g]!.any((d) => !_allowed(d)));
 
   void _removeMisplacedPicks() {
     for (final g in _groups) {
-      final kept = g.visits.where(_allowed).toList();
-      if (kept.length != g.visits.length) g.visits = kept;
+      _draft[g] = _draft[g]!.where(_allowed).toList();
     }
     setState(() => _showMisplacedError = false);
   }
@@ -480,33 +483,21 @@ class _CalenderPopupState extends State<CalenderPopup> {
       _setup.clinicianCode, group.discipline,
       ordered: _ordered(group));
 
-  /// Whether Save / Back must wait for more visits: a frequency needs two,
-  /// another discipline's evaluation is one day (task list 1.5).
-  bool get _tooFewVisits {
-    if (!widget.requireMinVisits) return false;
-    final n = _selected.visits.length;
-    if (n >= 2 || _rule(_selected) == PlotRule.oneEvaluation) return false;
-    return !(n == 1 &&
-        frequencyDaysValid(widget.questionWrapper.question.id,
-            _selected.discipline, n));
-  }
+  bool _changed(FrequencyGroup group) =>
+      !listEquals(_draft[group], _openedWith[group]);
 
-  Map<String, List<DateTime>> _picks() =>
-      {for (final g in _groups) g.discipline: List.of(g.visits)};
-
-  /// The days picked when the calendar opened: closing it unchanged asks
-  /// nothing about a LUPA.
-  late final Map<String, List<DateTime>> _openedWith = _picks();
-
-  bool get _picksChanged => _picks().entries.any((e) => !setEquals(
-      e.value.toSet(), (_openedWith[e.key] ?? const <DateTime>[]).toSet()));
+  bool _tooFewVisits(FrequencyGroup group) =>
+      widget.requireMinVisits &&
+      _rule(group) != PlotRule.oneEvaluation &&
+      !frequencyDaysValid(widget.questionWrapper.question.id, group.discipline,
+          _draft[group]!.length);
 
   /// The 30-day periods the picked days leave under their LUPA threshold
   /// (task 2.6). None before a day is picked.
   List<LupaRisk> get _lupaRisks {
     if (_setup.lupa == null) return const [];
-    final picks = _picks();
-    if (!_picksChanged && picks.values.every((days) => days.isEmpty)) {
+    final picks = {for (final group in _groups) group.discipline: _draft[group]!};
+    if (!_groups.any(_changed) && picks.values.every((days) => days.isEmpty)) {
       return const [];
     }
     final today = ClinicTime.today();
@@ -518,34 +509,39 @@ class _CalenderPopupState extends State<CalenderPopup> {
     );
   }
 
-  /// Save / Back: asks about too few visits, then about a LUPA (which may be
-  /// kept), and closes.
-  Future<void> _close() async {
+  Future<void> _save() async {
+    if (_saving || ModalRoute.of(context)?.isCurrent != true) return;
     if (_hasMisplacedPicks) {
       setState(() => _showMisplacedError = true);
       return;
     }
-    if (_tooFewVisits) {
+    final changed = _groups.where(_changed).toList();
+    if (_tooFewVisits(_selected) || changed.any(_tooFewVisits)) {
       setState(() => _showValidationError = true);
       return;
     }
-    if (_picksChanged && !await confirmLupa(context, _lupaRisks)) return;
-    if (mounted) Navigator.pop(context);
+    _saving = true;
+    try {
+      if (changed.isNotEmpty && !await confirmLupa(context, _lupaRisks)) return;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      for (final group in changed) {
+        group.visits = _draft[group]!;
+      }
+      Navigator.pop(context, true);
+    } finally {
+      _saving = false;
+    }
   }
 
   void _click(FrequencyGroup group, DateTime day) {
     // A day picked before may still be taken off.
     if (!_allowed(day) &&
-        !(_nextEpisodeKnown && group.visits.contains(day))) {
+        !(_nextEpisodeKnown && _draft[group]!.contains(day))) {
       return;
     }
     final rule = _rule(group);
-    if (rule == PlotRule.none) return;
-    if (rule == PlotRule.frequency) {
-      group.toggleVisit(day);
-    } else {
-      group.visits = plotClick(rule, group.visits, day);
-    }
+    if (rule == PlotRule.none || _saving) return;
+    setState(() => _draft[group] = plotClick(rule, _draft[group]!, day));
   }
 
   /// A day's colour when nothing is picked on it: the episode's first 30
@@ -588,8 +584,8 @@ class _CalenderPopupState extends State<CalenderPopup> {
   String _visitLabel(FrequencyGroup group, DateTime day, List<DateTime> picked) {
     if (_rule(group) == PlotRule.oneEvaluation) return 'Evaluation';
     final n = plannedVisitNumber(day, picked, _setup.visits, group.discipline);
-    final supervisor =
-        group.supervisorOn(day, episodeStart: _setup.episodeStart);
+    final supervisor = group.supervisorOn(day,
+        episodeStart: _setup.episodeStart, picked: picked);
     return ['Visit#$n', if (supervisor.isNotEmpty) supervisor].join(' · ');
   }
 
@@ -608,7 +604,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
   /// The other disciplines with a visit picked on [day].
   List<FrequencyGroup> _othersOn(DateTime day) => [
         for (final g in _groups)
-          if (g != _selected && g.visits.contains(day)) g,
+        if (g != _selected && _draft[g]!.contains(day)) g,
       ];
 
   /// Inside a day (not on phones): less on small screens, so the date and
@@ -641,6 +637,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
             child: _DisciplineFrequencyList(
               groups: _groups,
               scheduled: _setup.visits,
+              draft: _draft,
               selected: _selected,
               onSelect: _select,
             ),
@@ -652,6 +649,12 @@ class _CalenderPopupState extends State<CalenderPopup> {
 
   @override
   Widget build(BuildContext context) {
+    const actionWidth = 104.0;
+    final colors = Theme.of(context).colorScheme;
+    final actionStyle = FilledButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    );
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Container(
@@ -664,7 +667,8 @@ class _CalenderPopupState extends State<CalenderPopup> {
                 : _leftSection(
                     context,
                     back: IconButton(
-                      onPressed: _close,
+                      onPressed: () => Navigator.pop(context),
+                      tooltip: 'Discard changes',
                       icon: const Icon(Icons.arrow_back),
                     ),
                   ),
@@ -817,10 +821,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
                     constraints: BoxConstraints(minHeight: 40.h),
                     child: Center(
                       heightFactor: 1,
-                      child: ListenableBuilder(
-                        listenable: _selected.changes,
-                        builder: (_, __) => LupaWarning(_lupaRisks),
-                      ),
+                      child: LupaWarning(_lupaRisks),
                     ),
                   ),
                   Padding(
@@ -852,11 +853,12 @@ class _CalenderPopupState extends State<CalenderPopup> {
                     ),
                   ),
                   Expanded(
-                    child: ListenableBuilder(
-                      listenable: _selected.changes,
-                      builder: (context, _) {
+                    child: Builder(
+                      builder: (context) {
                         final group = _selected;
-                        final selectedDates = group.visits;
+                        final selectedDates = _draft[group]!;
+                        final frequency = frequencyWithDiscipline(
+                            group.discipline, frequencySummary(selectedDates));
                         return Container(
                           padding: EdgeInsets.all(
                               Responsive.isMobile(context) ? 5 : 20),
@@ -865,7 +867,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
                               if (Responsive.isMobile(context))
                                 _ColorLegend([
                                   for (final g in _groups)
-                                    if (g == group || g.visits.isNotEmpty) g,
+                                    if (g == group || _draft[g]!.isNotEmpty) g,
                                 ]),
                               Row(
                                 children: [
@@ -874,7 +876,7 @@ class _CalenderPopupState extends State<CalenderPopup> {
                                   const Spacer(),
                                   if (selectedDates.isNotEmpty)
                                     Text(
-                                      '(${group.frequency})',
+                                      '($frequency)',
                                       style: FormBuilderTextStyle.normal10style,
                                     ),
                                 ],
@@ -1046,45 +1048,44 @@ class _CalenderPopupState extends State<CalenderPopup> {
                         textAlign: TextAlign.center,
                       ),
                     ),
-                  Responsive.isMobile(context)
-                      ? Padding(
-                          padding: const EdgeInsets.only(bottom: 20, top: 20),
-                          child: Row(
-                            spacing: 20,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.max,
-                            children: [
-                              PrimaryButton(
-                                onTap: () => Navigator.pop(context),
-                                label: 'Close',
-                                borderRadius: 10,
-                                // width: 120.w,
-                                // height: 35.h,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 40, vertical: 10),
-                                buttonColor: Colors.white,
-                                labelStyle:
-                                    FormBuilderTextStyle.normal10style.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              PrimaryButton(
-                                onTap: _close,
-                                label: 'Save',
-                                borderRadius: 10,
-                                // height: 35.h,
-                                // width: 120.w,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 40, vertical: 10),
-                                labelStyle: FormBuilderTextStyle.normal10style
-                                    .copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white),
-                              ),
-                            ],
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 12,
+                      children: [
+                        Flexible(
+                          child: SizedBox(
+                            width: actionWidth,
+                            child: FilledButton(
+                              onPressed: () => Navigator.pop(context),
+                              style: actionStyle.merge(FilledButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                foregroundColor: colors.primary,
+                                side: BorderSide(color: colors.outline),
+                              )),
+                              child: const Text('Cancel'),
+                            ),
                           ),
-                        )
-                      : Container(),
+                        ),
+                        Flexible(
+                          child: SizedBox(
+                            width: actionWidth,
+                            child: FilledButton(
+                              onPressed: _save,
+                              style: actionStyle.merge(FilledButton.styleFrom(
+                                backgroundColor: AppColors.primaryAppLightColor,
+                                foregroundColor: Colors.white,
+                              )),
+                              child: const Text('Save'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1297,6 +1298,7 @@ class _DisciplineFrequencyList extends StatefulWidget {
   const _DisciplineFrequencyList({
     required this.groups,
     required this.scheduled,
+    required this.draft,
     required this.selected,
     required this.onSelect,
   });
@@ -1305,6 +1307,7 @@ class _DisciplineFrequencyList extends StatefulWidget {
 
   /// The patient's visits in the episode; empty until loaded.
   final List<PatientDayVisit> scheduled;
+  final Map<FrequencyGroup, List<DateTime>> draft;
   final FrequencyGroup selected;
   final ValueChanged<FrequencyGroup> onSelect;
 
@@ -1343,20 +1346,15 @@ class _DisciplineFrequencyListState extends State<_DisciplineFrequencyList> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([for (final r in _rows) r.changes]),
-      builder: (context, _) => ListView.builder(
+  Widget build(BuildContext context) => ListView.builder(
         itemCount: _rows.length,
         itemBuilder: (context, i) => _row(_rows[i]),
-      ),
-    );
-  }
+      );
 
   Widget _row(FrequencyGroup row) {
     // The tag names the discipline, so the text beside it does not.
     final frequency =
-        disciplineFrequency(row.discipline, widget.scheduled, row.visits);
+        disciplineFrequency(row.discipline, widget.scheduled, widget.draft[row]!);
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(
