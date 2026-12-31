@@ -74,7 +74,9 @@ Future<ClinicianRequestOptions> getClinicianRequestOptions(BuildContext context,
 }
 
 /// Sends the request to RIS → Requests. Throws with the server's message.
-Future<void> sendClinicianRequest(
+/// True when the visit was moved at once: a scheduler (or admin) moves it
+/// without approval (client call 30 Dec); the physician order stays as is.
+Future<bool> sendClinicianRequest(
   BuildContext context, {
   required int visitId,
   required int employeeTypeId,
@@ -94,6 +96,8 @@ Future<void> sendClinicianRequest(
     final data = res.data;
     throw StateError(data is Map && data['message'] is String ? data['message'] as String : 'Request failed ($code).');
   }
+  final data = res.data;
+  return data is Map && data['applied'] == true;
 }
 
 // ── UI ───────────────────────────────────────────────────────────────────────
@@ -109,17 +113,23 @@ class RequestClinicianButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton(
       onPressed: () async {
-        final sent = await showDialog<bool>(
+        // 1: sent to the office; 2: moved at once (scheduler).
+        final sent = await showDialog<int>(
           context: context,
           builder: (_) => RequestClinicianDialog(visitId: visitId, initialDiscipline: discipline),
         );
-        if (sent == true && context.mounted) {
+        if (sent != null && context.mounted) {
           await showDialog(
             context: context,
-            builder: (_) => const StatusPopup.success(
-              'Your request for a clinician has been sent to the office.',
-              title: 'Request Sent',
-            ),
+            builder: (_) => sent == 2
+                ? const StatusPopup.success(
+                    'The visit was moved to the new clinician. The physician order is not changed.',
+                    title: 'Visit Moved',
+                  )
+                : const StatusPopup.success(
+                    'Your request for a clinician has been sent to the office.',
+                    title: 'Request Sent',
+                  ),
           );
         }
       },
@@ -207,7 +217,7 @@ class _RequestClinicianDialogState extends State<RequestClinicianDialog> {
       _saveError = null;
     });
     try {
-      await sendClinicianRequest(
+      final moved = await sendClinicianRequest(
         context,
         visitId: widget.visitId,
         employeeTypeId: _discipline!,
@@ -215,7 +225,7 @@ class _RequestClinicianDialogState extends State<RequestClinicianDialog> {
         allFutureVisits: _type == _RequestType.futureVisits,
         reason: _reason.text.trim(),
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop(moved ? 2 : 1);
     } catch (e) {
       if (mounted) {
         setState(() {
