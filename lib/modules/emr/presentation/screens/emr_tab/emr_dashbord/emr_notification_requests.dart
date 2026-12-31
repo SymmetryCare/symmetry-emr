@@ -22,6 +22,9 @@ void acceptVisitRequestFromNotification(BuildContext context, RequestVisitData v
       requestType: v.requestType ?? 'N/A',
       visitTimeframeFrom: v.visitTimeframeFrom,
       visitTimeframeTo: v.visitTimeframeTo,
+      timeFrameFrom: v.timeFrameFrom,
+      timeFrameTo: v.timeFrameTo,
+      canApproveDifferentDay: v.canApproveDifferentDay,
       patientImage: v.patientImage,
     ),
   );

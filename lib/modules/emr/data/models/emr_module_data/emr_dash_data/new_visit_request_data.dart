@@ -15,6 +15,19 @@ class RequestVisitData {
   final String visitType;
   final String visitTimeframeFrom;
   final String visitTimeframeTo;
+
+  /// The visit time frame (30 Dec 2026 call): SOC and ROC 48 hours, an
+  /// evaluation SOC day 0 + 5, others the frequency week. '' from an older
+  /// backend, which then falls back to the visit's own dates.
+  final String timeFrameFrom;
+  final String timeFrameTo;
+
+  /// False for visits that are not SOC, ROC or evaluation: they cannot be
+  /// approved for another day (reject instead).
+  final bool canApproveDifferentDay;
+  /// Sent to this clinician by the Scheduler's Pending auto-assign: an X
+  /// stands in for Reject.
+  final bool autoAssignRequest;
   final String? requestType;
   final String isZone;
   final int zoneId;
@@ -42,6 +55,10 @@ class RequestVisitData {
     required this.visitType,
     required this.visitTimeframeFrom,
     required this.visitTimeframeTo,
+    this.timeFrameFrom = '',
+    this.timeFrameTo = '',
+    this.canApproveDifferentDay = true,
+    this.autoAssignRequest = false,
     this.requestType,
     required this.isZone,
     required this.zoneId,

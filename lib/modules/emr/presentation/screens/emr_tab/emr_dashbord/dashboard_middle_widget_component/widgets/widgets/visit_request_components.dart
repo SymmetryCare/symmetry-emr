@@ -242,6 +242,14 @@ class VisitRequestApprovePopup extends StatefulWidget {
   final String visitTimeframeTo;
   final String? patientImage;
 
+  /// The visit time frame from the backend ('' from an older one: the
+  /// visit's own dates are used).
+  final String timeFrameFrom;
+  final String timeFrameTo;
+
+  /// Only SOC, ROC and evaluations may be approved for another day.
+  final bool canApproveDifferentDay;
+
   /// The patient, for the Physician Order a delayed visit starts.
   final int patientId;
 
@@ -260,6 +268,9 @@ class VisitRequestApprovePopup extends StatefulWidget {
     required this.requestType,
     required this.visitTimeframeFrom,
     required this.visitTimeframeTo,
+    this.timeFrameFrom = '',
+    this.timeFrameTo = '',
+    this.canApproveDifferentDay = true,
     this.patientImage,
   });
 
@@ -281,6 +292,38 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
   String? endTimeError;
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
+
+  bool get _hasFrame => widget.timeFrameFrom.isNotEmpty && widget.timeFrameTo.isNotEmpty;
+
+  /// The time frame's first and last day (the visit's own dates without one).
+  String get _frameFrom => _hasFrame ? widget.timeFrameFrom : widget.visitTimeframeFrom;
+  String get _frameTo => _hasFrame ? widget.timeFrameTo : widget.visitTimeframeTo;
+
+  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// First pickable day for Visit Date: the time frame's start, not before today.
+  DateTime get _frameFirstPick {
+    final today = _day(DateTime.now());
+    final from = ClinicTime.parse(_frameFrom);
+    if (from == null) return today;
+    final start = _day(from);
+    return start.isBefore(today) ? today : start;
+  }
+
+  /// Last pickable day for Visit Date: the time frame's end (null: no end).
+  DateTime? get _frameLastPick {
+    final to = ClinicTime.parse(_frameTo);
+    return to == null ? null : _day(to);
+  }
+
+  /// The visit's planned day.
+  DateTime? get _plannedDay {
+    final d = ClinicTime.parse(widget.visitTimeframeFrom);
+    return d == null ? null : _day(d);
+  }
+
+  static String _isoDay(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   String _formatTimeframe(String from, String to) {
     final f = ClinicTime.parse(from);
@@ -364,12 +407,25 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
     if (!_validate()) return;
     setState(() => _isLoadingApprove = true);
     try {
-      final result = await approveRejectedVisit(
-        context,
-        widget.visitId,
-        _to24h(_startTime!),
-        _to24h(_endTime!),
-      );
+      // A Visit Date picked within the time frame but not the planned day
+      // moves the visit there (no delay: it is inside the time frame).
+      final picked = _visitDate == null ? null : _day(_visitDate!);
+      final planned = _plannedDay;
+      final moves = picked != null && planned != null && picked != planned;
+      final result = moves
+          ? await approveVisitForDifferentDay(
+              context,
+              widget.visitId,
+              _isoDay(picked),
+              _to24h(_startTime!),
+              _to24h(_endTime!),
+            )
+          : await approveRejectedVisit(
+              context,
+              widget.visitId,
+              _to24h(_startTime!),
+              _to24h(_endTime!),
+            );
       if (result.success) {
         widget.onRefresh();
         Navigator.pop(context);
@@ -410,11 +466,11 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
     // Outside the requested dates the visit is delayed: ask why first (a
     // Physician Order is created with the reason).
     String? delayReason;
-    if (isVisitDelayed(widget.visitTimeframeFrom, widget.visitTimeframeTo, picked)) {
+    if (isVisitDelayed(_frameFrom, _frameTo, picked)) {
       if (!mounted) return;
       delayReason = await askVisitDelayReason(
         context,
-        requested: _formatTimeframe(widget.visitTimeframeFrom, widget.visitTimeframeTo),
+        requested: _formatTimeframe(_frameFrom, _frameTo),
         approvedFor: '${picked.month.toString().padLeft(2, '0')}/'
             '${picked.day.toString().padLeft(2, '0')}/${picked.year}',
       );
@@ -582,19 +638,34 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                       ),
                       onPressed: () => Navigator.pop(context),
                     ),
-                    CustomElevatedButton(
-                      width: 240.0 * actionScale,
-                      height: actionHeight,
-                      paddingHorizontal: AppSize.s12,
-                      paddingVertical: 2,
-                      onPressed: _approveForDifferentDay,
-                      isLoading: _isLoadingDifferentDay,
-                      child: Text(
-                        "Approve for a Different Day",
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: actionTextStyle,
+                    // Only SOC, ROC and evaluations: any other visit must be
+                    // seen within its frequency week, or rejected.
+                    Tooltip(
+                      message: widget.canApproveDifferentDay
+                          ? ''
+                          : 'Only SOC, ROC and evaluation visits can be approved for another day. '
+                              'If you cannot see the patient within the visit time frame, reject the visit.',
+                      child: Opacity(
+                        opacity: widget.canApproveDifferentDay ? 1 : 0.45,
+                        child: IgnorePointer(
+                          ignoring: !widget.canApproveDifferentDay,
+                          child: CustomElevatedButton(
+                            width: 240.0 * actionScale,
+                            height: actionHeight,
+                            paddingHorizontal: AppSize.s12,
+                            paddingVertical: 2,
+                            color: widget.canApproveDifferentDay ? null : ColorManager.mediumgrey,
+                            onPressed: _approveForDifferentDay,
+                            isLoading: _isLoadingDifferentDay,
+                            child: Text(
+                              "Approve for a Different Day",
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: actionTextStyle,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     CustomElevatedButton(
@@ -707,10 +778,12 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
                 hasValue: _visitDate != null,
                 icon: Icons.calendar_month_sharp,
                 onTap: () async {
+                  // Only the visit time frame's days can be picked.
                   final picked = await CalendarDialogHelperFeturedate.show(
                     context: context,
-                    selectedDate: _visitDate ?? DateTime.now(),
-                    firstDate: DateTime.now(),
+                    selectedDate: _visitDate ?? _plannedDay ?? DateTime.now(),
+                    firstDate: _frameFirstPick,
+                    lastDate: _frameLastPick,
                   );
                   if (picked != null) {
                     setState(() => _visitDate = picked);
@@ -732,7 +805,7 @@ class _VisitRequestApprovePopupState extends State<VisitRequestApprovePopup> {
             padding: rightLabelInset,
             child: _infoColumn(
               "Visit Time Frame:",
-              _formatTimeframe(widget.visitTimeframeFrom, widget.visitTimeframeTo),
+              _formatTimeframe(_frameFrom, _frameTo),
             ),
           ),
         ),

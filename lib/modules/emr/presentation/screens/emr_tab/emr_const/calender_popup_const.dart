@@ -195,17 +195,23 @@ class CalendarDialogHelperFeturedate  {
     required BuildContext context,
     required DateTime selectedDate,
     DateTime? firstDate,
+    /// Optional last pickable day (e.g. the end of a visit time frame).
+    DateTime? lastDate,
   }) {
     final DateTime now = DateTime.now();
     final DateTime effectiveFirstDate = firstDate ??
         DateTime(now.year, now.month, now.day);
+    final DateTime effectiveLastDate =
+        lastDate != null && !lastDate.isBefore(effectiveFirstDate) ? lastDate : DateTime(2100);
 
     // ── Clamp the initial selection so it never falls before ──
-    // ── firstDate, otherwise CalendarDatePicker will assert. ──
+    // ── firstDate (or after lastDate), else CalendarDatePicker asserts. ──
     final DateTime effectiveSelectedDate =
     selectedDate.isBefore(effectiveFirstDate)
         ? effectiveFirstDate
-        : selectedDate;
+        : selectedDate.isAfter(effectiveLastDate)
+            ? effectiveLastDate
+            : selectedDate;
 
     return showDialog<DateTime>(
       context: context,
@@ -228,7 +234,7 @@ class CalendarDialogHelperFeturedate  {
                 child: CalendarDatePicker(
                   initialDate: effectiveSelectedDate,
                   firstDate: effectiveFirstDate,
-                  lastDate: DateTime(2100),
+                  lastDate: effectiveLastDate,
                   onDateChanged: (d) => Navigator.pop(ctx, d),
                 ),
               ),

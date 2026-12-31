@@ -462,8 +462,10 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
               Expanded(
                 flex: 3,
                 child: _infoColumn(
-                  'Wait Timeframe:',
-                  _formatTimeframe(v.visitTimeframeFrom, v.visitTimeframeTo),
+                  'Visit Time Frame:',
+                  v.timeFrameFrom.isNotEmpty && v.timeFrameTo.isNotEmpty
+                      ? _formatTimeframe(v.timeFrameFrom, v.timeFrameTo)
+                      : _formatTimeframe(v.visitTimeframeFrom, v.visitTimeframeTo),
                 ),
               ),
               Expanded(flex: 2, child: _infoColumn('Request Type:', v.requestType ?? 'N/A')),
@@ -492,28 +494,26 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
               requestType: v.requestType ?? 'N/A',
               visitTimeframeFrom: v.visitTimeframeFrom,
               visitTimeframeTo: v.visitTimeframeTo,
+              timeFrameFrom: v.timeFrameFrom,
+              timeFrameTo: v.timeFrameTo,
+              canApproveDifferentDay: v.canApproveDifferentDay,
               patientImage: v.patientImage,
             ),
           ),
         ),
         const SizedBox(width: 8),
 
-        // ── Reject button ────────────────────────────────────────────────
-        _actionBtn(
-          label: 'Reject',
-          bg: Colors.white,
-          fg: const Color(0xFFDC2626),
-          border: const Color(0xFFDC2626),
-          onTap: _isRejecting
-              ? () {}
-              : () => showEmrCardDialog(
-            context: context,
-            builder: (_) => VisitRequestRejectPopup(
-              visitId: widget.visit.visitId,
-              onRefresh: widget.onRefresh,
-            ),
+        // ── Reject button (an X for a Pending auto-assign request) ────────
+        if (v.autoAssignRequest)
+          _closeBtn(onTap: _isRejecting ? () {} : _openReject)
+        else
+          _actionBtn(
+            label: 'Reject',
+            bg: Colors.white,
+            fg: const Color(0xFFDC2626),
+            border: const Color(0xFFDC2626),
+            onTap: _isRejecting ? () {} : _openReject,
           ),
-        ),
       ],
     );
   }
@@ -572,6 +572,32 @@ class _VisitRequestRowState extends State<_VisitRequestRow> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis),
         ],
+      ),
+    );
+  }
+
+  void _openReject() => showEmrCardDialog(
+        context: context,
+        builder: (_) => VisitRequestRejectPopup(
+          visitId: widget.visit.visitId,
+          onRefresh: widget.onRefresh,
+        ),
+      );
+
+  Widget _closeBtn({required VoidCallback onTap}) {
+    return Tooltip(
+      message: 'Decline this request',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: EdgeInsets.all(6 * _r),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFDC2626), width: 1),
+          ),
+          child: Icon(Icons.close, size: 16 * _r, color: const Color(0xFFDC2626)),
+        ),
       ),
     );
   }
