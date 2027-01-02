@@ -208,6 +208,10 @@ class NoteRowContentEMR extends StatelessWidget {
   /// Shown instead of the Pending / Completed badge of [status] when set.
   final Widget? statusBadge;
 
+  /// Where the form is now (clinician, coder, QA, doctor, done), from the
+  /// backend's current_step. Shown before the badges when set.
+  final String? currentStep;
+
   const NoteRowContentEMR({
     super.key,
     required this.status,
@@ -217,6 +221,7 @@ class NoteRowContentEMR extends StatelessWidget {
     this.badgeBodyGap = AppSize.s4,
     this.deleteButton,
     this.statusBadge,
+    this.currentStep,
   });
 
   @override
@@ -227,7 +232,14 @@ class NoteRowContentEMR extends StatelessWidget {
         if (status case final noteStatus?)
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
-            children: [...leadingBadges, statusBadge ?? StatusBadgeEMR(status: noteStatus)],
+            children: [
+              if (currentStep case final step?) ...[
+                CurrentStepEMR(step: step),
+                const SizedBox(width: AppSize.s6),
+              ],
+              ...leadingBadges,
+              statusBadge ?? StatusBadgeEMR(status: noteStatus),
+            ],
           ),
         Stack(
           children: [
@@ -248,6 +260,27 @@ class NoteRowContentEMR extends StatelessWidget {
       ],
     );
   }
+}
+
+// ── Current step ─────────────────────────────────────────────────────────────
+/// Where a form is now ("With coder", "With QA", "With doctor for signature",
+/// "Completed" ...), as grey text before the note's badges.
+class CurrentStepEMR extends StatelessWidget {
+  final String step;
+  const CurrentStepEMR({super.key, required this.step});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'Current step',
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.route_outlined, size: AppSize.s14, color: Colors.grey.shade600),
+            const SizedBox(width: AppSize.s4),
+            Text(step, style: TextStyle(fontSize: FontSize.s11, color: Colors.grey.shade700)),
+          ],
+        ),
+      );
 }
 
 // ── AI Summary link ──────────────────────────────────────────────────────────

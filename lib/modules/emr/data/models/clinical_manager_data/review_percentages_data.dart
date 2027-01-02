@@ -1,19 +1,13 @@
-/// The form groups, keyed as the backend keys them.
+/// The form groups with a review percentage, keyed as the backend keys them.
+/// Only visit notes (client, 22 and 28 Dec 2026): the share of a clinician's
+/// visit notes the Clinical Manager reviews. Which other forms go to QA is the
+/// agency's Reviewed Forms setting (Establishment), not a percentage.
 const reviewFormGroups = <String, String>{
-  'soc': 'SOC OASIS',
-  'roc': 'ROC & ROC/Recert OASIS',
-  'recert': 'Recert & Other Follow Up OASIS',
-  'transfer': 'Transfer OASIS',
-  'discharge': 'DC OASIS',
-  'evaluations': 'Evaluations',
-  'reassessments': 'Reassessments',
   'visitNotes': 'Visit Notes',
-  'physicianOrders': 'Physician Orders',
-  'planOfCare': 'Plan of Care',
 };
 
-/// Every clinician starts with every form reviewed.
-const defaultReviewPercentage = 100;
+/// Every clinician starts at 0%: no visit notes to review.
+const defaultReviewPercentage = 0;
 
 /// A typed percentage, or null unless it is a whole number from 0 to 100.
 int? parseReviewPercentage(String text) {

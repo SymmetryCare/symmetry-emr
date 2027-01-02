@@ -11,17 +11,18 @@ void main() {
     }
   });
 
-  test('every form group defaults to 100%, and only canEdit allows edits', () {
+  test('only visit notes have a percentage, 0% by default; only canEdit allows edits', () {
     final data = ReviewPercentagesData.fromJson({
       'clinicians': [
         {'clinicianId': 7, 'name': 'A', 'percentages': {'soc': 25}},
+        {'clinicianId': 8, 'name': 'B', 'percentages': {'visitNotes': 10}},
       ],
     });
     expect(data.canEdit, isFalse);
-    final percentages = data.clinicians.single.percentages;
-    expect(percentages.keys, reviewFormGroups.keys);
-    expect(percentages['soc'], 25);
-    expect(percentages['visitNotes'], 100);
+    final a = data.clinicians.first.percentages;
+    expect(a.keys, ['visitNotes']);
+    expect(a['visitNotes'], 0);
+    expect(data.clinicians.last.percentages['visitNotes'], 10);
   });
 
   test('the coder acts only while the form is theirs', () {

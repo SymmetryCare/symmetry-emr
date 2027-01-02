@@ -13,6 +13,7 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_form_emr_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/physician_order_state.dart';
 import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 
@@ -135,7 +136,9 @@ class _OasisNoteRow extends StatelessWidget {
       note.assignedTo.where((a) => a.role == role).firstOrNull;
 
   QaState get _qaState => formQaState(note.status);
-  bool get _hasCoded  => _staffByRole('Certified Coder') != null;
+  // Coded once the coder marked it coded (checklist 4.3); older rows without
+  // the date fall back to having a coder on it.
+  bool get _hasCoded  => note.codedAt != null || _staffByRole('Certified Coder') != null;
 
   @override
   Widget build(BuildContext context) {
@@ -152,12 +155,24 @@ class _OasisNoteRow extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              if (_isCompleted && _hasCoded) ...[
-                const StatusBadgeEMR(status: NoteStatus.completed),
+              if (note.currentStep case final step?) ...[
+                CurrentStepEMR(step: step),
+                const SizedBox(width: AppSize.s6),
+              ],
+              if (_hasCoded) ...[
+                const PhysicianOrderBadgeEMR(
+                  label: 'Coded',
+                  tooltip: 'The coder marked this OASIS coded.',
+                  tone: OrderBadgeTone.done,
+                ),
                 const SizedBox(width: AppSize.s6),
               ],
               if (_qaState != QaState.none) ...[
                 QaStateBadgeEMR(state: _qaState),
+                const SizedBox(width: AppSize.s6),
+              ],
+              if (note.planOfCare != null) ...[
+                _PlanOfCareBadge(poc: note.planOfCare!),
                 const SizedBox(width: AppSize.s6),
               ],
               StatusBadgeEMR(
@@ -217,13 +232,25 @@ class _OasisNoteRow extends StatelessWidget {
                   ),
                 ),
 
-                // Date (createdAt)
+                // Date (createdAt), then when it was coded and QA approved
                 Expanded(
                   flex: 2,
-                  child: Text(
-                    _formatDate(note.createdAt),
-                    style: const TextStyle(
-                        fontSize: FontSize.s12, color: Colors.black87),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _formatDate(note.createdAt),
+                        style: const TextStyle(
+                            fontSize: FontSize.s12, color: Colors.black87),
+                      ),
+                      if (note.codedAt != null)
+                        Text('Coded ${_formatDate(note.codedAt!)}',
+                            style: const TextStyle(fontSize: FontSize.s10, color: Colors.black54)),
+                      if (note.qaApprovedAt != null)
+                        Text('QA ${_formatDate(note.qaApprovedAt!)}',
+                            style: const TextStyle(fontSize: FontSize.s10, color: Colors.black54)),
+                    ],
                   ),
                 ),
 
@@ -272,5 +299,42 @@ class _OasisNoteRow extends StatelessWidget {
     } catch (_) {
       return iso;
     }
+  }
+}
+
+/// Where the OASIS's Plan of Care is: with the Clinical Manager and QA, with
+/// the physician for signature, signed, or rejected by the physician.
+class _PlanOfCareBadge extends StatelessWidget {
+  final PlanOfCareInfo poc;
+  const _PlanOfCareBadge({required this.poc});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!poc.reviewed) {
+      return const PhysicianOrderBadgeEMR(
+        label: 'POC In Review',
+        tooltip: 'The Plan of Care is with the Clinical Manager and QA.',
+        tone: OrderBadgeTone.waiting,
+      );
+    }
+    if (poc.signed) {
+      return const PhysicianOrderBadgeEMR(
+        label: 'POC Signed',
+        tooltip: 'The physician signed the Plan of Care.',
+        tone: OrderBadgeTone.done,
+      );
+    }
+    if (poc.rejected) {
+      return const PhysicianOrderBadgeEMR(
+        label: 'POC Rejected',
+        tooltip: 'The physician rejected the Plan of Care.',
+        tone: OrderBadgeTone.rejected,
+      );
+    }
+    return const PhysicianOrderBadgeEMR(
+      label: 'POC Sent for Signature',
+      tooltip: 'QA approved the Plan of Care. It is waiting for the physician\'s signature.',
+      tone: OrderBadgeTone.waiting,
+    );
   }
 }

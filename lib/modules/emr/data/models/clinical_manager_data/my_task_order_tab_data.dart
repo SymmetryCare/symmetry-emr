@@ -38,6 +38,16 @@ class PhysicianOrderData {
   final PhysicianOrderCodingStaffData? codingStaff;
   final List<PhysicianOrderStatusHistoryData> statusHistory;
 
+  /// Plan of Care: the OASIS whose Plan of Care section it is (open that).
+  final int? sourcePatientFormId;
+
+  /// Doctor's signature in Ordina (Physician Orders / Plans of Care), e.g.
+  /// SENT_FOR_SIGNATURE, SIGNED, REJECTED; null before it is sent.
+  final String? signatureStatus;
+
+  /// Where the form is now, as the server words it ("With QA", ...).
+  final String? currentStep;
+
   bool get isSupplyOrder => supplyOrderId != 0;
 
   PhysicianOrderData({
@@ -60,6 +70,9 @@ class PhysicianOrderData {
     this.qa,
     this.codingStaff,
     required this.statusHistory,
+    this.sourcePatientFormId,
+    this.signatureStatus,
+    this.currentStep,
   });
 }
 

@@ -36,6 +36,16 @@ class FormEMRData {
   final Map<String, dynamic>? visitDetails;
   final List<AssignedTo> assignedTo;
   final List<StatusHistory> statusHistory;
+  /// SOC / ROC / Recert OASIS: the Plan of Care made when QA approved it.
+  /// Null when there is none yet.
+  final PlanOfCareInfo? planOfCare;
+  /// Checklist 4.3: when it was coded (coding OASIS), approved by QA, and
+  /// reviewed by the Clinical Manager (visit notes). ISO strings, null if not.
+  final String? codedAt;
+  final String? qaApprovedAt;
+  final String? cmReviewedAt;
+  /// Where the form is now ("With coder", "With QA", "With doctor for signature" ...).
+  final String? currentStep;
 
   FormEMRData({
     required this.patientFormId,
@@ -51,7 +61,42 @@ class FormEMRData {
     this.visitDetails,
     required this.assignedTo,
     required this.statusHistory,
+    this.planOfCare,
+    this.codedAt,
+    this.qaApprovedAt,
+    this.cmReviewedAt,
+    this.currentStep,
   });
+}
+
+// ─────────────────────────────────────────────
+
+/// The Plan of Care form made from an OASIS: the Clinical Manager and QA
+/// review it, then it goes to Ordina for the physician's signature.
+class PlanOfCareInfo {
+  final int patientFormId;
+  final String status;
+  /// The Ordina order's status (READY, FETCHED, SIGNED, REJECTED), null if not sent.
+  final String? signatureStatus;
+
+  const PlanOfCareInfo({
+    required this.patientFormId,
+    required this.status,
+    this.signatureStatus,
+  });
+
+  static PlanOfCareInfo? fromJson(dynamic json) {
+    if (json is! Map) return null;
+    return PlanOfCareInfo(
+      patientFormId: json['patientFormId'] ?? 0,
+      status: json['status'] ?? '',
+      signatureStatus: json['signatureStatus'],
+    );
+  }
+
+  bool get reviewed => status == 'COMPLETED';
+  bool get signed => signatureStatus == 'SIGNED';
+  bool get rejected => signatureStatus == 'REJECTED';
 }
 
 // ─────────────────────────────────────────────

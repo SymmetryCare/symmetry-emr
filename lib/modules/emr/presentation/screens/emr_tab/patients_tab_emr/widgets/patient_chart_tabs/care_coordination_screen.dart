@@ -134,6 +134,7 @@ class _CareCoordinationRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           NoteRowContentEMR(
+            currentStep: note.currentStep,
             status: _isPending ? NoteStatus.pending : NoteStatus.completed,
             leadingBadges: [
               if (_qaState != QaState.none) ...[
