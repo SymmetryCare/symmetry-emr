@@ -173,7 +173,8 @@ class _ViewStartVisitState extends State<ViewStartVisit> {
       visitId: widget.visitData.visitId,
       onWay: true,
       visitTypeData: widget.visitType == null ? "" : widget.visitType!,
-      isLastVisit: widget.visitData.isSecoundLastEpisodeVisit == true ? true : false
+      isLastVisit: widget.visitData.isSecoundLastEpisodeVisit == true ? true : false,
+      lateStartReason: widget.visitData.lateStartReason,
     );
 
     if (!mounted) return;

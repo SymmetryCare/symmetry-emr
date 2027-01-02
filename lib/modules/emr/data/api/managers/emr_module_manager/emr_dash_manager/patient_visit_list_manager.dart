@@ -142,6 +142,7 @@ Future<ApiData> patchStartVisit({
   required bool onWay,
   String? visitTypeData,
   bool? isLastVisit,
+  String? lateStartReason,
 }) async {
   try {
     var response = await Api(context).patch(
@@ -151,6 +152,9 @@ Future<ApiData> patchStartVisit({
           // The NOM/NOC answer; the server refuses an empty one.
           if (isLastVisit == true && (visitTypeData ?? '').isNotEmpty)
             "episodeEndType": visitTypeData,
+          // Why a visit from an earlier day is started now.
+          if ((lateStartReason ?? '').isNotEmpty)
+            "lateStartReason": lateStartReason,
         }
     );
 

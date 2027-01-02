@@ -35,11 +35,21 @@ Future<int?> _visitToStart(BuildContext context) async {
 /// Start Visit for the open chart's patient, the same flow as Today's
 /// Visits: pending assistant forms first, recert / discharge decisions when
 /// the episode calls for them, else View Start Visit.
-Future<void> showStartPatientVisit(BuildContext context) async {
+///
+/// [visitId] starts that visit instead of looking one up; [lateStartReason]
+/// is saved with the start when the visit is from an earlier day.
+Future<void> showStartPatientVisit(
+  BuildContext context, {
+  int? visitId,
+  String? lateStartReason,
+}) async {
   final future = () async {
-    final visitId = await _visitToStart(context);
-    if (visitId == null || !context.mounted) return null;
-    return getVisitDataUsingVisitId(context: context, visitId: visitId);
+    final id = visitId ?? await _visitToStart(context);
+    if (id == null || !context.mounted) return null;
+    final data = await getVisitDataUsingVisitId(context: context, visitId: id);
+    // A failed load can come back as an empty visit.
+    if (data.visitId == 0) throw StateError('visit $id not loaded');
+    return data..lateStartReason = lateStartReason;
   }();
   await showDialog<void>(
     context: context,

@@ -90,6 +90,10 @@ class VisitPrefillByIdModel {
   final List<int> pendingAssistantFormIds;
   final List<int> lastVisitIds;
 
+  /// Why this visit is being started late. Asked before the start popups open
+  /// and kept here because they all hand this model on; sent with the start.
+  String? lateStartReason;
+
   VisitPrefillByIdModel({
     required this.remainingVisitsCount,
     required this.episodeTriggerType,

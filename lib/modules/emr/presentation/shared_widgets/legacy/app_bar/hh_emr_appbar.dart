@@ -320,56 +320,7 @@ class _UserAppBarWidgetEmrState extends State<UserAppBarWidgetEmr> {
                             onTap: () {
                               Navigator.pop(context);
                               if (isLoggedIn) {
-                                showDialog(
-                                  context: context,
-                                  builder: (context) => DeletePopup(
-                                    onCancel: () => Navigator.pop(context),
-                                    onDelete: () async {
-                                      String fcmToken = await TokenManager.getFcmTokenRegister();
-                                      String refreshToken = await TokenManager.getRefreshToken();
-                                      if (fcmToken.isEmpty) {
-                                        var refreshTokenLogout = await AuthManager().logOutuserByToken(
-                                          refreshToken: refreshToken,
-                                          context: context,
-                                        );
-                                        if (refreshTokenLogout.statusCode == 200 ||
-                                            refreshTokenLogout.statusCode == 204) {
-                                          print('User logged out successfully');
-                                          await TokenManager.clearSession(); // ✅ clear on success too
-                                          AppSession.signedOut(context);
-                                        } else {
-                                          print('Failed to log out user');
-                                          await TokenManager.clearSession(); // ✅ was: removeAccessToken()
-                                          AppSession.signedOut(context);
-                                        }
-                                      } else {
-                                        var response = await unRegisterDevice(
-                                          context: context,
-                                          fcmToken: fcmToken,
-                                        );
-                                        if (response.statusCode == 201 || response.statusCode == 200) {
-                                          var refreshTokenLogout = await AuthManager().logOutuserByToken(
-                                            refreshToken: refreshToken,
-                                            context: context,
-                                          );
-                                          if (refreshTokenLogout.statusCode == 200 ||
-                                              refreshTokenLogout.statusCode == 204) {
-                                            print('User logged out successfully');
-                                            await TokenManager.clearSession(); // ✅ was: removeFCMToken() only
-                                            AppSession.signedOut(context);
-                                          } else {
-                                            print('Failed to log out user');
-                                            await TokenManager.clearSession(); // ✅ was: removeAccessToken()
-                                            AppSession.signedOut(context);
-                                          }
-                                        }
-                                      }
-                                    },
-                                    btnText: "Log Out",
-                                    title: "Log Out",
-                                    text: "Do you really want to log out?",
-                                  ),
-                                );
+                                showLogOutPopup(context);
                               }
                             },
                             child: Container(
@@ -1019,3 +970,58 @@ class _UserAppBarWidgetEmrState extends State<UserAppBarWidgetEmr> {
 //     );
 //   }
 // }
+
+/// Asks before signing out, then ends the session. The name menu's Log Out,
+/// also used by popups that cover the top bar.
+void showLogOutPopup(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (context) => DeletePopup(
+      onCancel: () => Navigator.pop(context),
+      onDelete: () async {
+        String fcmToken = await TokenManager.getFcmTokenRegister();
+        String refreshToken = await TokenManager.getRefreshToken();
+        if (fcmToken.isEmpty) {
+          var refreshTokenLogout = await AuthManager().logOutuserByToken(
+            refreshToken: refreshToken,
+            context: context,
+          );
+          if (refreshTokenLogout.statusCode == 200 ||
+              refreshTokenLogout.statusCode == 204) {
+            print('User logged out successfully');
+            await TokenManager.clearSession(); // ✅ clear on success too
+            AppSession.signedOut(context);
+          } else {
+            print('Failed to log out user');
+            await TokenManager.clearSession(); // ✅ was: removeAccessToken()
+            AppSession.signedOut(context);
+          }
+        } else {
+          var response = await unRegisterDevice(
+            context: context,
+            fcmToken: fcmToken,
+          );
+          if (response.statusCode == 201 || response.statusCode == 200) {
+            var refreshTokenLogout = await AuthManager().logOutuserByToken(
+              refreshToken: refreshToken,
+              context: context,
+            );
+            if (refreshTokenLogout.statusCode == 200 ||
+                refreshTokenLogout.statusCode == 204) {
+              print('User logged out successfully');
+              await TokenManager.clearSession(); // ✅ was: removeFCMToken() only
+              AppSession.signedOut(context);
+            } else {
+              print('Failed to log out user');
+              await TokenManager.clearSession(); // ✅ was: removeAccessToken()
+              AppSession.signedOut(context);
+            }
+          }
+        }
+      },
+      btnText: "Log Out",
+      title: "Log Out",
+      text: "Do you really want to log out?",
+    ),
+  );
+}

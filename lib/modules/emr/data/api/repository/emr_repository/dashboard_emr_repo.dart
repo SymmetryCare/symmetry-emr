@@ -49,6 +49,11 @@ class EMRDashboardRepo{
     return "$addReminder/$id";
   }
 
+  /// Visits from before [date] (yyyy-MM-dd, the clinic's today) that were not
+  /// started, rescheduled or marked missed.
+  static String unhandledVisits({required String date}) =>
+      "$visitDetailsById/clinician/unhandled?date=$date";
+
   static String patientVisitWithFilter({required String filter}){
     return "$patientVisitList/$filter";
   }

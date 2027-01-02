@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:symmetry_emr/app/resources/screen_route_name.dart';
 import 'package:symmetry_emr/app/router/emr_routes.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/emr_desktop_screen.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/unhandled_visits_gate.dart';
 
 class ButtonSelectionEMRController extends GetxController {
   var selectedIndex = 0.obs;
@@ -36,9 +37,12 @@ class ResponsiveScreenEMR extends StatelessWidget {
                 ? EdgeInsets.symmetric(
                 horizontal: constraints.maxWidth / 8)
                 : EdgeInsets.zero,
-            child: EMRDesktopScreen(
-              screenWidth: constraints.maxWidth, // ← pass width
-              location: location,
+            // Visits left undone on earlier days come first.
+            child: UnhandledVisitsGate(
+              child: EMRDesktopScreen(
+                screenWidth: constraints.maxWidth, // ← pass width
+                location: location,
+              ),
             ),
           );
         }
