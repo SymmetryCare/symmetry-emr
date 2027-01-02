@@ -234,6 +234,11 @@ Future<PhysicianOrderListResponseData> getMyTasksList(
             timelyFilingDeadline:  item['timely_filing_deadline'],
             dateSentForCorrection: item['date_sent_for_correction'],
             billingUrgency:        item['billing_urgency']?.toString(),
+            sourcePatientFormId:   item['source_patient_form_id'] != null
+                ? _parseInt(item['source_patient_form_id'])
+                : null,
+            signatureStatus:       item['signature_status']?.toString(),
+            currentStep:           item['current_step']?.toString(),
             patient: p != null
                 ? PhysicianOrderPatientData(
               ptId:                       _parseInt(p['pt_id']),

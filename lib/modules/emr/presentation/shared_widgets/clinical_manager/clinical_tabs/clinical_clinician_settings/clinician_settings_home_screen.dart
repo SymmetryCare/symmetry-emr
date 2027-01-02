@@ -147,7 +147,7 @@ class _ClinicianSettingsHomeScreenState
               const Spacer(),
               Flexible(
                 child: Text(
-                  'QA review percentage per form type',
+                  'Share of each clinician\'s visit notes you review (default 0%)',
                   style: CustomTextStylesCommon.commonStyle(
                     fontSize: FontSize.s12,
                     fontWeight: FontWeight.w600,
