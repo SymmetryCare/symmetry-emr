@@ -11,6 +11,7 @@ import 'package:symmetry_emr/app/resources/color.dart';
 import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/em/widgets/button_constant.dart';
+import 'package:symmetry_emr/presentation/shared/widgets/status_popup.dart';
 
 // ── Reusable TextField ────────────────────────────────────────────────────────
 class AppTextField extends StatelessWidget {
@@ -91,14 +92,38 @@ class AppTextField extends StatelessWidget {
 }
 
 // ── Main Popup ────────────────────────────────────────────────────────────────
+/// The calls that write medications and their order; replaced in tests.
+class MedicationWrites {
+  const MedicationWrites();
+
+  Future<int?> create(BuildContext context, Map<String, dynamic> body) =>
+      createPocMedication(context, body);
+
+  Future<void> update(BuildContext context, int id, Map<String, dynamic> body) =>
+      updatePocMedication(context, id, body);
+
+  Future<PocMedicationData?> discontinue(BuildContext context, int id, String date) =>
+      discontinuePocMedication(context, id, date: date);
+
+  Future<int> order(BuildContext context,
+          {required int ptId, required List<int> medicationIds, int? combineWith}) =>
+      createPocMedicationsOrderForm(context,
+          ptId: ptId, medicationIds: medicationIds, combineWith: combineWith);
+}
+
 /// Plan of Care → Medications → Add Medications. Existing / New add a
 /// medication (POST /patient-medications); Changed changes the one ticked
 /// current medication (PATCH /patient-medications/:id); Discontinue stops it
-/// (POST /patient-medications/:id/discontinue). Saving keeps the popup open:
-/// the medication shows on the left, ticked, with *Needs Order. Create Order
-/// starts ONE Physician Order for the ticked medications and opens it. The
-/// popup can't be closed while a medication changed here has no order. Pops
-/// `true` when anything was saved, so the list behind it reloads.
+/// (POST /patient-medications/:id/discontinue).
+///
+/// Save keeps the popup open. What needs an order (New, Discontinue, and a
+/// changed name, dose or frequency) only waits on the left, ticked, with
+/// *Needs Order: nothing is written until Create Order, which saves the
+/// ticked ones, starts ONE Physician Order for them and opens it. The popup
+/// can be closed at any time; it first warns about what would be lost.
+/// An Existing medication, or a change that needs no order, is written on
+/// Save. From a Physician Order everything is: that order is being written.
+/// Pops `true` when anything was written, so the list behind it reloads.
 class AddMedicationPopup extends StatefulWidget {
   final int ptId;
 
@@ -141,7 +166,10 @@ class AddMedicationPopup extends StatefulWidget {
   @visibleForTesting
   final Future<PendingPhysicianOrder?> Function()? findPendingOrder;
 
-  const AddMedicationPopup({super.key, required this.ptId, this.searchDrugs, this.loadDoseTypes, this.openOrderForm, this.changeMedicationId, this.fromOrder = false, this.orderFormId, this.onOrderNote, this.writeInOrder, this.findPendingOrder, this.loadCurrent});
+  @visibleForTesting
+  final MedicationWrites writes;
+
+  const AddMedicationPopup({super.key, required this.ptId, this.writes = const MedicationWrites(), this.searchDrugs, this.loadDoseTypes, this.openOrderForm, this.changeMedicationId, this.fromOrder = false, this.orderFormId, this.onOrderNote, this.writeInOrder, this.findPendingOrder, this.loadCurrent});
 
   @override
   State<AddMedicationPopup> createState() => _AddMedicationPopupState();
@@ -153,6 +181,14 @@ const double _kRowIconSlot = 22;
 class _AddMedicationPopupState extends State<AddMedicationPopup> {
   MedicationStatusType _selectedStatus = MedicationStatusType.existing;
 
+  /// The patient's medications as the backend has them.
+  List<PocMedicationData> _server = const [];
+
+  /// Waiting for Create Order, by medication id (below 0: a new one).
+  final Map<int, MedicationDraft> _drafts = {};
+  int _nextDraftId = -1;
+
+  /// What the list shows: [_server] with the drafts in place.
   List<PocMedicationData> _current = const [];
   Map<int, MedicationOrderInfo> _orders = const {};
   /// Ordered with Create Order in this popup.
@@ -161,11 +197,11 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   /// The order that still covers [m]: the backend's order dates, plus what
   /// was changed or ordered in this popup (see [orderCovering]).
   MedicationOrderInfo? _covering(PocMedicationData m) =>
-      orderCovering(m, _orders, changedHere: _touched, orderedHere: _orderedHere);
+      orderCovering(m, _orders, changedHere: _changedHere, orderedHere: _orderedHere);
 
   /// Whether [m] shows Needs order.
   bool _needsOrder(PocMedicationData m) =>
-      medicationNeedsOrder(m, _orders, changedHere: _touched, orderedHere: _orderedHere);
+      medicationNeedsOrder(m, _orders, changedHere: _changedHere, orderedHere: _orderedHere);
   final Set<int> _checked = {};
   bool _loadingCurrent = true;
   bool _changeOpened = false;
@@ -174,16 +210,51 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   bool _saving = false;
   bool _savedAny = false;
 
-  /// Medications added, changed or discontinued in this popup.
+  /// Medications added, changed or discontinued in this popup, and written.
   final Set<int> _touched = {};
+
+  /// [_touched], and the ones still waiting for Create Order.
+  Set<int> get _changedHere => {..._touched, ..._drafts.keys};
 
   /// Medications discontinued in this popup, kept on the list for their order.
   final Map<int, PocMedicationData> _discontinuedNow = {};
 
-  /// The listed medications whose Needs order keeps the popup open (5.1.1),
-  /// not only those changed here. Existing ones show it but let it close.
-  List<int> get _unordered => medicationsBlockingClose(_current, _orders,
-      changedHere: _touched, orderedHere: _orderedHere);
+  /// The form as it was last cleared or filled in from a medication.
+  String _formStart = '';
+
+  String get _formNow => [
+        for (final c in [
+          _medicationController,
+          _startDateController,
+          _endDateController,
+          _doseController,
+          _doseTypeController,
+          _frequencyController,
+          _indicationController,
+          _specialInstructionsController,
+        ])
+          c.text.trim(),
+        _purposeChecked,
+        _directionsChecked,
+        _sideEffectsChecked,
+      ].join('\n');
+
+  bool get _formTyped => _formNow != _formStart;
+
+  /// What closing now would lose; null when nothing.
+  String? get _leaveWarning {
+    final noOrder = widget.fromOrder
+        ? const <int>{}
+        : medicationsToWarnAbout(_server, _orders,
+                changedHere: _touched, orderedHere: _orderedHere)
+            .where((id) => _touched.contains(id) && !_orderedHere.contains(id))
+            .toSet();
+    return leaveMedicationsWarning(
+      drafts: _drafts.values,
+      typed: _formTyped,
+      savedNoOrder: [for (final m in _server) if (noOrder.contains(m.id)) m.name],
+    );
+  }
 
   /// The ticked medication whose name is locked: Changed / Discontinue edit
   /// that medication, and a different drug or strength is a new one (5.1.3).
@@ -192,12 +263,28 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
           _selectedStatus == MedicationStatusType.discontinued) &&
       _singleChecked != null;
 
-  /// Closes the popup, unless a medication shows Needs order (from a
-  /// Physician Order it always closes: back to that order).
-  void _tryClose() {
-    if (!widget.fromOrder && _unordered.isNotEmpty) {
-      _say(kMedicationOrderNeeded, error: true);
-      return;
+  bool _asking = false;
+
+  /// Cancel, X, Esc or a click outside: closes the popup, first warning about
+  /// what would be lost. Not while it is saving.
+  Future<void> _tryClose() async {
+    if (_asking || _saving) return;
+    final warning = _leaveWarning;
+    if (warning != null) {
+      _asking = true;
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => ConfirmPopup(
+          title: 'Leave without saving?',
+          message: warning,
+          confirmText: 'Leave',
+          cancelText: 'Stay',
+          danger: true,
+          onConfirm: () => Navigator.of(ctx).pop(true),
+        ),
+      );
+      _asking = false;
+      if (leave != true || !mounted) return;
     }
     Navigator.pop(context, _savedAny);
   }
@@ -255,6 +342,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   void initState() {
     super.initState();
     _medicationController.addListener(_onMedicationText);
+    _formStart = _formNow;
     _loadCurrent();
     _loadDoseTypes();
   }
@@ -319,8 +407,9 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
               getPocOrders(context, widget.ptId),
             ]);
       if (!mounted) return;
-      final meds = currentMedications((results[0] as PocMedicationList).data,
+      _server = currentMedications((results[0] as PocMedicationList).data,
           keep: _discontinuedNow);
+      final meds = withDrafts(_server, _drafts);
       setState(() {
         _current = meds;
         _orders = medicationOrdersFrom(results[1] as List<dynamic>);
@@ -328,8 +417,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         // What was just added, changed or discontinued is ticked for its order.
         _checked.addAll([
           for (final id in medicationsNeedingOrder(meds, _orders,
-              changedHere: _touched, orderedHere: _orderedHere))
-            if (_touched.contains(id)) id
+              changedHere: _changedHere, orderedHere: _orderedHere))
+            if (_changedHere.contains(id)) id
         ]);
         _loadingCurrent = false;
         // Opened from a medication's Change: Changed, on that medication.
@@ -383,6 +472,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     _specialInstructionsController.text = m.specialInstructions;
     _startDateController.text = usFromIsoDate(m.startDate);
     _endDateController.clear();
+    _formStart = _formNow;
   }
 
   void _clearForm() {
@@ -402,6 +492,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     _purposeChecked = false;
     _directionsChecked = false;
     _sideEffectsChecked = false;
+    _formStart = _formNow;
   }
 
   MedicationForm get _form => MedicationForm(
@@ -455,63 +546,86 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
         _messageIsError = error;
       });
 
-  /// Saves the form and clears it for the next one. The popup stays open so
-  /// an order can be made for what was saved ([close] is kept for the buttons).
+  /// Save: what needs an order waits in the list for Create Order; the rest
+  /// (Existing, a change that needs no order, and everything from a Physician
+  /// Order) is written now. The form is cleared for the next one and the
+  /// popup stays open ([close] is kept for the buttons).
   Future<void> _save({required bool close}) async {
     if (_saving) return;
     final discontinuing = _selectedStatus == MedicationStatusType.discontinued;
     final changing = _selectedStatus == MedicationStatusType.changed || discontinuing
         ? _singleChecked
         : null;
-    final problem = medicationFormError(_form, _selectedStatus,
-        changingId: changing?.id, savedDose: changing?.dose);
+    final draft = changing == null ? null : _drafts[changing.id];
+    // The medication as the backend has it: none for a new one still waiting.
+    final saved = changing == null
+        ? null
+        : _server.where((m) => m.id == changing.id).firstOrNull;
+    if (draft != null && draft.isNew && discontinuing) {
+      _removeDraft(draft); // Never saved: nothing to discontinue.
+      return;
+    }
+    if (draft?.kind == MedicationStatusType.discontinued && !discontinuing) {
+      _say('${changing!.name} is being discontinued. Undo that first to change it.',
+          error: true);
+      return;
+    }
+    final form = _form;
+    final status =
+        draft != null && draft.isNew ? MedicationStatusType.new_ : _selectedStatus;
+    final problem = medicationFormError(form, status,
+        changingId: changing?.id, savedDose: saved?.dose ?? changing?.dose);
     if (problem != null) {
       _say(problem, error: true);
+      return;
+    }
+    final Map<String, dynamic> body = discontinuing
+        ? {'date': isoFromUsDate(form.endDate)!}
+        : mergeDraftBody(
+            draft?.body,
+            medicationBody(form, status,
+                ptId: widget.ptId,
+                savedDose: saved?.dose,
+                doseFields: _doseFields,
+                rxcui: _picked?.rxcui));
+    final orderedChange = discontinuing ||
+        (saved == null
+            ? status != MedicationStatusType.existing
+            : changeNeedsOrder(saved, form));
+    if (!widget.fromOrder && orderedChange) {
+      final id = changing?.id ?? _nextDraftId--;
+      _addDraft(MedicationDraft(
+        kind: discontinuing
+            ? MedicationStatusType.discontinued
+            : saved == null
+                ? MedicationStatusType.new_
+                : MedicationStatusType.changed,
+        shown: discontinuing
+            ? discontinuedMedication(saved!)
+            : draftMedication(form,
+                id: id,
+                pocStatus: saved == null ? 'new' : 'changed',
+                base: changing,
+                savedDose: saved?.dose),
+        body: body,
+      ));
       return;
     }
     setState(() {
       _saving = true;
       _message = null;
     });
-    var orderedChange = true;
     try {
       if (discontinuing) {
-        final stopped = await discontinuePocMedication(context, changing!.id,
-            date: isoFromUsDate(_endDateController.text)!);
-        _discontinuedNow[changing.id] = stopped ??
-            PocMedicationData(
-              id: changing.id,
-              name: changing.name,
-              dose: changing.dose,
-              frequency: changing.frequency,
-              route: changing.route,
-              indication: changing.indication,
-              specialInstructions: changing.specialInstructions,
-              startDate: changing.startDate,
-              pocStatus: changing.pocStatus,
-              isHighRisk: changing.isHighRisk,
-              isPrn: changing.isPrn,
-              status: 'discontinued',
-            );
-        _touched.add(changing.id);
-        _orderedHere.remove(changing.id);
+        await _writeDiscontinue(saved!, body['date'] as String);
+      } else if (saved != null) {
+        await widget.writes.update(context, saved.id, body);
+        // Changed back to what it was: it no longer waits for an order.
+        _drafts.remove(saved.id);
+        if (orderedChange) _markWritten(saved.id);
       } else {
-        final body = medicationBody(_form, _selectedStatus,
-            ptId: widget.ptId,
-            savedDose: changing?.dose,
-            doseFields: _doseFields,
-            rxcui: _picked?.rxcui);
-        if (changing != null) {
-          orderedChange = changeNeedsOrder(changing, _form);
-          await updatePocMedication(context, changing.id, body);
-          if (orderedChange) {
-            _touched.add(changing.id);
-            _orderedHere.remove(changing.id);
-          }
-        } else {
-          final id = await createPocMedication(context, body);
-          if (id != null) _touched.add(id);
-        }
+        final id = await widget.writes.create(context, body);
+        if (id != null) _touched.add(id);
       }
       _savedAny = true;
       if (!mounted) return;
@@ -525,7 +639,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
           changed: changing != null,
           existing: _selectedStatus == MedicationStatusType.existing,
           fromOrder: widget.fromOrder,
-          changeNeedsOrder: orderedChange));
+          changeNeedsOrder: saved == null || orderedChange));
       await _loadCurrent();
       if (widget.fromOrder) await _writeInOrder();
     } catch (e) {
@@ -533,6 +647,77 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       setState(() => _saving = false);
       _say('$e', error: true);
     }
+  }
+
+  void _markWritten(int id) {
+    _touched.add(id);
+    _orderedHere.remove(id);
+  }
+
+  Future<void> _writeDiscontinue(PocMedicationData m, String date) async {
+    final stopped = await widget.writes.discontinue(context, m.id, date);
+    _discontinuedNow[m.id] = stopped ?? discontinuedMedication(m);
+    _markWritten(m.id);
+  }
+
+  /// Puts [draft] in the list, ticked for Create Order with the others.
+  void _addDraft(MedicationDraft draft) {
+    setState(() {
+      _drafts[draft.shown.id] = draft;
+      _orderedHere.remove(draft.shown.id);
+      _current = withDrafts(_server, _drafts);
+      _clearForm();
+      _checked
+        ..clear()
+        ..addAll([
+          for (final id in medicationsNeedingOrder(_current, _orders,
+              changedHere: _changedHere, orderedHere: _orderedHere))
+            if (_changedHere.contains(id)) id
+        ]);
+    });
+    _say(draftMedicationMessage(draft));
+  }
+
+  /// Takes back what was done to one medication, before its order is made.
+  void _removeDraft(MedicationDraft draft) {
+    final id = draft.shown.id;
+    setState(() {
+      if (_checked.length == 1 && _checked.contains(id)) _clearForm();
+      _drafts.remove(id);
+      _checked.remove(id);
+      _current = withDrafts(_server, _drafts);
+    });
+    _say(draft.isNew ? '${draft.shown.name} removed.' : '${draft.shown.name} is back as it was.');
+  }
+
+  /// Writes [draft] to the patient; the medication's id.
+  Future<int> _writeDraft(MedicationDraft draft) async {
+    final m = draft.shown;
+    var id = m.id;
+    try {
+      switch (draft.kind) {
+        case MedicationStatusType.discontinued:
+          await _writeDiscontinue(
+              _server.firstWhere((e) => e.id == id), draft.body['date'] as String);
+        case MedicationStatusType.changed:
+          await widget.writes.update(context, id, draft.body);
+          _markWritten(id);
+        default:
+          final created = await widget.writes.create(context, draft.body);
+          if (created != null) {
+            id = created;
+            _markWritten(id);
+          }
+      }
+    } catch (e) {
+      throw '${m.name} could not be saved. $e';
+    }
+    _savedAny = true;
+    _drafts.remove(m.id);
+    _checked.remove(m.id);
+    if (id < 0) throw '${m.name} was saved. Tick it and click Create Order again.';
+    _checked.add(id);
+    return id;
   }
 
   /// From a Physician Order: the medications added, changed or discontinued
@@ -543,7 +728,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     if (formId == null || formId <= 0) return;
     final ids = [
       for (final id in medicationsNeedingOrder(_current, _orders,
-          changedHere: _touched, orderedHere: _orderedHere))
+          changedHere: _changedHere, orderedHere: _orderedHere))
         if (_touched.contains(id)) id
     ];
     if (ids.isEmpty) return;
@@ -561,8 +746,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
     }
   }
 
-  /// Starts ONE Physician Order for the ticked medications that have none
-  /// yet, and opens it to review and sign.
+  /// Saves the ticked medications still waiting, starts ONE Physician Order
+  /// for the ticked ones that have none yet, and opens it to review and sign.
   Future<void> _createOrders() async {
     if (_saving) return;
     final picked = [for (final m in _current) if (_checked.contains(m.id)) m];
@@ -599,14 +784,21 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       }
       if (choice == PendingOrderChoice.combine) combineWith = pending.patientFormId;
     }
+    var wrote = false;
     try {
-      final formId = await createPocMedicationsOrderForm(context,
-          ptId: widget.ptId,
-          medicationIds: [for (final m in toOrder) m.id],
-          combineWith: combineWith);
+      // The ticked ones are saved now, then ordered.
+      final ids = <int>[];
+      for (final m in toOrder) {
+        final draft = _drafts[m.id];
+        if (draft != null) wrote = true;
+        ids.add(draft == null ? m.id : await _writeDraft(draft));
+        if (!mounted) return;
+      }
+      final formId = await widget.writes.order(context,
+          ptId: widget.ptId, medicationIds: ids, combineWith: combineWith);
       if (!mounted) return;
       setState(() {
-        _orderedHere.addAll([for (final m in toOrder) m.id]);
+        _orderedHere.addAll(ids);
         _saving = false;
         _checked.clear();
       });
@@ -620,6 +812,8 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       if (!mounted) return;
       setState(() => _saving = false);
       _say('$e', error: true);
+      // Some may be saved by now: show them as they are, ticked to try again.
+      if (wrote) await _loadCurrent();
     }
   }
 
@@ -776,7 +970,19 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                     ),
                     SizedBox(
                       width: _kRowIconSlot,
-                      child: canDeleteMedication(m, _orders)
+                      child: _drafts[m.id] != null
+                          ? Tooltip(
+                              message: _drafts[m.id]!.isNew ? 'Remove' : 'Undo this change',
+                              child: InkWell(
+                                key: Key('med-undo-${m.id}'),
+                                onTap: _saving ? null : () => _removeDraft(_drafts[m.id]!),
+                                child: Icon(
+                                    _drafts[m.id]!.isNew ? Icons.delete_outline : Icons.undo,
+                                    size: AppSize.s14,
+                                    color: ColorManager.red),
+                              ),
+                            )
+                          : canDeleteMedication(m, _orders)
                           ? Tooltip(
                               message: 'Delete (added by mistake)',
                               child: InkWell(
@@ -797,7 +1003,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
                   Padding(
                     padding: const EdgeInsets.only(left: AppSize.s20, top: AppSize.s2),
                     child: Text(
-                      '*Needs Order',
+                      _drafts[m.id] == null ? '*Needs Order' : '*Needs Order (not saved yet)',
                       style: TextStyle(
                         fontSize: FontSize.s9,
                         color: ColorManager.red,
@@ -1077,10 +1283,28 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
   }
 
   static const double _kDesignWidth = 855;
+
+  /// Nothing can be clicked while saving. Kept open in a narrow window (it
+  /// holds something not saved), the popup scrolls sideways.
+  Widget _frame(Widget child) => AbsorbPointer(
+        absorbing: _saving,
+        child: LayoutBuilder(builder: (context, c) {
+          const least = _kDesignWidth - AppPadding.p40 * 2;
+          final narrow = c.maxWidth < least;
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: narrow ? null : const NeverScrollableScrollPhysics(),
+            child: SizedBox(
+                width: narrow ? least : c.maxWidth, height: c.maxHeight, child: child),
+          );
+        }),
+      );
+
   @override
   Widget build(BuildContext context) {
     final double screenWidth = MediaQuery.of(context).size.width;
-    if (screenWidth < _kDesignWidth) {
+    // Too narrow for the popup: it closes, unless that would lose something.
+    if (screenWidth < _kDesignWidth && !_saving && !_asking && _leaveWarning == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted && Navigator.canPop(context)) {
           Navigator.pop(context, _savedAny);
@@ -1088,11 +1312,10 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
       });
     }
     return PopScope(
-      // Outside tap / Esc / back: blocked while a change made here has no
-      // order, except from a Physician Order (back to that order).
-      canPop: widget.fromOrder || _unordered.isEmpty,
+      // Outside tap / Esc / back: the same as Cancel.
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _say(kMedicationOrderNeeded, error: true);
+        if (!didPop) _tryClose();
       },
       child: Dialog(
       insetPadding: const EdgeInsets.symmetric(
@@ -1106,7 +1329,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(AppSize.s8),
         ),
-        child: Column(
+        child: _frame(Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1514,7 +1737,7 @@ class _AddMedicationPopupState extends State<AddMedicationPopup> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     ),
     );

@@ -316,12 +316,128 @@ Set<int> currentlyOrdered(
           m.id
     };
 
-/// Shown when the popup is closed while a medication shows Needs order.
-const String kMedicationOrderNeeded =
-    'Create an order for the medications that show Needs order before leaving.';
+/// A medication added, changed or discontinued in the popup that is not on
+/// the patient yet: it is written only when Create Order is clicked, so
+/// cancelling leaves the patient's medications as they were (client,
+/// 2027-01-02).
+class MedicationDraft {
+  const MedicationDraft({required this.kind, required this.shown, required this.body});
 
-/// The listed medications that show Needs order. See [medicationsBlockingClose]
-/// for the ones that keep the popup open.
+  /// new_, changed or discontinued.
+  final MedicationStatusType kind;
+
+  /// How the list shows it. A new one has an id below 0 until it is saved.
+  final PocMedicationData shown;
+
+  /// What is sent: the POST / PATCH body, or `{date}` to discontinue.
+  final Map<String, dynamic> body;
+
+  bool get isNew => kind == MedicationStatusType.new_;
+
+  /// "Lasix (changed)", for the warning before leaving.
+  String get label => '${shown.name} (${switch (kind) {
+        MedicationStatusType.discontinued => 'discontinued',
+        MedicationStatusType.changed => 'changed',
+        _ => 'new',
+      }})';
+}
+
+/// [listed] with the drafts in place: a changed or discontinued medication
+/// as it will be, and the new ones at the end.
+List<PocMedicationData> withDrafts(
+        List<PocMedicationData> listed, Map<int, MedicationDraft> drafts) =>
+    [
+      for (final m in listed) drafts[m.id]?.shown ?? m,
+      for (final d in drafts.values)
+        if (d.isNew) d.shown,
+    ];
+
+/// The form as a medication of the list. [base]: the medication being
+/// changed; what the form leaves blank stays as it was there.
+PocMedicationData draftMedication(MedicationForm f,
+    {required int id, required String pocStatus, PocMedicationData? base, String? savedDose}) {
+  final dose = medicationDose(f, savedDose: savedDose);
+  String or(String typed, String? was) => typed.trim().isEmpty ? was ?? '' : typed.trim();
+  return PocMedicationData(
+    id: id,
+    name: f.name.trim(),
+    dose: dose.text,
+    frequency: f.frequency.trim(),
+    route: base?.route ?? '',
+    indication: f.indication.trim(),
+    specialInstructions: or(f.specialInstructions, base?.specialInstructions),
+    startDate: or(isoFromUsDate(f.startDate) ?? '', base?.startDate),
+    pocStatus: pocStatus,
+    isHighRisk: base?.isHighRisk ?? false,
+    isPrn: base?.isPrn ?? false,
+    status: base?.status ?? 'active',
+    orderDueAt: base?.orderDueAt ?? '',
+    doseAmount: dose.amount ?? '',
+    doseType: dose.type,
+    doseTypes: f.doseTypes,
+  );
+}
+
+/// [m] stopped, as the list shows it until its order is made.
+PocMedicationData discontinuedMedication(PocMedicationData m) => PocMedicationData(
+      id: m.id,
+      name: m.name,
+      dose: m.dose,
+      frequency: m.frequency,
+      route: m.route,
+      indication: m.indication,
+      specialInstructions: m.specialInstructions,
+      startDate: m.startDate,
+      pocStatus: m.pocStatus,
+      isHighRisk: m.isHighRisk,
+      isPrn: m.isPrn,
+      status: 'discontinued',
+    );
+
+/// The body of a draft edited again: the new answers over the earlier ones.
+/// The dose's amount and type go with its text, never with an older one.
+Map<String, dynamic> mergeDraftBody(Map<String, dynamic>? earlier, Map<String, dynamic> body) => {
+      for (final e in (earlier ?? const <String, dynamic>{}).entries)
+        if (e.key != 'doseAmount' && e.key != 'doseType') e.key: e.value,
+      ...body,
+    };
+
+/// After Save keeps a medication in the popup for its order.
+String draftMedicationMessage(MedicationDraft d) => switch (d.kind) {
+      MedicationStatusType.discontinued =>
+        '${d.shown.name} will be discontinued when you click Create Order.',
+      MedicationStatusType.changed =>
+        '${d.shown.name} will be changed when you click Create Order.',
+      _ => '${d.shown.name} will be added when you click Create Order.',
+    };
+
+/// What closing the popup would lose, or null when it may just close.
+/// - [drafts]: added, changed or discontinued here, with no order made.
+/// - [typed]: the form holds something not saved.
+/// - [savedNoOrder]: names already saved here whose order failed; they stay.
+String? leaveMedicationsWarning({
+  Iterable<MedicationDraft> drafts = const [],
+  bool typed = false,
+  List<String> savedNoOrder = const [],
+}) {
+  final names = [for (final d in drafts) d.label];
+  final more = names.length - 5;
+  final lines = [
+    if (names.isNotEmpty)
+      'No order was created, so this information will be lost: '
+          '${names.take(5).join(', ')}${more > 0 ? ' and $more more' : ''}.',
+    if (typed)
+      names.isEmpty
+          ? 'The medication information you entered will be lost.'
+          : 'What you entered in the form will be lost too.',
+    if (savedNoOrder.isNotEmpty)
+      '${savedNoOrder.join(', ')} ${savedNoOrder.length == 1 ? 'is' : 'are'} already saved '
+          'and still ${savedNoOrder.length == 1 ? 'needs' : 'need'} an order.',
+  ];
+  return lines.isEmpty ? null : lines.join('\n');
+}
+
+/// The listed medications that show Needs order.
 List<int> medicationsNeedingOrder(
         List<PocMedicationData> listed, Map<int, MedicationOrderInfo> orders,
         {Set<int> changedHere = const {}, Set<int> orderedHere = const {}}) =>
@@ -331,10 +447,10 @@ List<int> medicationsNeedingOrder(
           m.id
     ];
 
-/// The medications whose Needs order keeps the popup open (5.1.1): New,
-/// Changed and Discontinued. Existing ones show Needs order too (2.1.1) but
-/// do not stop the popup closing (user choice, 2026-12-24).
-List<int> medicationsBlockingClose(
+/// The ones of [medicationsNeedingOrder] the warning before leaving names:
+/// New, Changed and Discontinued. Existing ones show Needs order too (2.1.1)
+/// but may be left without one (user choice, 2026-12-24).
+List<int> medicationsToWarnAbout(
         List<PocMedicationData> listed, Map<int, MedicationOrderInfo> orders,
         {Set<int> changedHere = const {}, Set<int> orderedHere = const {}}) =>
     [

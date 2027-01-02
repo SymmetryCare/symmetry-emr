@@ -109,16 +109,16 @@ void main() {
       // Not in the server's list (it leaves discontinued ones out): the kept copy.
       expect(currentMedications([med(1)], keep: {2: gone}).map((m) => m.id), [1, 2]);
     });
-    test('any medication that shows Needs order keeps the popup open (5.1.1)', () {
+    test('the warning names the medications that need an order, not Existing ones', () {
       final listed = [med(1, pocStatus: 'new'), med(2, pocStatus: 'changed'), med(3), med(4, status: 'discontinued')];
       expect(medicationsNeedingOrder(listed, {}), [1, 2, 3, 4]);
       expect(medicationsNeedingOrder(listed, orderFor({1, 2, 3, 4})), isEmpty);
-      // Existing (3) shows Needs order but does not keep the popup open.
-      expect(medicationsBlockingClose(listed, {}), [1, 2, 4]);
-      expect(medicationsBlockingClose([med(3)], {}), isEmpty);
-      expect(medicationsBlockingClose(listed, orderFor({1, 2, 4})), isEmpty);
+      // Existing (3) shows Needs order but may be left without one.
+      expect(medicationsToWarnAbout(listed, {}), [1, 2, 4]);
+      expect(medicationsToWarnAbout([med(3)], {}), isEmpty);
+      expect(medicationsToWarnAbout(listed, orderFor({1, 2, 4})), isEmpty);
       // An Existing medication discontinued here still needs its order first.
-      expect(medicationsBlockingClose([med(5, status: 'discontinued')], {}), [5]);
+      expect(medicationsToWarnAbout([med(5, status: 'discontinued')], {}), [5]);
     });
     test('a name, dose or frequency change after the order needs a new one (5.1.4)', () {
       final before = med(1, pocStatus: 'changed', orderDueAt: '2026-12-18T10:00:00.000Z');
