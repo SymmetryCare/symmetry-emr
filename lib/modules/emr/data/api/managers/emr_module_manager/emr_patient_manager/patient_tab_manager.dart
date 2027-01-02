@@ -178,6 +178,7 @@ Future<PatientFormEmrData?> getPatientFormEMR({
               : null,
           assignedTo:    assignedTo,
           statusHistory: statusHistory,
+          planOfCare:    PlanOfCareInfo.fromJson(item['planOfCare']),
         );
       }).toList();
 

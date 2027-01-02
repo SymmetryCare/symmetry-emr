@@ -13,6 +13,7 @@ import 'package:symmetry_emr/app/resources/font_manager.dart';
 import 'package:symmetry_emr/app/resources/value_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/api/managers/emr_module_manager/emr_patient_manager/patient_tab_manager.dart';
 import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/patient_form_emr_data.dart';
+import 'package:symmetry_emr/modules/emr/data/models/emr_module_data/patient_tab_data/physician_order_state.dart';
 import 'package:symmetry_emr/app/services/text/empty_value.dart';
 
 
@@ -160,6 +161,10 @@ class _OasisNoteRow extends StatelessWidget {
                 QaStateBadgeEMR(state: _qaState),
                 const SizedBox(width: AppSize.s6),
               ],
+              if (note.planOfCare != null) ...[
+                _PlanOfCareBadge(poc: note.planOfCare!),
+                const SizedBox(width: AppSize.s6),
+              ],
               StatusBadgeEMR(
                 status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
               ),
@@ -272,5 +277,42 @@ class _OasisNoteRow extends StatelessWidget {
     } catch (_) {
       return iso;
     }
+  }
+}
+
+/// Where the OASIS's Plan of Care is: with the Clinical Manager and QA, with
+/// the physician for signature, signed, or rejected by the physician.
+class _PlanOfCareBadge extends StatelessWidget {
+  final PlanOfCareInfo poc;
+  const _PlanOfCareBadge({required this.poc});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!poc.reviewed) {
+      return const PhysicianOrderBadgeEMR(
+        label: 'POC In Review',
+        tooltip: 'The Plan of Care is with the Clinical Manager and QA.',
+        tone: OrderBadgeTone.waiting,
+      );
+    }
+    if (poc.signed) {
+      return const PhysicianOrderBadgeEMR(
+        label: 'POC Signed',
+        tooltip: 'The physician signed the Plan of Care.',
+        tone: OrderBadgeTone.done,
+      );
+    }
+    if (poc.rejected) {
+      return const PhysicianOrderBadgeEMR(
+        label: 'POC Rejected',
+        tooltip: 'The physician rejected the Plan of Care.',
+        tone: OrderBadgeTone.rejected,
+      );
+    }
+    return const PhysicianOrderBadgeEMR(
+      label: 'POC Sent for Signature',
+      tooltip: 'QA approved the Plan of Care. It is waiting for the physician\'s signature.',
+      tone: OrderBadgeTone.waiting,
+    );
   }
 }
