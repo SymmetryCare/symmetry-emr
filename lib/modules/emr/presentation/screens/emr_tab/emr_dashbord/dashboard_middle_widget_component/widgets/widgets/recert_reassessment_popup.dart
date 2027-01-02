@@ -249,6 +249,7 @@ class DischargePopup extends StatefulWidget {
     required this.patientId,
     this.visitDate,
     this.visitId,
+    this.episodeEnd,
   });
 
   final int patientId;
@@ -256,6 +257,10 @@ class DischargePopup extends StatefulWidget {
 
   /// The Recert/DC Decisions row's visit: only its discipline is discharged.
   final int? visitId;
+
+  /// The last day that can be picked: the patient either recerts or is
+  /// discharged by the end of the episode. Null: no limit.
+  final DateTime? episodeEnd;
 
   @override
   State<DischargePopup> createState() => _DischargePopupState();
@@ -272,6 +277,7 @@ class _DischargePopupState extends State<DischargePopup> {
     final date = await CalendarDialogHelper.show(
       context: context,
       selectedDate: _pickedDate ?? widget.visitDate ?? ClinicTime.today(),
+      lastDate: widget.episodeEnd == null ? null : DateUtils.dateOnly(widget.episodeEnd!),
     );
     if (date == null || !mounted) return;
     setState(() {

@@ -2,6 +2,7 @@ import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbo
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/missed_visit_summary.dart';
 import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_dashbord/dashboard_middle_widget_component/widgets/visit_details_alerts_section.dart';
 import 'package:symmetry_emr/app/services/time/clinic_time.dart';
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_quiet_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:symmetry_emr/app/constants/app_config.dart';
@@ -36,7 +37,8 @@ class ScheduleVisitDetails extends StatefulWidget {
   State<ScheduleVisitDetails> createState() => _ScheduleVisitDetailsState();
 }
 
-class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
+class _ScheduleVisitDetailsState
+    extends State<ScheduleVisitDetails> with EmrQuietRefresh {
   int _selectedTab = 0;
 
   GoogleMapController? _todaysMapController;
@@ -125,6 +127,18 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
         },
       ),
     );
+  }
+
+  /// The visit again, without a loader: its type, date or status may have
+  /// changed (see [EmrQuietRefresh]). The map reloads only for a new address.
+  @override
+  Future<void> onQuietRefresh() async {
+    if (_isLoading) return;
+    final data = await getVisitDetails(context, widget.visitId);
+    if (!mounted || data == null) return;
+    final moved = data.patient.address != (_patient?.address ?? '');
+    setState(() => _visitData = data);
+    if (moved) await _loadMapRoute();
   }
 
   Future<void> _loadVisitData() async {
@@ -769,7 +783,7 @@ class _ScheduleVisitDetailsState extends State<ScheduleVisitDetails> {
                                       child: _VisitBlock(
                                         title: "Today's Visit",
                                         noteLabel:
-                                        '$_firstClinicianTypeLabel Visit Note',
+                                            visitTypeLabel(_visit?.visitTypeName ?? '', _firstClinicianTypeLabel),
                                         date: _formattedDateFrom,
                                         time: _formattedTimeRange,
                                         badge: _visitStatusBadge.isNotEmpty

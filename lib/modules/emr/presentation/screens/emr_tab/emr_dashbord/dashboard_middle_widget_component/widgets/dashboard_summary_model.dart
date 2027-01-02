@@ -48,6 +48,10 @@ class SummaryVisit {
   final DateTime? billingDeadline;
   final String billingInsurance;
 
+  /// Recert rows only: the row is a Recert/DC decision still to make, whatever
+  /// its visit's type (a patient with no visit left has only done visits).
+  final bool needsDecision;
+
   /// Recert rows only: the episode end and its recert window.
   final DateTime? episodeTo;
   final DateTime? recertWindowFrom;
@@ -70,6 +74,7 @@ class SummaryVisit {
     this.billingUrgency,
     this.billingDeadline,
     this.billingInsurance = '',
+    this.needsDecision = false,
     this.episodeTo,
     this.recertWindowFrom,
     this.recertWindowTo,
@@ -110,6 +115,7 @@ class SummaryVisit {
         billingUrgency: BillingUrgency.parse(j['billingUrgency']),
         billingDeadline: ClinicTime.parse(j['billingDeadline'] as String?),
         billingInsurance: '${j['billingInsurance'] ?? ''}'.trim(),
+        needsDecision: j['needsDecision'] == true,
         episodeTo: ClinicTime.parse(j['episodeTo'] as String?),
         recertWindowFrom: ClinicTime.parse(j['recertWindowFrom'] as String?),
         recertWindowTo: ClinicTime.parse(j['recertWindowTo'] as String?),

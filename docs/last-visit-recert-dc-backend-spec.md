@@ -1,5 +1,8 @@
 # Last visit follows the Recert/DC decision (backend spec)
 
+> **Replaced on 2 Jan 2027** by `discharge-and-recert-visit-types-backend-spec.md`, which
+> covers tasks 18 and 19 together. Send that file, not this one.
+
 **Task 19** of the 28 Dec 2026 task list (old no. 2.3). Written 29 Dec 2026 by the
 EMR frontend team, for the backend developer and their AI agent.
 Repo: `Symmetry-Application-BE` (NestJS + Prisma), branch `vinod-dev`.

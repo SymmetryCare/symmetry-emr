@@ -85,7 +85,9 @@ class _DischargeVisitTypePopupState extends State<DischargeVisitTypePopup> {
               const SizedBox(height: 30),
               Row(
                 children: [
-                  // ── Resumption of Care ──────────────────────────
+                  // No notice: Start Visit opens the visit note. 'RECERT' is
+                  // what the server calls this answer; it is not the
+                  // Recert/DC decision (that is made on the dashboard list).
                   Expanded(
                     child: _isLoadingResumption
                         ? const Center(
@@ -110,7 +112,7 @@ class _DischargeVisitTypePopupState extends State<DischargeVisitTypePopup> {
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       child: const Text(
-                        'Cancel',
+                        'No',
                         style: TextStyle(fontSize: 13),
                       ),
                     ),
@@ -118,7 +120,7 @@ class _DischargeVisitTypePopupState extends State<DischargeVisitTypePopup> {
 
                   const SizedBox(width: 12),
 
-                  // ── Discharge ───────────────────────────────────
+                  // Yes: Start Visit opens the NOM/NOC form.
                   Expanded(
                     child: _isLoadingDischarge
                         ? Center(

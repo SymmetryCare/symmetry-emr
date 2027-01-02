@@ -35,8 +35,9 @@ bool isDischargeLabel(String visitType) =>
 
 /// A Recert/DC Decisions row of the summary: the patient's last visit, which
 /// is a discharge until Recert is chosen (client call 28 Dec 2026), or an
-/// older recert visit.
+/// older recert visit. Or the server says so itself (needsDecision).
 bool isRecertDecision(SummaryVisit visit) =>
+    visit.needsDecision ||
     isRecertLabel(visit.visitType) || isDischargeLabel(visit.visitType);
 
 /// How many each tab of the "Recerts, Reassessments, Supervisory Visits"

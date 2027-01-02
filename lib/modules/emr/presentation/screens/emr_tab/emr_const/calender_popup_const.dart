@@ -118,10 +118,14 @@ class CalendarDialogHelper {
   /// );
   /// if (picked != null) setState(() => _selectedDate = picked);
   /// ```
+  ///
+  /// Days after [lastDate] cannot be picked (default: no limit).
   static Future<DateTime?> show({
     required BuildContext context,
     required DateTime selectedDate,
+    DateTime? lastDate,
   }) {
+    final last = lastDate ?? DateTime(2100);
     return showDialog<DateTime>(
       context: context,
       barrierColor: Colors.black.withOpacity(0.3),
@@ -141,9 +145,9 @@ class CalendarDialogHelper {
                   ),
                 ),
                 child: CalendarDatePicker(
-                  initialDate: selectedDate,
+                  initialDate: selectedDate.isAfter(last) ? last : selectedDate,
                   firstDate: DateTime(2000),
-                  lastDate: DateTime(2100),
+                  lastDate: last,
                   onDateChanged: (d) => Navigator.pop(ctx, d),
                 ),
               ),

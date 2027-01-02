@@ -146,11 +146,11 @@ Future<ApiData> patchStartVisit({
   try {
     var response = await Api(context).patch(
         path: EMRDashboardRepo.patientVisitById(visitId: visitId,),
-        data: isLastVisit == true ? {
+        data: {
           "onWay": onWay,
-          "episodeEndType": visitTypeData
-        }:{
-          "onWay": onWay,
+          // The NOM/NOC answer; the server refuses an empty one.
+          if (isLastVisit == true && (visitTypeData ?? '').isNotEmpty)
+            "episodeEndType": visitTypeData,
         }
     );
 
@@ -669,7 +669,7 @@ Future<ApiData> patchTreatmentPauseVisit({
       return ApiData(
         statusCode: response.statusCode!,
         success: false,
-        message: response.data['message'][0],
+        message: _vApiMessage(response.data),
       );
     }
   } catch (e) {
@@ -707,7 +707,7 @@ Future<ApiData> patchRecertVisit({
       return ApiData(
         statusCode: response.statusCode!,
         success: false,
-        message: response.data['message'][0],
+        message: _vApiMessage(response.data),
       );
     }
   } catch (e) {

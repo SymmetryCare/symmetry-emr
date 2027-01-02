@@ -6,6 +6,7 @@ import 'package:symmetry_emr/app/services/time/clinic_time.dart';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:symmetry_emr/modules/emr/presentation/screens/emr_tab/emr_const/emr_quiet_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
@@ -42,7 +43,8 @@ class VisitDetailsScreen extends StatefulWidget {
   State<VisitDetailsScreen> createState() => _VisitDetailsScreenState();
 }
 
-class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
+class _VisitDetailsScreenState
+    extends State<VisitDetailsScreen> with EmrQuietRefresh {
   int _selectedTab = 0;
 
   GoogleMapController? _todaysMapController;
@@ -87,6 +89,18 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
   }
 
   // ── Load visit data then trigger map ──────────────────────────────────────
+  /// The visit again, without a loader: its type, date or status may have
+  /// changed (see [EmrQuietRefresh]). The map reloads only for a new address.
+  @override
+  Future<void> onQuietRefresh() async {
+    if (_isLoading) return;
+    final data = await getPatientVisitCalenderDetails(context, widget.visitId);
+    if (!mounted || data == null) return;
+    final moved = data.patient.address != (_patient?.address ?? '');
+    setState(() => _visitData = data);
+    if (moved) await _loadMapRoute();
+  }
+
   Future<void> _loadVisitData() async {
     final data = await getPatientVisitCalenderDetails(context, widget.visitId);
     if (mounted) {
@@ -795,7 +809,7 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                                         key: ValueKey(_selectedTab),
                                         title: "Today's Visit",
                                         noteLabel:
-                                        '$_selectedTypeLabel Visit Note',
+                                            visitTypeLabel(_visit?.visitTypeName ?? '', _selectedTypeLabel),
                                         date: _formattedDateFrom,
                                         time: _formattedTimeRange,
                                         dayLabel: _dayLabel,

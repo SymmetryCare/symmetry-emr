@@ -381,9 +381,12 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
       recertWindowFor(
         windowFrom: record.recertWindowFrom,
         windowTo: record.recertWindowTo,
-        episodeEnd: ClinicTime.parse(patient?.currentEpisode?.episodeTo) ??
-            record.episodeTo,
+        episodeEnd: _episodeEndOf(record, patient),
       );
+
+  /// The end of the episode a Recert/DC Decisions row is about.
+  DateTime? _episodeEndOf(SummaryVisit record, AssignedPatientData? patient) =>
+      ClinicTime.parse(patient?.currentEpisode?.episodeTo) ?? record.episodeTo;
 
   /// Recert on a Recert/DC Decisions row (client call 22 Dec 2026, section
   /// 1.1). Only Recert does this, never Discharge. On Save the patient's
@@ -686,6 +689,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
         patientId: visit.patientId,
         visitDate: visit.from,
         visitId: visit.visitId,
+        episodeEnd: _episodeEndOf(visit, _patients[visit.patientId]),
       ),
     );
     if (discharged == null || !mounted) return;
@@ -1205,9 +1209,7 @@ class _RecertReassessmentPopupState extends State<RecertReassessmentPopup> {
 
     switch (tab) {
       case _VisitTab.decisions:
-        final episodeEnd =
-            ClinicTime.parse(patient?.currentEpisode?.episodeTo) ??
-                row.patientRecord.episodeTo;
+        final episodeEnd = _episodeEndOf(row.patientRecord, patient);
         // The recert window is a range: the last days of the episode.
         final range = _recertWindowOf(row.patientRecord, patient);
         final window =
