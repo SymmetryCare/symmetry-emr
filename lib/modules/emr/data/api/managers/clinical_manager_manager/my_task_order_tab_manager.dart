@@ -327,6 +327,44 @@ Future<ApiData> bulkApprovePhysicianOrders(
   }
 }
 
+/// Clinical Manager: marks visit note [patientFormId] reviewed (a corrected
+/// note is completed).
+Future<ApiData> markVisitNoteReviewed(BuildContext context, int patientFormId) async {
+  try {
+    final response = await Api(context).patch(
+      path: PhysicianOrderRepository.cmReview(patientFormId),
+      data: {},
+    );
+    final ok = response.statusCode == 200 || response.statusCode == 201;
+    return ApiData(
+      statusCode: response.statusCode!,
+      success:    ok,
+      message:    ok ? 'Visit note marked reviewed' : (response.data['message']?.toString() ?? 'Could not mark it reviewed'),
+    );
+  } catch (e) {
+    return ApiData(statusCode: 404, success: false, message: friendlyApiError(e));
+  }
+}
+
+/// Sends visit note [patientFormId] back to its clinician's Needs Correction
+/// list, with [note] saying what to fix.
+Future<ApiData> sendVisitNoteForCorrection(BuildContext context, int patientFormId, String note) async {
+  try {
+    final response = await Api(context).patch(
+      path: PhysicianOrderRepository.formStatus(patientFormId),
+      data: {'status': 'SENT_FOR_CORRECTION', if (note.trim().isNotEmpty) 'note': note.trim()},
+    );
+    final ok = response.statusCode == 200 || response.statusCode == 201;
+    return ApiData(
+      statusCode: response.statusCode!,
+      success:    ok,
+      message:    ok ? 'Sent to the clinician for correction' : (response.data['message']?.toString() ?? 'Could not send it back'),
+    );
+  } catch (e) {
+    return ApiData(statusCode: 404, success: false, message: friendlyApiError(e));
+  }
+}
+
 Future<ApiData> bulkUpdateSupplyOrderStatus(
     BuildContext context,
     List<int> supplyOrderIds,

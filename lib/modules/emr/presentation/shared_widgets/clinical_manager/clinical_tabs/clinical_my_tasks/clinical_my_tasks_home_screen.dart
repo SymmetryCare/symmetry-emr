@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_my_tasks/widgets/widgets/orders_poc_info_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_my_tasks/widgets/tasks_orders_screen.dart';
 import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_my_tasks/widgets/tasks_poc_screen.dart';
+import 'package:symmetry_emr/modules/emr/presentation/shared_widgets/clinical_manager/clinical_tabs/clinical_my_tasks/widgets/tasks_visit_notes_screen.dart';
 import 'package:provider/provider.dart';
 
 import 'package:symmetry_emr/app/resources/color.dart';
@@ -66,11 +67,11 @@ class _ClinicalMyTasksHomeScreenState extends State<ClinicalMyTasksHomeScreen> {
         Column(
           children: [
             const SizedBox(height: 10),
-            // ── Tab bar (Orders | POC) ──────────────────────────
+            // ── Tab bar (Orders | POC | Visit Notes) ────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(2, (i) {
-                final label  = i == 0 ? 'Orders' : 'POC';
+              children: List.generate(3, (i) {
+                final label  = const ['Orders', 'POC', 'Visit Notes'][i];
                 final active = _tab == i;
                 return InkWell(
                   splashColor:    Colors.transparent,
@@ -130,6 +131,7 @@ class _ClinicalMyTasksHomeScreenState extends State<ClinicalMyTasksHomeScreen> {
                               onInfoTap:   _openInfoSlider,
                               onFilterTap: _openFilterSlider,
                             ),
+                            const TasksVisitNotesScreen(),
                           ],
                         ),
                       ),

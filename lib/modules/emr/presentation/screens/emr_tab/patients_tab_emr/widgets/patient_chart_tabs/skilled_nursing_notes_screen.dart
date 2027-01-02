@@ -130,6 +130,7 @@ class _NursingNoteRow extends StatelessWidget {
     return Column(
       children: [
         NoteRowContentEMR(
+          currentStep: note.currentStep,
           status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
           badgeBodyGap: 0,
           deleteButton: !_isCompleted

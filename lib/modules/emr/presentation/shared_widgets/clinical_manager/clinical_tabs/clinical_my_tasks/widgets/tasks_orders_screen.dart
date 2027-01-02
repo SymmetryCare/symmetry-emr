@@ -59,11 +59,12 @@ class _TasksOrdersScreenState extends State<TasksOrdersScreen> {
 
   ClinicalCoordinatorProvider? _coordinator;
 
+  // The Clinical Manager's orders are Physician Orders (DME supply orders go
+  // to QA since 2 Jan 2027). Pending = still in review; Completed = QA done.
   static const Map<String, String?> _statusMap = {
-    'All':      null,
-    'Pending':  'pending',
-    'Approved': 'approved',
-    'Rejected': 'rejected',
+    'All':       null,
+    'Pending':   'pending',
+    'Completed': 'completed',
   };
 
   @override
@@ -104,7 +105,7 @@ class _TasksOrdersScreenState extends State<TasksOrdersScreen> {
       context,
       page:  1,
       limit: 99999,
-      tab:   _selectedStatus,
+      tab:   'physician_orders',
     );
 
     setState(() {
@@ -120,6 +121,12 @@ class _TasksOrdersScreenState extends State<TasksOrdersScreen> {
     final coordinator = context.read<ClinicalCoordinatorProvider>();
 
     List<PhysicianOrderData> result = List.of(_allData);
+
+    if (_selectedStatus == 'pending') {
+      result = result.where((item) => item.status != 'COMPLETED').toList();
+    } else if (_selectedStatus == 'completed') {
+      result = result.where((item) => item.status == 'COMPLETED').toList();
+    }
 
     final selectedPatientIds = coordinator.filterPatientIds;
     if (selectedPatientIds.isNotEmpty) {

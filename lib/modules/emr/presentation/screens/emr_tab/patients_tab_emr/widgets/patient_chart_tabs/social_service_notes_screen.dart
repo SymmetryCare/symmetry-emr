@@ -132,6 +132,7 @@ class _SocialServiceNoteRow extends StatelessWidget {
     return Column(
       children: [
         NoteRowContentEMR(
+          currentStep: note.currentStep,
           status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
           leadingBadges: [
             if (_qaState != QaState.none) ...[

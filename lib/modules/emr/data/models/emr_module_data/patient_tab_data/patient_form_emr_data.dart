@@ -39,6 +39,13 @@ class FormEMRData {
   /// SOC / ROC / Recert OASIS: the Plan of Care made when QA approved it.
   /// Null when there is none yet.
   final PlanOfCareInfo? planOfCare;
+  /// Checklist 4.3: when it was coded (coding OASIS), approved by QA, and
+  /// reviewed by the Clinical Manager (visit notes). ISO strings, null if not.
+  final String? codedAt;
+  final String? qaApprovedAt;
+  final String? cmReviewedAt;
+  /// Where the form is now ("With coder", "With QA", "With doctor for signature" ...).
+  final String? currentStep;
 
   FormEMRData({
     required this.patientFormId,
@@ -55,6 +62,10 @@ class FormEMRData {
     required this.assignedTo,
     required this.statusHistory,
     this.planOfCare,
+    this.codedAt,
+    this.qaApprovedAt,
+    this.cmReviewedAt,
+    this.currentStep,
   });
 }
 

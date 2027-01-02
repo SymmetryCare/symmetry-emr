@@ -136,7 +136,9 @@ class _OasisNoteRow extends StatelessWidget {
       note.assignedTo.where((a) => a.role == role).firstOrNull;
 
   QaState get _qaState => formQaState(note.status);
-  bool get _hasCoded  => _staffByRole('Certified Coder') != null;
+  // Coded once the coder marked it coded (checklist 4.3); older rows without
+  // the date fall back to having a coder on it.
+  bool get _hasCoded  => note.codedAt != null || _staffByRole('Certified Coder') != null;
 
   @override
   Widget build(BuildContext context) {
@@ -153,8 +155,16 @@ class _OasisNoteRow extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              if (_isCompleted && _hasCoded) ...[
-                const StatusBadgeEMR(status: NoteStatus.completed),
+              if (note.currentStep case final step?) ...[
+                CurrentStepEMR(step: step),
+                const SizedBox(width: AppSize.s6),
+              ],
+              if (_hasCoded) ...[
+                const PhysicianOrderBadgeEMR(
+                  label: 'Coded',
+                  tooltip: 'The coder marked this OASIS coded.',
+                  tone: OrderBadgeTone.done,
+                ),
                 const SizedBox(width: AppSize.s6),
               ],
               if (_qaState != QaState.none) ...[
@@ -222,13 +232,25 @@ class _OasisNoteRow extends StatelessWidget {
                   ),
                 ),
 
-                // Date (createdAt)
+                // Date (createdAt), then when it was coded and QA approved
                 Expanded(
                   flex: 2,
-                  child: Text(
-                    _formatDate(note.createdAt),
-                    style: const TextStyle(
-                        fontSize: FontSize.s12, color: Colors.black87),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _formatDate(note.createdAt),
+                        style: const TextStyle(
+                            fontSize: FontSize.s12, color: Colors.black87),
+                      ),
+                      if (note.codedAt != null)
+                        Text('Coded ${_formatDate(note.codedAt!)}',
+                            style: const TextStyle(fontSize: FontSize.s10, color: Colors.black54)),
+                      if (note.qaApprovedAt != null)
+                        Text('QA ${_formatDate(note.qaApprovedAt!)}',
+                            style: const TextStyle(fontSize: FontSize.s10, color: Colors.black54)),
+                    ],
                   ),
                 ),
 

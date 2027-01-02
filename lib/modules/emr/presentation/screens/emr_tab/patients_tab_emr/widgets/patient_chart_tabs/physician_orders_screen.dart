@@ -234,6 +234,7 @@ class _OasisNoteRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           NoteRowContentEMR(
+            currentStep: note.currentStep,
             status: _isCompleted ? NoteStatus.completed : NoteStatus.pending,
             leadingBadges: [
               if (_isCompleted && _hasCoded) ...[
